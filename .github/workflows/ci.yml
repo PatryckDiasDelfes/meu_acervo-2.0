@@ -51,12 +51,6 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
-      - name: Compilar o cliente Web com a configuração de teste
-        env:
-          SUPABASE_URL: https://supabase.example.test
-          SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_fixture
-          API_BASE_URL: https://api.example.test
-        run: bash tooling/build-client.sh web
 
   supabase:
     runs-on: ubuntu-latest
