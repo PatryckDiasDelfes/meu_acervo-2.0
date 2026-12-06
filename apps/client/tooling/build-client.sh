@@ -3,6 +3,16 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+trim_whitespace() {
+  local value="$1"
+  value="${value#"${value%%[![:space:]]*}"}"
+  printf '%s' "${value%"${value##*[![:space:]]}"}"
+}
+
+SUPABASE_URL="$(trim_whitespace "${SUPABASE_URL:-}")"
+API_BASE_URL="$(trim_whitespace "${API_BASE_URL:-}")"
+SUPABASE_PUBLISHABLE_KEY="$(trim_whitespace "${SUPABASE_PUBLISHABLE_KEY:-}")"
+
 require_https_url() {
   local value="$1"
   local name="$2"
