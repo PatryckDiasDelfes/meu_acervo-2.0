@@ -26,7 +26,18 @@ jobs:
           cache: true
       - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build apk --debug --no-pub
+      - name: Gerar APK de homologação
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          AUTH_RECOVERY_REDIRECT: ${{ vars.AUTH_RECOVERY_REDIRECT }}
+        run: bash tooling/build-client.sh apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meu-acervo-android-homologacao
+          path: apps/client/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
 
   ios:
     runs-on: macos-latest

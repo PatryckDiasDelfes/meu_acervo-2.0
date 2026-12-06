@@ -6,6 +6,7 @@ catálogo, adicionar exemplares por quantidade e filtrar seu acervo por
 categoria. Cada exemplar recebe uma identidade própria e fica associado
 à conta que o registrou.
 
+- [Diagnóstico, deploy e APK de homologação](docs/architecture/nova-base.md)
 - [Especificação Mestra](docs/product/MEU_ACERVO_ESPECIFICACAO_MESTRA_v0.1.md)
 - [API e banco de dados](READ.ME.Banco)
 - [Contrato e critérios do fluxo Catálogo → Acervo](docs/catalogo-acervo.md)

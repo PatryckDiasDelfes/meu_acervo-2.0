@@ -51,7 +51,12 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build web --no-web-resources-cdn
+      - name: Compilar o cliente Web com a configuração de teste
+        env:
+          SUPABASE_URL: https://supabase.example.test
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_fixture
+          API_BASE_URL: https://api.example.test
+        run: bash tooling/build-client.sh web
 
   supabase:
     runs-on: ubuntu-latest
@@ -65,6 +70,10 @@ jobs:
       - run: supabase start
         timeout-minutes: 12
       - run: supabase db lint --local --level error --fail-on error
+      - name: Preparar troca de papel no banco descartável do CI
+        run: |
+          docker exec supabase_db_meu-acervo psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
+            -c 'GRANT meu_acervo_api TO postgres'
       - run: supabase test db
       - if: always()
         run: supabase stop
