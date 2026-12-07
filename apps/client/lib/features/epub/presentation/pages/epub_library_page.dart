@@ -644,7 +644,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   Color get _backgroundColor {
-    if (_preferences.useSystemTheme && Theme.of(context).brightness == Brightness.dark) return const Color(0xFF171717);
+    if (_preferences.useSystemTheme) return Theme.of(context).brightness == Brightness.dark ? const Color(0xFF171717) : const Color(0xFFFAF8F1);
     return switch (_readingTheme) {
       'dark' => const Color(0xFF171717),
       'sepia' => const Color(0xFFF1E6CE),
@@ -654,7 +654,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   Color get _foregroundColor {
-    if (_preferences.useSystemTheme && Theme.of(context).brightness == Brightness.dark) return const Color(0xFFE8E5DE);
+    if (_preferences.useSystemTheme) return Theme.of(context).brightness == Brightness.dark ? const Color(0xFFE8E5DE) : const Color(0xFF292821);
     return switch (_readingTheme) {
       'dark' => const Color(0xFFE8E5DE),
       'sepia' => const Color(0xFF493B2B),
@@ -824,7 +824,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     ButtonSegment(value: 12, label: Text('Médias')),
                     ButtonSegment(value: 24, label: Text('Grandes')),
                   ],
-                  selected: {_pageMargin <= 8 ? 4.0 : _pageMargin <= 16 ? 12.0 : 24.0},
+                  selected: {_pageMargin < 8 ? 4.0 : _pageMargin < 18 ? 12.0 : 24.0},
                   onSelectionChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(pageMargin: v.first, preset: EpubReaderPreset.custom))),
                 ),
                 const SizedBox(height: 12),
