@@ -521,10 +521,18 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   bool _failed = false;
   bool _controlsVisible = true;
   bool _settingsLoaded = false;
+  bool _showContentsPanel = false;
+  bool _showSearchPanel = false;
+  bool _searching = false;
+  String? _searchError;
+  String _searchQuery = '';
+  List<EpubChapter> _chapters = [];
+  List<EpubSearchResult> _searchResults = [];
   int _fontSize = 18;
   double _lineHeight = 1.6;
   double _paragraphSpacing = 0.8;
   double _pageMargin = 8;
+  double _verticalPageMargin = 12;
   String _fontFamily = 'Georgia';
   String _readingTheme = 'light';
   String _alignment = 'left';
@@ -538,6 +546,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     'Times New Roman': '"Times New Roman", serif',
     'Arial': 'Arial, sans-serif',
     'Verdana': 'Verdana, sans-serif',
+    'Roboto': 'Roboto, Arial, sans-serif',
+    'Monospace': 'monospace',
   };
 
   Future<void> _loadSettings() async {
@@ -551,8 +561,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         _lineHeight = (values['lineHeight'] as num?)?.toDouble().clamp(1.2, 2.2) ?? 1.6;
         _paragraphSpacing = (values['paragraphSpacing'] as num?)?.toDouble().clamp(0, 2) ?? 0.8;
         _pageMargin = (values['pageMargin'] as num?)?.toDouble().clamp(0, 24) ?? 8;
+        _verticalPageMargin = (values['verticalPageMargin'] as num?)?.toDouble().clamp(0, 32) ?? 12;
         _fontFamily = _fontFamilies.containsKey(values['fontFamily']) ? values['fontFamily'] as String : 'Georgia';
-        _readingTheme = ['light', 'sepia', 'dark', 'green'].contains(values['theme']) ? values['theme'] as String : 'light';
+        _readingTheme = ['light', 'sepia', 'dark', 'amoled', 'green'].contains(values['theme']) ? values['theme'] as String : 'light';
         _alignment = values['alignment'] == 'justify' ? 'justify' : 'left';
       } catch (_) {
         // Preferências antigas/inválidas não devem impedir a abertura do livro.
@@ -570,6 +581,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       'lineHeight': _lineHeight,
       'paragraphSpacing': _paragraphSpacing,
       'pageMargin': _pageMargin,
+      'verticalPageMargin': _verticalPageMargin,
       'fontFamily': _fontFamily,
       'theme': _readingTheme,
       'alignment': _alignment,
@@ -578,6 +590,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   Color get _backgroundColor => switch (_readingTheme) {
     'dark' => const Color(0xFF171717),
+    'amoled' => const Color(0xFF000000),
     'sepia' => const Color(0xFFF1E6CE),
     'green' => const Color(0xFFEAF0E2),
     _ => const Color(0xFFFAF8F1),
@@ -585,6 +598,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   Color get _foregroundColor => switch (_readingTheme) {
     'dark' => const Color(0xFFE8E5DE),
+    'amoled' => const Color(0xFFF4F4F4),
     'sepia' => const Color(0xFF493B2B),
     'green' => const Color(0xFF293629),
     _ => const Color(0xFF292821),
@@ -603,6 +617,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         'line-height': '$_lineHeight !important',
         'padding-left': '${_pageMargin}px !important',
         'padding-right': '${_pageMargin}px !important',
+        'padding-top': '${_verticalPageMargin}px !important',
+        'padding-bottom': '${_verticalPageMargin}px !important',
       },
       'p': {
         'font-family': _fontFamilies[_fontFamily]!,
@@ -629,6 +645,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       _lineHeight = 1.6;
       _paragraphSpacing = 0.8;
       _pageMargin = 8;
+      _verticalPageMargin = 12;
       _fontFamily = 'Georgia';
       _readingTheme = 'light';
       _alignment = 'left';
@@ -697,6 +714,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                       _themeChoice('Claro', 'light', const Color(0xFFFAF8F1), const Color(0xFF292821), change, setSheetState),
                       _themeChoice('Sépia', 'sepia', const Color(0xFFF1E6CE), const Color(0xFF493B2B), change, setSheetState),
                       _themeChoice('Escuro', 'dark', const Color(0xFF171717), const Color(0xFFE8E5DE), change, setSheetState),
+                      _themeChoice('AMOLED', 'amoled', const Color(0xFF000000), const Color(0xFFF4F4F4), change, setSheetState),
                       _themeChoice('Verde suave', 'green', const Color(0xFFEAF0E2), const Color(0xFF293629), change, setSheetState),
                     ]),
                     const SizedBox(height: 18),
@@ -713,6 +731,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     sliderControl(label: 'Espaçamento entre linhas', value: _lineHeight.toStringAsFixed(1), current: _lineHeight, min: 1.2, max: 2.2, divisions: 10, onChanged: (v) => change(() => _lineHeight = v)),
                     sliderControl(label: 'Espaçamento entre parágrafos', value: '${_paragraphSpacing.toStringAsFixed(1)} em', current: _paragraphSpacing, min: 0, max: 2, divisions: 20, onChanged: (v) => change(() => _paragraphSpacing = v)),
                     sliderControl(label: 'Margens laterais', value: '${_pageMargin.round()} px', current: _pageMargin, min: 0, max: 24, divisions: 12, onChanged: (v) => change(() => _pageMargin = v)),
+                    sliderControl(label: 'Margens verticais', value: '${_verticalPageMargin.round()} px', current: _verticalPageMargin, min: 0, max: 32, divisions: 16, onChanged: (v) => change(() => _verticalPageMargin = v)),
                     const SizedBox(height: 8),
                     Text('Alinhamento', style: Theme.of(context).textTheme.titleSmall),
                     SegmentedButton<String>(
@@ -752,6 +771,111 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     );
   }
 
+  Future<void> _runSearch(String query) async {
+    final normalized = query.trim();
+    if (normalized.isEmpty || _searching) return;
+    setState(() {
+      _searching = true;
+      _searchError = null;
+      _searchQuery = normalized;
+      _searchResults = [];
+    });
+    try {
+      final results = await _controller.search(query: normalized);
+      if (!mounted) return;
+      setState(() => _searchResults = results);
+    } on TimeoutException {
+      if (mounted) setState(() => _searchError =
+          'A busca demorou mais que o esperado. Tente um termo mais específico.');
+    } catch (_) {
+      if (mounted) setState(() => _searchError = 'Não foi possível pesquisar este livro.');
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  Widget _buildContentsPanel() {
+    if (_chapters.isEmpty) {
+      return const Center(child: Text('Este EPUB não disponibiliza um sumário navegável.'));
+    }
+    Widget buildChapter(EpubChapter chapter, int depth) {
+      return Column(
+        children: [
+          ListTile(
+            contentPadding: EdgeInsets.only(left: 16 + depth * 14, right: 16),
+            title: Text(chapter.title),
+            dense: depth > 0,
+            onTap: () {
+              _controller.display(cfi: chapter.href);
+              setState(() => _showContentsPanel = false);
+            },
+          ),
+          for (final child in chapter.subitems) buildChapter(child, depth + 1),
+        ],
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      children: [for (final chapter in _chapters) buildChapter(chapter, 0)],
+    );
+  }
+
+  Widget _buildSearchPanel() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: TextField(
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Buscar palavra ou trecho',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                tooltip: 'Pesquisar',
+                onPressed: _searching ? null : () => _runSearch(_searchQuery),
+                icon: const Icon(Icons.arrow_forward),
+              ),
+              border: const OutlineInputBorder(),
+            ),
+            onChanged: (value) => _searchQuery = value,
+            onSubmitted: _runSearch,
+          ),
+        ),
+        if (_searching) const LinearProgressIndicator(),
+        if (_searchError case final error?)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(error, textAlign: TextAlign.center),
+          ),
+        if (!_searching && _searchError == null && _searchResults.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(20),
+            child: Text('Digite um termo para pesquisar no conteúdo do livro.'),
+          ),
+        Expanded(
+          child: ListView.separated(
+            itemCount: _searchResults.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final result = _searchResults[index];
+              return ListTile(
+                leading: const Icon(Icons.manage_search),
+                title: Text(result.excerpt, maxLines: 4, overflow: TextOverflow.ellipsis),
+                onTap: () {
+                  _controller.display(cfi: result.cfi);
+                  setState(() {
+                    _showSearchPanel = false;
+                    _showContentsPanel = false;
+                  });
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
   Future<void> _savePosition(EpubLocation location) async {
     final id = widget.book['id'] as String;
     final current = widget.box.get(id);
@@ -779,15 +903,54 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       appBar: _controlsVisible ? AppBar(
         backgroundColor: _backgroundColor,
         foregroundColor: _foregroundColor,
-        title: Text(_title(widget.book), maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Text(
+          _showContentsPanel ? 'Sumário' :
+              _showSearchPanel ? 'Buscar no livro' : _title(widget.book),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
+          if (_showContentsPanel || _showSearchPanel)
+            IconButton(
+              tooltip: 'Voltar à leitura',
+              onPressed: () => setState(() {
+                _showContentsPanel = false;
+                _showSearchPanel = false;
+              }),
+              icon: const Icon(Icons.arrow_back),
+            )
+          else ...[
+            IconButton(
+              tooltip: 'Sumário',
+              onPressed: _failed ? null : () => setState(() {
+                _showContentsPanel = true;
+                _showSearchPanel = false;
+              }),
+              icon: const Icon(Icons.format_list_bulleted),
+            ),
+            IconButton(
+              tooltip: 'Buscar no livro',
+              onPressed: _failed ? null : () => setState(() {
+                _showSearchPanel = true;
+                _showContentsPanel = false;
+                _searchResults = [];
+                _searchError = null;
+              }),
+              icon: const Icon(Icons.search),
+            ),
           IconButton(tooltip: 'Página anterior', onPressed: _failed ? null : _controller.prev, icon: const Icon(Icons.chevron_left)),
           IconButton(tooltip: 'Próxima página', onPressed: _failed ? null : _controller.next, icon: const Icon(Icons.chevron_right)),
           IconButton(tooltip: 'Personalizar leitura', onPressed: _failed ? null : _showReadingSettings, icon: const Icon(Icons.tune)),
+          ],
         ],
       ) : null,
       body: SafeArea(
-        child: widget.readerViewOverride ?? EpubViewer(
+        child: widget.readerViewOverride ??
+            (_showContentsPanel
+                ? _buildContentsPanel()
+                : _showSearchPanel
+                    ? _buildSearchPanel()
+                    : EpubViewer(
             epubController: _controller,
             epubSource: EpubSource.fromData(bytes),
             initialCfi: cfi,
@@ -799,6 +962,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
               allowScriptedContent: false,
             ),
             onRelocated: _savePosition,
+            onChaptersLoaded: (chapters) {
+              if (mounted) setState(() => _chapters = chapters);
+            },
             onTouchUp: (x, y) {
               if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
                 setState(() => _controlsVisible = !_controlsVisible);
@@ -811,7 +977,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                 SnackBar(content: Text('Não foi possível abrir este EPUB: ${error.message}')),
               );
             },
-          ),
+          )),
       ),
     );
   }
