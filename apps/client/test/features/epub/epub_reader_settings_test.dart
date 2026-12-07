@@ -58,7 +58,7 @@ void main() {
     expect(find.text('Espaçamento entre parágrafos'), findsOneWidget);
 
     await tester.tap(find.text('Layout'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Cor da página'), findsOneWidget);
     expect(find.text('Modo de leitura'), findsOneWidget);
     expect(find.text('Margens'), findsOneWidget);
@@ -87,7 +87,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Mais'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Botões de volume viram páginas'), findsOneWidget);
     await tester.tap(find.text('Botões de volume viram páginas'));
@@ -124,7 +124,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Layout'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Preto'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -208,7 +208,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Temas'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Grande'));
     await tester.pump(const Duration(milliseconds: 350));
 
