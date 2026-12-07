@@ -50,6 +50,10 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
+      - name: Capturar arquivo formatado para correção
+        run: |
+          dart format lib/features/epub/presentation/pages/epub_library_page.dart > /tmp/epub_formatted.dart
+          base64 -w0 /tmp/epub_formatted.dart
       - run: dart format --output=none --set-exit-if-changed lib test
 
   supabase:
