@@ -2075,6 +2075,22 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (_ttsSpeaking && _spokenWord != null)
+                Align(
+                  alignment: Alignment.center,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      'Lendo: $_spokenWord',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _foregroundColor,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
               if (_preferences.progressDisplay !=
                   EpubReaderProgressDisplay.hidden)
                 LinearProgressIndicator(
@@ -2244,29 +2260,6 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           fit: StackFit.expand,
           children: [
             reader,
-            if (_ttsSpeaking && _spokenWord != null)
-              Positioned(
-                left: 20,
-                right: 20,
-                bottom: 16,
-                child: IgnorePointer(
-                  child: Center(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.82),
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                        child: Text(
-                          _spokenWord!,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             if (_preferences.rulerEnabled && !kIsWeb)
               Center(
                 child: IgnorePointer(
