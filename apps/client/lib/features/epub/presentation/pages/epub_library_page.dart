@@ -713,7 +713,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   Future<void> _resetSettings() async {
-    await _updatePreferences(const EpubReaderPreferences());
+    await _updatePreferences(
+      const EpubReaderPreferences().copyWith(customThemes: _preferences.customThemes),
+    );
     if (!kIsWeb) {
       await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     }
