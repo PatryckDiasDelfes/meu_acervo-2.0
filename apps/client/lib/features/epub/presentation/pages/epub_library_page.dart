@@ -528,7 +528,6 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   EpubLocation? _currentLocation;
   List<EpubChapter> _chapters = const [];
   EpubTextSelection? _selectedText;
-  bool _searchBusy = false;
   DateTime _clockNow = DateTime.now();
   Timer? _clockTimer;
   int _fontSize = 18;
@@ -574,6 +573,14 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     _settingsLoaded = true;
     if (mounted) setState(() {});
     _applyDisplaySettings();
+    if (!kIsWeb && _preferences.orientationLock == EpubReaderOrientationLock.current && mounted) {
+      final orientation = MediaQuery.orientationOf(context);
+      await SystemChrome.setPreferredOrientations(
+        orientation == Orientation.portrait
+            ? [DeviceOrientation.portraitUp]
+            : [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight],
+      );
+    }
   }
 
 
@@ -636,48 +643,64 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     }
   }
 
-  Color get _backgroundColor => switch (_readingTheme) {
-    'dark' => const Color(0xFF171717),
-    'sepia' => const Color(0xFFF1E6CE),
-    'green' => const Color(0xFFEAF0E2),
-    _ => const Color(0xFFFAF8F1),
-  };
+  Color get _backgroundColor {
+    if (_preferences.useSystemTheme && Theme.of(context).brightness == Brightness.dark) return const Color(0xFF171717);
+    return switch (_readingTheme) {
+      'dark' => const Color(0xFF171717),
+      'sepia' => const Color(0xFFF1E6CE),
+      'green' => const Color(0xFFEAF0E2),
+      _ => const Color(0xFFFAF8F1),
+    };
+  }
 
-  Color get _foregroundColor => switch (_readingTheme) {
-    'dark' => const Color(0xFFE8E5DE),
-    'sepia' => const Color(0xFF493B2B),
-    'green' => const Color(0xFF293629),
-    _ => const Color(0xFF292821),
-  };
+  Color get _foregroundColor {
+    if (_preferences.useSystemTheme && Theme.of(context).brightness == Brightness.dark) return const Color(0xFFE8E5DE);
+    return switch (_readingTheme) {
+      'dark' => const Color(0xFFE8E5DE),
+      'sepia' => const Color(0xFF493B2B),
+      'green' => const Color(0xFF293629),
+      _ => const Color(0xFF292821),
+    };
+  }
 
   String _cssColor(Color color) =>
       '#${(color.r * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}${(color.g * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}${(color.b * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}';
 
-  EpubTheme _buildTheme() => EpubTheme.custom(
-    backgroundDecoration: BoxDecoration(color: _backgroundColor),
-    foregroundColor: _foregroundColor,
-    customCss: {
+  EpubTheme _buildTheme() {
+    final css = <String, Map<String, String>>{
       'html, body': {
         'background': _cssColor(_backgroundColor),
         'color': _cssColor(_foregroundColor),
-        'font-family': '${_fontFamilies[_fontFamily]} !important',
-        'line-height': '$_lineHeight !important',
-        'padding-left': '${_pageMargin}px !important',
-        'padding-right': '${_pageMargin}px !important',
       },
-      'p': {
-        'font-family': _fontFamilies[_fontFamily]!,
-        'line-height': _lineHeight.toString(),
-        'margin-bottom': '${_paragraphSpacing}em !important',
-        'text-align':
-            '${_alignment == 'justify' ? 'justify' : 'left'} !important',
-      },
-      'li, blockquote': {
-        'font-family': _fontFamilies[_fontFamily]!,
-        'line-height': _lineHeight.toString(),
-      },
-    },
-  );
+    };
+    if (!_preferences.respectPublisherStyles) {
+      css.addAll({
+        'html, body': {
+          'background': _cssColor(_backgroundColor),
+          'color': _cssColor(_foregroundColor),
+          'font-family': '${_fontFamilies[_fontFamily]} !important',
+          'line-height': '$_lineHeight !important',
+          'padding-left': '${_pageMargin}px !important',
+          'padding-right': '${_pageMargin}px !important',
+        },
+        'p': {
+          'font-family': _fontFamilies[_fontFamily]!,
+          'line-height': _lineHeight.toString(),
+          'margin-bottom': '${_paragraphSpacing}em !important',
+          'text-align': '${_alignment == 'justify' ? 'justify' : 'left'} !important',
+        },
+        'li, blockquote': {
+          'font-family': _fontFamilies[_fontFamily]!,
+          'line-height': _lineHeight.toString(),
+        },
+      });
+    }
+    return EpubTheme.custom(
+      backgroundDecoration: BoxDecoration(color: _backgroundColor),
+      foregroundColor: _foregroundColor,
+      customCss: css,
+    );
+  }
 
   void _applyDisplaySettings() {
     if (!_settingsLoaded || widget.readerViewOverride != null) return;
@@ -754,7 +777,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   onChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(fontSize: v.round(), preset: EpubReaderPreset.custom)))),
                 sliderControl(label: 'Espaçamento entre linhas', value: _lineHeight.toStringAsFixed(1), current: _lineHeight, min: 1, max: 2.5, divisions: 15,
                   onChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(lineHeight: v, preset: EpubReaderPreset.custom)))),
-                sliderControl(label: 'Espaçamento entre parágrafos', value: '\${_paragraphSpacing.toStringAsFixed(1)} em', current: _paragraphSpacing, min: 0, max: 3, divisions: 30,
+                sliderControl(label: 'Espaçamento entre parágrafos', value: '${_paragraphSpacing.toStringAsFixed(1)} em', current: _paragraphSpacing, min: 0, max: 3, divisions: 30,
                   onChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(paragraphSpacing: v, preset: EpubReaderPreset.custom)))),
                 const SizedBox(height: 12),
                 Container(
@@ -770,7 +793,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
               children: [
                 const Text('Cor da página'),
                 Wrap(spacing: 8, children: [
-                  _themeChoice('Branco', 'light', const Color(0xFFFAF8F1), const Color(0xFF292821), (fn) => update(() async { fn(); await _persistSettings(); setState(() {}); }), setSheetState),
+                  _themeChoice('Branco', 'light', const Color(0xFFFAF8F1), const Color(0xFF292821), (fn) => update(() async { fn(); _applyDisplaySettings(); await _persistSettings(); setState(() {}); }), setSheetState),
                   _themeChoice('Creme / Sépia', 'sepia', const Color(0xFFF1E6CE), const Color(0xFF493B2B), (fn) => update(() async { fn(); await _persistSettings(); setState(() {}); }), setSheetState),
                   _themeChoice('Verde-claro', 'green', const Color(0xFFEAF0E2), const Color(0xFF293629), (fn) => update(() async { fn(); await _persistSettings(); setState(() {}); }), setSheetState),
                   _themeChoice('Preto', 'dark', const Color(0xFF171717), const Color(0xFFE8E5DE), (fn) => update(() async { fn(); await _persistSettings(); setState(() {}); }), setSheetState),
@@ -854,7 +877,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   for (final theme in _preferences.customThemes)
                     Card(child: ListTile(
                       title: Text(theme.name),
-                      subtitle: Text('\${theme.preferences.fontFamily} · \${theme.preferences.fontSize} px'),
+                      subtitle: Text('${theme.preferences.fontFamily} · ${theme.preferences.fontSize} px'),
                       onTap: () => update(() => _updatePreferences(theme.preferences.copyWith(customThemes: _preferences.customThemes))),
                       trailing: PopupMenuButton<String>(
                         onSelected: (action) async {
@@ -883,7 +906,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                 SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Régua de leitura'), subtitle: const Text('Sobreposição visual disponível apenas no Android nesta versão.'),
                   value: _preferences.rulerEnabled && !kIsWeb, onChanged: kIsWeb ? null : (v) => update(() => _updatePreferences(_preferences.copyWith(rulerEnabled: v)))),
                 if (!kIsWeb && _preferences.rulerEnabled)
-                  sliderControl(label: 'Altura da régua', value: '\${_preferences.rulerHeight.round()} px', current: _preferences.rulerHeight, min: 20, max: 100, divisions: 16,
+                  sliderControl(label: 'Altura da régua', value: '${_preferences.rulerHeight.round()} px', current: _preferences.rulerHeight, min: 20, max: 100, divisions: 16,
                     onChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(rulerHeight: v)))),
                 const Divider(), const Text('Progresso da leitura'),
                 SegmentedButton<EpubReaderProgressDisplay>(
@@ -1015,7 +1038,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                         final progress = ((item['progress'] as num?)?.toDouble() ?? 0).clamp(0.0, 1.0);
                         return ListTile(
                           leading: const Icon(Icons.bookmark_outline),
-                          title: Text('Posição \${(progress * 100).round()}%'),
+                          title: Text('Posição ${(progress * 100).round()}%'),
                           subtitle: Text(item['createdAt'] as String? ?? ''),
                           onTap: () {
                             Navigator.pop(sheetContext);
@@ -1201,7 +1224,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     setState(() => _selectedText = selection);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Trecho selecionado: \${selection.selectedText}', maxLines: 2, overflow: TextOverflow.ellipsis),
+        content: Text('Trecho selecionado: ${selection.selectedText}', maxLines: 2, overflow: TextOverflow.ellipsis),
         action: SnackBarAction(label: 'Destacar', onPressed: () => _saveAnnotation(underline: false)),
         duration: const Duration(seconds: 8),
       ),
@@ -1245,7 +1268,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   String get _clockLabel =>
-      '\${_clockNow.hour.toString().padLeft(2, '0')}:\${_clockNow.minute.toString().padLeft(2, '0')}';
+      '${_clockNow.hour.toString().padLeft(2, '0')}:${_clockNow.minute.toString().padLeft(2, '0')}';
 
   Widget _readerFooter() {
     final progress = (_currentLocation?.progress ?? _progress(widget.book)).clamp(0.0, 1.0);
@@ -1265,7 +1288,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   _preferences.progressDisplay == EpubReaderProgressDisplay.hidden
                       ? ''
                       : _locationReady
-                          ? '\${(progress * 100).round()}% lido'
+                          ? '${(progress * 100).round()}% lido'
                           : 'Calculando progresso…',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: _foregroundColor, fontSize: 12),
@@ -1315,7 +1338,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         if (!mounted) return;
         setState(() => _failed = true);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Não foi possível abrir este EPUB: \${error.message}')),
+          SnackBar(content: Text('Não foi possível abrir este EPUB: ${error.message}')),
         );
       },
     );
