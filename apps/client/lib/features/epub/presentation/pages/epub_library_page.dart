@@ -297,8 +297,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             snap: true,
             fontSize: 18,
             theme: EpubTheme.light(),
+            allowScriptedContent: false,
           ),
-          allowScriptedContent: false,
           onRelocated: _savePosition,
           onLoadError: (error) {
             if (!mounted) return;
