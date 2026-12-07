@@ -52,13 +52,14 @@ jobs:
       - run: flutter test
       - name: Formatar e disponibilizar o leitor EPUB
         run: |
-          dart format lib/features/epub/presentation/pages/epub_library_page.dart
-          mkdir -p /tmp/epub-format
-          cp lib/features/epub/presentation/pages/epub_library_page.dart /tmp/epub-format/epub_library_page.dart
+          dart format lib/features/epub/presentation/pages/epub_library_page.dart test/features/epub/epub_library_page_test.dart test/features/epub/epub_reader_settings_test.dart
+          mkdir -p /tmp/epub-format/lib/features/epub/presentation/pages /tmp/epub-format/test/features/epub
+          cp lib/features/epub/presentation/pages/epub_library_page.dart /tmp/epub-format/lib/features/epub/presentation/pages/
+          cp test/features/epub/epub_library_page_test.dart test/features/epub/epub_reader_settings_test.dart /tmp/epub-format/test/features/epub/
       - uses: actions/upload-artifact@v4
         with:
           name: epub-reader-formatted-source
-          path: /tmp/epub-format/epub_library_page.dart
+          path: /tmp/epub-format/
           retention-days: 1
       - run: dart format --output=none --set-exit-if-changed lib test
 
