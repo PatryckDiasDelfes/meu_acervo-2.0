@@ -649,10 +649,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   Color get _backgroundColor {
-    if (_preferences.useSystemTheme)
+    if (_preferences.useSystemTheme) {
       return Theme.of(context).brightness == Brightness.dark
           ? const Color(0xFF171717)
           : const Color(0xFFFAF8F1);
+    }
     return switch (_readingTheme) {
       'dark' => const Color(0xFF171717),
       'sepia' => const Color(0xFFF1E6CE),
@@ -662,10 +663,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   Color get _foregroundColor {
-    if (_preferences.useSystemTheme)
+    if (_preferences.useSystemTheme) {
       return Theme.of(context).brightness == Brightness.dark
           ? const Color(0xFFE8E5DE)
           : const Color(0xFF292821);
+    }
     return switch (_readingTheme) {
       'dark' => const Color(0xFFE8E5DE),
       'sepia' => const Color(0xFF493B2B),
@@ -1412,10 +1414,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
       if (bookmarks.any((item) => item['cfi'] == location.startCfi)) {
-        if (mounted)
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Esta posição já está marcada.')),
           );
+        }
         return;
       }
       bookmarks.add({
@@ -1427,14 +1430,16 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         ...Map<String, dynamic>.from(current),
         'bookmarks': bookmarks,
       });
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('Marcador salvo.')));
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Não foi possível salvar o marcador.')),
         );
+      }
     }
   }
 
@@ -1499,8 +1504,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                                   ...Map<String, dynamic>.from(value),
                                   'bookmarks': next,
                                 });
-                                if (sheetContext.mounted)
+                                if (sheetContext.mounted) {
                                   Navigator.pop(sheetContext);
+                                }
                                 await _showBookmarks();
                               },
                             ),
@@ -1719,10 +1725,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       _controller.clearSelection();
       if (mounted) setState(() => _selectedText = null);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Não foi possível salvar a anotação.')),
         );
+      }
     }
   }
 
