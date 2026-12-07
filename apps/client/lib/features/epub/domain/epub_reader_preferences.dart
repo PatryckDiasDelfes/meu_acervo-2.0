@@ -72,6 +72,7 @@ class EpubReaderPreferences {
     this.progressDisplay = EpubReaderProgressDisplay.location,
     this.showClock = false,
     this.volumePageTurning = false,
+    this.screenBrightness = 0.5,
     this.annotationSelectionMenu = true,
     this.customThemes = const [],
   });
@@ -99,6 +100,7 @@ class EpubReaderPreferences {
   final EpubReaderProgressDisplay progressDisplay;
   final bool showClock;
   final bool volumePageTurning;
+  final double screenBrightness;
   final bool annotationSelectionMenu;
   final List<EpubReaderCustomTheme> customThemes;
 
@@ -124,6 +126,7 @@ class EpubReaderPreferences {
     EpubReaderProgressDisplay? progressDisplay,
     bool? showClock,
     bool? volumePageTurning,
+    double? screenBrightness,
     bool? annotationSelectionMenu,
     List<EpubReaderCustomTheme>? customThemes,
   }) => EpubReaderPreferences(
@@ -149,6 +152,7 @@ class EpubReaderPreferences {
     progressDisplay: progressDisplay ?? this.progressDisplay,
     showClock: showClock ?? this.showClock,
     volumePageTurning: volumePageTurning ?? this.volumePageTurning,
+    screenBrightness: screenBrightness ?? this.screenBrightness,
     annotationSelectionMenu:
         annotationSelectionMenu ?? this.annotationSelectionMenu,
     customThemes: customThemes ?? this.customThemes,
@@ -226,6 +230,7 @@ class EpubReaderPreferences {
     'progressDisplay': progressDisplay.name,
     'showClock': showClock,
     'volumePageTurning': volumePageTurning,
+    'screenBrightness': screenBrightness,
     'annotationSelectionMenu': annotationSelectionMenu,
     'customThemes': customThemes.map((theme) => theme.toJson()).toList(),
   };
@@ -314,6 +319,9 @@ class EpubReaderPreferences {
       ),
       showClock: json['showClock'] as bool? ?? false,
       volumePageTurning: json['volumePageTurning'] as bool? ?? false,
+      screenBrightness: ((json['screenBrightness'] as num?)?.toDouble() ?? 0.5)
+          .clamp(0.0, 1.0)
+          .toDouble(),
       annotationSelectionMenu: json['annotationSelectionMenu'] as bool? ?? true,
       customThemes: customThemes,
     );
