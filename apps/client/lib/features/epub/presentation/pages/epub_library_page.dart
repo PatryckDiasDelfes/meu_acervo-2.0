@@ -529,6 +529,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   List<EpubChapter> _chapters = [];
   bool _chaptersLoaded = false;
   List<EpubSearchResult> _searchResults = [];
+  String? _pendingNavigation;
   int _fontSize = 18;
   double _lineHeight = 1.6;
   double _paragraphSpacing = 0.8;
@@ -810,7 +811,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             title: Text(chapter.title),
             dense: depth > 0,
             onTap: () {
-              _controller.display(cfi: chapter.href);
+              _pendingNavigation = chapter.href;
               setState(() => _showContentsPanel = false);
             },
           ),
@@ -871,7 +872,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                 leading: const Icon(Icons.manage_search),
                 title: Text(result.excerpt, maxLines: 4, overflow: TextOverflow.ellipsis),
                 onTap: () {
-                  _controller.display(cfi: result.cfi);
+                  _pendingNavigation = result.cfi;
                   setState(() {
                     _showSearchPanel = false;
                     _showContentsPanel = false;
@@ -969,6 +970,13 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
               theme: _buildTheme(),
               allowScriptedContent: false,
             ),
+            onEpubLoaded: () {
+              final target = _pendingNavigation;
+              if (target != null) {
+                _pendingNavigation = null;
+                _controller.display(cfi: target);
+              }
+            },
             onRelocated: _savePosition,
             onChaptersLoaded: (chapters) {
               if (mounted) {
