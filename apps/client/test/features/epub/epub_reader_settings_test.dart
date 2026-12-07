@@ -65,6 +65,42 @@ void main() {
     expect(find.text('Alinhamento'), findsOneWidget);
   });
 
+  testWidgets('permite escolher se os botões de volume viram páginas', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EpubReaderPage(
+          book: {
+            'id': 'book-volume',
+            'title': 'Livro de teste',
+            'bytes': Uint8List(0),
+          },
+          box: box,
+          readerViewOverride: const ColoredBox(color: Colors.white),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byTooltip('Personalizar leitura'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Mais'));
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.text('Botões de volume viram páginas'), findsOneWidget);
+    await tester.tap(find.text('Botões de volume viram páginas'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final preferences = await SharedPreferences.getInstance();
+    final saved = jsonDecode(
+      preferences.getString('epub_reader_settings_book-volume')!,
+    ) as Map<String, dynamic>;
+    expect(saved['volumePageTurning'], isTrue);
+  });
+
   testWidgets('aplica tema escolhido e persiste a preferência por livro', (
     tester,
   ) async {
