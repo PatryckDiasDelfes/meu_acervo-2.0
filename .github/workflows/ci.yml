@@ -50,10 +50,16 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
-      - name: Capturar arquivo formatado para correção
+      - name: Formatar e disponibilizar o leitor EPUB
         run: |
-          dart format lib/features/epub/presentation/pages/epub_library_page.dart > /tmp/epub_formatted.dart
-          base64 -w0 /tmp/epub_formatted.dart
+          dart format lib/features/epub/presentation/pages/epub_library_page.dart
+          mkdir -p /tmp/epub-format
+          cp lib/features/epub/presentation/pages/epub_library_page.dart /tmp/epub-format/epub_library_page.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: epub-reader-formatted-source
+          path: /tmp/epub-format/epub_library_page.dart
+          retention-days: 1
       - run: dart format --output=none --set-exit-if-changed lib test
 
   supabase:
