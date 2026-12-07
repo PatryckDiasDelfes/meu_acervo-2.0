@@ -1,5 +1,21 @@
 import { Injectable, Logger, Module, OnModuleDestroy, UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
-import { Pool, PoolClient } from 'pg';
+import { Pool, PoolClient, type PoolConfig } from 'pg';
+
+export function databasePoolConfig(connectionString: string, certificate?: string): PoolConfig {
+  const ca = certificate?.replace(/\\n/g, '\n').trim();
+  if (!ca) return { connectionString, connectionTimeoutMillis: 5000 };
+
+  const url = new URL(connectionString);
+  // The driver replaces the explicit SSL object when the URI supplies SSL options.
+  for (const parameter of ['ssl', 'sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'sslnegotiation']) {
+    url.searchParams.delete(parameter);
+  }
+  return {
+    connectionString: url.toString(),
+    connectionTimeoutMillis: 5000,
+    ssl: { ca, rejectUnauthorized: true },
+  };
+}
 
 @Injectable()
 export class Database implements OnModuleDestroy {
@@ -48,7 +64,7 @@ export class Database implements OnModuleDestroy {
         if (!connectionString) {
           throw Object.assign(new Error('Missing configuration'), { code: 'MISSING_DATABASE_URL' });
         }
-        this.pool = new Pool({ connectionString, connectionTimeoutMillis: 5000 });
+        this.pool = new Pool(databasePoolConfig(connectionString, process.env.DATABASE_SSL_CA));
         this.pool.on('error', error => { this.unavailable('idle', error); });
       }
       client = await this.pool.connect();
