@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:xml/xml.dart';
 
 const epubImportLimit = 25 * 1024 * 1024;
@@ -106,4 +108,27 @@ void validateEpub(Uint8List bytes) {
   } catch (_) {
     throw _invalid;
   }
+}
+
+String inspectEpub(Uint8List bytes) {
+  validateEpub(bytes);
+  return sha256.convert(bytes).toString();
+}
+
+Map<String, dynamic>? findImportedEpub(
+  Iterable<dynamic> books,
+  Uint8List bytes,
+  String hash,
+) {
+  for (final book in books.whereType<Map>()) {
+    final savedHash = book['sha256'];
+    final storedBytes = book['bytes'];
+    if (savedHash == hash ||
+        (savedHash == null &&
+            storedBytes is List &&
+            listEquals(storedBytes, bytes))) {
+      return Map<String, dynamic>.from(book);
+    }
+  }
+  return null;
 }

@@ -47,4 +47,33 @@ void main() {
     final bytes = Uint8List(epubImportLimit + 1);
     expect(() => validateEpub(bytes), throwsFormatException);
   });
+
+  test(
+    'identifica o mesmo arquivo mesmo quando o nome muda e mantém a posição',
+    () {
+      final bytes = zip(epubEntries);
+      final hash = inspectEpub(bytes);
+      final old = {
+        'name': 'Original.epub',
+        'bytes': bytes,
+        'cfi': 'posição salva',
+      };
+      final current = {...old, 'sha256': hash};
+      final otherEdition = zip({
+        ...epubEntries,
+        'OPS/chapter.xhtml': '<html><body>Outra edição</body></html>',
+      });
+
+      expect(findImportedEpub([current], bytes, hash)?['cfi'], 'posição salva');
+      expect(findImportedEpub([old], bytes, hash)?['name'], 'Original.epub');
+      expect(
+        findImportedEpub(
+          [old, current],
+          otherEdition,
+          inspectEpub(otherEdition),
+        ),
+        isNull,
+      );
+    },
+  );
 }

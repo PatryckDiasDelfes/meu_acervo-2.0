@@ -144,6 +144,14 @@ class _ReadingPageState extends State<ReadingPage> {
                     context.canPop() ? context.pop() : context.go('/'),
               ),
         title: Text(widget.meterOnly ? 'Paginômetro' : 'Leitura'),
+        actions: [
+          if (!widget.meterOnly)
+            IconButton(
+              tooltip: 'Biblioteca EPUB',
+              onPressed: () => context.push('/epubs'),
+              icon: const Icon(Icons.auto_stories_outlined),
+            ),
+        ],
       ),
       body: Center(
         child: ConstrainedBox(
