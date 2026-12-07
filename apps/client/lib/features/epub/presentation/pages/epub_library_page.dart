@@ -1228,6 +1228,57 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   void initState() {
     super.initState();
     unawaited(_loadSettings());
+    _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted && _preferences.showClock) {
+        setState(() => _clockNow = DateTime.now());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _clockTimer?.cancel();
+    if (!kIsWeb && _preferences.orientationLock == EpubReaderOrientationLock.current) {
+      SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    }
+    super.dispose();
+  }
+
+  String get _clockLabel =>
+      '\${_clockNow.hour.toString().padLeft(2, '0')}:\${_clockNow.minute.toString().padLeft(2, '0')}';
+
+  Widget _readerFooter() {
+    final progress = (_currentLocation?.progress ?? _progress(widget.book)).clamp(0.0, 1.0);
+    return Material(
+      color: _backgroundColor,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (_preferences.progressDisplay != EpubReaderProgressDisplay.hidden)
+              LinearProgressIndicator(value: _locationReady ? progress : null, minHeight: 2, color: _foregroundColor, backgroundColor: _foregroundColor.withValues(alpha: 0.12)),
+            Row(children: [
+              IconButton(tooltip: 'Página anterior', onPressed: _failed ? null : _controller.prev, icon: Icon(Icons.chevron_left, color: _foregroundColor)),
+              Expanded(
+                child: Text(
+                  _preferences.progressDisplay == EpubReaderProgressDisplay.hidden
+                      ? ''
+                      : _locationReady
+                          ? '\${(progress * 100).round()}% lido'
+                          : 'Calculando progresso…',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: _foregroundColor, fontSize: 12),
+                ),
+              ),
+              if (_preferences.showClock)
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(_clockLabel, style: TextStyle(color: _foregroundColor, fontSize: 12))),
+              IconButton(tooltip: 'Próxima página', onPressed: _failed ? null : _controller.next, icon: Icon(Icons.chevron_right, color: _foregroundColor)),
+            ]),
+          ]),
+        ),
+      ),
+    );
   }
 
   @override
@@ -1235,69 +1286,91 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     final bytes = _bookBytes(widget.book['bytes'] as List);
     final cfi = widget.book['cfi'] as String?;
 
+    final reader = widget.readerViewOverride ?? EpubViewer(
+      epubController: _controller,
+      epubSource: EpubSource.fromData(bytes),
+      initialCfi: cfi,
+      displaySettings: EpubDisplaySettings(
+        flow: _preferences.flow == EpubReaderFlow.scrolled ? EpubFlow.scrolled : EpubFlow.paginated,
+        snap: true,
+        fontSize: _fontSize.toDouble(),
+        theme: _buildTheme(),
+        allowScriptedContent: false,
+      ),
+      onEpubLoaded: () => unawaited(_restoreAnnotations()),
+      onLocationLoaded: () {
+        if (mounted) setState(() => _locationReady = true);
+      },
+      onChaptersLoaded: (chapters) {
+        if (mounted) setState(() => _chapters = chapters);
+      },
+      onTextSelected: _onTextSelected,
+      onRelocated: _onRelocated,
+      onTouchUp: (x, y) {
+        if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
+          setState(() => _controlsVisible = !_controlsVisible);
+        }
+      },
+      onLoadError: (error) {
+        if (!mounted) return;
+        setState(() => _failed = true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível abrir este EPUB: \${error.message}')),
+        );
+      },
+    );
+
     return Scaffold(
       backgroundColor: _backgroundColor,
       appBar: _controlsVisible
           ? AppBar(
               backgroundColor: _backgroundColor,
               foregroundColor: _foregroundColor,
-              title: Text(
-                _title(widget.book),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              title: Text(_title(widget.book), maxLines: 1, overflow: TextOverflow.ellipsis),
               actions: [
-                IconButton(
-                  tooltip: 'Página anterior',
-                  onPressed: _failed ? null : _controller.prev,
-                  icon: const Icon(Icons.chevron_left),
+                PopupMenuButton<String>(
+                  tooltip: 'Ferramentas do livro',
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'contents': _showContents();
+                      case 'search': _searchBook();
+                      case 'bookmarks': _showBookmarks();
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'contents', child: ListTile(leading: Icon(Icons.menu_book_outlined), title: Text('Sumário'), dense: true)),
+                    PopupMenuItem(value: 'search', child: ListTile(leading: Icon(Icons.search), title: Text('Buscar no livro'), dense: true)),
+                    PopupMenuItem(value: 'bookmarks', child: ListTile(leading: Icon(Icons.bookmarks_outlined), title: Text('Marcadores'), dense: true)),
+                  ],
                 ),
-                IconButton(
-                  tooltip: 'Próxima página',
-                  onPressed: _failed ? null : _controller.next,
-                  icon: const Icon(Icons.chevron_right),
-                ),
-                IconButton(
-                  tooltip: 'Personalizar leitura',
-                  onPressed: _failed ? null : _showReadingSettings,
-                  icon: const Icon(Icons.tune),
-                ),
+                IconButton(tooltip: 'Adicionar marcador', onPressed: _failed ? null : _addBookmark, icon: const Icon(Icons.bookmark_add_outlined)),
+                IconButton(tooltip: 'Personalizar leitura', onPressed: _failed ? null : _showReadingSettings, icon: const Icon(Icons.tune)),
               ],
             )
           : null,
       body: SafeArea(
-        child:
-            widget.readerViewOverride ??
-            EpubViewer(
-              epubController: _controller,
-              epubSource: EpubSource.fromData(bytes),
-              initialCfi: cfi,
-              displaySettings: EpubDisplaySettings(
-                flow: EpubFlow.paginated,
-                snap: true,
-                fontSize: _fontSize,
-                theme: _buildTheme(),
-                allowScriptedContent: false,
-              ),
-              onRelocated: _savePosition,
-              onTouchUp: (x, y) {
-                if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
-                  setState(() => _controlsVisible = !_controlsVisible);
-                }
-              },
-              onLoadError: (error) {
-                if (!mounted) return;
-                setState(() => _failed = true);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Não foi possível abrir este EPUB: ${error.message}',
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            reader,
+            if (_preferences.rulerEnabled && !kIsWeb)
+              Center(
+                child: IgnorePointer(
+                  child: Container(
+                    height: _preferences.rulerHeight,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: const Color(0x48FFE082),
+                      border: Border.symmetric(horizontal: BorderSide(color: const Color(0x99D6A600), width: 1)),
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              ),
+          ],
+        ),
       ),
+      bottomNavigationBar: _controlsVisible ? _readerFooter() : null,
     );
   }
+
 }
