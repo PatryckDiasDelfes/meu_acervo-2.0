@@ -96,4 +96,49 @@ void main() {
     expect(saved['verticalPageMargin'], 12);
     expect(saved['theme'], 'light');
   });
+  testWidgets('abre o painel de busca sem depender do WebView', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EpubReaderPage(
+          book: {
+            'id': 'book-tools',
+            'title': 'Livro de teste',
+            'bytes': Uint8List(0),
+          },
+          box: box,
+          readerViewOverride: const ColoredBox(color: Colors.white),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Buscar no livro'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('Digite um termo para pesquisar no conteúdo do livro.'), findsOneWidget);
+  });
+
+  testWidgets('abre o sumário e informa quando o EPUB não possui navegação', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EpubReaderPage(
+          book: {
+            'id': 'book-tools',
+            'title': 'Livro de teste',
+            'bytes': Uint8List(0),
+          },
+          box: box,
+          readerViewOverride: const ColoredBox(color: Colors.white),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Sumário'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Este EPUB não disponibiliza um sumário navegável.'), findsOneWidget);
+  });
+
 }
