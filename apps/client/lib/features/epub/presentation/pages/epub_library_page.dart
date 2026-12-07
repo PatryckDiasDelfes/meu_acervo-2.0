@@ -1963,7 +1963,12 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   void _onRelocated(EpubLocation location) {
-    if (_ttsSpeaking) unawaited(_tts.stop());
+    if (_ttsSpeaking) {
+      _ttsStopRequested = true;
+      unawaited(_tts.stop());
+      _ttsSpeaking = false;
+      _spokenWord = null;
+    }
     final previousProgress = _currentLocation?.progress;
     if (previousProgress != null && location.progress < previousProgress) {
       _readingSessionStartedAt = DateTime.now();
