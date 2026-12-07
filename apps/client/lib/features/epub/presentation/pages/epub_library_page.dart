@@ -1366,13 +1366,21 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     onChanged: _setApplicationBrightness,
                   ),
                 ],
-                const ListTile(
-                  leading: Icon(Icons.auto_awesome_motion_outlined),
-                  title: Text('Animação de virada'),
-                  subtitle: Text(
-                    'A engine EPUB atual não expõe controle de animação de página. A preferência será mantida indisponível até existir uma integração que não prejudique a navegação.',
+                if (!kIsWeb)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.auto_awesome_motion_outlined),
+                    title: const Text('Animação de encaixe Android'),
+                    subtitle: const Text(
+                      'Usa a animação nativa de snap da engine. Experimental: a engine documenta possível falha no callback de progresso enquanto a animação está ativa.',
+                    ),
+                    value: _preferences.pageAnimation,
+                    onChanged: (enabled) => update(
+                      () => _updatePreferences(
+                        _preferences.copyWith(pageAnimation: enabled),
+                      ),
+                    ),
                   ),
-                ),
               ],
             );
 
@@ -1839,6 +1847,29 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     );
   }
 
+  Future<void> _shareSelectedText() async {
+    final text = _selectedText?.selectedText.trim();
+    if (text == null || text.isEmpty) return;
+    if (!kIsWeb) {
+      try {
+        await _readerPlatformChannel.invokeMethod<void>(
+          'shareSelectedText', {'text': text, 'title': _title(widget.book)},
+        );
+        return;
+      } on PlatformException {
+        // Fall through to copy so the selected passage is never lost.
+      } on MissingPluginException {
+        // Web/iOS currently use the clipboard fallback.
+      }
+    }
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Compartilhamento nativo indisponível; trecho copiado.')),
+      );
+    }
+  }
+
   void _onTextSelected(EpubTextSelection selection) {
     if (!mounted || !_preferences.annotationSelectionMenu) return;
     setState(() => _selectedText = selection);
@@ -1860,6 +1891,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             TextButton(
               onPressed: _copySelectedText,
               child: const Text('Copiar'),
+            ),
+            TextButton(
+              onPressed: _shareSelectedText,
+              child: const Text('Compartilhar'),
             ),
             TextButton(
               onPressed: () => _saveAnnotation(underline: true),
@@ -2037,6 +2072,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             fontSize: _fontSize,
             theme: _buildTheme(),
             allowScriptedContent: false,
+            useSnapAnimationAndroid: _preferences.pageAnimation && !kIsWeb,
           ),
           onEpubLoaded: () => unawaited(_restoreAnnotations()),
           onLocationLoaded: () {
