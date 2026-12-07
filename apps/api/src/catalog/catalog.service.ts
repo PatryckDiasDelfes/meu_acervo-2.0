@@ -3,6 +3,7 @@ import { CatalogQuery } from './dto/catalog-query.dto.js';
 import { Database } from '../database/database.module.js';
 import { Edition } from './dto/edition.dto.js';
 import { Injectable } from '@nestjs/common';
+import { normalizeIsbn } from './isbn.js';
 import { PAGE_SIZE } from './catalog.constants.js';
 
 @Injectable()
@@ -10,6 +11,9 @@ export class CatalogService {
   constructor(private readonly database: Database) {}
 
   search(accountId: string, query: CatalogQuery): Promise<CatalogPage> {
+    const term = query.q?.trim() ?? '';
+    const isbn = normalizeIsbn(term) ??
+      (/^[0-9Xx -]+$/.test(term) ? term.replace(/[^0-9Xx]/g, '').toUpperCase() : '');
     return this.database.asUser(accountId, async (client) => {
       const { rows } = await client.query<Edition>(
         `select e.id, w.id as "workId", w.title, w.category, e.label, e.publisher, e.isbn, w.publication='private' as "isPrivate"
@@ -23,9 +27,7 @@ export class CatalogService {
             )
           order by w.title, e.label, e.id
           limit $4 offset $5`,
-        [query.category ?? null, query.q?.trim() ?? '',
-          /^[0-9Xx -]+$/.test(query.q ?? '') ? query.q!.replace(/[^0-9Xx]/g, '').toUpperCase() : '',
-          PAGE_SIZE + 1, query.offset],
+        [query.category ?? null, term, isbn, PAGE_SIZE + 1, query.offset],
       );
       return {
         items: rows.slice(0, PAGE_SIZE),

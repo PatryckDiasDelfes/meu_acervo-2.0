@@ -33,6 +33,47 @@
         ]
       }
     },
+    "/catalog/editions/isbn-lookup": {
+      "get": {
+        "operationId": "CatalogController_lookup",
+        "parameters": [
+          {
+            "name": "isbn",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalEdition"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ISBN ausente da fonte externa."
+          },
+          "503": {
+            "description": "Fonte externa temporariamente indisponível."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Catálogo"
+        ]
+      }
+    },
     "/catalog/editions": {
       "get": {
         "operationId": "CatalogController_search",
@@ -2375,6 +2416,26 @@
       }
     },
     "schemas": {
+      "ExternalEdition": {
+        "type": "object",
+        "properties": {
+          "isbn": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "isbn",
+          "title",
+          "publisher"
+        ]
+      },
       "Edition": {
         "type": "object",
         "properties": {

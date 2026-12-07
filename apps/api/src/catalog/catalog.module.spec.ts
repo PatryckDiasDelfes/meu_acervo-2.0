@@ -8,5 +8,5 @@ test('CatalogModule registra os controllers e serviços', () => {
   const controllers: Array<{ name: string }> = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, CatalogModule);
   assert.deepEqual(controllers.map(controller => controller.name), ['CatalogController']);
   const providers: Array<{ name: string }> = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, CatalogModule);
-  assert.deepEqual(providers.map(provider => provider.name).sort(), ['CatalogService']);
+  assert.deepEqual(providers.map(provider => provider.name).sort(), ['CatalogService', 'OpenLibraryService']);
 });

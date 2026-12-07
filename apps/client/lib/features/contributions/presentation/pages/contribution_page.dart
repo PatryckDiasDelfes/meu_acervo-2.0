@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
+import 'package:meu_acervo/features/catalog/data/external_edition.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/contributions/domain/repositories/contributions_repository.dart';
@@ -12,10 +13,18 @@ import 'package:meu_acervo/features/contributions/domain/repositories/contributi
 import 'package:meu_acervo/features/contributions/presentation/controllers/contributions_controller.dart';
 
 class ManualEditionDialog extends StatefulWidget {
-  const ManualEditionDialog({super.key, this.correction, this.initialTitle});
+  const ManualEditionDialog({
+    super.key,
+    this.correction,
+    this.initialTitle,
+    this.suggestion,
+    this.initialCategory,
+  });
 
   final Edition? correction;
   final String? initialTitle;
+  final ExternalEdition? suggestion;
+  final Category? initialCategory;
 
   @override
   State<ManualEditionDialog> createState() => _ManualEditionDialogState();
@@ -24,16 +33,24 @@ class ManualEditionDialog extends StatefulWidget {
 class _ManualEditionDialogState extends State<ManualEditionDialog> {
   final _form = GlobalKey<FormState>();
   late final _title = TextEditingController(
-    text: widget.correction?.title ?? widget.initialTitle,
+    text:
+        widget.correction?.title ??
+        widget.suggestion?.title ??
+        widget.initialTitle,
   );
-  late final _label = TextEditingController(text: widget.correction?.label);
+  late final _label = TextEditingController(
+    text: widget.correction?.label ?? widget.suggestion?.isbn,
+  );
   late final _publisher = TextEditingController(
-    text: widget.correction?.publisher,
+    text: widget.correction?.publisher ?? widget.suggestion?.publisher,
   );
-  late final _isbn = TextEditingController(text: widget.correction?.isbn);
+  late final _isbn = TextEditingController(
+    text: widget.correction?.isbn ?? widget.suggestion?.isbn,
+  );
   final _workId = const Uuid().v4();
   final _editionId = const Uuid().v4();
-  late Category _category = widget.correction?.category ?? Category.book;
+  late Category _category =
+      widget.correction?.category ?? widget.initialCategory ?? Category.book;
   bool _attempted = false;
 
   late final ContributionsController _controller;
@@ -139,6 +156,10 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
                       ? 'O título fica disponível apenas na sua conta.'
                       : 'O catálogo é atualizado após aprovação. Alterações no título ou na categoria afetam todas as edições desta obra.',
                 ),
+                if (widget.suggestion != null)
+                  const Text(
+                    'Sugestão da Open Library. Confira os dados da edição antes de salvar.',
+                  ),
                 const SizedBox(height: 14),
                 _field(_title, 'Título', 250, required: true),
                 Padding(
