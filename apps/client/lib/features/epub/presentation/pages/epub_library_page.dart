@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/foundation.dart' show compute, visibleForTesting;
+import 'package:flutter/foundation.dart' show compute, kIsWeb, visibleForTesting;
+import 'package:flutter/services.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
@@ -522,7 +523,14 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   bool _failed = false;
   bool _controlsVisible = true;
   bool _settingsLoaded = false;
+  bool _locationReady = false;
   EpubReaderPreferences _preferences = const EpubReaderPreferences();
+  EpubLocation? _currentLocation;
+  List<EpubChapter> _chapters = const [];
+  EpubTextSelection? _selectedText;
+  bool _searchBusy = false;
+  DateTime _clockNow = DateTime.now();
+  Timer? _clockTimer;
   int _fontSize = 18;
   double _lineHeight = 1.6;
   double _paragraphSpacing = 0.8;
@@ -568,6 +576,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     _applyDisplaySettings();
   }
 
+
   Future<void> _persistSettings() async {
     final prefs = await SharedPreferences.getInstance();
     _preferences = _preferences.copyWith(
@@ -578,9 +587,53 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       fontFamily: _fontFamily,
       theme: EpubReaderTheme.values.byName(_readingTheme),
       alignment: EpubReaderAlignment.values.byName(_alignment),
-      preset: EpubReaderPreset.custom,
     );
     await prefs.setString(_settingsKey, _preferences.encode());
+  }
+
+  Future<void> _updatePreferences(EpubReaderPreferences next) async {
+    if (!mounted) return;
+    setState(() {
+      _preferences = next;
+      _fontSize = next.fontSize.clamp(14, 40).toInt();
+      _lineHeight = next.lineHeight;
+      _paragraphSpacing = next.paragraphSpacing;
+      _pageMargin = next.pageMargin;
+      _fontFamily = _fontFamilies.containsKey(next.fontFamily) ? next.fontFamily : 'Georgia';
+      _readingTheme = next.theme.name;
+      _alignment = next.alignment.name;
+    });
+    _applyDisplaySettings();
+    await _persistSettings();
+  }
+
+  Future<void> _applyPreset(EpubReaderPreset preset) =>
+      _updatePreferences(_preferences.applyPreset(preset));
+
+  Future<void> _setFlow(EpubReaderFlow flow) async {
+    await _updatePreferences(_preferences.copyWith(flow: flow));
+  }
+
+  Future<void> _setOrientationLock(EpubReaderOrientationLock lock) async {
+    await _updatePreferences(_preferences.copyWith(orientationLock: lock));
+    if (kIsWeb) return;
+    if (lock == EpubReaderOrientationLock.system) {
+      await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+      return;
+    }
+    final orientation = MediaQuery.orientationOf(context);
+    await SystemChrome.setPreferredOrientations(
+      orientation == Orientation.portrait
+          ? [DeviceOrientation.portraitUp]
+          : [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight],
+    );
+  }
+
+  Future<void> _resetSettings() async {
+    await _updatePreferences(const EpubReaderPreferences());
+    if (!kIsWeb) {
+      await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    }
   }
 
   Color get _backgroundColor => switch (_readingTheme) {
@@ -629,6 +682,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   void _applyDisplaySettings() {
     if (!_settingsLoaded || widget.readerViewOverride != null) return;
     _controller.setFontSize(fontSize: _fontSize.toDouble());
+    _controller.setFlow(
+      flow: _preferences.flow == EpubReaderFlow.scrolled
+          ? EpubFlow.scrolled
+          : EpubFlow.paginated,
+    );
     _controller.updateTheme(theme: _buildTheme());
   }
 
