@@ -6,8 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { Pool } from 'pg';
+import { AccountService } from '../dist/account/account.service.js';
+import { Covers } from '../dist/covers/covers.service.js';
 import { Database } from '../dist/database/database.module.js';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import { decodeJwt, SignJWT } from 'jose';
 import { createApplication } from '../dist/application.js';
 
@@ -478,6 +480,22 @@ test('administra o Premium e exclui uma conta fictícia com revogação de sess�
     const otherToken = await createToken(randomUUID());
     const otherId = decodeJwt(otherToken).sub;
     assert.equal((await api(`/catalog/editions/${edition}/cover`,otherToken,{data:image.toString('base64')})).status,200);
+    await app.get(Database).asUser(target, async db => {
+      await db.query("insert into system.user_interests (genre) values ('Fantasia')");
+      await db.query("insert into system.user_privacy_settings (profile_public) values (true)");
+      await db.query(
+        "insert into reading.reading_notes (work_id, content) select work_id, $2 from catalog.editions where id=$1",
+        [edition, 'Anotação pessoal'],
+      );
+    });
+    await app.get(Database).asUser(otherId, db => db.query(
+      "insert into system.user_interests (genre) values ('Suspense')",
+    ));
+    const otherExport = await (await api('/account/export',otherToken)).json();
+    assert.deepEqual(otherExport.data.interests,['Suspense']);
+    assert.deepEqual(otherExport.data.readingNotes,[]);
+    assert.equal(otherExport.data.privacySettings,null);
+
     const archive = await api('/account/export/archive',user);
     assert.equal(archive.status,200);
     assert.equal(archive.headers.get('content-type'),'application/zip');
@@ -489,6 +507,9 @@ test('administra o Premium e exclui uma conta fictícia com revogação de sess�
     const archiveJson = JSON.parse(execFileSync('unzip',['-p',path,'dados-da-conta.json'],{encoding:'utf8'}));
     assert.equal(archiveJson.email,email);
     assert.equal(archiveJson.data.acervos[0].name,'Acervo fictício');
+    assert.deepEqual(archiveJson.data.interests,['Fantasia']);
+    assert.equal(archiveJson.data.readingNotes[0].content,'Anotação pessoal');
+    assert.equal(archiveJson.data.privacySettings.profile_public,true);
     const media = execFileSync('unzip',['-p',path,`capas/${edition}.webp`]);
     assert.deepEqual(media,Buffer.from(await (await api(`/catalog/editions/${edition}/cover`,user)).arrayBuffer()));
     assert.equal((await sharp(media).metadata()).format,'webp');
@@ -514,8 +535,21 @@ test('administra o Premium e exclui uma conta fictícia com revogação de sess�
     assert.equal((await (await api('/billing/status',user)).json()).premium,false);
     assert.equal((await api(grantPath,admin,{days:1})).status,200);
 
-    const erased = await api('/account/deletion',user,{confirmation:'EXCLUIR'});
-    assert.deepEqual(await erased.json(),{deleted:true});
+    const covers = app.get(Covers);
+    const failedCleanup = mock.method(covers,'eraseAccount',async () => {
+      throw new Error('Falha fictícia no armazenamento');
+    });
+    try {
+      const erased = await api('/account/deletion',user,{confirmation:'EXCLUIR'});
+      assert.deepEqual(await erased.json(),{deleted:true});
+      assert.equal((await api('/account/export',user)).status,401);
+      assert.equal(failedCleanup.mock.callCount(),1);
+      await access(privateCover);
+    } finally {
+      failedCleanup.mock.restore();
+    }
+    assert.deepEqual(await app.get(AccountService).retryCoverCleanup(),{checked:1,pending:0});
+    assert.deepEqual(await app.get(AccountService).retryCoverCleanup(),{checked:0,pending:0});
     await access(join(directory,otherId,edition+'.webp'));
     await assert.rejects(access(privateCover),{code:'ENOENT'});
     const afterFeed = await (await api('/social/feed',admin)).json();

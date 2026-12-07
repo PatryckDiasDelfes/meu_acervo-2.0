@@ -18,3 +18,9 @@ PostgreSQL. O aplicativo consulta a API NestJS hospedada.
    e registre páginas. Feche e reabra o aplicativo para conferir os dados.
 
 Credenciais do PostgreSQL e chaves privadas ficam nas configurações da API.
+
+A biblioteca EPUB usa armazenamento local separado por conta. Livros
+importados na versão que compartilhava uma biblioteca no aparelho precisam
+ser importados novamente pelo arquivo original. A atualização preserva os
+dados antigos no aparelho porque o formato anterior não registrava o dono
+de cada arquivo e posição de leitura.

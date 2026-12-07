@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, StreamableFile } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, StreamableFile } from '@nestjs/common';
 import { Covers } from '../covers/covers.service.js';
 import { Database } from '../database/database.module.js';
 import { DeletionConfirmation } from './dto/deletion-confirmation.dto.js';
@@ -12,13 +12,17 @@ import { tmpdir } from 'node:os';
 import { type AccountRequest } from '../auth/auth.module.js';
 import { type PoolClient } from 'pg';
 
+const cleanupActor = '00000000-0000-0000-0000-000000000000';
+
 @Injectable()
 export class AccountService {
+  private readonly logger = new Logger(AccountService.name);
+
   constructor(private readonly database: Database, private readonly covers: Covers) {}
 
-  erase(req: AccountRequest, input: DeletionConfirmation) {
+  async erase(req: AccountRequest, input: DeletionConfirmation) {
     if (input.confirmation !== 'EXCLUIR') throw new BadRequestException('Confirme a exclusão da conta.');
-    return this.database.asUser(req.accountId, async db => {
+    await this.database.asUser(req.accountId, async db => {
       const { rowCount } = await db.query(
         "select 1 from system.mp_subscriptions where status not in ('cancelled','failed')",
       );
@@ -30,10 +34,40 @@ export class AccountService {
       if (activeLoans) {
         throw new ConflictException('Existem empréstimos ativos. Resolva-os antes de excluir a conta.');
       }
-      await this.covers.eraseAccount(req.accountId);
       await db.query('select system.erase_current_account()');
-      return { deleted: true };
+      await db.query('insert into system.account_cover_cleanup(owner_id) values ($1)', [req.accountId]);
     });
+    await this.cleanCovers(req.accountId);
+    return { deleted: true };
+  }
+
+  private async cleanCovers(owner: string): Promise<boolean> {
+    try {
+      await this.database.asUser(cleanupActor, async db => {
+        const { rowCount } = await db.query(
+          'select owner_id from system.account_cover_cleanup where owner_id=$1',
+          [owner],
+        );
+        if (!rowCount) return;
+        await this.covers.eraseAccount(owner);
+        await db.query('delete from system.account_cover_cleanup where owner_id=$1', [owner]);
+      }, { coverCleanup: true });
+      return true;
+    } catch {
+      this.logger.warn('Limpeza de capas pendente após exclusão de conta.');
+      return false;
+    }
+  }
+
+  async retryCoverCleanup() {
+    const { rows } = await this.database.asUser(cleanupActor, db => db.query<{ owner_id: string }>(
+      'select owner_id from system.account_cover_cleanup order by queued_at, owner_id limit 100',
+    ), { coverCleanup: true });
+    let pending = 0;
+    for (const { owner_id } of rows) {
+      if (!await this.cleanCovers(owner_id)) pending++;
+    }
+    return { checked: rows.length, pending };
   }
 
   export(req: AccountRequest) {
@@ -89,6 +123,14 @@ export class AccountService {
         'locations', (select coalesce(jsonb_agg(l), '[]') from collection.copy_locations l),
         'chapterMarks', (select coalesce(jsonb_agg(m), '[]') from reading.chapter_marks m),
         'manualPages', (select coalesce(jsonb_agg(p), '[]') from reading.manual_pages p),
+        'readingNotes', (select coalesce(jsonb_agg(n), '[]') from reading.reading_notes n where n.owner_id=$1),
+        'privacySettings', (select to_jsonb(p) - 'owner_id' from system.user_privacy_settings p where p.owner_id=$1),
+        'interests', (select coalesce(jsonb_agg(i.genre order by i.genre), '[]') from system.user_interests i where i.owner_id=$1),
+        'itemValuations', (select coalesce(jsonb_agg(v), '[]') from collection.item_valuations v where v.owner_id=$1),
+        'conditionHistory', (select coalesce(jsonb_agg(h), '[]') from collection.item_condition_history h where h.owner_id=$1),
+        'acquisitionHistory', (select coalesce(jsonb_agg(h), '[]') from collection.acquisition_history h where h.owner_id=$1),
+        'loanDisputes', (select coalesce(jsonb_agg(to_jsonb(d) - 'resolved_by'), '[]') from loans.loan_disputes d where d.raised_by=$1),
+        'loanReceipts', (select coalesce(jsonb_agg(r), '[]') from loans.loan_receipts r where r.owner_id=$1),
         'goals', (select coalesce(jsonb_agg(g), '[]') from reading.goals g),
         'mascot', (select to_jsonb(m) from gamification.account_mascots m),
         'profile', (select to_jsonb(p) - 'owner_id' from social.preferences p),
