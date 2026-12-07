@@ -148,6 +148,22 @@ class EpubReaderPreferences {
     customThemes: customThemes ?? this.customThemes,
   );
 
+  /// Applies only the typography/layout values of a preset, preserving
+  /// independent accessibility and navigation preferences.
+  EpubReaderPreferences applyPreset(EpubReaderPreset selectedPreset) {
+    final values = presetFor(selectedPreset);
+    return copyWith(
+      fontSize: values.fontSize,
+      lineHeight: values.lineHeight,
+      paragraphSpacing: values.paragraphSpacing,
+      pageMargin: values.pageMargin,
+      theme: selectedPreset == EpubReaderPreset.lowVision
+          ? EpubReaderTheme.dark
+          : theme,
+      preset: selectedPreset,
+    );
+  }
+
   static EpubReaderPreferences presetFor(EpubReaderPreset preset) {
     switch (preset) {
       case EpubReaderPreset.compact:
