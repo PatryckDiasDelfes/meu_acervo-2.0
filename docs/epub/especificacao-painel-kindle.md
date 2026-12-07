@@ -246,13 +246,13 @@ Consulta realizada em 07/12/2026 na documentação pública do pacote e no chang
 
 ### Ainda não implementado (não apresentar como funcional)
 
-- [ ] TTS com destaque sincronizado dentro do conteúdo EPUB. A engine fornece extração de texto, mas não fornece um mapeamento público confiável de offsets de fala para CFI/intervalos do documento; é necessária uma camada de sincronização própria e testes por plataforma.
+- [x] TTS da página atual com extração pelo `EpubController`, fala segmentada para respeitar limites dos motores, controles iniciar/parar e callback de progresso por palavra. A palavra atual é exibida em um indicador sincronizado fora do conteúdo. **Pendente:** aplicar o destaque da palavra diretamente no DOM/CFI do EPUB; a engine não expõe mapeamento público confiável de offsets de fala para CFI. Não declarar como destaque in-content concluído.
 - [x] Estimativa de tempo restante baseada no ritmo observado durante a sessão atual, exibida como estimativa e liberada somente após progresso mensurável e janela mínima de 30 segundos. A estimativa é recalibrada se o leitor voltar no texto; não representa previsão baseada no histórico completo do usuário.
-- [ ] Virada por botões físicos de volume. Os eventos não são expostos de forma consistente por Flutter/Android/Web.
-- [ ] Animação de virada configurável. A engine não oferece API pública adequada.
-- [ ] Controle de brilho físico e brilho automático. Exigem integração nativa e permissões/suporte específicos.
-- [ ] Compartilhamento de trechos com deep link e gestão avançada de notas.
-- [ ] Testes de integração com EPUBs reais em Android e Web.
+- [x] Botões físicos de volume no Android com opção persistida para ativar/desativar a virada de página. Volume + avança; Volume − retorna. Quando ativado, as teclas são consumidas e deixam de alterar o volume de mídia. Disponível somente no fluxo paginado; Web/iOS mantêm comportamento de volume padrão.
+- [x] Opção Android para ativar/desativar `useSnapAnimationAndroid` da engine. É uma animação nativa de encaixe, não efeito de página curvada; a documentação alerta que o callback `onRelocated` pode falhar com essa opção ativa, portanto vem desativada por padrão e permanece experimental.
+- [x] Controle de brilho da janela do aplicativo no Android, com slider e restauração do brilho anterior ao sair do leitor. Não altera o brilho global do sistema nem oferece brilho automático; iOS/Web ainda não têm controle nesta implementação.
+- [x] Compartilhamento do trecho selecionado pela folha nativa do Android; iOS/Web usam fallback de cópia para a área de transferência. **Pendente:** deep links para localização do trecho, compartilhamento com referência/ISBN e gestão avançada de notas.
+- [ ] Testes de integração com EPUBs reais em Android e Web, incluindo TTS, teclas de volume, brilho e animação experimental.
 
 ### Validação necessária antes de sair de Draft
 
@@ -260,5 +260,5 @@ Consulta realizada em 07/12/2026 na documentação pública do pacote e no chang
 - [ ] Build Android debug.
 - [ ] Build Web.
 - [ ] Testar EPUB 2 e EPUB 3 com fontes embutidas, imagens, SVG, tabelas, links, notas de rodapé, CSS do editor e livros RTL.
-- [ ] Testar retomada CFI, busca, sumário, destaques, rolagem e mudança de tema em Android e Web.
+- [ ] Testar retomada CFI, busca, sumário, destaques, rolagem, TTS, volume, brilho e mudança de tema em Android e Web.
 - [ ] Confirmar acessibilidade e lifecycle de orientação/régua.
