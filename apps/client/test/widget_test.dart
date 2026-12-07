@@ -9,7 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meu_acervo/main.dart';
-import 'package:mockito/mockito.dart';
 
 class _TestPreferences extends Fake implements SharedPreferencesAsync {}
 
