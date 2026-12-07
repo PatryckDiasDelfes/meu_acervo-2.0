@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
@@ -498,10 +498,19 @@ class _BookCover extends StatelessWidget {
 }
 
 class EpubReaderPage extends StatefulWidget {
-  const EpubReaderPage({super.key, required this.book, required this.box});
+  const EpubReaderPage({
+    super.key,
+    required this.book,
+    required this.box,
+    @visibleForTesting this.readerViewOverride,
+  });
 
   final Map<String, dynamic> book;
   final Box<dynamic> box;
+
+  /// Permite testar os controles sem inicializar o WebView nativo.
+  @visibleForTesting
+  final Widget? readerViewOverride;
 
   @override
   State<EpubReaderPage> createState() => _EpubReaderPageState();
@@ -609,7 +618,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   );
 
   void _applyDisplaySettings() {
-    if (!_settingsLoaded) return;
+    if (!_settingsLoaded || widget.readerViewOverride != null) return;
     _controller.setFontSize(fontSize: _fontSize.toDouble());
     _controller.updateTheme(theme: _buildTheme());
   }
@@ -778,7 +787,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         ],
       ) : null,
       body: SafeArea(
-        child: EpubViewer(
+        child: widget.readerViewOverride ?? EpubViewer(
             epubController: _controller,
             epubSource: EpubSource.fromData(bytes),
             initialCfi: cfi,
