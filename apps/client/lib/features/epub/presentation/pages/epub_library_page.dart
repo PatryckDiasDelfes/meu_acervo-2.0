@@ -44,10 +44,10 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         throw const FormatException('Selecione um arquivo .epub.');
       }
       final bytes = await file.readAsBytes();
-      if (bytes.length < 4 ||
-          bytes[0] != 0x50 ||
-          bytes[1] != 0x4B) {
-        throw const FormatException('O arquivo selecionado não parece ser um EPUB válido.');
+      if (bytes.length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4B) {
+        throw const FormatException(
+          'O arquivo selecionado não parece ser um EPUB válido.',
+        );
       }
 
       final box = await _boxFuture;
@@ -64,7 +64,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     } on FormatException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (error) {
-      if (mounted) setState(() => _error = 'Não foi possível importar o EPUB: $error');
+      if (mounted) {
+        setState(() => _error = 'Não foi possível importar o EPUB: $error');
+      }
     } finally {
       if (mounted) setState(() => _importing = false);
     }
@@ -95,9 +97,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
 
   Future<void> _openBook(Map<String, dynamic> book) async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => EpubReaderPage(book: book),
-      ),
+      MaterialPageRoute<void>(builder: (_) => EpubReaderPage(book: book)),
     );
     if (mounted) setState(() {});
   }
@@ -135,18 +135,24 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('Não foi possível abrir sua biblioteca: ${snapshot.error}'),
+                child: Text(
+                  'Não foi possível abrir sua biblioteca: ${snapshot.error}',
+                ),
               ),
             );
           }
           final box = snapshot.data!;
-          final books = box.keys
-              .map((key) => MapEntry(key, box.get(key)))
-              .where((entry) => entry.value is Map)
-              .map((entry) => Map<String, dynamic>.from(entry.value as Map))
-              .toList()
-            ..sort((a, b) => (b['addedAt'] as String? ?? '')
-                .compareTo(a['addedAt'] as String? ?? ''));
+          final books =
+              box.keys
+                  .map((key) => MapEntry(key, box.get(key)))
+                  .where((entry) => entry.value is Map)
+                  .map((entry) => Map<String, dynamic>.from(entry.value as Map))
+                  .toList()
+                ..sort(
+                  (a, b) => (b['addedAt'] as String? ?? '').compareTo(
+                    a['addedAt'] as String? ?? '',
+                  ),
+                );
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
@@ -168,7 +174,10 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
               ],
               if (_error case final error?) ...[
                 const SizedBox(height: 12),
-                Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                Text(
+                  error,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ],
               const SizedBox(height: 20),
               if (books.isEmpty)
@@ -203,7 +212,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                   Card(
                     child: ListTile(
                       leading: const CircleAvatar(child: Icon(Icons.menu_book)),
-                      title: Text(book['name'] as String? ?? 'Livro sem título'),
+                      title: Text(
+                        book['name'] as String? ?? 'Livro sem título',
+                      ),
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -212,7 +223,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                             value: (book['progress'] as num?)?.toDouble() ?? 0,
                           ),
                           const SizedBox(height: 4),
-                          Text('${(((book['progress'] as num?)?.toDouble() ?? 0) * 100).round()}% lido'),
+                          Text(
+                            '${(((book['progress'] as num?)?.toDouble() ?? 0) * 100).round()}% lido',
+                          ),
                         ],
                       ),
                       isThreeLine: true,
@@ -224,7 +237,10 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                           }
                         },
                         itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'remove', child: Text('Remover')),
+                          PopupMenuItem(
+                            value: 'remove',
+                            child: Text('Remover'),
+                          ),
                         ],
                       ),
                     ),
@@ -264,7 +280,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bytes = Uint8List.fromList((widget.book['bytes'] as List).cast<int>());
+    final bytes = Uint8List.fromList(
+      (widget.book['bytes'] as List).cast<int>(),
+    );
     final cfi = widget.book['cfi'] as String?;
 
     return Scaffold(
@@ -304,7 +322,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             if (!mounted) return;
             setState(() => _failed = true);
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Não foi possível abrir este EPUB: ${error.message}')),
+              SnackBar(
+                content: Text(
+                  'Não foi possível abrir este EPUB: ${error.message}',
+                ),
+              ),
             );
           },
         ),

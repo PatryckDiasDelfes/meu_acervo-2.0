@@ -66,8 +66,10 @@ jobs:
       - run: supabase db lint --local --level error --fail-on error
       - name: Preparar troca de papel no banco descartável do CI
         run: |
-          docker exec supabase_db_meu-acervo psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
-            -c 'GRANT meu_acervo_api TO postgres'
+          docker exec supabase_db_meu-acervo sh -ec '
+            PGPASSWORD="${POSTGRES_PASSWORD:?}" psql -w -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -c "$1"
+          ' sh \
+            'GRANT meu_acervo_api TO postgres WITH SET TRUE'
       - run: supabase test db
       - if: always()
         run: supabase stop
