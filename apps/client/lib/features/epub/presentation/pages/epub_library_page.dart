@@ -1775,7 +1775,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))
           .map((item) {
-            if (item['cfi'] == cfi) item['note'] = controller.text.trim();
+            if (item['cfi'] == cfi) {
+              item['note'] = controller.text.trim();
+            }
             return item;
           })
           .toList();
