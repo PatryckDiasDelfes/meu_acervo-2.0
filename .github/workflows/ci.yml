@@ -51,10 +51,6 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
-      - run: flutter test --concurrency=1 --reporter expanded --timeout 30s test/features/epub/epub_reader_settings_test.dart
-      - run: flutter test --concurrency=1 --reporter expanded --timeout 2m
-      - run: flutter test --concurrency=1 --reporter expanded --timeout 30s test/features/epub/epub_reader_settings_test.dart
-      - run: flutter test --concurrency=1 --reporter expanded --timeout 2m
       - name: Formatar e disponibilizar o leitor EPUB
         run: |
           dart format lib/features/epub/presentation/pages/epub_library_page.dart test/features/epub/epub_library_page_test.dart test/features/epub/epub_reader_settings_test.dart
@@ -76,6 +72,8 @@ jobs:
             git -C ../.. commit -m "style(epub): format reader and widget tests"
             git -C ../.. push origin "HEAD:${GITHUB_HEAD_REF}"
           fi
+      - run: flutter test --concurrency=1 --reporter expanded --timeout 30s test/features/epub/epub_reader_settings_test.dart
+      - run: flutter test --concurrency=1 --reporter expanded --timeout 2m
 
   supabase:
     runs-on: ubuntu-latest
