@@ -906,7 +906,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   @override
   Widget build(BuildContext context) {
     final bytes = _bookBytes(widget.book['bytes'] as List);
-    final cfi = widget.book['cfi'] as String?;
+    final storedBook = widget.box.get(widget.book['id']);
+    final cfi = storedBook is Map
+        ? storedBook['cfi'] as String?
+        : widget.book['cfi'] as String?;
 
     return Scaffold(
       backgroundColor: _backgroundColor,
