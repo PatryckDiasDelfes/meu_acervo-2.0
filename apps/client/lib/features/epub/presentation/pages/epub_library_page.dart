@@ -673,10 +673,20 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     }
   }
 
+  Future<void> _stopTtsSafely() async {
+    try {
+      await _tts.stop();
+    } on MissingPluginException {
+      // Widget tests and unsupported platforms may not register a TTS engine.
+    } catch (_) {
+      // Stopping speech must never prevent closing or navigating the reader.
+    }
+  }
+
   Future<void> _startOrStopTts() async {
     if (_ttsSpeaking) {
       _ttsStopRequested = true;
-      await _tts.stop();
+      await _stopTtsSafely();
       if (mounted) setState(() { _ttsSpeaking = false; _spokenWord = null; });
       return;
     }
@@ -1967,7 +1977,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   void _onRelocated(EpubLocation location) {
     if (_ttsSpeaking) {
       _ttsStopRequested = true;
-      unawaited(_tts.stop());
+      unawaited(_stopTtsSafely());
       _ttsSpeaking = false;
       _spokenWord = null;
     }
@@ -2043,7 +2053,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   @override
   void dispose() {
     _clockTimer?.cancel();
-    unawaited(_tts.stop());
+    unawaited(_stopTtsSafely());
     _readerPlatformChannel.setMethodCallHandler(null);
     if (!kIsWeb) {
       unawaited(_readerPlatformChannel.invokeMethod<void>(
