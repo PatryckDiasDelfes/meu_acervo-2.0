@@ -1,0 +1,252 @@
+import 'dart:convert';
+
+/// Preferências persistidas do leitor EPUB.
+///
+/// O modelo não depende da engine. A camada de apresentação deve traduzir
+/// somente as propriedades que a engine/plataforma realmente suporta.
+enum EpubReaderTheme { light, sepia, green, dark }
+
+enum EpubReaderAlignment { left, justify }
+
+enum EpubReaderFlow { paginated, scrolled }
+
+enum EpubReaderOrientationLock { system, current }
+
+enum EpubReaderPreset { compact, standard, large, lowVision, custom }
+
+enum EpubReaderProgressDisplay { location, timeRemaining, hidden }
+
+class EpubReaderCustomTheme {
+  const EpubReaderCustomTheme({required this.id, required this.name, required this.preferences});
+
+  final String id;
+  final String name;
+  final EpubReaderPreferences preferences;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'preferences': preferences.copyWith(customThemes: const []).toJson(),
+  };
+
+  factory EpubReaderCustomTheme.fromJson(Map<String, dynamic> json) {
+    final raw = json['preferences'];
+    return EpubReaderCustomTheme(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      preferences: EpubReaderPreferences.fromJson(
+        raw is Map ? Map<String, dynamic>.from(raw) : const {},
+      ),
+    );
+  }
+}
+
+/// Estado completo e versionado das preferências do leitor.
+///
+/// [fromJson] aceita também o formato legado da PR #13 (fontSize, theme,
+/// alignment etc.), para que a migração não exija apagar preferências antigas.
+class EpubReaderPreferences {
+  const EpubReaderPreferences({
+    this.schemaVersion = currentSchemaVersion,
+    this.fontFamily = 'Georgia',
+    this.fontSize = 18,
+    this.lineHeight = 1.6,
+    this.paragraphSpacing = 0.8,
+    this.pageMargin = 8,
+    this.theme = EpubReaderTheme.light,
+    this.alignment = EpubReaderAlignment.left,
+    this.flow = EpubReaderFlow.paginated,
+    this.orientationLock = EpubReaderOrientationLock.system,
+    this.preset = EpubReaderPreset.standard,
+    this.useSystemTheme = false,
+    this.respectPublisherStyles = false,
+    this.pageAnimation = false,
+    this.rulerEnabled = false,
+    this.rulerColor = '#F5D76E',
+    this.rulerOpacity = 0.28,
+    this.rulerHeight = 44,
+    this.progressDisplay = EpubReaderProgressDisplay.location,
+    this.showClock = false,
+    this.volumePageTurning = false,
+    this.annotationSelectionMenu = true,
+    this.customThemes = const [],
+  });
+
+  static const currentSchemaVersion = 2;
+
+  final int schemaVersion;
+  final String fontFamily;
+  final int fontSize;
+  final double lineHeight;
+  final double paragraphSpacing;
+  final double pageMargin;
+  final EpubReaderTheme theme;
+  final EpubReaderAlignment alignment;
+  final EpubReaderFlow flow;
+  final EpubReaderOrientationLock orientationLock;
+  final EpubReaderPreset preset;
+  final bool useSystemTheme;
+  final bool respectPublisherStyles;
+  final bool pageAnimation;
+  final bool rulerEnabled;
+  final String rulerColor;
+  final double rulerOpacity;
+  final double rulerHeight;
+  final EpubReaderProgressDisplay progressDisplay;
+  final bool showClock;
+  final bool volumePageTurning;
+  final bool annotationSelectionMenu;
+  final List<EpubReaderCustomTheme> customThemes;
+
+  EpubReaderPreferences copyWith({
+    int? schemaVersion,
+    String? fontFamily,
+    int? fontSize,
+    double? lineHeight,
+    double? paragraphSpacing,
+    double? pageMargin,
+    EpubReaderTheme? theme,
+    EpubReaderAlignment? alignment,
+    EpubReaderFlow? flow,
+    EpubReaderOrientationLock? orientationLock,
+    EpubReaderPreset? preset,
+    bool? useSystemTheme,
+    bool? respectPublisherStyles,
+    bool? pageAnimation,
+    bool? rulerEnabled,
+    String? rulerColor,
+    double? rulerOpacity,
+    double? rulerHeight,
+    EpubReaderProgressDisplay? progressDisplay,
+    bool? showClock,
+    bool? volumePageTurning,
+    bool? annotationSelectionMenu,
+    List<EpubReaderCustomTheme>? customThemes,
+  }) => EpubReaderPreferences(
+    schemaVersion: schemaVersion ?? this.schemaVersion,
+    fontFamily: fontFamily ?? this.fontFamily,
+    fontSize: fontSize ?? this.fontSize,
+    lineHeight: lineHeight ?? this.lineHeight,
+    paragraphSpacing: paragraphSpacing ?? this.paragraphSpacing,
+    pageMargin: pageMargin ?? this.pageMargin,
+    theme: theme ?? this.theme,
+    alignment: alignment ?? this.alignment,
+    flow: flow ?? this.flow,
+    orientationLock: orientationLock ?? this.orientationLock,
+    preset: preset ?? this.preset,
+    useSystemTheme: useSystemTheme ?? this.useSystemTheme,
+    respectPublisherStyles: respectPublisherStyles ?? this.respectPublisherStyles,
+    pageAnimation: pageAnimation ?? this.pageAnimation,
+    rulerEnabled: rulerEnabled ?? this.rulerEnabled,
+    rulerColor: rulerColor ?? this.rulerColor,
+    rulerOpacity: rulerOpacity ?? this.rulerOpacity,
+    rulerHeight: rulerHeight ?? this.rulerHeight,
+    progressDisplay: progressDisplay ?? this.progressDisplay,
+    showClock: showClock ?? this.showClock,
+    volumePageTurning: volumePageTurning ?? this.volumePageTurning,
+    annotationSelectionMenu: annotationSelectionMenu ?? this.annotationSelectionMenu,
+    customThemes: customThemes ?? this.customThemes,
+  );
+
+  static EpubReaderPreferences presetFor(EpubReaderPreset preset) {
+    switch (preset) {
+      case EpubReaderPreset.compact:
+        return const EpubReaderPreferences(
+          preset: EpubReaderPreset.compact,
+          fontSize: 16,
+          lineHeight: 1.35,
+          paragraphSpacing: 0.45,
+          pageMargin: 4,
+        );
+      case EpubReaderPreset.standard:
+        return const EpubReaderPreferences();
+      case EpubReaderPreset.large:
+        return const EpubReaderPreferences(
+          preset: EpubReaderPreset.large,
+          fontSize: 22,
+          lineHeight: 1.75,
+          paragraphSpacing: 1.0,
+          pageMargin: 12,
+        );
+      case EpubReaderPreset.lowVision:
+        return const EpubReaderPreferences(
+          preset: EpubReaderPreset.lowVision,
+          fontSize: 28,
+          lineHeight: 1.9,
+          paragraphSpacing: 1.2,
+          pageMargin: 16,
+          theme: EpubReaderTheme.dark,
+        );
+      case EpubReaderPreset.custom:
+        return const EpubReaderPreferences(preset: EpubReaderPreset.custom);
+    }
+  }
+
+  Map<String, dynamic> toJson() => {
+    'schemaVersion': currentSchemaVersion,
+    'fontFamily': fontFamily,
+    'fontSize': fontSize,
+    'lineHeight': lineHeight,
+    'paragraphSpacing': paragraphSpacing,
+    'pageMargin': pageMargin,
+    'theme': theme.name,
+    'alignment': alignment.name,
+    'flow': flow.name,
+    'orientationLock': orientationLock.name,
+    'preset': preset.name,
+    'useSystemTheme': useSystemTheme,
+    'respectPublisherStyles': respectPublisherStyles,
+    'pageAnimation': pageAnimation,
+    'rulerEnabled': rulerEnabled,
+    'rulerColor': rulerColor,
+    'rulerOpacity': rulerOpacity,
+    'rulerHeight': rulerHeight,
+    'progressDisplay': progressDisplay.name,
+    'showClock': showClock,
+    'volumePageTurning': volumePageTurning,
+    'annotationSelectionMenu': annotationSelectionMenu,
+    'customThemes': customThemes.map((theme) => theme.toJson()).toList(),
+  };
+
+  String encode() => jsonEncode(toJson());
+
+  factory EpubReaderPreferences.decode(String source) =>
+      EpubReaderPreferences.fromJson(
+        Map<String, dynamic>.from(jsonDecode(source) as Map),
+      );
+
+  factory EpubReaderPreferences.fromJson(Map<String, dynamic> json) {
+    T enumValue<T extends Enum>(List<T> values, Object? value, T fallback) =>
+        values.where((item) => item.name == value).firstOrNull ?? fallback;
+    final rawThemes = json['customThemes'];
+    final customThemes = rawThemes is List
+        ? rawThemes.whereType<Map>().map((item) =>
+            EpubReaderCustomTheme.fromJson(Map<String, dynamic>.from(item))).toList()
+        : <EpubReaderCustomTheme>[];
+    return EpubReaderPreferences(
+      schemaVersion: currentSchemaVersion,
+      fontFamily: json['fontFamily'] as String? ?? 'Georgia',
+      fontSize: ((json['fontSize'] as num?)?.round() ?? 18).clamp(14, 40),
+      lineHeight: ((json['lineHeight'] as num?)?.toDouble() ?? 1.6).clamp(1.0, 2.5),
+      paragraphSpacing: ((json['paragraphSpacing'] as num?)?.toDouble() ?? 0.8).clamp(0.0, 3.0),
+      pageMargin: ((json['pageMargin'] as num?)?.toDouble() ?? 8).clamp(0.0, 40.0),
+      theme: enumValue(EpubReaderTheme.values, json['theme'], EpubReaderTheme.light),
+      alignment: enumValue(EpubReaderAlignment.values, json['alignment'], EpubReaderAlignment.left),
+      flow: enumValue(EpubReaderFlow.values, json['flow'], EpubReaderFlow.paginated),
+      orientationLock: enumValue(EpubReaderOrientationLock.values, json['orientationLock'], EpubReaderOrientationLock.system),
+      preset: enumValue(EpubReaderPreset.values, json['preset'], EpubReaderPreset.standard),
+      useSystemTheme: json['useSystemTheme'] as bool? ?? false,
+      respectPublisherStyles: json['respectPublisherStyles'] as bool? ?? false,
+      pageAnimation: json['pageAnimation'] as bool? ?? false,
+      rulerEnabled: json['rulerEnabled'] as bool? ?? false,
+      rulerColor: json['rulerColor'] as String? ?? '#F5D76E',
+      rulerOpacity: ((json['rulerOpacity'] as num?)?.toDouble() ?? 0.28).clamp(0.0, 1.0),
+      rulerHeight: ((json['rulerHeight'] as num?)?.toDouble() ?? 44).clamp(16.0, 120.0),
+      progressDisplay: enumValue(EpubReaderProgressDisplay.values, json['progressDisplay'], EpubReaderProgressDisplay.location),
+      showClock: json['showClock'] as bool? ?? false,
+      volumePageTurning: json['volumePageTurning'] as bool? ?? false,
+      annotationSelectionMenu: json['annotationSelectionMenu'] as bool? ?? true,
+      customThemes: customThemes,
+    );
+  }
+}
