@@ -557,10 +557,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       try {
         final values = Map<String, dynamic>.from(jsonDecode(raw) as Map);
         _preferences = EpubReaderPreferences.fromJson(values);
-        _fontSize = _preferences.fontSize.clamp(14, 32).toInt();
-        _lineHeight = _preferences.lineHeight.clamp(1.2, 2.2).toDouble();
-        _paragraphSpacing = _preferences.paragraphSpacing.clamp(0, 2).toDouble();
-        _pageMargin = _preferences.pageMargin.clamp(0, 24).toDouble();
+        _fontSize = _preferences.fontSize.clamp(14, 40).toInt();
+        _lineHeight = _preferences.lineHeight.clamp(1.0, 2.5).toDouble();
+        _paragraphSpacing = _preferences.paragraphSpacing.clamp(0, 3).toDouble();
+        _pageMargin = _preferences.pageMargin.clamp(0, 40).toDouble();
         _fontFamily = _fontFamilies.containsKey(_preferences.fontFamily)
             ? _preferences.fontFamily
             : 'Georgia';
