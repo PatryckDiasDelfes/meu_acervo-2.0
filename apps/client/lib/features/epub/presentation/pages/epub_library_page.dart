@@ -1436,14 +1436,14 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Velocidade da leitura em voz alta'),
-                  subtitle: Text('${_preferences.speechRate.toStringAsFixed(2)}×'),
+                  subtitle: Text('${(_preferences.speechRate * 100).round()}% da escala do motor de voz'),
                 ),
                 Slider(
                   value: _preferences.speechRate.clamp(0.25, 1.0),
                   min: 0.25,
                   max: 1.0,
                   divisions: 15,
-                  label: '${_preferences.speechRate.toStringAsFixed(2)}×',
+                  label: '${(_preferences.speechRate * 100).round()}%',
                   onChanged: (value) => update(
                     () => _updatePreferences(
                       _preferences.copyWith(speechRate: value),
