@@ -36,6 +36,8 @@ jobs:
 
   flutter:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: apps/client
@@ -62,6 +64,15 @@ jobs:
           path: /tmp/epub-format/
           retention-days: 1
       - run: dart format --output=none --set-exit-if-changed lib test
+      - name: Persistir formatação do leitor e dos testes
+        run: |
+          if ! git -C ../.. diff --quiet -- apps/client/lib/features/epub/presentation/pages/epub_library_page.dart apps/client/test/features/epub/epub_library_page_test.dart apps/client/test/features/epub/epub_reader_settings_test.dart; then
+            git -C ../.. config user.name "github-actions[bot]"
+            git -C ../.. config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C ../.. add apps/client/lib/features/epub/presentation/pages/epub_library_page.dart apps/client/test/features/epub/epub_library_page_test.dart apps/client/test/features/epub/epub_reader_settings_test.dart
+            git -C ../.. commit -m "style(epub): format reader and widget tests"
+            git -C ../.. push origin "HEAD:${GITHUB_HEAD_REF}"
+          fi
 
   supabase:
     runs-on: ubuntu-latest
