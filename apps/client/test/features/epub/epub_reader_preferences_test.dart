@@ -70,6 +70,8 @@ void main() {
       expect(restored.flow, EpubReaderFlow.scrolled);
       expect(restored.rulerEnabled, isTrue);
       expect(restored.showClock, isTrue);
+      expect(restored.volumePageTurning, isFalse);
+      expect(restored.screenBrightness, 0.5);
       expect(restored.customThemes, hasLength(1));
       expect(restored.customThemes.single.id, 'night-reading');
       expect(restored.customThemes.single.name, 'Noite');
@@ -78,6 +80,18 @@ void main() {
         EpubReaderTheme.dark,
       );
       expect(restored.customThemes.single.preferences.fontSize, 24);
+    });
+
+    test('persists the explicit volume-key navigation choice and brightness', () {
+      final restored = EpubReaderPreferences.decode(
+        const EpubReaderPreferences(
+          volumePageTurning: true,
+          screenBrightness: 0.72,
+        ).encode(),
+      );
+
+      expect(restored.volumePageTurning, isTrue);
+      expect(restored.screenBrightness, closeTo(0.72, 0.001));
     });
 
     test('applying a preset preserves independent reader preferences', () {
