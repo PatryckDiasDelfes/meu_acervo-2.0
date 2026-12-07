@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:go_router/go_router.dart';
+import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -34,6 +35,7 @@ import 'package:meu_acervo/features/reading/data/datasources/reading_remote_data
 import 'package:meu_acervo/features/reading/data/repositories/rest_reading_repository.dart';
 import 'package:meu_acervo/features/reading/domain/repositories/reading_repository.dart';
 import 'package:meu_acervo/features/reading/presentation/pages/reading_page.dart';
+import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
 import 'package:meu_acervo/features/social/data/datasources/social_remote_datasource.dart';
 import 'package:meu_acervo/features/social/data/repositories/rest_social_repository.dart';
 import 'package:meu_acervo/features/social/domain/repositories/social_repository.dart';
@@ -45,6 +47,7 @@ import 'package:meu_acervo/shared/widgets/acervo_navigation.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Hive.initFlutter();
   if (!AppConfig.isConfigured) {
     runApp(const SetupRequiredApp());
     return;
@@ -126,6 +129,10 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
       ),
       GoRoute(path: '/conta', builder: (_, _) => const AccountPage()),
 
+      GoRoute(
+        path: '/epubs',
+        builder: (_, _) => const EpubLibraryPage(),
+      ),
       GoRoute(
         path: '/paginometro',
         builder: (_, _) => const ReadingPage(meterOnly: true),

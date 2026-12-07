@@ -63,6 +63,16 @@ class HomeHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.menu_book)),
+              title: const Text('Leitura de EPUB'),
+              subtitle: const Text('Importe seus livros digitais e leia aqui.'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/epubs'),
+            ),
+          ),
+          const SizedBox(height: 12),
           if (controller.pages case final pages?)
             PageMeter(
               pages: pages,
