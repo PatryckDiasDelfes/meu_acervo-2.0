@@ -55,7 +55,7 @@ jobs:
         with:
           flutter-version: ${{ steps.version.outputs.flutter }}
           cache: true
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - name: Persistir lockfile Flutter
         run: |
           if ! git -C ../.. diff --quiet -- apps/client/pubspec.lock; then
