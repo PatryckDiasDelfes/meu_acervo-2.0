@@ -581,7 +581,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     _ => const Color(0xFF292821),
   };
 
-  String _cssColor(Color color) => '#${color.red.toRadixString(16).padLeft(2, '0')}${color.green.toRadixString(16).padLeft(2, '0')}${color.blue.toRadixString(16).padLeft(2, '0')}';
+  String _cssColor(Color color) => '#${(color.r * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}${(color.g * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}${(color.b * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}';
 
   EpubTheme _buildTheme() => EpubTheme.custom(
     backgroundDecoration: BoxDecoration(color: _backgroundColor),
@@ -591,7 +591,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         'background': _cssColor(_backgroundColor),
         'color': _cssColor(_foregroundColor),
         'font-family': '${_fontFamilies[_fontFamily]} !important',
-        'line-height': '${_lineHeight} !important',
+        'line-height': '$_lineHeight !important',
         'padding-left': '${_pageMargin}px !important',
         'padding-right': '${_pageMargin}px !important',
       },
@@ -610,14 +610,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   void _applyDisplaySettings() {
     if (!_settingsLoaded) return;
-    _controller.setFontSize(fontSize: _fontSize);
+    _controller.setFontSize(fontSize: _fontSize.toDouble());
     _controller.updateTheme(theme: _buildTheme());
-  }
-
-  Future<void> _updateSetting(VoidCallback change) async {
-    setState(change);
-    _applyDisplaySettings();
-    await _persistSettings();
   }
 
   Future<void> _resetSettings() async {
@@ -700,7 +694,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     Text('Fonte', style: Theme.of(context).textTheme.titleSmall),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
-                      value: _fontFamily,
+                      initialValue: _fontFamily,
                       decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
                       items: _fontFamilies.keys.map((name) => DropdownMenuItem(value: name, child: Text(name, style: TextStyle(fontFamily: _fontFamilies[name])))).toList(),
                       onChanged: (value) { if (value != null) change(() => _fontFamily = value); },
