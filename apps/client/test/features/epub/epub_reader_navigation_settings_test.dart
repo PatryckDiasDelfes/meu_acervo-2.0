@@ -119,7 +119,7 @@ void main() {
     expect(find.text('Digite um termo para pesquisar no conteúdo do livro.'), findsOneWidget);
   });
 
-  testWidgets('abre o sumário e informa quando o EPUB não possui navegação', (tester) async {
+  testWidgets('abre o painel do sumário enquanto a engine carrega', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: EpubReaderPage(
