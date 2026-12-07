@@ -221,3 +221,44 @@ Consulta realizada em 07/12/2026 na documentação pública do pacote e no chang
 - [ ] Testar Android e Web com EPUB 2/3 reais.
 - [ ] Validar comportamento real de CSS, seleção, CFI e rolagem contínua.
 - [ ] Concluir migração da configuração legada e testes Flutter no ambiente de execução.
+
+
+## 14. Estado real da implementação — atualização 07/12/2026
+
+### Implementado nesta branch
+
+- [x] Modelo tipado/versionado de preferências e compatibilidade de leitura do JSON legado.
+- [x] Painel de quatro abas: Fonte, Layout, Temas e Mais.
+- [x] Famílias tipográficas, tamanho (14–40 px), entrelinha e espaçamento de parágrafo.
+- [x] Temas claro, sépia, verde e escuro; opção de acompanhar tema do sistema.
+- [x] Opção para respeitar a formatação original do EPUB.
+- [x] Fluxo paginado/rolagem contínua usando `EpubController.setFlow`.
+- [x] Margens, alinhamento e bloqueio de orientação atual no Android (Web não oferece esse controle nesta implementação).
+- [x] Presets Compacto, Padrão, Grande e Baixa visão.
+- [x] Salvar, aplicar, renomear e excluir temas personalizados.
+- [x] Régua visual no Android; desabilitada no Web por limitações de sobreposição do iframe.
+- [x] Exibição/ocultação do progresso percentual, relógio e navegação anterior/próxima.
+- [x] Sumário, busca textual com tratamento de timeout e marcadores persistidos localmente.
+- [x] Seleção de texto com ações de destaque/sublinhado e persistência local; anotações são reaplicadas ao abrir o livro.
+- [x] Posição CFI e progresso continuam salvos no registro local do livro.
+- [x] Controles superior/inferior ocultam durante leitura e retornam ao tocar na área central.
+- [x] Scripts embutidos no EPUB continuam desativados.
+
+### Ainda não implementado (não apresentar como funcional)
+
+- [ ] TTS com destaque sincronizado dentro do conteúdo EPUB. A engine fornece extração de texto, mas não fornece um mapeamento público confiável de offsets de fala para CFI/intervalos do documento; é necessária uma camada de sincronização própria e testes por plataforma.
+- [ ] Tempo restante de leitura. Requer cálculo de localizações e calibração de velocidade de leitura; por enquanto há progresso percentual.
+- [ ] Virada por botões físicos de volume. Os eventos não são expostos de forma consistente por Flutter/Android/Web.
+- [ ] Animação de virada configurável. A engine não oferece API pública adequada.
+- [ ] Controle de brilho físico e brilho automático. Exigem integração nativa e permissões/suporte específicos.
+- [ ] Compartilhamento de trechos com deep link e gestão avançada de notas.
+- [ ] Testes de integração com EPUBs reais em Android e Web.
+
+### Validação necessária antes de sair de Draft
+
+- [ ] CI Flutter: `flutter pub get --enforce-lockfile`, `flutter analyze`, formatação e testes.
+- [ ] Build Android debug.
+- [ ] Build Web.
+- [ ] Testar EPUB 2 e EPUB 3 com fontes embutidas, imagens, SVG, tabelas, links, notas de rodapé, CSS do editor e livros RTL.
+- [ ] Testar retomada CFI, busca, sumário, destaques, rolagem e mudança de tema em Android e Web.
+- [ ] Confirmar acessibilidade e lifecycle de orientação/régua.
