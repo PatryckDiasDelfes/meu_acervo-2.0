@@ -94,19 +94,15 @@ void main() {
 
         expect(restored.volumePageTurning, isTrue);
         expect(restored.screenBrightness, closeTo(0.72, 0.001));
-      expect(restored.speechRate, closeTo(0.48, 0.001));
+        expect(restored.speechRate, closeTo(0.48, 0.001));
       },
     );
 
     test('persists and clamps the text-to-speech rate', () {
-      final restored = EpubReaderPreferences.fromJson({
-        'speechRate': 1.8,
-      });
+      final restored = EpubReaderPreferences.fromJson({'speechRate': 1.8});
       expect(restored.speechRate, 1.0);
 
-      final saved = const EpubReaderPreferences(
-        speechRate: 0.72,
-      );
+      final saved = const EpubReaderPreferences(speechRate: 0.72);
       expect(
         EpubReaderPreferences.decode(saved.encode()).speechRate,
         closeTo(0.72, 0.001),

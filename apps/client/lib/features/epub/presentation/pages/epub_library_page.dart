@@ -1436,7 +1436,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Velocidade da leitura em voz alta'),
-                  subtitle: Text('${(_preferences.speechRate * 100).round()}% da escala do motor de voz'),
+                  subtitle: Text(
+                    '${(_preferences.speechRate * 100).round()}% da escala do motor de voz',
+                  ),
                 ),
                 Slider(
                   value: _preferences.speechRate.clamp(0.25, 1.0),
@@ -1729,9 +1731,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     );
   }
 
-  Future<bool> _editAnnotationNote(
-    Map<String, dynamic> annotation,
-  ) async {
+  Future<bool> _editAnnotationNote(Map<String, dynamic> annotation) async {
     final controller = TextEditingController(
       text: annotation['note'] as String? ?? '',
     );
@@ -1832,8 +1832,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                             final item = annotations[index];
                             final cfi = item['cfi'] as String? ?? '';
                             final isUnderline = item['type'] == 'underline';
-                            final selectedText =
-                                (item['text'] as String? ?? '').trim();
+                            final selectedText = (item['text'] as String? ?? '')
+                                .trim();
                             return ListTile(
                               leading: Icon(
                                 isUnderline
@@ -1849,9 +1849,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                               ),
                               subtitle: Text(
                                 [
-                                  isUnderline ? 'Sublinhado' : 'Destaque',
-                                  (item['note'] as String? ?? '').trim(),
-                                ].where((value) => value.isNotEmpty).join(' · '),
+                                      isUnderline ? 'Sublinhado' : 'Destaque',
+                                      (item['note'] as String? ?? '').trim(),
+                                    ]
+                                    .where((value) => value.isNotEmpty)
+                                    .join(' · '),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -1868,7 +1870,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                                     tooltip: 'Editar nota',
                                     icon: const Icon(Icons.edit_note),
                                     onPressed: () async {
-                                      final changed = await _editAnnotationNote(item);
+                                      final changed = await _editAnnotationNote(
+                                        item,
+                                      );
                                       if (changed && sheetContext.mounted) {
                                         setSheetState(() {});
                                       }
@@ -1878,32 +1882,33 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                                     tooltip: 'Excluir anotação',
                                     icon: const Icon(Icons.delete_outline),
                                     onPressed: () async {
-                                  if (cfi.isNotEmpty) {
-                                    if (isUnderline) {
-                                      _controller.removeUnderline(cfi: cfi);
-                                    } else {
-                                      _controller.removeHighlight(cfi: cfi);
-                                    }
-                                  }
-                                  final latest = widget.box.get(bookId);
-                                  if (latest is Map) {
-                                    final remaining =
-                                        (latest['annotations'] as List? ??
-                                                const [])
-                                            .whereType<Map>()
-                                            .where(
-                                              (entry) => entry['cfi'] != cfi,
-                                            )
-                                            .toList();
-                                    await widget.box.put(bookId, {
-                                      ...Map<String, dynamic>.from(latest),
-                                      'annotations': remaining,
-                                    });
-                                  }
-                                  annotations.removeAt(index);
-                                  if (sheetContext.mounted) {
-                                    setSheetState(() {});
-                                  }
+                                      if (cfi.isNotEmpty) {
+                                        if (isUnderline) {
+                                          _controller.removeUnderline(cfi: cfi);
+                                        } else {
+                                          _controller.removeHighlight(cfi: cfi);
+                                        }
+                                      }
+                                      final latest = widget.box.get(bookId);
+                                      if (latest is Map) {
+                                        final remaining =
+                                            (latest['annotations'] as List? ??
+                                                    const [])
+                                                .whereType<Map>()
+                                                .where(
+                                                  (entry) =>
+                                                      entry['cfi'] != cfi,
+                                                )
+                                                .toList();
+                                        await widget.box.put(bookId, {
+                                          ...Map<String, dynamic>.from(latest),
+                                          'annotations': remaining,
+                                        });
+                                      }
+                                      annotations.removeAt(index);
+                                      if (sheetContext.mounted) {
+                                        setSheetState(() {});
+                                      }
                                     },
                                   ),
                                 ],

@@ -280,5 +280,4 @@ void main() {
     final annotations = saved['annotations'] as List;
     expect(annotations.single['note'], 'Minha interpretação');
   });
-
 }
