@@ -700,7 +700,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       while (offset < text.length && !_ttsStopRequested) {
         var end = (offset + maxChunkLength).clamp(0, text.length);
         if (end < text.length) {
-          final boundary = text.lastIndexOf(RegExp(r'\\s'), end);
+          final boundary = text.lastIndexOf(RegExp(r'\s'), end);
           if (boundary > offset + 500) end = boundary;
         }
         await _tts.speak(text.substring(offset, end));
@@ -1963,6 +1963,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   void _onRelocated(EpubLocation location) {
+    if (_ttsSpeaking) unawaited(_tts.stop());
     final previousProgress = _currentLocation?.progress;
     if (previousProgress != null && location.progress < previousProgress) {
       _readingSessionStartedAt = DateTime.now();
