@@ -581,13 +581,15 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     _ => const Color(0xFF292821),
   };
 
+  String _cssColor(Color color) => '#${color.red.toRadixString(16).padLeft(2, '0')}${color.green.toRadixString(16).padLeft(2, '0')}${color.blue.toRadixString(16).padLeft(2, '0')}';
+
   EpubTheme _buildTheme() => EpubTheme.custom(
     backgroundDecoration: BoxDecoration(color: _backgroundColor),
     foregroundColor: _foregroundColor,
     customCss: {
       'html, body': {
-        'background': _backgroundColor.toCssString(),
-        'color': _foregroundColor.toCssString(),
+        'background': _cssColor(_backgroundColor),
+        'color': _cssColor(_foregroundColor),
         'font-family': _fontFamilies[_fontFamily]!,
         'line-height': _lineHeight.toString(),
         'padding-left': '${_pageMargin}px',
@@ -700,7 +702,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     DropdownButtonFormField<String>(
                       value: _fontFamily,
                       decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-                      items: _fontFamilies.keys.map((name) => DropdownMenuItem(value: name, child: Text(name, style: TextStyle(fontFamily: _fontFamilies[name]))).toList(),
+                      items: _fontFamilies.keys.map((name) => DropdownMenuItem(value: name, child: Text(name, style: TextStyle(fontFamily: _fontFamilies[name])))).toList(),
                       onChanged: (value) { if (value != null) change(() => _fontFamily = value); },
                     ),
                     const SizedBox(height: 12),
@@ -782,10 +784,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         ],
       ) : null,
       body: SafeArea(
-        child: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onTap: () => setState(() => _controlsVisible = !_controlsVisible),
-          child: EpubViewer(
+        child: EpubViewer(
             epubController: _controller,
             epubSource: EpubSource.fromData(bytes),
             initialCfi: cfi,
@@ -797,6 +796,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
               allowScriptedContent: false,
             ),
             onRelocated: _savePosition,
+            onTouchUp: (x, y) {
+              if (mounted) setState(() => _controlsVisible = !_controlsVisible);
+            },
             onLoadError: (error) {
               if (!mounted) return;
               setState(() => _failed = true);
@@ -805,7 +807,6 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
               );
             },
           ),
-        ),
       ),
     );
   }
