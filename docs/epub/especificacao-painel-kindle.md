@@ -247,7 +247,7 @@ Consulta realizada em 07/12/2026 na documentação pública do pacote e no chang
 ### Ainda não implementado (não apresentar como funcional)
 
 - [ ] TTS com destaque sincronizado dentro do conteúdo EPUB. A engine fornece extração de texto, mas não fornece um mapeamento público confiável de offsets de fala para CFI/intervalos do documento; é necessária uma camada de sincronização própria e testes por plataforma.
-- [ ] Tempo restante de leitura. Requer cálculo de localizações e calibração de velocidade de leitura; por enquanto há progresso percentual.
+- [x] Estimativa de tempo restante baseada no ritmo observado durante a sessão atual, exibida como estimativa e liberada somente após progresso mensurável e janela mínima de 30 segundos. A estimativa é recalibrada se o leitor voltar no texto; não representa previsão baseada no histórico completo do usuário.
 - [ ] Virada por botões físicos de volume. Os eventos não são expostos de forma consistente por Flutter/Android/Web.
 - [ ] Animação de virada configurável. A engine não oferece API pública adequada.
 - [ ] Controle de brilho físico e brilho automático. Exigem integração nativa e permissões/suporte específicos.
@@ -256,7 +256,7 @@ Consulta realizada em 07/12/2026 na documentação pública do pacote e no chang
 
 ### Validação necessária antes de sair de Draft
 
-- [ ] CI Flutter: `flutter pub get --enforce-lockfile`, `flutter analyze`, formatação e testes.
+- [ ] CI Flutter: `flutter pub get --enforce-lockfile`, `flutter analyze`, formatação e testes (a última execução encontrou timeouts em `pumpAndSettle` devido à animação indeterminada de progresso; os testes foram ajustados para avançar o relógio de forma determinística e aguardam nova execução).
 - [ ] Build Android debug.
 - [ ] Build Web.
 - [ ] Testar EPUB 2 e EPUB 3 com fontes embutidas, imagens, SVG, tabelas, links, notas de rodapé, CSS do editor e livros RTL.
