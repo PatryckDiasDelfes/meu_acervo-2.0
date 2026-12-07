@@ -232,4 +232,53 @@ void main() {
     ) as Map<String, dynamic>;
     expect((saved['customThemes'] as List).single['name'], 'Noite de leitura');
   });
+  testWidgets('permite editar e persistir uma nota em uma anotação', (
+    tester,
+  ) async {
+    await box.put('book-notes', {
+      'annotations': [
+        {
+          'cfi': 'epubcfi(/6/2)',
+          'text': 'Um trecho importante',
+          'type': 'highlight',
+          'color': 0xFFFFE082,
+          'note': '',
+        },
+      ],
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EpubReaderPage(
+          book: {
+            'id': 'book-notes',
+            'title': 'Livro de teste',
+            'bytes': Uint8List(0),
+          },
+          box: box,
+          readerViewOverride: const ColoredBox(color: Colors.white),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.byTooltip('Ferramentas do livro'));
+    await tester.pump();
+    await tester.tap(find.text('Anotações e destaques'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Um trecho importante'), findsOneWidget);
+    await tester.tap(find.byTooltip('Editar nota'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Minha interpretação');
+    await tester.tap(find.text('Salvar nota'));
+    await tester.pump();
+
+    final saved = box.get('book-notes') as Map;
+    final annotations = saved['annotations'] as List;
+    expect(annotations.single['note'], 'Minha interpretação');
+  });
+
 }
