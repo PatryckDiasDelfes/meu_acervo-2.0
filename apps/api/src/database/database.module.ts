@@ -5,7 +5,7 @@ import { Pool, PoolClient } from 'pg';
 export class Database implements OnModuleDestroy {
   private pool?: Pool;
 
-  async asUser<T>(accountId: string, operation: (client: PoolClient) => Promise<T>, options?: { catalogModerator?: true; socialModerator?: true; billingWebhook?: true; premiumAdmin?: true }): Promise<T> {
+  async asUser<T>(accountId: string, operation: (client: PoolClient) => Promise<T>, options?: { catalogModerator?: true; socialModerator?: true; billingWebhook?: true; premiumAdmin?: true; coverCleanup?: true }): Promise<T> {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) {
       throw new ServiceUnavailableException('Banco indisponível.');
@@ -33,6 +33,9 @@ export class Database implements OnModuleDestroy {
       }
       if (options?.billingWebhook) {
         await client.query("select set_config('meu_acervo.billing_webhook', 'yes', true)");
+      }
+      if (options?.coverCleanup) {
+        await client.query("select set_config('meu_acervo.cover_cleanup', 'yes', true)");
       }
       const result = await operation(client);
       await client.query('commit');

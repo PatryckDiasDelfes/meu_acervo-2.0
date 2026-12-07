@@ -1,11 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
+
+import 'package:meu_acervo/features/epub/data/epub_import.dart';
 
 /// Biblioteca local de arquivos EPUB.
 ///
@@ -13,15 +16,18 @@ import 'package:uuid/uuid.dart';
 /// No navegador, o Hive CE usa IndexedDB; nos dispositivos, usa armazenamento
 /// persistente do aplicativo.
 class EpubLibraryPage extends StatefulWidget {
-  const EpubLibraryPage({super.key});
+  const EpubLibraryPage({super.key, required this.accountId});
+
+  final String accountId;
 
   @override
   State<EpubLibraryPage> createState() => _EpubLibraryPageState();
 }
 
 class _EpubLibraryPageState extends State<EpubLibraryPage> {
-  static const _boxName = 'epub_library';
-  late final Future<Box<dynamic>> _boxFuture = Hive.openBox<dynamic>(_boxName);
+  late final Future<Box<dynamic>> _boxFuture = Hive.openBox<dynamic>(
+    'epub_library_${widget.accountId}',
+  );
   bool _importing = false;
   String? _error;
 
@@ -43,19 +49,43 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       if (!name.toLowerCase().endsWith('.epub')) {
         throw const FormatException('Selecione um arquivo .epub.');
       }
-      final bytes = await file.readAsBytes();
-      if (bytes.length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4B) {
-        throw const FormatException(
-          'O arquivo selecionado não parece ser um EPUB válido.',
-        );
+      if (await file.length() > epubImportLimit) {
+        throw const FormatException('Selecione um EPUB de até 25 MiB.');
       }
+      final content = BytesBuilder(copy: false);
+      await for (final chunk in file.openRead()) {
+        if (content.length + chunk.length > epubImportLimit) {
+          throw const FormatException('Selecione um EPUB de até 25 MiB.');
+        }
+        content.add(chunk);
+      }
+      final bytes = content.takeBytes();
+      final hash = await compute(inspectEpub, bytes);
 
       final box = await _boxFuture;
+      if (!mounted) return;
+      final existing = findImportedEpub(box.values, bytes, hash);
+      if (existing != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Este EPUB já está na biblioteca.'),
+            action: SnackBarAction(
+              label: 'Abrir',
+              onPressed: () {
+                if (mounted) _openBook(box, existing);
+              },
+            ),
+          ),
+        );
+        return;
+      }
+
       final id = const Uuid().v4();
       await box.put(id, <String, dynamic>{
         'id': id,
         'name': name,
         'bytes': bytes,
+        'sha256': hash,
         'cfi': null,
         'progress': 0.0,
         'addedAt': DateTime.now().toIso8601String(),
@@ -95,9 +125,11 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _openBook(Map<String, dynamic> book) async {
+  Future<void> _openBook(Box<dynamic> box, Map<String, dynamic> book) async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => EpubReaderPage(book: book)),
+      MaterialPageRoute<void>(
+        builder: (_) => EpubReaderPage(book: book, box: box),
+      ),
     );
     if (mounted) setState(() {});
   }
@@ -229,7 +261,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                         ],
                       ),
                       isThreeLine: true,
-                      onTap: () => _openBook(book),
+                      onTap: () => _openBook(box, book),
                       trailing: PopupMenuButton<String>(
                         onSelected: (value) {
                           if (value == 'remove') {
@@ -254,9 +286,10 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
 }
 
 class EpubReaderPage extends StatefulWidget {
-  const EpubReaderPage({super.key, required this.book});
+  const EpubReaderPage({super.key, required this.book, required this.box});
 
   final Map<String, dynamic> book;
+  final Box<dynamic> box;
 
   @override
   State<EpubReaderPage> createState() => _EpubReaderPageState();
@@ -264,14 +297,13 @@ class EpubReaderPage extends StatefulWidget {
 
 class _EpubReaderPageState extends State<EpubReaderPage> {
   late final EpubController _controller = EpubController();
-  late final Box<dynamic> _box = Hive.box<dynamic>('epub_library');
   bool _failed = false;
 
   Future<void> _savePosition(EpubLocation location) async {
     final id = widget.book['id'] as String;
-    final current = _box.get(id);
+    final current = widget.box.get(id);
     if (current is! Map) return;
-    await _box.put(id, <String, dynamic>{
+    await widget.box.put(id, <String, dynamic>{
       ...Map<String, dynamic>.from(current),
       'cfi': location.startCfi,
       'progress': location.progress,

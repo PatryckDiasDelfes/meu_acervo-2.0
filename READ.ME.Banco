@@ -150,6 +150,40 @@ O push aplica as migrações pendentes. O seed de demonstração fica no
 ambiente local. Faça a atualização do banco antes de iniciar uma API
 hospedada que dependa das novas tabelas.
 
+### Retomar a instalação se o papel da API já existir
+
+Se o erro for `role "meu_acervo_api" already exists`, confira em
+`supabase migration list --linked` que `20261127000100` está pendente.
+Use o procedimento somente se o papel preexistente pertence a este projeto
+e a migração parou na instrução de criação do papel. No PowerShell, a partir
+da raiz do repositório:
+
+```powershell
+.\tooling\supabase\retomar-catalogo.ps1 -ProjectRef SEU_PROJECT_REF
+```
+
+O script verifica o vínculo, reutiliza o papel quando seus atributos são
+compatíveis e deixa o CLI pedir confirmação antes de aplicar as migrações.
+Ele restaura o arquivo histórico local mesmo se o CLI falhar. Confira as
+colunas Local e Remote ao final. Em clones com alterações locais na migração,
+revise essas alterações antes de executar.
+
+### Reprocessar a limpeza de capas
+
+A exclusão da conta registra a limpeza de capas na mesma transação do banco.
+Se o armazenamento estiver indisponível depois da confirmação da exclusão,
+a tarefa permanece na fila. Execute periodicamente em um terminal de
+manutenção com as mesmas variáveis privadas da API e com acesso ao Storage:
+
+```sh
+npm --prefix apps/api run build
+npm --prefix apps/api run cleanup:covers
+```
+
+Cada execução verifica até 100 tarefas. O comando retorna erro se alguma
+tarefa do lote continuar pendente. Corrija a configuração ou disponibilidade
+do Storage antes de repetir.
+
 ### Login PostgreSQL dedicado da API
 
 No painel **Connect** do Supabase, copie o host, a porta e o usuário

@@ -1,0 +1,51 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
+
+void main() {
+  late Directory directory;
+
+  setUp(() async {
+    directory = await Directory.systemTemp.createTemp('epub-library-test-');
+    Hive.init(directory.path);
+    for (final (boxName, title) in [
+      ('epub_library', 'Livro antigo'),
+      ('epub_library_conta_a', 'Livro da conta A'),
+      ('epub_library_conta_b', 'Livro da conta B'),
+    ]) {
+      final box = await Hive.openBox<dynamic>(boxName);
+      await box.put('book', {'id': 'book', 'name': title, 'progress': 0.0});
+    }
+  });
+
+  tearDown(() async {
+    await Hive.close();
+    await directory.delete(recursive: true);
+  });
+
+  testWidgets('após trocar de conta, exibe somente os livros da conta ativa', (
+    tester,
+  ) async {
+    Future<void> showLibrary(String accountId) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: EpubLibraryPage(key: ValueKey(accountId), accountId: accountId),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await showLibrary('conta_a');
+    expect(find.text('Livro da conta A'), findsOneWidget);
+    expect(find.text('Livro da conta B'), findsNothing);
+    expect(find.text('Livro antigo'), findsNothing);
+
+    await showLibrary('conta_b');
+    expect(find.text('Livro da conta A'), findsNothing);
+    expect(find.text('Livro da conta B'), findsOneWidget);
+    expect(find.text('Livro antigo'), findsNothing);
+  });
+}
