@@ -51,6 +51,7 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
+      - run: flutter test --concurrency=1 --reporter expanded --timeout 30s test/features/epub/epub_reader_settings_test.dart
       - run: flutter test --concurrency=1 --reporter expanded --timeout 2m
       - name: Formatar e disponibilizar o leitor EPUB
         run: |
