@@ -12,6 +12,7 @@ import 'package:uuid/uuid.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_import.dart';
+import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 
 /// Biblioteca local de arquivos EPUB.
 ///
@@ -521,6 +522,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   bool _failed = false;
   bool _controlsVisible = true;
   bool _settingsLoaded = false;
+  EpubReaderPreferences _preferences = const EpubReaderPreferences();
   int _fontSize = 18;
   double _lineHeight = 1.6;
   double _paragraphSpacing = 0.8;
@@ -546,22 +548,17 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     final raw = prefs.getString(_settingsKey);
     if (raw != null) {
       try {
-        final values = jsonDecode(raw) as Map<String, dynamic>;
-        _fontSize = (values['fontSize'] as num?)?.round().clamp(14, 32) ?? 18;
-        _lineHeight =
-            (values['lineHeight'] as num?)?.toDouble().clamp(1.2, 2.2) ?? 1.6;
-        _paragraphSpacing =
-            (values['paragraphSpacing'] as num?)?.toDouble().clamp(0, 2) ?? 0.8;
-        _pageMargin =
-            (values['pageMargin'] as num?)?.toDouble().clamp(0, 24) ?? 8;
-        _fontFamily = _fontFamilies.containsKey(values['fontFamily'])
-            ? values['fontFamily'] as String
+        final values = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+        _preferences = EpubReaderPreferences.fromJson(values);
+        _fontSize = _preferences.fontSize.clamp(14, 32);
+        _lineHeight = _preferences.lineHeight.clamp(1.2, 2.2);
+        _paragraphSpacing = _preferences.paragraphSpacing.clamp(0, 2);
+        _pageMargin = _preferences.pageMargin.clamp(0, 24);
+        _fontFamily = _fontFamilies.containsKey(_preferences.fontFamily)
+            ? _preferences.fontFamily
             : 'Georgia';
-        _readingTheme =
-            ['light', 'sepia', 'dark', 'green'].contains(values['theme'])
-            ? values['theme'] as String
-            : 'light';
-        _alignment = values['alignment'] == 'justify' ? 'justify' : 'left';
+        _readingTheme = _preferences.theme.name;
+        _alignment = _preferences.alignment.name;
       } catch (_) {
         // Preferências antigas/inválidas não devem impedir a abertura do livro.
       }
@@ -573,18 +570,17 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   Future<void> _persistSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _settingsKey,
-      jsonEncode({
-        'fontSize': _fontSize,
-        'lineHeight': _lineHeight,
-        'paragraphSpacing': _paragraphSpacing,
-        'pageMargin': _pageMargin,
-        'fontFamily': _fontFamily,
-        'theme': _readingTheme,
-        'alignment': _alignment,
-      }),
+    _preferences = _preferences.copyWith(
+      fontSize: _fontSize,
+      lineHeight: _lineHeight,
+      paragraphSpacing: _paragraphSpacing,
+      pageMargin: _pageMargin,
+      fontFamily: _fontFamily,
+      theme: EpubReaderTheme.values.byName(_readingTheme),
+      alignment: EpubReaderAlignment.values.byName(_alignment),
+      preset: EpubReaderPreset.custom,
     );
+    await prefs.setString(_settingsKey, _preferences.encode());
   }
 
   Color get _backgroundColor => switch (_readingTheme) {
