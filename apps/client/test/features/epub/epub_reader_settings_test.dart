@@ -49,14 +49,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Personalizar leitura'), findsOneWidget);
-    expect(find.text('Tema'), findsOneWidget);
     expect(find.text('Fonte'), findsOneWidget);
+    expect(find.text('Layout'), findsOneWidget);
+    expect(find.text('Temas'), findsOneWidget);
+    expect(find.text('Mais'), findsOneWidget);
     expect(find.text('Tamanho da fonte'), findsOneWidget);
     expect(find.text('Espaçamento entre linhas'), findsOneWidget);
     expect(find.text('Espaçamento entre parágrafos'), findsOneWidget);
-    expect(find.text('Margens laterais'), findsOneWidget);
+
+    await tester.tap(find.text('Layout'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cor da página'), findsOneWidget);
+    expect(find.text('Modo de leitura'), findsOneWidget);
+    expect(find.text('Margens'), findsOneWidget);
     expect(find.text('Alinhamento'), findsOneWidget);
-    expect(find.text('Concluir'), findsOneWidget);
   });
 
   testWidgets('aplica tema escolhido e persiste a preferência por livro', (
@@ -81,7 +87,9 @@ void main() {
     await tester.tap(find.byTooltip('Personalizar leitura'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('Escuro'));
+    await tester.tap(find.text('Layout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preto'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -144,4 +152,44 @@ void main() {
     expect(saved['theme'], 'light');
     expect(saved['alignment'], 'left');
   });
+  testWidgets('aplica preset e salva um tema personalizado', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EpubReaderPage(
+          book: {
+            'id': 'book-1',
+            'title': 'Livro de teste',
+            'bytes': Uint8List(0),
+          },
+          box: box,
+          readerViewOverride: const ColoredBox(color: Colors.white),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byTooltip('Personalizar leitura'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Temas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grande'));
+    await tester.pumpAndSettle();
+
+    var prefs = await SharedPreferences.getInstance();
+    var saved = jsonDecode(prefs.getString('epub_reader_settings_book-1')!) as Map<String, dynamic>;
+    expect(saved['preset'], 'large');
+    expect(saved['fontSize'], 22);
+
+    await tester.tap(find.text('Salvar configuração como tema'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Noite de leitura');
+    await tester.tap(find.text('Salvar').last);
+    await tester.pumpAndSettle();
+
+    prefs = await SharedPreferences.getInstance();
+    saved = jsonDecode(prefs.getString('epub_reader_settings_book-1')!) as Map<String, dynamic>;
+    expect((saved['customThemes'] as List).single['name'], 'Noite de leitura');
+  });
+
 }
