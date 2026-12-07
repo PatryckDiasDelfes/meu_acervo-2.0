@@ -364,6 +364,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
             onSelected: (value) async {
               if (value == 'exit') {
                 await _signOut();
+              } else if (value == 'local') {
+                await context.push('/acervo-local');
               } else if (value == 'account') {
                 await context.push('/conta');
               } else if (value == 'shortcut') {
@@ -392,6 +394,10 @@ class _WorkspacePageState extends State<WorkspacePage> {
               const PopupMenuItem(
                 value: 'code',
                 child: Text('Copiar código de conta'),
+              ),
+              const PopupMenuItem(
+                value: 'local',
+                child: Text('Acervo neste dispositivo'),
               ),
               const PopupMenuItem(
                 value: 'account',
@@ -515,9 +521,17 @@ class _WorkspacePageState extends State<WorkspacePage> {
         ],
         if (library.isLoadingAcervos && library.acervos.isEmpty)
           const LinearProgressIndicator()
-        else if (library.acervoError case final message?)
-          _Notice(message: message, retry: library.loadAcervos)
-        else if (library.selected == null)
+        else if (library.acervoError case final message?) ...[
+          _Notice(message: message, retry: library.loadAcervos),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => context.push('/acervo-local'),
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('Abrir acervo neste dispositivo'),
+            ),
+          ),
+        ] else if (library.selected == null)
           const _Notice(
             message: 'Crie um acervo para começar a guardar seus exemplares.',
           )
@@ -718,7 +732,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
             correction: edition.isPrivate ? null : () => _correct(edition),
             open: () => context.push(
               Uri(
-                path: '/leitura',
+                path: '/leitura/capitulos',
                 queryParameters: {
                   'obra': edition.workId,
                   'titulo': edition.title,

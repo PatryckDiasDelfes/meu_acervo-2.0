@@ -41,6 +41,9 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
   try {
     await app.listen(0, '127.0.0.1');
     const url = await app.getUrl();
+    const ready = await fetch(`${url}/health/ready`);
+    assert.equal(ready.status, 200);
+    assert.deepEqual(await ready.json(), { status: 'ok' });
     const [one, two] = await Promise.all([createToken(randomUUID()), createToken(randomUUID())]);
     assert.ok(one && two);
 

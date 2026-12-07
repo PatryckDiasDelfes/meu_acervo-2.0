@@ -10,11 +10,13 @@ class GuestLibraryPage extends StatefulWidget {
     super.key,
     required this.library,
     this.onSignIn,
+    this.exitLabel = 'Entrar',
     this.notice,
   });
 
   final GuestLibrary library;
   final VoidCallback? onSignIn;
+  final String exitLabel;
   final String? notice;
 
   @override
@@ -184,7 +186,10 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
             icon: const Icon(Icons.download_outlined),
           ),
           if (widget.onSignIn != null)
-            TextButton(onPressed: widget.onSignIn, child: const Text('Entrar')),
+            TextButton(
+              onPressed: widget.onSignIn,
+              child: Text(widget.exitLabel),
+            ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(

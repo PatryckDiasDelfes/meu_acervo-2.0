@@ -1,22 +1,67 @@
-import { Injectable, Module, OnModuleDestroy, UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, Module, OnModuleDestroy, UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
 
 @Injectable()
 export class Database implements OnModuleDestroy {
+  private readonly logger = new Logger(Database.name);
   private pool?: Pool;
 
-  async asUser<T>(accountId: string, operation: (client: PoolClient) => Promise<T>, options?: { catalogModerator?: true; socialModerator?: true; billingWebhook?: true; premiumAdmin?: true; coverCleanup?: true }): Promise<T> {
-    const connectionString = process.env.DATABASE_URL;
-    if (!connectionString) {
-      throw new ServiceUnavailableException('Banco indisponível.');
-    }
+  private unavailable(phase: string, error?: unknown) {
+    const candidate = (error as { code?: unknown } | undefined)?.code;
+    const code = typeof candidate === 'string' && /^[A-Z0-9_]{1,32}$/.test(candidate)
+      ? candidate : 'unknown';
+    this.logger.error(`Database unavailable (${phase}, ${code})`);
+    return new ServiceUnavailableException({
+      code: 'database_unavailable',
+      message: 'Banco indisponível.',
+    });
+  }
 
-    this.pool ??= new Pool({ connectionString, connectionTimeoutMillis: 5000 });
-    const client = await this.pool.connect();
+  async checkReadiness(): Promise<void> {
+    try {
+      await this.asUser('00000000-0000-0000-0000-000000000000', async client => {
+        await client.query("set local statement_timeout = '3s'");
+        const { rows: [row] } = await client.query(`
+          select
+            has_table_privilege('catalog.editions', 'SELECT') and
+            has_table_privilege('collection.acervos', 'SELECT') and
+            has_table_privilege('collection.acervos', 'INSERT') and
+            has_table_privilege('reading.manual_pages', 'SELECT') and
+            has_table_privilege('loans.loans', 'SELECT') and
+            has_table_privilege('social.activities', 'SELECT') and
+            has_table_privilege('system.account_cover_cleanup', 'SELECT') as ready
+        `);
+        if (!row.ready) throw Object.assign(new Error('Missing grants'), { code: '42501' });
+      });
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException) throw error;
+      throw this.unavailable('readiness', error);
+    }
+  }
+
+  async asUser<T>(accountId: string, operation: (client: PoolClient) => Promise<T>, options?: { catalogModerator?: true; socialModerator?: true; billingWebhook?: true; premiumAdmin?: true; coverCleanup?: true }): Promise<T> {
+    let client: PoolClient;
+    let phase = 'connect';
+    try {
+      if (!this.pool) {
+        const connectionString = process.env.DATABASE_URL;
+        if (!connectionString) {
+          throw Object.assign(new Error('Missing configuration'), { code: 'MISSING_DATABASE_URL' });
+        }
+        this.pool = new Pool({ connectionString, connectionTimeoutMillis: 5000 });
+        this.pool.on('error', error => { this.unavailable('idle', error); });
+      }
+      client = await this.pool.connect();
+    } catch (error) {
+      throw this.unavailable(phase, error);
+    }
     let discard = false;
     try {
+      phase = 'begin';
       await client.query('begin');
+      phase = 'role';
       await client.query('set local role meu_acervo_api');
+      phase = 'account';
       await client.query("select set_config('meu_acervo.account_id', $1, true)", [accountId]);
       await client.query('select pg_advisory_xact_lock(hashtextextended(lower($1), 8021))', [accountId]);
       if ((await client.query('select system.current_account_revoked() revoked')).rows[0].revoked) {
@@ -37,6 +82,7 @@ export class Database implements OnModuleDestroy {
       if (options?.coverCleanup) {
         await client.query("select set_config('meu_acervo.cover_cleanup', 'yes', true)");
       }
+      phase = 'operation';
       const result = await operation(client);
       await client.query('commit');
       return result;
@@ -45,6 +91,9 @@ export class Database implements OnModuleDestroy {
         await client.query('rollback');
       } catch {
         discard = true;
+      }
+      if (phase !== 'operation' && !(error instanceof UnauthorizedException)) {
+        throw this.unavailable(phase, error);
       }
       throw error;
     } finally {

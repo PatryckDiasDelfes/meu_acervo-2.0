@@ -23,5 +23,5 @@ begin
   end if;
 end
 $$;
-grant meu_acervo_api to meu_acervo_backend;
+grant meu_acervo_api to meu_acervo_backend with inherit false, set true;
 commit;

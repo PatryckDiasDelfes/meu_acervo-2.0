@@ -135,23 +135,13 @@ class _ReadingPageState extends State<ReadingPage> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: !widget.meterOnly && !context.canPop()
-            ? null
-            : IconButton(
-                tooltip: 'Voltar ao acervo',
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () =>
-                    context.canPop() ? context.pop() : context.go('/'),
-              ),
-        title: Text(widget.meterOnly ? 'Paginômetro' : 'Leitura'),
-        actions: [
-          if (!widget.meterOnly)
-            IconButton(
-              tooltip: 'Biblioteca EPUB',
-              onPressed: () => context.push('/epubs'),
-              icon: const Icon(Icons.auto_stories_outlined),
-            ),
-        ],
+        leading: IconButton(
+          tooltip: 'Voltar',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/leitura'),
+        ),
+        title: Text(widget.meterOnly ? 'Paginômetro' : 'Capítulos e volumes'),
       ),
       body: Center(
         child: ConstrainedBox(
