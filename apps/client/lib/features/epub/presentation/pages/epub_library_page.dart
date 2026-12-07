@@ -1239,9 +1239,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                       label: Text('Ocultar'),
                     ),
                   ],
-                  selected: {
-                    _preferences.progressDisplay,
-                  },
+                  selected: {_preferences.progressDisplay},
                   onSelectionChanged: (v) => update(
                     () => _updatePreferences(
                       _preferences.copyWith(progressDisplay: v.first),
@@ -1756,7 +1754,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Trecho copiado para a área de transferência.')),
+      const SnackBar(
+        content: Text('Trecho copiado para a área de transferência.'),
+      ),
     );
   }
 
@@ -1818,8 +1818,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     if (advanced < 0.002 || elapsed.inSeconds < 30 || current >= 1) {
       return null;
     }
-    final remainingSeconds =
-        (elapsed.inSeconds * (1 - current) / advanced).round();
+    final remainingSeconds = (elapsed.inSeconds * (1 - current) / advanced)
+        .round();
     if (remainingSeconds <= 0 || remainingSeconds > 60 * 60 * 24 * 30) {
       return null;
     }
@@ -1898,9 +1898,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                         EpubReaderProgressDisplay.hidden => '',
                         EpubReaderProgressDisplay.timeRemaining =>
                           _estimatedRemainingLabel ?? 'Calculando ritmo…',
-                        EpubReaderProgressDisplay.location => _locationReady
-                            ? '${(progress * 100).round()}% lido'
-                            : 'Calculando progresso…',
+                        EpubReaderProgressDisplay.location =>
+                          _locationReady
+                              ? '${(progress * 100).round()}% lido'
+                              : 'Calculando progresso…',
                       },
                       textAlign: TextAlign.center,
                       style: TextStyle(color: _foregroundColor, fontSize: 12),
