@@ -704,13 +704,18 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   void _applyDisplaySettings() {
     if (!_settingsLoaded || widget.readerViewOverride != null) return;
-    _controller.setFontSize(fontSize: _fontSize.toDouble());
-    _controller.setFlow(
-      flow: _preferences.flow == EpubReaderFlow.scrolled
-          ? EpubFlow.scrolled
-          : EpubFlow.paginated,
-    );
-    _controller.updateTheme(theme: _buildTheme());
+    try {
+      _controller.setFontSize(fontSize: _fontSize.toDouble());
+      _controller.setFlow(
+        flow: _preferences.flow == EpubReaderFlow.scrolled
+            ? EpubFlow.scrolled
+            : EpubFlow.paginated,
+      );
+      _controller.updateTheme(theme: _buildTheme());
+    } catch (_) {
+      // The updated displaySettings are also passed when EpubViewer rebuilds.
+      // Ignore bridge calls made before the underlying WebView is ready.
+    }
   }
 
   Future<void> _resetSettings() async {
