@@ -240,13 +240,14 @@ Consulta realizada em 07/12/2026 na documentação pública do pacote e no chang
 - [x] Exibição/ocultação do progresso percentual, relógio e navegação anterior/próxima.
 - [x] Sumário, busca textual com tratamento de timeout e marcadores persistidos localmente.
 - [x] Seleção de texto com ações de destaque/sublinhado e persistência local; anotações são reaplicadas ao abrir o livro.
+- [x] Gerenciador de anotações com retorno ao CFI, exclusão do destaque/sublinhado e edição de nota textual persistida junto ao trecho.
 - [x] Posição CFI e progresso continuam salvos no registro local do livro.
 - [x] Controles superior/inferior ocultam durante leitura e retornam ao tocar na área central.
 - [x] Scripts embutidos no EPUB continuam desativados.
 
 ### Ainda não implementado (não apresentar como funcional)
 
-- [x] TTS da página atual com extração pelo `EpubController`, fala segmentada para respeitar limites dos motores, controles iniciar/parar e callback de progresso por palavra. A palavra atual é exibida em um indicador sincronizado fora do conteúdo. **Pendente:** aplicar o destaque da palavra diretamente no DOM/CFI do EPUB; a engine não expõe mapeamento público confiável de offsets de fala para CFI. Não declarar como destaque in-content concluído.
+- [x] TTS da página atual com extração pelo `EpubController`, fala segmentada para respeitar limites dos motores, controles iniciar/parar, callback de progresso por palavra e velocidade configurável persistida (0,25×–1,00×). A palavra atual é exibida em um indicador sincronizado fora do conteúdo. **Pendente:** aplicar o destaque da palavra diretamente no DOM/CFI do EPUB; a engine não expõe mapeamento público confiável de offsets de fala para CFI. Não declarar como destaque in-content concluído.
 - [x] Estimativa de tempo restante baseada no ritmo observado durante a sessão atual, exibida como estimativa e liberada somente após progresso mensurável e janela mínima de 30 segundos. A estimativa é recalibrada se o leitor voltar no texto; não representa previsão baseada no histórico completo do usuário.
 - [x] Botões físicos de volume no Android com opção persistida para ativar/desativar a virada de página. Volume + avança; Volume − retorna. Quando ativado, as teclas são consumidas e deixam de alterar o volume de mídia. Disponível somente no fluxo paginado; Web/iOS mantêm comportamento de volume padrão.
 - [x] Opção Android para ativar/desativar `useSnapAnimationAndroid` da engine. É uma animação nativa de encaixe, não efeito de página curvada; a documentação alerta que o callback `onRelocated` pode falhar com essa opção ativa, portanto vem desativada por padrão e permanece experimental.
