@@ -708,7 +708,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       const maxChunkLength = 3500;
       var offset = 0;
       while (offset < text.length && !_ttsStopRequested) {
-        var end = (offset + maxChunkLength).clamp(0, text.length);
+        var end = (offset + maxChunkLength).clamp(0, text.length).toInt();
         if (end < text.length) {
           final boundary = text.lastIndexOf(RegExp(r'\s'), end);
           if (boundary > offset + 500) end = boundary;
