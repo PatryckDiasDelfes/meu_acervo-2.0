@@ -73,6 +73,7 @@ class EpubReaderPreferences {
     this.showClock = false,
     this.volumePageTurning = false,
     this.screenBrightness = 0.5,
+    this.speechRate = 0.48,
     this.annotationSelectionMenu = true,
     this.customThemes = const [],
   });
@@ -101,6 +102,7 @@ class EpubReaderPreferences {
   final bool showClock;
   final bool volumePageTurning;
   final double screenBrightness;
+  final double speechRate;
   final bool annotationSelectionMenu;
   final List<EpubReaderCustomTheme> customThemes;
 
@@ -127,6 +129,7 @@ class EpubReaderPreferences {
     bool? showClock,
     bool? volumePageTurning,
     double? screenBrightness,
+    double? speechRate,
     bool? annotationSelectionMenu,
     List<EpubReaderCustomTheme>? customThemes,
   }) => EpubReaderPreferences(
@@ -153,6 +156,7 @@ class EpubReaderPreferences {
     showClock: showClock ?? this.showClock,
     volumePageTurning: volumePageTurning ?? this.volumePageTurning,
     screenBrightness: screenBrightness ?? this.screenBrightness,
+    speechRate: speechRate ?? this.speechRate,
     annotationSelectionMenu:
         annotationSelectionMenu ?? this.annotationSelectionMenu,
     customThemes: customThemes ?? this.customThemes,
@@ -231,6 +235,7 @@ class EpubReaderPreferences {
     'showClock': showClock,
     'volumePageTurning': volumePageTurning,
     'screenBrightness': screenBrightness,
+    'speechRate': speechRate,
     'annotationSelectionMenu': annotationSelectionMenu,
     'customThemes': customThemes.map((theme) => theme.toJson()).toList(),
   };
@@ -321,6 +326,9 @@ class EpubReaderPreferences {
       volumePageTurning: json['volumePageTurning'] as bool? ?? false,
       screenBrightness: ((json['screenBrightness'] as num?)?.toDouble() ?? 0.5)
           .clamp(0.0, 1.0)
+          .toDouble(),
+      speechRate: ((json['speechRate'] as num?)?.toDouble() ?? 0.48)
+          .clamp(0.25, 1.0)
           .toDouble(),
       annotationSelectionMenu: json['annotationSelectionMenu'] as bool? ?? true,
       customThemes: customThemes,
