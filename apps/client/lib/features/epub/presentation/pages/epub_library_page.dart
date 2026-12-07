@@ -60,15 +60,32 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         content.add(chunk);
       }
       final bytes = content.takeBytes();
-      await compute(validateEpub, bytes);
+      final hash = await compute(inspectEpub, bytes);
 
       final box = await _boxFuture;
       if (!mounted) return;
+      final existing = findImportedEpub(box.values, bytes, hash);
+      if (existing != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Este EPUB já está na biblioteca.'),
+            action: SnackBarAction(
+              label: 'Abrir',
+              onPressed: () {
+                if (mounted) _openBook(box, existing);
+              },
+            ),
+          ),
+        );
+        return;
+      }
+
       final id = const Uuid().v4();
       await box.put(id, <String, dynamic>{
         'id': id,
         'name': name,
         'bytes': bytes,
+        'sha256': hash,
         'cfi': null,
         'progress': 0.0,
         'addedAt': DateTime.now().toIso8601String(),
