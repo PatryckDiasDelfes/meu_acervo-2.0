@@ -687,7 +687,12 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     if (_ttsSpeaking) {
       _ttsStopRequested = true;
       await _stopTtsSafely();
-      if (mounted) setState(() { _ttsSpeaking = false; _spokenWord = null; });
+      if (mounted) {
+        setState(() {
+          _ttsSpeaking = false;
+          _spokenWord = null;
+        });
+      }
       return;
     }
     try {
@@ -711,12 +716,19 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         var end = (offset + maxChunkLength).clamp(0, text.length).toInt();
         if (end < text.length) {
           final boundary = text.lastIndexOf(RegExp(r'\s'), end);
-          if (boundary > offset + 500) end = boundary;
+          if (boundary > offset + 500) {
+            end = boundary;
+          }
         }
         await _tts.speak(text.substring(offset, end));
         offset = end;
       }
-      if (mounted) setState(() { _ttsSpeaking = false; _spokenWord = null; });
+      if (mounted) {
+        setState(() {
+          _ttsSpeaking = false;
+          _spokenWord = null;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() { _ttsSpeaking = false; _spokenWord = null; });
@@ -2032,12 +2044,23 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   void initState() {
     super.initState();
     _readerPlatformChannel.setMethodCallHandler(_handleReaderPlatformCall);
-    _tts.setStartHandler(() { if (mounted) setState(() => _ttsSpeaking = true); });
+    _tts.setStartHandler(() {
+      if (mounted) {
+        setState(() => _ttsSpeaking = true);
+      }
+    });
     _tts.setProgressHandler((text, startOffset, endOffset, word) {
-      if (mounted) setState(() => _spokenWord = word);
+      if (mounted) {
+        setState(() => _spokenWord = word);
+      }
     });
     _tts.setCompletionHandler(() {
-      if (mounted && !_ttsStopRequested) setState(() { _ttsSpeaking = false; _spokenWord = null; });
+      if (mounted && !_ttsStopRequested) {
+        setState(() {
+          _ttsSpeaking = false;
+          _spokenWord = null;
+        });
+      }
     });
     _tts.setErrorHandler((message) {
       if (mounted) setState(() { _ttsSpeaking = false; _spokenWord = null; });
