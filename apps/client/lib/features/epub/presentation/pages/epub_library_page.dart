@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart'
     show compute, kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
@@ -522,6 +523,7 @@ class EpubReaderPage extends StatefulWidget {
 class _EpubReaderPageState extends State<EpubReaderPage> {
   static const _readerPlatformChannel = MethodChannel('app.meuacervo/epub_reader');
   late final EpubController _controller = EpubController();
+  final FlutterTts _tts = FlutterTts();
   bool _failed = false;
   bool _controlsVisible = true;
   bool _settingsLoaded = false;
@@ -540,6 +542,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   double _pageMargin = 8;
   double _screenBrightness = 0.5;
   bool _brightnessChanged = false;
+  bool _ttsSpeaking = false;
+  bool _ttsStopRequested = false;
+  String? _spokenWord;
   String _fontFamily = 'Georgia';
   String _readingTheme = 'light';
   String _alignment = 'left';
@@ -665,6 +670,50 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       }
     } on MissingPluginException {
       // No native brightness support on this platform.
+    }
+  }
+
+  Future<void> _startOrStopTts() async {
+    if (_ttsSpeaking) {
+      _ttsStopRequested = true;
+      await _tts.stop();
+      if (mounted) setState(() { _ttsSpeaking = false; _spokenWord = null; });
+      return;
+    }
+    try {
+      final extracted = await _controller.extractCurrentPageText();
+      final text = extracted.text?.trim() ?? '';
+      if (text.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Não foi possível extrair o texto desta página.')),
+          );
+        }
+        return;
+      }
+      _ttsStopRequested = false;
+      await _tts.setSpeechRate(0.48);
+      await _tts.awaitSpeakCompletion(true);
+      if (mounted) setState(() { _ttsSpeaking = true; _spokenWord = 'Preparando leitura…'; });
+      const maxChunkLength = 3500;
+      var offset = 0;
+      while (offset < text.length && !_ttsStopRequested) {
+        var end = (offset + maxChunkLength).clamp(0, text.length);
+        if (end < text.length) {
+          final boundary = text.lastIndexOf(RegExp(r'\\s'), end);
+          if (boundary > offset + 500) end = boundary;
+        }
+        await _tts.speak(text.substring(offset, end));
+        offset = end;
+      }
+      if (mounted) setState(() { _ttsSpeaking = false; _spokenWord = null; });
+    } catch (_) {
+      if (mounted) {
+        setState(() { _ttsSpeaking = false; _spokenWord = null; });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('A leitura em voz alta não está disponível neste dispositivo.')),
+        );
+      }
     }
   }
 
@@ -1321,11 +1370,17 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   ),
                 ),
                 const Divider(),
-                const ListTile(
-                  leading: Icon(Icons.record_voice_over_outlined),
-                  title: Text('Leitura em voz alta'),
-                  subtitle: Text(
-                    'Ainda não disponível: TTS com destaque sincronizado precisa ser validado em Android e Web.',
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.record_voice_over_outlined),
+                  title: const Text('Leitura em voz alta'),
+                  subtitle: const Text(
+                    'Lê o texto extraído da página atual e acompanha a palavra falada no indicador. Avance para a próxima página e inicie novamente.',
+                  ),
+                  trailing: IconButton.filledTonal(
+                    tooltip: _ttsSpeaking ? 'Parar leitura' : 'Ler página atual',
+                    onPressed: _failed ? null : _startOrStopTts,
+                    icon: Icon(_ttsSpeaking ? Icons.stop : Icons.play_arrow),
                   ),
                 ),
                 SwitchListTile(
@@ -1959,6 +2014,16 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   void initState() {
     super.initState();
     _readerPlatformChannel.setMethodCallHandler(_handleReaderPlatformCall);
+    _tts.setStartHandler(() { if (mounted) setState(() => _ttsSpeaking = true); });
+    _tts.setProgressHandler((text, startOffset, endOffset, word) {
+      if (mounted) setState(() => _spokenWord = word);
+    });
+    _tts.setCompletionHandler(() {
+      if (mounted && !_ttsStopRequested) setState(() { _ttsSpeaking = false; _spokenWord = null; });
+    });
+    _tts.setErrorHandler((message) {
+      if (mounted) setState(() { _ttsSpeaking = false; _spokenWord = null; });
+    });
     unawaited(_loadSettings());
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted && _preferences.showClock) {
@@ -1970,6 +2035,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   @override
   void dispose() {
     _clockTimer?.cancel();
+    unawaited(_tts.stop());
     _readerPlatformChannel.setMethodCallHandler(null);
     if (!kIsWeb) {
       unawaited(_readerPlatformChannel.invokeMethod<void>(
@@ -2170,6 +2236,29 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           fit: StackFit.expand,
           children: [
             reader,
+            if (_ttsSpeaking && _spokenWord != null)
+              Positioned(
+                left: 20,
+                right: 20,
+                bottom: 16,
+                child: IgnorePointer(
+                  child: Center(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.82),
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                        child: Text(
+                          _spokenWord!,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             if (_preferences.rulerEnabled && !kIsWeb)
               Center(
                 child: IgnorePointer(
