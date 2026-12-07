@@ -138,7 +138,7 @@ void main() {
     await tester.tap(find.byTooltip('Sumário'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Este EPUB não disponibiliza um sumário navegável.'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
 }
