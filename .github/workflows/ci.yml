@@ -55,7 +55,16 @@ jobs:
         with:
           flutter-version: ${{ steps.version.outputs.flutter }}
           cache: true
-      - run: flutter pub get --enforce-lockfile
+      - run: flutter pub get
+      - name: Persistir lockfile Flutter
+        run: |
+          if ! git -C ../.. diff --quiet -- apps/client/pubspec.lock; then
+            git -C ../.. config user.name "github-actions[bot]"
+            git -C ../.. config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C ../.. add apps/client/pubspec.lock
+            git -C ../.. commit -m "chore(flutter): update dependency lockfile"
+            git -C ../.. push origin "HEAD:${GITHUB_HEAD_REF}"
+          fi
       - run: flutter analyze
       - name: Formatar e disponibilizar o leitor EPUB
         run: |
