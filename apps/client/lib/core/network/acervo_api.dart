@@ -46,11 +46,19 @@ class AcervoApi {
         return text ? payload : jsonDecode(payload);
       }
       if (acceptMissing && response.statusCode == 404) return null;
-      if ([400, 404, 409].contains(response.statusCode) &&
+      if ([400, 404, 409, 503].contains(response.statusCode) &&
           response.headers['content-type']?.contains('application/json') ==
               true) {
         final data = jsonDecode(utf8.decode(response.bodyBytes));
-        if (data is Map<String, dynamic> && data['message'] is String) {
+        if (response.statusCode == 503) {
+          if (data is Map<String, dynamic> &&
+              data['code'] == 'database_unavailable') {
+            throw const LibraryFailure(
+              'O banco do Meu Acervo está indisponível. Tente novamente em instantes.',
+              statusCode: 503,
+            );
+          }
+        } else if (data is Map<String, dynamic> && data['message'] is String) {
           throw LibraryFailure(
             data['message'] as String,
             statusCode: response.statusCode,

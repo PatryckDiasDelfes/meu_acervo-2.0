@@ -15,10 +15,16 @@ void main() {
       ('epub_library', 'Livro antigo'),
       ('epub_library_conta_a', 'Livro da conta A'),
       ('epub_library_conta_b', 'Livro da conta B'),
+      ('epub_library_filtros', 'Livro para ler'),
     ]) {
       final box = await Hive.openBox<dynamic>(boxName);
       await box.put('book', {'id': 'book', 'name': title, 'progress': 0.0});
     }
+    await Hive.box<dynamic>('epub_library_filtros').put('in-progress', {
+      'id': 'in-progress',
+      'name': 'Em andamento',
+      'progress': .42,
+    });
   });
 
   tearDown(() async {
@@ -47,5 +53,30 @@ void main() {
     expect(find.text('Livro da conta A'), findsNothing);
     expect(find.text('Livro da conta B'), findsOneWidget);
     expect(find.text('Livro antigo'), findsNothing);
+  });
+  testWidgets('troca layout e filtra por leitura na biblioteca da conta', (
+    tester,
+  ) async {
+    final box = Hive.box<dynamic>('epub_library_filtros');
+    await tester.pumpWidget(
+      const MaterialApp(home: EpubLibraryPage(accountId: 'filtros')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SliverGrid), findsOneWidget);
+    expect(find.text('Em andamento'), findsOneWidget);
+    expect(find.text('Importar EPUB'), findsOneWidget);
+    expect(find.text('Paginômetro'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Lista'));
+      await box.flush();
+    });
+    await tester.pumpAndSettle();
+    expect(box.get('__layout'), 'list');
+    expect(find.byType(SliverList), findsOneWidget);
+    await tester.tap(find.text('Lendo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Livro para ler'), findsNothing);
+    expect(find.text('Em andamento'), findsOneWidget);
   });
 }

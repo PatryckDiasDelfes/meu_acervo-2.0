@@ -53,11 +53,13 @@ node --env-file=tooling/dev/.env apps/api/dist/main.js
 ```
 
 A API local escuta em `http://127.0.0.1:3000`. A rota `/health`
-indica que o processo HTTP está respondendo. O contrato OpenAPI é gerado
+indica que o processo HTTP está respondendo. A rota `/health/ready`
+verifica a conexão com o banco e o papel usado pela aplicação. O contrato OpenAPI é gerado
 em `apps/api/dist/openapi.json`.
 
 ```sh
 curl -fsS http://127.0.0.1:3000/health
+curl -fsS http://127.0.0.1:3000/health/ready
 npm --prefix apps/api run openapi
 ```
 
@@ -206,6 +208,25 @@ A URI desse login, com TLS, vai em `DATABASE_URL` no ambiente do NestJS.
 Na conexão direta, o usuário é `meu_acervo_backend`. No Session pooler,
 normalmente é `meu_acervo_backend.SEUPROJECTREF`. Mantenha o host e a
 porta correspondentes ao modo de conexão exibido no painel.
+
+Para diagnosticar um erro 503, confira nos logs do deploy de produção a
+fase indicada por `Database unavailable`. Em `connect`, confira
+`DATABASE_URL` no ambiente **Production**, o usuário, a senha codificada na
+URI e o host do pooler do mesmo projeto indicado por `SUPABASE_URL`. Em
+`role` ou `account`, confira o papel dedicado e as migrações. O SQL Editor
+mostra o estado sem expor credenciais:
+
+```sql
+select pg_has_role('meu_acervo_backend', 'meu_acervo_api', 'SET') as pode_assumir_papel,
+       to_regclass('collection.acervos') as acervos,
+       to_regclass('system.account_cover_cleanup') as fila_limpeza_de_capas;
+```
+
+As tabelas da aplicação usam esquemas como `collection`, `catalog` e
+`reading`. Para conferir migrações pendentes no projeto vinculado, rode
+`supabase db push --linked --dry-run` da raiz do repositório atualizado.
+A migração `20261207002300_account_cover_cleanup.sql` é necessária para
+concluir a exclusão de conta com limpeza de capas.
 
 ### Permissões de aplicação
 

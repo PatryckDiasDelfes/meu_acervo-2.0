@@ -8,6 +8,7 @@ import 'package:xml/xml.dart';
 
 const epubImportLimit = 25 * 1024 * 1024;
 const _unpackedLimit = 100 * 1024 * 1024;
+const _coverLimit = 2 * 1024 * 1024;
 const _xmlLimit = 1024 * 1024;
 const _invalid = FormatException('O arquivo não contém um EPUB válido.');
 
@@ -19,7 +20,11 @@ bool _safePath(String path) =>
     !path.contains('\u0000') &&
     !path.split('/').any((segment) => segment == '..' || segment == '.');
 
-void validateEpub(Uint8List bytes) {
+typedef EpubDetails = ({String hash, String? title, Uint8List? cover});
+
+void validateEpub(Uint8List bytes) => _readPackage(bytes);
+
+({String? title, Uint8List? cover}) _readPackage(Uint8List bytes) {
   if (bytes.length > epubImportLimit) {
     throw const FormatException('Selecione um EPUB de até 25 MiB.');
   }
@@ -82,27 +87,78 @@ void validateEpub(Uint8List bytes) {
       if (package.localName != 'package') continue;
       final manifest = package.childElements
           .where((node) => node.localName == 'manifest')
-          .expand((node) => node.childElements);
+          .expand((node) => node.childElements)
+          .where((node) => node.localName == 'item');
       final items = {
-        for (final item in manifest.where((node) => node.localName == 'item'))
-          item.getAttribute('id'): item.getAttribute('href'),
+        for (final item in manifest) item.getAttribute('id'): item,
       };
       final spine = package.childElements
           .where((node) => node.localName == 'spine')
           .expand((node) => node.childElements)
           .where((node) => node.localName == 'itemref');
       if (spine.isEmpty) continue;
+
       final base = Uri(path: '/$path');
-      if (spine.every((node) {
-        final href = items[node.getAttribute('idref')];
-        if (href == null || href.isEmpty) return false;
+      ZipFile? itemFile(XmlElement? item) {
+        final href = item?.getAttribute('href');
+        if (href == null || href.isEmpty) return null;
         final resolved = base.resolve(href);
-        if (resolved.hasScheme || resolved.hasAuthority) return false;
+        if (resolved.hasScheme || resolved.hasAuthority) return null;
         final entry = Uri.decodeComponent(resolved.path.substring(1));
-        return _safePath(entry) && files.containsKey(entry);
-      })) {
-        return;
+        return _safePath(entry) ? files[entry] : null;
       }
+
+      if (!spine.every(
+        (node) => itemFile(items[node.getAttribute('idref')]) != null,
+      )) {
+        continue;
+      }
+
+      final metadata = package.childElements
+          .where((node) => node.localName == 'metadata')
+          .expand((node) => node.childElements);
+      final title = metadata
+          .where((node) => node.localName == 'title')
+          .map((node) => node.innerText.trim())
+          .where((text) => text.isNotEmpty)
+          .firstOrNull;
+      final legacyCover = metadata
+          .where(
+            (node) =>
+                node.localName == 'meta' &&
+                node.getAttribute('name') == 'cover',
+          )
+          .firstOrNull
+          ?.getAttribute('content');
+      final coverItem =
+          manifest.where((item) {
+            final properties = item.getAttribute('properties') ?? '';
+            return properties.split(RegExp(r'\s+')).contains('cover-image');
+          }).firstOrNull ??
+          (legacyCover == null ? null : items[legacyCover]);
+
+      Uint8List? cover;
+      if (const {
+        'image/jpeg',
+        'image/png',
+        'image/gif',
+        'image/webp',
+      }.contains(coverItem?.getAttribute('media-type'))) {
+        try {
+          final file = itemFile(coverItem);
+          if (file != null &&
+              file.uncompressedSize > 0 &&
+              file.uncompressedSize <= _coverLimit) {
+            file.verify = true;
+            file.throwOnError = true;
+            final raw = file.getStream().toUint8List();
+            if (raw.length <= _coverLimit) cover = raw;
+          }
+        } catch (_) {
+          // A malformed optional cover does not prevent reading the book.
+        }
+      }
+      return (title: title, cover: cover);
     }
     throw _invalid;
   } catch (_) {
@@ -111,8 +167,16 @@ void validateEpub(Uint8List bytes) {
 }
 
 String inspectEpub(Uint8List bytes) {
-  validateEpub(bytes);
-  return sha256.convert(bytes).toString();
+  return inspectEpubBook(bytes).hash;
+}
+
+EpubDetails inspectEpubBook(Uint8List bytes) {
+  final details = _readPackage(bytes);
+  return (
+    hash: sha256.convert(bytes).toString(),
+    title: details.title,
+    cover: details.cover,
+  );
 }
 
 Map<String, dynamic>? findImportedEpub(

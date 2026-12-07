@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -25,9 +26,54 @@ class EpubLibraryPage extends StatefulWidget {
 }
 
 class _EpubLibraryPageState extends State<EpubLibraryPage> {
-  late final Future<Box<dynamic>> _boxFuture = Hive.openBox<dynamic>(
-    'epub_library_${widget.accountId}',
-  );
+  static const _layoutKey = '__layout';
+  late final Future<Box<dynamic>> _boxFuture = _openLibrary();
+  _ReadingStatus? _filter;
+
+  Future<Box<dynamic>> _openLibrary() async {
+    final box = await Hive.openBox<dynamic>('epub_library_${widget.accountId}');
+    unawaited(_loadOlderBookCovers(box));
+    return box;
+  }
+
+  Future<void> _loadOlderBookCovers(Box<dynamic> box) async {
+    for (final key in box.keys.toList()) {
+      if (!mounted || !box.isOpen) return;
+      final book = box.get(key);
+      if (book is! Map ||
+          book['metadataLoaded'] == true ||
+          book['bytes'] is! List) {
+        continue;
+      }
+
+      EpubDetails? details;
+      try {
+        details = await compute(
+          inspectEpubBook,
+          _bookBytes(book['bytes'] as List),
+        );
+      } on FormatException {
+        // Keep the original record when an older EPUB cannot be inspected.
+      } catch (_) {
+        continue;
+      }
+      if (!mounted || !box.isOpen) return;
+      final current = box.get(key);
+      if (current is! Map) continue;
+      try {
+        await box.put(key, {
+          ...current,
+          'title': ?details?.title,
+          'cover': ?details?.cover,
+          'metadataLoaded': true,
+        });
+      } catch (_) {
+        continue;
+      }
+      if (mounted) setState(() {});
+    }
+  }
+
   bool _importing = false;
   String? _error;
 
@@ -60,11 +106,11 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         content.add(chunk);
       }
       final bytes = content.takeBytes();
-      final hash = await compute(inspectEpub, bytes);
+      final details = await compute(inspectEpubBook, bytes);
 
       final box = await _boxFuture;
       if (!mounted) return;
-      final existing = findImportedEpub(box.values, bytes, hash);
+      final existing = findImportedEpub(box.values, bytes, details.hash);
       if (existing != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -85,7 +131,10 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         'id': id,
         'name': name,
         'bytes': bytes,
-        'sha256': hash,
+        'sha256': details.hash,
+        'metadataLoaded': true,
+        'title': details.title,
+        'cover': details.cover,
         'cfi': null,
         'progress': 0.0,
         'addedAt': DateTime.now().toIso8601String(),
@@ -95,7 +144,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       if (mounted) setState(() => _error = error.message);
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'Não foi possível importar o EPUB: $error');
+        setState(
+          () => _error = 'Não foi possível salvar o EPUB neste dispositivo.',
+        );
       }
     } finally {
       if (mounted) setState(() => _importing = false);
@@ -134,51 +185,129 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _bookAction(
+    Box<dynamic> box,
+    Map<String, dynamic> book,
+    bool remove,
+  ) async {
+    final id = book['id'] as String;
+    if (remove) return _removeBook(box, id);
+    final current = box.get(id);
+    if (current is! Map) return;
+    await box.put(id, {
+      ...current,
+      'finished': _status(current) != _ReadingStatus.finished,
+    });
+    if (mounted) setState(() {});
+  }
+
+  Widget _bookTile(Box<dynamic> box, Map<String, dynamic> book, bool grid) {
+    final title = _title(book);
+    final status = _status(book);
+    final progress = status == _ReadingStatus.finished ? 1.0 : _progress(book);
+    final menu = PopupMenuButton<bool>(
+      tooltip: 'Opções de $title',
+      onSelected: (remove) => _bookAction(box, book, remove),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: false,
+          child: Text(
+            status == _ReadingStatus.finished
+                ? 'Desmarcar como lido'
+                : 'Marcar como lido',
+          ),
+        ),
+        const PopupMenuItem(value: true, child: Text('Remover')),
+      ],
+    );
+    final description = '${status.label} · ${(progress * 100).round()}%';
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: grid
+          ? InkWell(
+              onTap: () => _openBook(box, book),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        _BookCover(bytes: book['cover'] as Uint8List?),
+                        Positioned(
+                          right: 2,
+                          top: 2,
+                          child: Material(
+                            color: Theme.of(context).colorScheme.surface,
+                            shape: const CircleBorder(),
+                            child: menu,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          description,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  LinearProgressIndicator(
+                    value: progress,
+                    semanticsLabel: description,
+                  ),
+                ],
+              ),
+            )
+          : ListTile(
+              leading: SizedBox(
+                width: 40,
+                height: 56,
+                child: _BookCover(bytes: book['cover'] as Uint8List?),
+              ),
+              title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(description),
+              onTap: () => _openBook(box, book),
+              trailing: menu,
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Voltar',
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back),
-        ),
-        title: const Text('Biblioteca EPUB'),
-        actions: [
-          IconButton(
-            tooltip: 'Importar EPUB',
-            onPressed: _importing ? null : _importBook,
-            icon: const Icon(Icons.add),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _importing ? null : _importBook,
-        icon: const Icon(Icons.file_upload_outlined),
-        label: const Text('Importar EPUB'),
-      ),
+      appBar: AppBar(title: const Text('Leitura')),
       body: FutureBuilder<Box<dynamic>>(
         future: _boxFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
           if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'Não foi possível abrir sua biblioteca: ${snapshot.error}',
-                ),
+            return const Center(
+              child: Text(
+                'Não foi possível abrir a biblioteca neste dispositivo.',
               ),
             );
           }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
           final box = snapshot.data!;
+          final grid = box.get(_layoutKey) != 'list';
           final books =
-              box.keys
-                  .map((key) => MapEntry(key, box.get(key)))
-                  .where((entry) => entry.value is Map)
-                  .map((entry) => Map<String, dynamic>.from(entry.value as Map))
+              box.values
+                  .whereType<Map>()
+                  .map(Map<String, dynamic>.from)
+                  .where((book) => _filter == null || _status(book) == _filter)
                   .toList()
                 ..sort(
                   (a, b) => (b['addedAt'] as String? ?? '').compareTo(
@@ -186,101 +315,182 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                   ),
                 );
 
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-            children: [
-              Text(
-                'Seus livros digitais',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Os arquivos ficam salvos neste dispositivo e podem ser lidos offline.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              if (_importing) ...[
-                const SizedBox(height: 16),
-                const LinearProgressIndicator(),
-                const SizedBox(height: 8),
-                const Text('Importando arquivo…'),
-              ],
-              if (_error case final error?) ...[
-                const SizedBox(height: 12),
-                Text(
-                  error,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-              const SizedBox(height: 20),
-              if (books.isEmpty)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      children: [
-                        const Icon(Icons.auto_stories_outlined, size: 48),
+          return CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          FilledButton.icon(
+                            onPressed: _importing ? null : _importBook,
+                            icon: const Icon(Icons.file_upload_outlined),
+                            label: const Text('Importar EPUB'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => context.push('/paginometro'),
+                            icon: const Icon(Icons.speed_outlined),
+                            label: const Text('Paginômetro'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => context.push('/leitura/capitulos'),
+                            icon: const Icon(Icons.format_list_numbered),
+                            label: const Text('Capítulos e volumes'),
+                          ),
+                        ],
+                      ),
+                      if (_importing) ...[
                         const SizedBox(height: 12),
-                        Text(
-                          'Sua biblioteca está vazia',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Importe um arquivo .epub para começar a ler pelo Meu Acervo.',
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton.icon(
-                          onPressed: _importing ? null : _importBook,
-                          icon: const Icon(Icons.add),
-                          label: const Text('Adicionar primeiro livro'),
+                        const LinearProgressIndicator(
+                          semanticsLabel: 'Importando EPUB',
                         ),
                       ],
-                    ),
-                  ),
-                )
-              else
-                for (final book in books)
-                  Card(
-                    child: ListTile(
-                      leading: const CircleAvatar(child: Icon(Icons.menu_book)),
-                      title: Text(
-                        book['name'] as String? ?? 'Livro sem título',
-                      ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 6),
-                          LinearProgressIndicator(
-                            value: (book['progress'] as num?)?.toDouble() ?? 0,
+                      if (_error case final error?) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          error,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${(((book['progress'] as num?)?.toDouble() ?? 0) * 100).round()}% lido',
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      SegmentedButton<bool>(
+                        selected: {grid},
+                        segments: const [
+                          ButtonSegment(
+                            value: true,
+                            icon: Icon(Icons.grid_view),
+                            label: Text('Grade'),
+                          ),
+                          ButtonSegment(
+                            value: false,
+                            icon: Icon(Icons.view_list),
+                            label: Text('Lista'),
                           ),
                         ],
-                      ),
-                      isThreeLine: true,
-                      onTap: () => _openBook(box, book),
-                      trailing: PopupMenuButton<String>(
-                        onSelected: (value) {
-                          if (value == 'remove') {
-                            _removeBook(box, book['id'] as String);
-                          }
+                        onSelectionChanged: (selection) async {
+                          await box.put(
+                            _layoutKey,
+                            selection.single ? 'grid' : 'list',
+                          );
+                          if (mounted) setState(() {});
                         },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(
-                            value: 'remove',
-                            child: Text('Remover'),
-                          ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final status in [null, ..._ReadingStatus.values])
+                            ChoiceChip(
+                              label: Text(status?.filterLabel ?? 'Todos'),
+                              selected: _filter == status,
+                              onSelected: (_) =>
+                                  setState(() => _filter = status),
+                            ),
                         ],
                       ),
-                    ),
+                    ],
                   ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                sliver: books.isEmpty
+                    ? SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 24),
+                          child: Text(
+                            _filter == null
+                                ? 'Importe um EPUB para começar sua biblioteca digital.'
+                                : 'Nenhum livro neste filtro.',
+                          ),
+                        ),
+                      )
+                    : grid
+                    ? SliverGrid.builder(
+                        gridDelegate:
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 180,
+                              mainAxisExtent: 208,
+                              mainAxisSpacing: 8,
+                              crossAxisSpacing: 8,
+                            ),
+                        itemCount: books.length,
+                        itemBuilder: (_, index) =>
+                            _bookTile(box, books[index], true),
+                      )
+                    : SliverList.builder(
+                        itemCount: books.length,
+                        itemBuilder: (_, index) =>
+                            _bookTile(box, books[index], false),
+                      ),
+              ),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+enum _ReadingStatus {
+  unread('A ler', 'A ler'),
+  reading('Lendo', 'Lendo'),
+  finished('Lido', 'Lidos');
+
+  const _ReadingStatus(this.label, this.filterLabel);
+  final String label;
+  final String filterLabel;
+}
+
+double _progress(Map book) =>
+    ((book['progress'] as num?)?.toDouble() ?? 0).clamp(0.0, 1.0);
+
+_ReadingStatus _status(Map book) {
+  final progress = _progress(book);
+  if (book['finished'] == true || (book['finished'] == null && progress == 1)) {
+    return _ReadingStatus.finished;
+  }
+  if (progress > 0 || (book['cfi'] as String?)?.isNotEmpty == true) {
+    return _ReadingStatus.reading;
+  }
+  return _ReadingStatus.unread;
+}
+
+String _title(Map<String, dynamic> book) =>
+    (book['title'] ?? book['name'] ?? 'Livro sem título') as String;
+
+Uint8List _bookBytes(List bytes) =>
+    bytes is Uint8List ? bytes : Uint8List.fromList(bytes.cast<int>());
+
+class _BookCover extends StatelessWidget {
+  const _BookCover({required this.bytes});
+
+  final Uint8List? bytes;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final placeholder = ColoredBox(
+      color: colors.surfaceContainerHighest,
+      child: Center(
+        child: Icon(Icons.menu_book, color: colors.onSurfaceVariant),
+      ),
+    );
+    final cover = bytes;
+    if (cover == null || cover.isEmpty) return placeholder;
+    return Image.memory(
+      cover,
+      fit: BoxFit.contain,
+      cacheWidth: 360,
+      excludeFromSemantics: true,
+      errorBuilder: (_, _, _) => placeholder,
     );
   }
 }
@@ -312,15 +522,13 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bytes = Uint8List.fromList(
-      (widget.book['bytes'] as List).cast<int>(),
-    );
+    final bytes = _bookBytes(widget.book['bytes'] as List);
     final cfi = widget.book['cfi'] as String?;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.book['name'] as String? ?? 'Leitor EPUB',
+          _title(widget.book),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),

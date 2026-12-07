@@ -43,6 +43,27 @@ void main() {
     },
   );
 
+  test('lê título e capa nos formatos EPUB 2 e EPUB 3', () {
+    for (final legacy in [true, false]) {
+      final details = inspectEpubBook(
+        zip({
+          ...epubEntries,
+          'OPS/book.opf':
+              '<package xmlns:dc="http://purl.org/dc/elements/1.1/">'
+              '<metadata><dc:title>Meu Livro</dc:title>'
+              '${legacy ? '<meta name="cover" content="capa"/>' : ''}</metadata>'
+              '<manifest><item id="one" href="chapter.xhtml"/>'
+              '<item id="capa" href="images/a%20b.png" media-type="image/png"'
+              '${legacy ? '' : ' properties="cover-image"'} />'
+              '</manifest><spine><itemref idref="one"/></spine></package>',
+          'OPS/images/a b.png': 'imagem',
+        }),
+      );
+      expect(details.title, 'Meu Livro');
+      expect(details.cover, 'imagem'.codeUnits);
+    }
+  });
+
   test('rejeita arquivos superiores ao limite de importação', () {
     final bytes = Uint8List(epubImportLimit + 1);
     expect(() => validateEpub(bytes), throwsFormatException);

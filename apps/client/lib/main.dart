@@ -124,16 +124,20 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
             ? '/acervo-local'
             : '/entrar';
       }
-      if (authenticated && (onSignIn || onGuest)) return '/';
+      if (authenticated && onSignIn) return '/';
       return null;
     },
     routes: [
       GoRoute(
         path: '/acervo-local',
-        builder: (context, _) => GuestLibraryPage(
-          library: _guestLibrary,
-          onSignIn: () => context.go('/entrar'),
-        ),
+        builder: (context, _) {
+          final authenticated = _session.session != null;
+          return GuestLibraryPage(
+            library: _guestLibrary,
+            onSignIn: () => context.go(authenticated ? '/acervo' : '/entrar'),
+            exitLabel: authenticated ? 'Voltar à conta' : 'Entrar',
+          );
+        },
       ),
       GoRoute(
         path: '/incorporar-acervo',
@@ -167,15 +171,14 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
       ),
       GoRoute(path: '/conta', builder: (_, _) => const AccountPage()),
 
+      GoRoute(path: '/epubs', redirect: (_, _) => '/leitura'),
       GoRoute(
-        path: '/epubs',
-        builder: (_, _) {
-          final accountId = _session.session!.user.id;
-          return EpubLibraryPage(
-            key: ValueKey(accountId),
-            accountId: accountId,
-          );
-        },
+        path: '/leitura/capitulos',
+        builder: (_, state) => ReadingPage(
+          key: ValueKey(state.uri.queryParameters['obra']),
+          initialWork: state.uri.queryParameters['obra'],
+          initialTitle: state.uri.queryParameters['titulo'],
+        ),
       ),
       GoRoute(
         path: '/paginometro',
@@ -230,11 +233,17 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
             routes: [
               GoRoute(
                 path: '/leitura',
-                builder: (_, state) => ReadingPage(
-                  key: ValueKey(state.uri.queryParameters['obra']),
-                  initialWork: state.uri.queryParameters['obra'],
-                  initialTitle: state.uri.queryParameters['titulo'],
-                ),
+                redirect: (_, state) =>
+                    state.uri.queryParameters.containsKey('obra')
+                    ? state.uri.replace(path: '/leitura/capitulos').toString()
+                    : null,
+                builder: (_, _) {
+                  final accountId = _session.session!.user.id;
+                  return EpubLibraryPage(
+                    key: ValueKey(accountId),
+                    accountId: accountId,
+                  );
+                },
               ),
             ],
           ),

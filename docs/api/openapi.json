@@ -33,6 +33,41 @@
         ]
       }
     },
+    "/health/ready": {
+      "get": {
+        "operationId": "HealthController_ready",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "A API consegue acessar o banco com o papel da aplicação.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco indisponível ou configuração incompleta."
+          }
+        },
+        "tags": [
+          "Operação"
+        ]
+      }
+    },
     "/catalog/editions/isbn-lookup": {
       "get": {
         "operationId": "CatalogController_lookup",
