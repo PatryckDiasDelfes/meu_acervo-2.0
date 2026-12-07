@@ -527,6 +527,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   String? _searchError;
   String _searchQuery = '';
   List<EpubChapter> _chapters = [];
+  bool _chaptersLoaded = false;
   List<EpubSearchResult> _searchResults = [];
   int _fontSize = 18;
   double _lineHeight = 1.6;
@@ -795,6 +796,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   Widget _buildContentsPanel() {
+    if (!_chaptersLoaded) {
+      return const Center(child: CircularProgressIndicator());
+    }
     if (_chapters.isEmpty) {
       return const Center(child: Text('Este EPUB não disponibiliza um sumário navegável.'));
     }
@@ -848,9 +852,14 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             child: Text(error, textAlign: TextAlign.center),
           ),
         if (!_searching && _searchError == null && _searchResults.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(20),
-            child: Text('Digite um termo para pesquisar no conteúdo do livro.'),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Text(
+              _searchQuery.isEmpty
+                  ? 'Digite um termo para pesquisar no conteúdo do livro.'
+                  : 'Nenhum resultado encontrado para "$_searchQuery".',
+              textAlign: TextAlign.center,
+            ),
           ),
         Expanded(
           child: ListView.separated(
@@ -962,7 +971,12 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             ),
             onRelocated: _savePosition,
             onChaptersLoaded: (chapters) {
-              if (mounted) setState(() => _chapters = chapters);
+              if (mounted) {
+                setState(() {
+                  _chapters = chapters;
+                  _chaptersLoaded = true;
+                });
+              }
             },
             onTouchUp: (x, y) {
               if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
