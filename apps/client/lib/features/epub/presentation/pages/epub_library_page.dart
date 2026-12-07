@@ -531,6 +531,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   EpubTextSelection? _selectedText;
   DateTime _clockNow = DateTime.now();
   Timer? _clockTimer;
+  DateTime? _readingSessionStartedAt;
+  double? _readingSessionStartProgress;
   int _fontSize = 18;
   double _lineHeight = 1.6;
   double _paragraphSpacing = 0.8;
@@ -1225,16 +1227,18 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                       label: Text('Localização'),
                     ),
                     ButtonSegment(
+                      value: EpubReaderProgressDisplay.timeRemaining,
+                      icon: Icon(Icons.schedule),
+                      label: Text('Tempo restante'),
+                    ),
+                    ButtonSegment(
                       value: EpubReaderProgressDisplay.hidden,
                       icon: Icon(Icons.visibility_off),
                       label: Text('Ocultar'),
                     ),
                   ],
                   selected: {
-                    _preferences.progressDisplay ==
-                            EpubReaderProgressDisplay.hidden
-                        ? EpubReaderProgressDisplay.hidden
-                        : EpubReaderProgressDisplay.location,
+                    _preferences.progressDisplay,
                   },
                   onSelectionChanged: (v) => update(
                     () => _updatePreferences(
@@ -1769,8 +1773,40 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   void _onRelocated(EpubLocation location) {
+    final previousProgress = _currentLocation?.progress;
+    if (previousProgress != null && location.progress < previousProgress) {
+      _readingSessionStartedAt = DateTime.now();
+      _readingSessionStartProgress = location.progress;
+    } else {
+      _readingSessionStartedAt ??= DateTime.now();
+      _readingSessionStartProgress ??= location.progress;
+    }
     if (mounted) setState(() => _currentLocation = location);
     unawaited(_savePosition(location));
+  }
+
+  String? get _estimatedRemainingLabel {
+    final current = _currentLocation?.progress;
+    final startedAt = _readingSessionStartedAt;
+    final startProgress = _readingSessionStartProgress;
+    if (current == null || startedAt == null || startProgress == null) {
+      return null;
+    }
+    final advanced = current - startProgress;
+    final elapsed = DateTime.now().difference(startedAt);
+    if (advanced < 0.002 || elapsed.inSeconds < 30 || current >= 1) {
+      return null;
+    }
+    final remainingSeconds =
+        (elapsed.inSeconds * (1 - current) / advanced).round();
+    if (remainingSeconds <= 0 || remainingSeconds > 60 * 60 * 24 * 30) {
+      return null;
+    }
+    final duration = Duration(seconds: remainingSeconds);
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes.remainder(60);
+    if (hours > 0) return '~${hours}h ${minutes}min restantes';
+    return '~${duration.inMinutes} min restantes';
   }
 
   Future<void> _savePosition(EpubLocation location) async {
@@ -1837,12 +1873,14 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   ),
                   Expanded(
                     child: Text(
-                      _preferences.progressDisplay ==
-                              EpubReaderProgressDisplay.hidden
-                          ? ''
-                          : _locationReady
-                          ? '${(progress * 100).round()}% lido'
-                          : 'Calculando progresso…',
+                      switch (_preferences.progressDisplay) {
+                        EpubReaderProgressDisplay.hidden => '',
+                        EpubReaderProgressDisplay.timeRemaining =>
+                          _estimatedRemainingLabel ?? 'Calculando ritmo…',
+                        EpubReaderProgressDisplay.location => _locationReady
+                            ? '${(progress * 100).round()}% lido'
+                            : 'Calculando progresso…',
+                      },
                       textAlign: TextAlign.center,
                       style: TextStyle(color: _foregroundColor, fontSize: 12),
                     ),
