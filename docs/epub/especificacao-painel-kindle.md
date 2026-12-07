@@ -177,3 +177,47 @@ Definir claramente quais preferências são globais, por perfil ou por livro. Pr
 ## 12. Relatório por entrega
 
 Ao concluir cada etapa, registrar: arquivos alterados, decisões técnicas, comportamento implementado, cobertura de testes, comandos executados e resultado, matriz Android/Web, limitações e pendências. Não marcar o escopo completo como concluído ao entregar somente o painel visual.
+
+
+## 13. Auditoria inicial da engine — `flutter_epub_viewer 2.2.1`
+
+Consulta realizada em 07/12/2026 na documentação pública do pacote e no changelog da versão declarada no `pubspec.yaml`. Esta é uma auditoria documental inicial; ainda não substitui teste em dispositivo Android e navegador real.
+
+### Capacidades documentadas
+
+| Recurso | Evidência/API | Decisão |
+|---|---|---|
+| Android e Web | Plataformas listadas pelo pacote; Web usa iframe e interop JS, Android usa WebView | Manter a engine atual nesta etapa |
+| Fonte, tamanho e tema | `setFontSize`, `updateTheme`, `EpubTheme.custom`, `customCss` | Suportável; validar CSS em EPUBs reais |
+| Rolagem/paginação | `EpubFlow.paginated`, `EpubFlow.scrolled`, `setFlow` | Implementar seletor, com ressalva para navegação em fluxo contínuo |
+| Sumário | `onChaptersLoaded`, `getChapters`, `display(cfi:)` | Implementável com lista hierárquica |
+| Busca | `search(query:)` e resultados com localizadores | Implementável; tratar timeout e livros grandes |
+| Progresso/retomada | `onRelocated`, CFI, `progress`, `onLocationLoaded`, cache de locations | Persistir CFI e locations; progresso só é confiável após geração das locations |
+| Seleção e anotações | callbacks de seleção, `addHighlight`, `addUnderline`, remoção e clique em anotação | Implementar após definir persistência local e formato dos intervalos |
+| Notas de rodapé | `onFootnoteTapped` | Implementável com painel/modal próprio |
+| Scripts do EPUB | `allowScriptedContent: false` | Manter scripts desativados |
+| Texto para acessibilidade | `extractText`, `extractCurrentPageText` | Pode alimentar uma integração TTS externa, sujeita a avaliação de voz/eventos |
+
+### Limitações e controles que não devem ser simulados
+
+- A engine não fornece total de páginas do livro inteiro. Usar percentual/localizações e, quando disponível, página do capítulo; nunca apresentar isso como paginação impressa.
+- A documentação registra uma limitação de navegação por capítulo em fluxo contínuo. A opção de rolagem deve ser testada e a navegação deve manter fallback honesto.
+- A engine não documenta API de brilho físico da tela, bloqueio de orientação ou captura de teclas/botões de volume. Esses controles não serão exibidos como funcionais sem integração nativa específica e validação por plataforma.
+- TTS, sincronização de destaque por palavra, relógio e régua são recursos da aplicação, não recursos prontos da engine. Cada um exige implementação própria e testes de ciclo de vida/acessibilidade.
+- A animação de virada não possui contrato público de personalização suficiente para prometer uma animação customizada. Manter indisponível até prova prática.
+- A documentação registra que buscas podem expirar em livros muito grandes; tratar `TimeoutException` e oferecer mensagem de recuperação.
+
+### Referências técnicas consultadas
+
+- Documentação/API: https://pub.dev/documentation/flutter_epub_viewer/latest/
+- Página do pacote e matriz de plataformas: https://pub.dev/packages/flutter_epub_viewer
+- Changelog 2.2.1 / 2.2.0: https://pub.dev/packages/flutter_epub_viewer/changelog
+
+### Estado após esta auditoria
+
+- [x] Identificada a engine e a versão declarada.
+- [x] Confirmadas APIs documentadas de tema, fluxo, sumário, busca, progresso, seleção e anotações.
+- [x] Registradas limitações que impedem controles falsos.
+- [ ] Testar Android e Web com EPUB 2/3 reais.
+- [ ] Validar comportamento real de CSS, seleção, CFI e rolagem contínua.
+- [ ] Concluir migração da configuração legada e testes Flutter no ambiente de execução.
