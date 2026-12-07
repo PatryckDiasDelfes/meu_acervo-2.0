@@ -708,246 +708,243 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) {
-          Future<void> change(VoidCallback update) async {
-            setState(update);
-            setSheetState(() {});
-            _applyDisplaySettings();
-            await _persistSettings();
-          }
+      builder: (sheetContext) => DefaultTabController(
+        length: 4,
+        child: StatefulBuilder(
+          builder: (context, setSheetState) {
+            Future<void> update(Future<void> Function() action) async {
+              await action();
+              if (sheetContext.mounted) setSheetState(() {});
+            }
 
-          Widget sliderControl({
-            required String label,
-            required String value,
-            required double current,
-            required double min,
-            required double max,
-            required int divisions,
-            required ValueChanged<double> onChanged,
-          }) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(label, style: Theme.of(context).textTheme.titleSmall),
-                  Text(value),
-                ],
-              ),
-              Slider(
-                value: current.clamp(min, max),
-                min: min,
-                max: max,
-                divisions: divisions,
-                onChanged: onChanged,
-              ),
-            ],
-          );
+            Widget sliderControl({
+              required String label,
+              required String value,
+              required double current,
+              required double min,
+              required double max,
+              required int divisions,
+              required ValueChanged<double> onChanged,
+            }) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(label), Text(value)]),
+                Slider(value: current.clamp(min, max).toDouble(), min: min, max: max, divisions: divisions, onChanged: onChanged),
+              ],
+            );
 
-          return SafeArea(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                8,
-                20,
-                20 + MediaQuery.viewInsetsOf(context).bottom,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Personalizar leitura',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () async {
-                            await _resetSettings();
-                            setSheetState(() {});
-                          },
-                          child: const Text('Restaurar'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Text('Tema', style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _themeChoice(
-                          'Claro',
-                          'light',
-                          const Color(0xFFFAF8F1),
-                          const Color(0xFF292821),
-                          change,
-                          setSheetState,
-                        ),
-                        _themeChoice(
-                          'Sépia',
-                          'sepia',
-                          const Color(0xFFF1E6CE),
-                          const Color(0xFF493B2B),
-                          change,
-                          setSheetState,
-                        ),
-                        _themeChoice(
-                          'Escuro',
-                          'dark',
-                          const Color(0xFF171717),
-                          const Color(0xFFE8E5DE),
-                          change,
-                          setSheetState,
-                        ),
-                        _themeChoice(
-                          'Verde suave',
-                          'green',
-                          const Color(0xFFEAF0E2),
-                          const Color(0xFF293629),
-                          change,
-                          setSheetState,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      'Fonte',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      initialValue: _fontFamily,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                      items: _fontFamilies.keys
-                          .map(
-                            (name) => DropdownMenuItem(
-                              value: name,
-                              child: Text(
-                                name,
-                                style: TextStyle(
-                                  fontFamily: _fontFamilies[name],
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) change(() => _fontFamily = value);
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    sliderControl(
-                      label: 'Tamanho da fonte',
-                      value: '$_fontSize px',
-                      current: _fontSize.toDouble(),
-                      min: 14,
-                      max: 32,
-                      divisions: 18,
-                      onChanged: (v) => change(() => _fontSize = v.round()),
-                    ),
-                    sliderControl(
-                      label: 'Espaçamento entre linhas',
-                      value: _lineHeight.toStringAsFixed(1),
-                      current: _lineHeight,
-                      min: 1.2,
-                      max: 2.2,
-                      divisions: 10,
-                      onChanged: (v) => change(() => _lineHeight = v),
-                    ),
-                    sliderControl(
-                      label: 'Espaçamento entre parágrafos',
-                      value: '${_paragraphSpacing.toStringAsFixed(1)} em',
-                      current: _paragraphSpacing,
-                      min: 0,
-                      max: 2,
-                      divisions: 20,
-                      onChanged: (v) => change(() => _paragraphSpacing = v),
-                    ),
-                    sliderControl(
-                      label: 'Margens laterais',
-                      value: '${_pageMargin.round()} px',
-                      current: _pageMargin,
-                      min: 0,
-                      max: 24,
-                      divisions: 12,
-                      onChanged: (v) => change(() => _pageMargin = v),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Alinhamento',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(
-                          value: 'left',
-                          icon: Icon(Icons.format_align_left),
-                          label: Text('Esquerda'),
-                        ),
-                        ButtonSegment(
-                          value: 'justify',
-                          icon: Icon(Icons.format_align_justify),
-                          label: Text('Justificado'),
-                        ),
-                      ],
-                      selected: {_alignment},
-                      onSelectionChanged: (v) =>
-                          change(() => _alignment = v.first),
-                    ),
-                    const SizedBox(height: 18),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: _backgroundColor,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Theme.of(context).dividerColor,
-                        ),
-                      ),
-                      child: Text(
-                        'A leitura deve ser confortável. Ajuste fonte, linhas e margens até encontrar seu ritmo.',
-                        style: TextStyle(
-                          color: _foregroundColor,
-                          fontFamily: _fontFamilies[_fontFamily],
-                          fontSize: _fontSize.toDouble(),
-                          height: _lineHeight,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: () => Navigator.pop(sheetContext),
-                        child: const Text('Concluir'),
-                      ),
-                    ),
-                  ],
+            Widget fontTab() => ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const Text('Família tipográfica'),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _fontFamilies.keys.map((name) => ChoiceChip(
+                    label: Text('Aa  $name', style: TextStyle(fontFamily: _fontFamilies[name])),
+                    selected: _fontFamily == name,
+                    onSelected: (_) => update(() => _updatePreferences(_preferences.copyWith(fontFamily: name, preset: EpubReaderPreset.custom))),
+                  )).toList(),
                 ),
-              ),
-            ),
-          );
-        },
+                const SizedBox(height: 16),
+                sliderControl(label: 'Tamanho da fonte', value: '$_fontSize px', current: _fontSize.toDouble(), min: 14, max: 40, divisions: 26,
+                  onChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(fontSize: v.round(), preset: EpubReaderPreset.custom)))),
+                sliderControl(label: 'Espaçamento entre linhas', value: _lineHeight.toStringAsFixed(1), current: _lineHeight, min: 1, max: 2.5, divisions: 15,
+                  onChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(lineHeight: v, preset: EpubReaderPreset.custom)))),
+                sliderControl(label: 'Espaçamento entre parágrafos', value: '\${_paragraphSpacing.toStringAsFixed(1)} em', current: _paragraphSpacing, min: 0, max: 3, divisions: 30,
+                  onChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(paragraphSpacing: v, preset: EpubReaderPreset.custom)))),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: _backgroundColor, borderRadius: BorderRadius.circular(12)),
+                  child: Text('Prévia: ajuste a tipografia para encontrar uma leitura confortável.', style: TextStyle(color: _foregroundColor, fontFamily: _fontFamilies[_fontFamily], fontSize: _fontSize.toDouble(), height: _lineHeight)),
+                ),
+              ],
+            );
+
+            Widget layoutTab() => ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const Text('Cor da página'),
+                Wrap(spacing: 8, children: [
+                  _themeChoice('Branco', 'light', const Color(0xFFFAF8F1), const Color(0xFF292821), (fn) => update(() async { fn(); await _persistSettings(); setState(() {}); }), setSheetState),
+                  _themeChoice('Creme / Sépia', 'sepia', const Color(0xFFF1E6CE), const Color(0xFF493B2B), (fn) => update(() async { fn(); await _persistSettings(); setState(() {}); }), setSheetState),
+                  _themeChoice('Verde-claro', 'green', const Color(0xFFEAF0E2), const Color(0xFF293629), (fn) => update(() async { fn(); await _persistSettings(); setState(() {}); }), setSheetState),
+                  _themeChoice('Preto', 'dark', const Color(0xFF171717), const Color(0xFFE8E5DE), (fn) => update(() async { fn(); await _persistSettings(); setState(() {}); }), setSheetState),
+                ]),
+                SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Acompanhar tema do sistema'), value: _preferences.useSystemTheme,
+                  onChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(useSystemTheme: v)))),
+                const Divider(),
+                const Text('Modo de leitura'),
+                SegmentedButton<EpubReaderFlow>(
+                  segments: const [
+                    ButtonSegment(value: EpubReaderFlow.paginated, icon: Icon(Icons.menu_book), label: Text('Páginas')),
+                    ButtonSegment(value: EpubReaderFlow.scrolled, icon: Icon(Icons.swap_vert), label: Text('Rolagem')),
+                  ],
+                  selected: {_preferences.flow},
+                  onSelectionChanged: (v) => update(() => _setFlow(v.first)),
+                ),
+                if (_preferences.flow == EpubReaderFlow.scrolled)
+                  const Text('A navegação por capítulos pode apresentar limitações nesta engine durante a rolagem contínua.'),
+                const SizedBox(height: 12),
+                const Text('Margens'),
+                SegmentedButton<double>(
+                  segments: const [
+                    ButtonSegment(value: 4, label: Text('Pequenas')),
+                    ButtonSegment(value: 12, label: Text('Médias')),
+                    ButtonSegment(value: 24, label: Text('Grandes')),
+                  ],
+                  selected: {_pageMargin <= 8 ? 4.0 : _pageMargin <= 16 ? 12.0 : 24.0},
+                  onSelectionChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(pageMargin: v.first, preset: EpubReaderPreset.custom))),
+                ),
+                const SizedBox(height: 12),
+                const Text('Alinhamento'),
+                SegmentedButton<EpubReaderAlignment>(
+                  segments: const [
+                    ButtonSegment(value: EpubReaderAlignment.left, icon: Icon(Icons.format_align_left), label: Text('Esquerda')),
+                    ButtonSegment(value: EpubReaderAlignment.justify, icon: Icon(Icons.format_align_justify), label: Text('Justificado')),
+                  ],
+                  selected: {_preferences.alignment},
+                  onSelectionChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(alignment: v.first, preset: EpubReaderPreset.custom))),
+                ),
+                const SizedBox(height: 12),
+                const Text('Orientação da tela'),
+                SegmentedButton<EpubReaderOrientationLock>(
+                  segments: const [
+                    ButtonSegment(value: EpubReaderOrientationLock.system, label: Text('Sistema')),
+                    ButtonSegment(value: EpubReaderOrientationLock.current, label: Text('Travar atual')),
+                  ],
+                  selected: {_preferences.orientationLock},
+                  onSelectionChanged: kIsWeb ? null : (v) => update(() => _setOrientationLock(v.first)),
+                ),
+                if (kIsWeb) const Text('O bloqueio de orientação depende do suporte do navegador e não está disponível nesta versão Web.'),
+              ],
+            );
+
+            Widget themesTab() => ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const Text('Temas predefinidos'),
+                for (final item in [
+                  (EpubReaderPreset.compact, 'Compacto', 'Texto menor e leitura mais densa'),
+                  (EpubReaderPreset.standard, 'Padrão', 'Equilíbrio entre tamanho e espaçamento'),
+                  (EpubReaderPreset.large, 'Grande', 'Texto maior e mais espaçado'),
+                  (EpubReaderPreset.lowVision, 'Baixa visão', 'Fonte ampliada e contraste escuro'),
+                ])
+                  Card(child: ListTile(
+                    leading: Icon(_preferences.preset == item.$1 ? Icons.radio_button_checked : Icons.radio_button_off),
+                    title: Text(item.$2), subtitle: Text(item.$3),
+                    onTap: () => update(() => _applyPreset(item.$1)),
+                  )),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () async {
+                    final name = await _askThemeName();
+                    if (name == null || name.trim().isEmpty) return;
+                    final theme = EpubReaderCustomTheme(id: DateTime.now().microsecondsSinceEpoch.toString(), name: name.trim(), preferences: _preferences.copyWith(customThemes: const []));
+                    await update(() => _updatePreferences(_preferences.copyWith(customThemes: [..._preferences.customThemes, theme])));
+                  },
+                  icon: const Icon(Icons.bookmark_add_outlined), label: const Text('Salvar configuração como tema'),
+                ),
+                if (_preferences.customThemes.isNotEmpty) ...[
+                  const SizedBox(height: 16), const Text('Meus temas'),
+                  for (final theme in _preferences.customThemes)
+                    Card(child: ListTile(
+                      title: Text(theme.name),
+                      subtitle: Text('\${theme.preferences.fontFamily} · \${theme.preferences.fontSize} px'),
+                      onTap: () => update(() => _updatePreferences(theme.preferences.copyWith(customThemes: _preferences.customThemes))),
+                      trailing: PopupMenuButton<String>(
+                        onSelected: (action) async {
+                          if (action == 'rename') {
+                            final name = await _askThemeName(initialValue: theme.name);
+                            if (name == null || name.trim().isEmpty) return;
+                            final items = _preferences.customThemes.map((t) => t.id == theme.id ? EpubReaderCustomTheme(id: t.id, name: name.trim(), preferences: t.preferences) : t).toList();
+                            await update(() => _updatePreferences(_preferences.copyWith(customThemes: items)));
+                          } else if (action == 'delete') {
+                            await update(() => _updatePreferences(_preferences.copyWith(customThemes: _preferences.customThemes.where((t) => t.id != theme.id).toList())));
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'rename', child: Text('Renomear')),
+                          PopupMenuItem(value: 'delete', child: Text('Excluir')),
+                        ],
+                      ),
+                    )),
+                ],
+              ],
+            );
+
+            Widget moreTab() => ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Régua de leitura'), subtitle: const Text('Sobreposição visual disponível apenas no Android nesta versão.'),
+                  value: _preferences.rulerEnabled && !kIsWeb, onChanged: kIsWeb ? null : (v) => update(() => _updatePreferences(_preferences.copyWith(rulerEnabled: v)))),
+                if (!kIsWeb && _preferences.rulerEnabled)
+                  sliderControl(label: 'Altura da régua', value: '\${_preferences.rulerHeight.round()} px', current: _preferences.rulerHeight, min: 20, max: 100, divisions: 16,
+                    onChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(rulerHeight: v)))),
+                const Divider(), const Text('Progresso da leitura'),
+                SegmentedButton<EpubReaderProgressDisplay>(
+                  segments: const [
+                    ButtonSegment(value: EpubReaderProgressDisplay.location, icon: Icon(Icons.percent), label: Text('Localização')),
+                    ButtonSegment(value: EpubReaderProgressDisplay.hidden, icon: Icon(Icons.visibility_off), label: Text('Ocultar')),
+                  ],
+                  selected: {_preferences.progressDisplay == EpubReaderProgressDisplay.hidden ? EpubReaderProgressDisplay.hidden : EpubReaderProgressDisplay.location},
+                  onSelectionChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(progressDisplay: v.first))),
+                ),
+                SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Mostrar relógio'), value: _preferences.showClock,
+                  onChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(showClock: v)))),
+                SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Ações ao selecionar texto'), value: _preferences.annotationSelectionMenu,
+                  onChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(annotationSelectionMenu: v)))),
+                const Divider(),
+                const ListTile(leading: Icon(Icons.record_voice_over_outlined), title: Text('Leitura em voz alta'), subtitle: Text('Ainda não disponível: TTS com destaque sincronizado precisa ser validado em Android e Web.')),
+                const ListTile(leading: Icon(Icons.volume_up_outlined), title: Text('Botões de volume'), subtitle: Text('Não habilitado: eventos físicos não são consistentes entre aparelhos e plataformas.')),
+                const ListTile(leading: Icon(Icons.auto_awesome_motion_outlined), title: Text('Animação de virada'), subtitle: Text('A engine atual não oferece API pública confiável para controlar esse efeito.')),
+                const ListTile(leading: Icon(Icons.brightness_6_outlined), title: Text('Brilho da tela'), subtitle: Text('O controle de brilho físico depende de integração nativa ainda não disponível.')),
+              ],
+            );
+
+            return SizedBox(
+              height: MediaQuery.sizeOf(context).height * 0.78,
+              child: Column(children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Row(children: [
+                    const Expanded(child: Text('Personalizar leitura', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
+                    TextButton(onPressed: () => update(_resetSettings), child: const Text('Restaurar')),
+                  ]),
+                ),
+                const TabBar(isScrollable: true, tabs: [Tab(text: 'Fonte'), Tab(text: 'Layout'), Tab(text: 'Temas'), Tab(text: 'Mais')]),
+                Expanded(child: TabBarView(children: [fontTab(), layoutTab(), themesTab(), moreTab()])),
+              ]),
+            );
+          },
+        ),
       ),
     );
+  }
+
+  Future<String?> _askThemeName({String initialValue = ''}) async {
+    final controller = TextEditingController(text: initialValue);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(initialValue.isEmpty ? 'Novo tema' : 'Renomear tema'),
+        content: TextField(
+          controller: controller, autofocus: true, maxLength: 32,
+          decoration: const InputDecoration(labelText: 'Nome do tema'),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Salvar')),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
   }
 
   Widget _themeChoice(
