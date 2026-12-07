@@ -82,17 +82,20 @@ void main() {
       expect(restored.customThemes.single.preferences.fontSize, 24);
     });
 
-    test('persists the explicit volume-key navigation choice and brightness', () {
-      final restored = EpubReaderPreferences.decode(
-        const EpubReaderPreferences(
-          volumePageTurning: true,
-          screenBrightness: 0.72,
-        ).encode(),
-      );
+    test(
+      'persists the explicit volume-key navigation choice and brightness',
+      () {
+        final restored = EpubReaderPreferences.decode(
+          const EpubReaderPreferences(
+            volumePageTurning: true,
+            screenBrightness: 0.72,
+          ).encode(),
+        );
 
-      expect(restored.volumePageTurning, isTrue);
-      expect(restored.screenBrightness, closeTo(0.72, 0.001));
-    });
+        expect(restored.volumePageTurning, isTrue);
+        expect(restored.screenBrightness, closeTo(0.72, 0.001));
+      },
+    );
 
     test('applying a preset preserves independent reader preferences', () {
       final current = const EpubReaderPreferences(

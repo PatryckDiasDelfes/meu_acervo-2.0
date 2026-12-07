@@ -521,7 +521,9 @@ class EpubReaderPage extends StatefulWidget {
 }
 
 class _EpubReaderPageState extends State<EpubReaderPage> {
-  static const _readerPlatformChannel = MethodChannel('app.meuacervo/epub_reader');
+  static const _readerPlatformChannel = MethodChannel(
+    'app.meuacervo/epub_reader',
+  );
   late final EpubController _controller = EpubController();
   final FlutterTts _tts = FlutterTts();
   bool _failed = false;
@@ -642,7 +644,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     try {
       await _readerPlatformChannel.invokeMethod<void>(
         'setVolumePageTurningEnabled',
-        {'enabled': _preferences.volumePageTurning && _preferences.flow == EpubReaderFlow.paginated},
+        {
+          'enabled':
+              _preferences.volumePageTurning &&
+              _preferences.flow == EpubReaderFlow.paginated,
+        },
       );
     } on PlatformException {
       // Older Android builds keep standard system volume behavior.
@@ -660,12 +666,16 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       );
       _brightnessChanged = true;
       if (mounted) {
-        await _updatePreferences(_preferences.copyWith(screenBrightness: value));
+        await _updatePreferences(
+          _preferences.copyWith(screenBrightness: value),
+        );
       }
     } on PlatformException {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Não foi possível ajustar o brilho neste aparelho.')),
+          const SnackBar(
+            content: Text('Não foi possível ajustar o brilho neste aparelho.'),
+          ),
         );
       }
     } on MissingPluginException {
@@ -701,7 +711,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       if (text.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Não foi possível extrair o texto desta página.')),
+            const SnackBar(
+              content: Text('Não foi possível extrair o texto desta página.'),
+            ),
           );
         }
         return;
@@ -709,7 +721,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       _ttsStopRequested = false;
       await _tts.setSpeechRate(0.48);
       await _tts.awaitSpeakCompletion(true);
-      if (mounted) setState(() { _ttsSpeaking = true; _spokenWord = 'Preparando leitura…'; });
+      if (mounted)
+        setState(() {
+          _ttsSpeaking = true;
+          _spokenWord = 'Preparando leitura…';
+        });
       const maxChunkLength = 3500;
       var offset = 0;
       while (offset < text.length && !_ttsStopRequested) {
@@ -731,17 +747,26 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       }
     } catch (_) {
       if (mounted) {
-        setState(() { _ttsSpeaking = false; _spokenWord = null; });
+        setState(() {
+          _ttsSpeaking = false;
+          _spokenWord = null;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('A leitura em voz alta não está disponível neste dispositivo.')),
+          const SnackBar(
+            content: Text(
+              'A leitura em voz alta não está disponível neste dispositivo.',
+            ),
+          ),
         );
       }
     }
   }
 
   Future<void> _handleReaderPlatformCall(MethodCall call) async {
-    if (call.method != 'volumeKey' || !_preferences.volumePageTurning ||
-        _preferences.flow != EpubReaderFlow.paginated || _failed) {
+    if (call.method != 'volumeKey' ||
+        !_preferences.volumePageTurning ||
+        _preferences.flow != EpubReaderFlow.paginated ||
+        _failed) {
       return;
     }
     if (call.arguments == 'next') {
@@ -1400,7 +1425,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     'Lê o texto extraído da página atual e acompanha a palavra falada no indicador. Avance para a próxima página e inicie novamente.',
                   ),
                   trailing: IconButton.filledTonal(
-                    tooltip: _ttsSpeaking ? 'Parar leitura' : 'Ler página atual',
+                    tooltip: _ttsSpeaking
+                        ? 'Parar leitura'
+                        : 'Ler página atual',
                     onPressed: _failed ? null : _startOrStopTts,
                     icon: Icon(_ttsSpeaking ? Icons.stop : Icons.play_arrow),
                   ),
@@ -1440,9 +1467,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     max: 1,
                     divisions: 20,
                     label: '${(_screenBrightness * 100).round()}%',
-                    onChanged: (value) => update(
-                      () => _setApplicationBrightness(value),
-                    ),
+                    onChanged: (value) =>
+                        update(() => _setApplicationBrightness(value)),
                   ),
                 ],
                 if (!kIsWeb)
@@ -1931,9 +1957,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     if (text == null || text.isEmpty) return;
     if (!kIsWeb) {
       try {
-        await _readerPlatformChannel.invokeMethod<void>(
-          'shareSelectedText', {'text': text, 'title': _title(widget.book)},
-        );
+        await _readerPlatformChannel.invokeMethod<void>('shareSelectedText', {
+          'text': text,
+          'title': _title(widget.book),
+        });
         return;
       } on PlatformException {
         // Fall through to copy so the selected passage is never lost.
@@ -1944,7 +1971,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     await Clipboard.setData(ClipboardData(text: text));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Compartilhamento nativo indisponível; trecho copiado.')),
+        const SnackBar(
+          content: Text(
+            'Compartilhamento nativo indisponível; trecho copiado.',
+          ),
+        ),
       );
     }
   }
@@ -2063,7 +2094,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       }
     });
     _tts.setErrorHandler((message) {
-      if (mounted) setState(() { _ttsSpeaking = false; _spokenWord = null; });
+      if (mounted)
+        setState(() {
+          _ttsSpeaking = false;
+          _spokenWord = null;
+        });
     });
     unawaited(_loadSettings());
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
@@ -2079,11 +2114,18 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     unawaited(_stopTtsSafely());
     _readerPlatformChannel.setMethodCallHandler(null);
     if (!kIsWeb) {
-      unawaited(_readerPlatformChannel.invokeMethod<void>(
-        'setVolumePageTurningEnabled', {'enabled': false},
-      ));
+      unawaited(
+        _readerPlatformChannel.invokeMethod<void>(
+          'setVolumePageTurningEnabled',
+          {'enabled': false},
+        ),
+      );
       if (_brightnessChanged) {
-        unawaited(_readerPlatformChannel.invokeMethod<void>('resetApplicationBrightness'));
+        unawaited(
+          _readerPlatformChannel.invokeMethod<void>(
+            'resetApplicationBrightness',
+          ),
+        );
       }
     }
     if (!kIsWeb &&
