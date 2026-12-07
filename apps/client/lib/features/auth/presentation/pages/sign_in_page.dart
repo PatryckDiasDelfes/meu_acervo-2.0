@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -166,6 +167,12 @@ class _SignInPageState extends State<SignInPage> {
                                   ? 'Aguarde…'
                                   : (_creating ? 'Criar conta' : 'Entrar'),
                             ),
+                          ),
+                          TextButton(
+                            onPressed: _loading
+                                ? null
+                                : () => context.go('/acervo-local'),
+                            child: const Text('Continuar sem conta'),
                           ),
                           if (!_creating)
                             TextButton(

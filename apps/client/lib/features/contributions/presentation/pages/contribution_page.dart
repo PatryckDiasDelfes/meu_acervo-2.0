@@ -12,9 +12,10 @@ import 'package:meu_acervo/features/contributions/domain/repositories/contributi
 import 'package:meu_acervo/features/contributions/presentation/controllers/contributions_controller.dart';
 
 class ManualEditionDialog extends StatefulWidget {
-  const ManualEditionDialog({super.key, this.correction});
+  const ManualEditionDialog({super.key, this.correction, this.initialTitle});
 
   final Edition? correction;
+  final String? initialTitle;
 
   @override
   State<ManualEditionDialog> createState() => _ManualEditionDialogState();
@@ -22,7 +23,9 @@ class ManualEditionDialog extends StatefulWidget {
 
 class _ManualEditionDialogState extends State<ManualEditionDialog> {
   final _form = GlobalKey<FormState>();
-  late final _title = TextEditingController(text: widget.correction?.title);
+  late final _title = TextEditingController(
+    text: widget.correction?.title ?? widget.initialTitle,
+  );
   late final _label = TextEditingController(text: widget.correction?.label);
   late final _publisher = TextEditingController(
     text: widget.correction?.publisher,

@@ -1,0 +1,95 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+
+void main() {
+  late Directory directory;
+
+  setUp(() async {
+    directory = await Directory.systemTemp.createTemp('guest-library-');
+    Hive.init(directory.path);
+  });
+
+  tearDown(() async {
+    await Hive.close();
+    await directory.delete(recursive: true);
+  });
+
+  test(
+    'persiste cinco exemplares, edita, remove e exporta após reabrir',
+    () async {
+      final library = GuestLibrary.local();
+
+      await Future.wait([
+        for (var i = 1; i <= 5; i++)
+          library.save(
+            title: 'Livro $i',
+            author: 'Autora',
+            location: 'Estante A',
+          ),
+      ]);
+      final originals = await library.load();
+      expect(originals.map((copy) => copy.id).toSet(), hasLength(5));
+      final firstId = originals.first.id;
+      await library.save(
+        id: firstId,
+        title: 'Livro revisado',
+        author: 'Autora',
+        location: 'Estante B',
+      );
+      await library.remove(originals.last.id);
+      await Hive.close();
+
+      final reopened = GuestLibrary.local();
+      final copies = await reopened.load();
+      expect(
+        copies.map((copy) => copy.id),
+        originals.take(4).map((copy) => copy.id),
+      );
+      expect(copies.first.title, 'Livro revisado');
+      expect(copies.first.location, 'Estante B');
+      final exported =
+          jsonDecode(reopened.export(copies)) as Map<String, dynamic>;
+      expect(exported['version'], 1);
+      expect((exported['copies'] as List).first['id'], firstId);
+    },
+  );
+
+  test('preserva o snapshot ao encontrar um formato desconhecido', () async {
+    final box = await Hive.openBox<String>('guest_library');
+    const snapshot = '{"version":2,"copies":[]}';
+    await box.put('snapshot', snapshot);
+    final library = GuestLibrary.local();
+
+    await expectLater(library.load(), throwsFormatException);
+    await expectLater(
+      library.save(title: 'Livro', author: '', location: ''),
+      throwsFormatException,
+    );
+    expect(box.get('snapshot'), snapshot);
+  });
+  test('preserva o acervo antigo e separa os exemplares por acervo', () async {
+    final library = GuestLibrary.local();
+    final original = await library.save(
+      title: 'Original',
+      author: '',
+      location: '',
+    );
+    final added = await library.createCollection('Segunda coleção');
+    await library.save(
+      collectionId: added.id,
+      title: 'Outro',
+      author: '',
+      location: '',
+    );
+    await Hive.close();
+
+    final reopened = GuestLibrary.local();
+    expect(await reopened.collections(), [defaultGuestCollection, added]);
+    expect((await reopened.load()).single.id, original.single.id);
+    expect((await reopened.load(collectionId: added.id)).single.title, 'Outro');
+  });
+}
