@@ -800,6 +800,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                 ]),
                 SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Acompanhar tema do sistema'), value: _preferences.useSystemTheme,
                   onChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(useSystemTheme: v)))),
+                SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Respeitar a formatação original do EPUB'),
+                  subtitle: const Text('Mantém as fontes, margens e alinhamento definidos pelo editor do livro.'),
+                  value: _preferences.respectPublisherStyles,
+                  onChanged: (v) => update(() => _updatePreferences(_preferences.copyWith(respectPublisherStyles: v)))),
                 const Divider(),
                 const Text('Modo de leitura'),
                 SegmentedButton<EpubReaderFlow>(
@@ -1224,9 +1228,14 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     setState(() => _selectedText = selection);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Trecho selecionado: ${selection.selectedText}', maxLines: 2, overflow: TextOverflow.ellipsis),
-        action: SnackBarAction(label: 'Destacar', onPressed: () => _saveAnnotation(underline: false)),
-        duration: const Duration(seconds: 8),
+        content: Row(
+          children: [
+            const Expanded(child: Text('Trecho selecionado', maxLines: 1, overflow: TextOverflow.ellipsis)),
+            TextButton(onPressed: () => _saveAnnotation(underline: false), child: const Text('Destacar')),
+            TextButton(onPressed: () => _saveAnnotation(underline: true), child: const Text('Sublinhar')),
+          ],
+        ),
+        duration: const Duration(seconds: 10),
       ),
     );
   }
