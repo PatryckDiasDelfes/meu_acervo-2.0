@@ -129,10 +129,7 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
       ),
       GoRoute(path: '/conta', builder: (_, _) => const AccountPage()),
 
-      GoRoute(
-        path: '/epubs',
-        builder: (_, _) => const EpubLibraryPage(),
-      ),
+      GoRoute(path: '/epubs', builder: (_, _) => const EpubLibraryPage()),
       GoRoute(
         path: '/paginometro',
         builder: (_, _) => const ReadingPage(meterOnly: true),
