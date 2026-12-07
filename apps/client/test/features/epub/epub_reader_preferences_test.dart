@@ -14,7 +14,10 @@ void main() {
         'alignment': 'justify',
       });
 
-      expect(preferences.schemaVersion, EpubReaderPreferences.currentSchemaVersion);
+      expect(
+        preferences.schemaVersion,
+        EpubReaderPreferences.currentSchemaVersion,
+      );
       expect(preferences.fontSize, 30);
       expect(preferences.lineHeight, 2.1);
       expect(preferences.paragraphSpacing, 1.8);
@@ -70,7 +73,10 @@ void main() {
       expect(restored.customThemes, hasLength(1));
       expect(restored.customThemes.single.id, 'night-reading');
       expect(restored.customThemes.single.name, 'Noite');
-      expect(restored.customThemes.single.preferences.theme, EpubReaderTheme.dark);
+      expect(
+        restored.customThemes.single.preferences.theme,
+        EpubReaderTheme.dark,
+      );
       expect(restored.customThemes.single.preferences.fontSize, 24);
     });
 
@@ -93,9 +99,13 @@ void main() {
 
     test('presets provide consistent typography and layout values', () {
       final compact = EpubReaderPreferences.presetFor(EpubReaderPreset.compact);
-      final standard = EpubReaderPreferences.presetFor(EpubReaderPreset.standard);
+      final standard = EpubReaderPreferences.presetFor(
+        EpubReaderPreset.standard,
+      );
       final large = EpubReaderPreferences.presetFor(EpubReaderPreset.large);
-      final lowVision = EpubReaderPreferences.presetFor(EpubReaderPreset.lowVision);
+      final lowVision = EpubReaderPreferences.presetFor(
+        EpubReaderPreset.lowVision,
+      );
 
       expect(compact.fontSize, lessThan(standard.fontSize));
       expect(large.fontSize, greaterThan(standard.fontSize));

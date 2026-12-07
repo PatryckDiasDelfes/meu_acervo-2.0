@@ -177,7 +177,9 @@ void main() {
     await tester.pumpAndSettle();
 
     var prefs = await SharedPreferences.getInstance();
-    var saved = jsonDecode(prefs.getString('epub_reader_settings_book-1')!) as Map<String, dynamic>;
+    var saved = jsonDecode(
+      prefs.getString('epub_reader_settings_book-1')!,
+    ) as Map<String, dynamic>;
     expect(saved['preset'], 'large');
     expect(saved['fontSize'], 22);
 
@@ -189,8 +191,9 @@ void main() {
     await tester.pumpAndSettle();
 
     prefs = await SharedPreferences.getInstance();
-    saved = jsonDecode(prefs.getString('epub_reader_settings_book-1')!) as Map<String, dynamic>;
+    saved = jsonDecode(
+      prefs.getString('epub_reader_settings_book-1')!,
+    ) as Map<String, dynamic>;
     expect((saved['customThemes'] as List).single['name'], 'Noite de leitura');
   });
-
 }

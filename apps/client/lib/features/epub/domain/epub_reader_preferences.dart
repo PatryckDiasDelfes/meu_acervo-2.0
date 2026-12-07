@@ -17,7 +17,11 @@ enum EpubReaderPreset { compact, standard, large, lowVision, custom }
 enum EpubReaderProgressDisplay { location, timeRemaining, hidden }
 
 class EpubReaderCustomTheme {
-  const EpubReaderCustomTheme({required this.id, required this.name, required this.preferences});
+  const EpubReaderCustomTheme({
+    required this.id,
+    required this.name,
+    required this.preferences,
+  });
 
   final String id;
   final String name;
@@ -135,7 +139,8 @@ class EpubReaderPreferences {
     orientationLock: orientationLock ?? this.orientationLock,
     preset: preset ?? this.preset,
     useSystemTheme: useSystemTheme ?? this.useSystemTheme,
-    respectPublisherStyles: respectPublisherStyles ?? this.respectPublisherStyles,
+    respectPublisherStyles:
+        respectPublisherStyles ?? this.respectPublisherStyles,
     pageAnimation: pageAnimation ?? this.pageAnimation,
     rulerEnabled: rulerEnabled ?? this.rulerEnabled,
     rulerColor: rulerColor ?? this.rulerColor,
@@ -144,7 +149,8 @@ class EpubReaderPreferences {
     progressDisplay: progressDisplay ?? this.progressDisplay,
     showClock: showClock ?? this.showClock,
     volumePageTurning: volumePageTurning ?? this.volumePageTurning,
-    annotationSelectionMenu: annotationSelectionMenu ?? this.annotationSelectionMenu,
+    annotationSelectionMenu:
+        annotationSelectionMenu ?? this.annotationSelectionMenu,
     customThemes: customThemes ?? this.customThemes,
   );
 
@@ -238,31 +244,74 @@ class EpubReaderPreferences {
       }
       return fallback;
     }
+
     final rawThemes = json['customThemes'];
     final customThemes = rawThemes is List
-        ? rawThemes.whereType<Map>().map((item) =>
-            EpubReaderCustomTheme.fromJson(Map<String, dynamic>.from(item))).toList()
+        ? rawThemes
+              .whereType<Map>()
+              .map(
+                (item) => EpubReaderCustomTheme.fromJson(
+                  Map<String, dynamic>.from(item),
+                ),
+              )
+              .toList()
         : <EpubReaderCustomTheme>[];
     return EpubReaderPreferences(
       schemaVersion: currentSchemaVersion,
       fontFamily: json['fontFamily'] as String? ?? 'Georgia',
-      fontSize: ((json['fontSize'] as num?)?.round() ?? 18).clamp(14, 40).toInt(),
-      lineHeight: ((json['lineHeight'] as num?)?.toDouble() ?? 1.6).clamp(1.0, 2.5).toDouble(),
-      paragraphSpacing: ((json['paragraphSpacing'] as num?)?.toDouble() ?? 0.8).clamp(0.0, 3.0).toDouble(),
-      pageMargin: ((json['pageMargin'] as num?)?.toDouble() ?? 8).clamp(0.0, 40.0).toDouble(),
-      theme: enumValue(EpubReaderTheme.values, json['theme'], EpubReaderTheme.light),
-      alignment: enumValue(EpubReaderAlignment.values, json['alignment'], EpubReaderAlignment.left),
-      flow: enumValue(EpubReaderFlow.values, json['flow'], EpubReaderFlow.paginated),
-      orientationLock: enumValue(EpubReaderOrientationLock.values, json['orientationLock'], EpubReaderOrientationLock.system),
-      preset: enumValue(EpubReaderPreset.values, json['preset'], EpubReaderPreset.standard),
+      fontSize: ((json['fontSize'] as num?)?.round() ?? 18)
+          .clamp(14, 40)
+          .toInt(),
+      lineHeight: ((json['lineHeight'] as num?)?.toDouble() ?? 1.6)
+          .clamp(1.0, 2.5)
+          .toDouble(),
+      paragraphSpacing: ((json['paragraphSpacing'] as num?)?.toDouble() ?? 0.8)
+          .clamp(0.0, 3.0)
+          .toDouble(),
+      pageMargin: ((json['pageMargin'] as num?)?.toDouble() ?? 8)
+          .clamp(0.0, 40.0)
+          .toDouble(),
+      theme: enumValue(
+        EpubReaderTheme.values,
+        json['theme'],
+        EpubReaderTheme.light,
+      ),
+      alignment: enumValue(
+        EpubReaderAlignment.values,
+        json['alignment'],
+        EpubReaderAlignment.left,
+      ),
+      flow: enumValue(
+        EpubReaderFlow.values,
+        json['flow'],
+        EpubReaderFlow.paginated,
+      ),
+      orientationLock: enumValue(
+        EpubReaderOrientationLock.values,
+        json['orientationLock'],
+        EpubReaderOrientationLock.system,
+      ),
+      preset: enumValue(
+        EpubReaderPreset.values,
+        json['preset'],
+        EpubReaderPreset.standard,
+      ),
       useSystemTheme: json['useSystemTheme'] as bool? ?? false,
       respectPublisherStyles: json['respectPublisherStyles'] as bool? ?? false,
       pageAnimation: json['pageAnimation'] as bool? ?? false,
       rulerEnabled: json['rulerEnabled'] as bool? ?? false,
       rulerColor: json['rulerColor'] as String? ?? '#F5D76E',
-      rulerOpacity: ((json['rulerOpacity'] as num?)?.toDouble() ?? 0.28).clamp(0.0, 1.0).toDouble(),
-      rulerHeight: ((json['rulerHeight'] as num?)?.toDouble() ?? 44).clamp(16.0, 120.0).toDouble(),
-      progressDisplay: enumValue(EpubReaderProgressDisplay.values, json['progressDisplay'], EpubReaderProgressDisplay.location),
+      rulerOpacity: ((json['rulerOpacity'] as num?)?.toDouble() ?? 0.28)
+          .clamp(0.0, 1.0)
+          .toDouble(),
+      rulerHeight: ((json['rulerHeight'] as num?)?.toDouble() ?? 44)
+          .clamp(16.0, 120.0)
+          .toDouble(),
+      progressDisplay: enumValue(
+        EpubReaderProgressDisplay.values,
+        json['progressDisplay'],
+        EpubReaderProgressDisplay.location,
+      ),
       showClock: json['showClock'] as bool? ?? false,
       volumePageTurning: json['volumePageTurning'] as bool? ?? false,
       annotationSelectionMenu: json['annotationSelectionMenu'] as bool? ?? true,
