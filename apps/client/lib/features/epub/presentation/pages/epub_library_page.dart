@@ -520,6 +520,7 @@ class EpubReaderPage extends StatefulWidget {
 }
 
 class _EpubReaderPageState extends State<EpubReaderPage> {
+  static const _readerPlatformChannel = MethodChannel('app.meuacervo/epub_reader');
   late final EpubController _controller = EpubController();
   bool _failed = false;
   bool _controlsVisible = true;
@@ -537,6 +538,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   double _lineHeight = 1.6;
   double _paragraphSpacing = 0.8;
   double _pageMargin = 8;
+  double _screenBrightness = 0.5;
+  bool _brightnessChanged = false;
   String _fontFamily = 'Georgia';
   String _readingTheme = 'light';
   String _alignment = 'left';
@@ -576,8 +579,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       }
     }
     _settingsLoaded = true;
+    _screenBrightness = _preferences.screenBrightness;
     if (mounted) setState(() {});
     _applyDisplaySettings();
+    await _syncVolumePageTurning();
     if (!kIsWeb &&
         _preferences.orientationLock == EpubReaderOrientationLock.current &&
         mounted) {
@@ -611,6 +616,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     if (!mounted) return;
     setState(() {
       _preferences = next;
+      _screenBrightness = next.screenBrightness;
       _fontSize = next.fontSize.clamp(14, 40).toInt();
       _lineHeight = next.lineHeight;
       _paragraphSpacing = next.paragraphSpacing;
@@ -623,6 +629,55 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     });
     _applyDisplaySettings();
     await _persistSettings();
+    await _syncVolumePageTurning();
+  }
+
+  Future<void> _syncVolumePageTurning() async {
+    if (kIsWeb) return;
+    try {
+      await _readerPlatformChannel.invokeMethod<void>(
+        'setVolumePageTurningEnabled',
+        {'enabled': _preferences.volumePageTurning && _preferences.flow == EpubReaderFlow.paginated},
+      );
+    } on PlatformException {
+      // Older Android builds keep standard system volume behavior.
+    } on MissingPluginException {
+      // The reader remains usable on platforms without the native bridge.
+    }
+  }
+
+  Future<void> _setApplicationBrightness(double value) async {
+    if (kIsWeb) return;
+    try {
+      await _readerPlatformChannel.invokeMethod<void>(
+        'setApplicationBrightness',
+        {'brightness': value},
+      );
+      _brightnessChanged = true;
+      if (mounted) {
+        await _updatePreferences(_preferences.copyWith(screenBrightness: value));
+      }
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível ajustar o brilho neste aparelho.')),
+        );
+      }
+    } on MissingPluginException {
+      // No native brightness support on this platform.
+    }
+  }
+
+  Future<void> _handleReaderPlatformCall(MethodCall call) async {
+    if (call.method != 'volumeKey' || !_preferences.volumePageTurning ||
+        _preferences.flow != EpubReaderFlow.paginated || _failed) {
+      return;
+    }
+    if (call.arguments == 'next') {
+      _controller.next();
+    } else if (call.arguments == 'previous') {
+      _controller.prev();
+    }
   }
 
   Future<void> _applyPreset(EpubReaderPreset preset) =>
@@ -1273,25 +1328,49 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     'Ainda não disponível: TTS com destaque sincronizado precisa ser validado em Android e Web.',
                   ),
                 ),
-                const ListTile(
-                  leading: Icon(Icons.volume_up_outlined),
-                  title: Text('Botões de volume'),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.volume_up_outlined),
+                  title: const Text('Botões de volume viram páginas'),
                   subtitle: Text(
-                    'Não habilitado: eventos físicos não são consistentes entre aparelhos e plataformas.',
+                    _preferences.flow == EpubReaderFlow.paginated
+                        ? 'Volume +: próxima página. Volume −: página anterior. Quando ativado, os botões deixam de alterar o volume de mídia durante a leitura.'
+                        : 'Disponível no modo paginado. Mude o layout para páginas para ativar.',
                   ),
+                  value: _preferences.volumePageTurning,
+                  onChanged: _preferences.flow != EpubReaderFlow.paginated
+                      ? null
+                      : (enabled) => update(
+                          () => _updatePreferences(
+                            _preferences.copyWith(volumePageTurning: enabled),
+                          ),
+                        ),
                 ),
+                if (!kIsWeb) ...[
+                  const Divider(),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.brightness_6_outlined),
+                    title: const Text('Brilho durante a leitura'),
+                    subtitle: const Text(
+                      'Ajusta somente a janela do aplicativo. O brilho original é restaurado ao fechar o leitor.',
+                    ),
+                    trailing: Text('${(_screenBrightness * 100).round()}%'),
+                  ),
+                  Slider(
+                    value: _screenBrightness.clamp(0.0, 1.0),
+                    min: 0,
+                    max: 1,
+                    divisions: 20,
+                    label: '${(_screenBrightness * 100).round()}%',
+                    onChanged: _setApplicationBrightness,
+                  ),
+                ],
                 const ListTile(
                   leading: Icon(Icons.auto_awesome_motion_outlined),
                   title: Text('Animação de virada'),
                   subtitle: Text(
-                    'A engine atual não oferece API pública confiável para controlar esse efeito.',
-                  ),
-                ),
-                const ListTile(
-                  leading: Icon(Icons.brightness_6_outlined),
-                  title: Text('Brilho da tela'),
-                  subtitle: Text(
-                    'O controle de brilho físico depende de integração nativa ainda não disponível.',
+                    'A engine EPUB atual não expõe controle de animação de página. A preferência será mantida indisponível até existir uma integração que não prejudique a navegação.',
                   ),
                 ),
               ],
@@ -1844,6 +1923,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   @override
   void initState() {
     super.initState();
+    _readerPlatformChannel.setMethodCallHandler(_handleReaderPlatformCall);
     unawaited(_loadSettings());
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted && _preferences.showClock) {
@@ -1855,6 +1935,15 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   @override
   void dispose() {
     _clockTimer?.cancel();
+    _readerPlatformChannel.setMethodCallHandler(null);
+    if (!kIsWeb) {
+      unawaited(_readerPlatformChannel.invokeMethod<void>(
+        'setVolumePageTurningEnabled', {'enabled': false},
+      ));
+      if (_brightnessChanged) {
+        unawaited(_readerPlatformChannel.invokeMethod<void>('resetApplicationBrightness'));
+      }
+    }
     if (!kIsWeb &&
         _preferences.orientationLock == EpubReaderOrientationLock.current) {
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);
