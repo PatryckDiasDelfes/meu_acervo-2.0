@@ -23,13 +23,61 @@ class GuestLibraryPage extends StatefulWidget {
 
 class _GuestLibraryPageState extends State<GuestLibraryPage> {
   List<GuestCopy>? _copies;
+  List<GuestCollection> _collections = [];
+  GuestCollection _selected = defaultGuestCollection;
+
+  Future<List<GuestCopy>> _load() async {
+    final collections = await widget.library.collections();
+    final copies = await widget.library.load(collectionId: _selected.id);
+    if (mounted) setState(() => _collections = collections);
+    return copies;
+  }
+
+  Future<void> _createCollection() async {
+    var name = '';
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Novo acervo local'),
+        content: TextField(
+          maxLength: 120,
+          decoration: const InputDecoration(labelText: 'Nome'),
+          onChanged: (value) => name = value,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (name.trim().isNotEmpty) Navigator.pop(context, name.trim());
+            },
+            child: const Text('Criar'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || saved == null) return;
+    await _perform(() async {
+      final created = await widget.library.createCollection(saved);
+      if (mounted) {
+        setState(() {
+          _selected = created;
+          _copies = null;
+        });
+      }
+      return _load();
+    });
+  }
+
   String? _error;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    _perform(widget.library.load);
+    _perform(_load);
   }
 
   Future<void> _perform(Future<List<GuestCopy>> Function() operation) async {
@@ -59,6 +107,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
     if (!mounted || details == null) return;
     await _perform(
       () => widget.library.save(
+        collectionId: _selected.id,
         id: copy?.id,
         title: details.title,
         author: details.author,
@@ -86,7 +135,9 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
       ),
     );
     if (!mounted || confirmed != true) return;
-    await _perform(() => widget.library.remove(copy.id));
+    await _perform(
+      () => widget.library.remove(copy.id, collectionId: _selected.id),
+    );
   }
 
   Future<void> _export() async {
@@ -151,12 +202,48 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
                 'Acervo local · Seus exemplares ficam neste dispositivo.',
               ),
               if (widget.notice case final notice?) Text(notice),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      value: _collections.any((item) => item.id == _selected.id)
+                          ? _selected.id
+                          : null,
+                      items: [
+                        for (final item in _collections)
+                          DropdownMenuItem(
+                            value: item.id,
+                            child: Text(item.name),
+                          ),
+                      ],
+                      onChanged: canEdit
+                          ? (id) {
+                              if (id == null || id == _selected.id) return;
+                              setState(() {
+                                _selected = _collections.firstWhere(
+                                  (item) => item.id == id,
+                                );
+                                _copies = null;
+                              });
+                              _perform(_load);
+                            }
+                          : null,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Novo acervo local',
+                    onPressed: canEdit ? _createCollection : null,
+                    icon: const Icon(Icons.create_new_folder_outlined),
+                  ),
+                ],
+              ),
               if (_busy) const LinearProgressIndicator(),
               if (_error case final error?)
                 ListTile(
                   title: Text(error),
                   trailing: TextButton(
-                    onPressed: () => _perform(widget.library.load),
+                    onPressed: () => _perform(_load),
                     child: const Text('Tentar novamente'),
                   ),
                 ),

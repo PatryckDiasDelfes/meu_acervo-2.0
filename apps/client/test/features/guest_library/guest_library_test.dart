@@ -71,4 +71,25 @@ void main() {
     );
     expect(box.get('snapshot'), snapshot);
   });
+  test('preserva o acervo antigo e separa os exemplares por acervo', () async {
+    final library = GuestLibrary.local();
+    final original = await library.save(
+      title: 'Original',
+      author: '',
+      location: '',
+    );
+    final added = await library.createCollection('Segunda coleção');
+    await library.save(
+      collectionId: added.id,
+      title: 'Outro',
+      author: '',
+      location: '',
+    );
+    await Hive.close();
+
+    final reopened = GuestLibrary.local();
+    expect(await reopened.collections(), [defaultGuestCollection, added]);
+    expect((await reopened.load()).single.id, original.single.id);
+    expect((await reopened.load(collectionId: added.id)).single.title, 'Outro');
+  });
 }

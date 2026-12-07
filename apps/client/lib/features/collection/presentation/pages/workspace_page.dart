@@ -291,6 +291,16 @@ class _WorkspacePageState extends State<WorkspacePage> {
       appBar: AppBar(
         title: const Text('Acervo'),
         actions: [
+          IconButton(
+            tooltip: 'Incorporar acervo local',
+            icon: const Icon(Icons.playlist_add),
+            onPressed: () async {
+              await context.push('/incorporar-acervo');
+              if (context.mounted) {
+                await context.read<LibraryController>().loadCopies();
+              }
+            },
+          ),
           if (_shortcut case final route?)
             IconButton(
               tooltip: _shortcuts[route]!,

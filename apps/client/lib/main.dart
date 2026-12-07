@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
+import 'package:meu_acervo/features/guest_library/presentation/guest_transfer_page.dart';
 
 import 'package:meu_acervo/core/config/app_config.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
@@ -133,6 +134,27 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
           library: _guestLibrary,
           onSignIn: () => context.go('/entrar'),
         ),
+      ),
+      GoRoute(
+        path: '/incorporar-acervo',
+        builder: (_, _) {
+          final user = _session.session!.user;
+          return GuestTransferPage(
+            key: ValueKey(user.id),
+            library: _guestLibrary,
+            account: user.email ?? user.id,
+            api: AcervoApi(
+              widget.apiUrl.replaceFirst(RegExp(r'/$'), ''),
+              _http,
+              () {
+                final current = _session.session;
+                return current?.user.id == user.id
+                    ? current?.accessToken
+                    : null;
+              },
+            ),
+          );
+        },
       ),
       GoRoute(
         path: '/admin/premium',
