@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
+import 'package:meu_acervo/features/catalog/data/external_edition.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
@@ -31,6 +32,7 @@ class WorkspacePage extends StatefulWidget {
 class _WorkspacePageState extends State<WorkspacePage> {
   final _query = TextEditingController();
   bool _showCatalog = false;
+  bool _externalBusy = false;
   static const _shortcuts = {
     '/paginometro': 'Paginômetro',
     '/mascote': 'Mascote',
@@ -157,11 +159,14 @@ class _WorkspacePageState extends State<WorkspacePage> {
     );
   }
 
-  Future<void> _addManual() async {
+  Future<void> _addManual({ExternalEdition? suggestion}) async {
     final library = context.read<LibraryController>();
     final saved = await showDialog<Edition>(
       context: context,
-      builder: (_) => const ManualEditionDialog(),
+      builder: (_) => ManualEditionDialog(
+        suggestion: suggestion,
+        initialCategory: suggestion == null ? null : library.searchCategory,
+      ),
     );
     if (!mounted || saved == null) return;
     _query.text = saved.title;
@@ -172,6 +177,53 @@ class _WorkspacePageState extends State<WorkspacePage> {
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Título privado salvo.')));
     if (library.selected != null) await _register(saved);
+  }
+
+  Future<void> _lookupExternal(LibraryController library, String isbn) async {
+    if (_externalBusy) return;
+    final query = library.query;
+    final category = library.searchCategory;
+    final api = context.read<AcervoApi>();
+    setState(() => _externalBusy = true);
+    try {
+      final edition = await ExternalEdition.lookup(api, isbn);
+      if (!mounted ||
+          library.query != query ||
+          library.searchCategory != category ||
+          isbnCandidate(_query.text) != isbn ||
+          library.catalog?.items.isEmpty != true) {
+        return;
+      }
+      if (edition == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'ISBN não encontrado na Open Library. Você pode cadastrar manualmente.',
+            ),
+          ),
+        );
+      } else {
+        await _addManual(suggestion: edition);
+      }
+    } on LibraryFailure catch (error) {
+      if (mounted) {
+        final message = error.statusCode == 503
+            ? 'Open Library indisponível. Tente novamente ou cadastre manualmente.'
+            : error.message;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível ler a sugestão externa.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _externalBusy = false);
+    }
   }
 
   Future<void> _cover(Edition edition) async {
@@ -601,6 +653,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
       library.search();
     }
 
+    final isbn = isbnCandidate(library.query);
     return _Panel(
       title: 'Catálogo',
       action: OutlinedButton(
@@ -619,6 +672,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
                   counterText: '',
                 ),
                 textInputAction: TextInputAction.search,
+                onChanged: (_) => setState(() {}),
                 onSubmitted: (_) => search(),
               ),
             ),
@@ -640,6 +694,21 @@ class _WorkspacePageState extends State<WorkspacePage> {
           const _Notice(
             message:
                 'Nenhuma edição encontrada. Tente outro termo ou categoria.',
+          ),
+        if (isbn != null &&
+            isbnCandidate(_query.text) == isbn &&
+            library.catalog?.items.isEmpty == true &&
+            !library.isLoadingCatalog &&
+            library.catalogError == null)
+          OutlinedButton(
+            onPressed: _externalBusy
+                ? null
+                : () => _lookupExternal(library, isbn),
+            child: Text(
+              _externalBusy
+                  ? 'Consultando Open Library…'
+                  : 'Buscar ISBN na Open Library',
+            ),
           ),
         for (final edition in library.catalog?.items ?? const <Edition>[])
           _EditionTile(

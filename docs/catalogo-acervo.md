@@ -45,3 +45,15 @@ obra, edição, volume e capítulo será detalhado ao implementar leitura.
 A publicação de cadastro manual no catálogo, exceções de ISBN e
 moderação dependem das decisões de produto em aberto. A configuração
 de catálogo contempla dados sem ISBN para preservar essas exceções.
+
+## Consulta complementar por ISBN
+
+Após uma busca sem resultados por ISBN, o usuário pode consultar a Open
+Library. A API exige sessão, valida o dígito verificador e consulta apenas
+o ISBN, com timeout e cache local ao processo. Falha ou limite da fonte
+externa mantém o cadastro manual disponível.
+
+A sugestão traz título, editora quando disponível e ISBN. Revise a
+identificação da edição e a categoria antes de salvar. A consulta não
+cria registros. O usuário decide se salva como edição privada, seguindo
+o fluxo de moderação existente para contribuições ao catálogo global.
