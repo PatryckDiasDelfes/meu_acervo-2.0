@@ -1418,7 +1418,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     max: 1,
                     divisions: 20,
                     label: '${(_screenBrightness * 100).round()}%',
-                    onChanged: _setApplicationBrightness,
+                    onChanged: (value) => update(
+                      () => _setApplicationBrightness(value),
+                    ),
                   ),
                 ],
                 if (!kIsWeb)
