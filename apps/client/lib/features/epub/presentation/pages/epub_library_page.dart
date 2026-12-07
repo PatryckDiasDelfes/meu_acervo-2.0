@@ -719,13 +719,14 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         return;
       }
       _ttsStopRequested = false;
-      await _tts.setSpeechRate(0.48);
+      await _tts.setSpeechRate(_preferences.speechRate);
       await _tts.awaitSpeakCompletion(true);
-      if (mounted)
+      if (mounted) {
         setState(() {
           _ttsSpeaking = true;
           _spokenWord = 'Preparando leitura…';
         });
+      }
       const maxChunkLength = 3500;
       var offset = 0;
       while (offset < text.length && !_ttsStopRequested) {
@@ -1432,6 +1433,23 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     icon: Icon(_ttsSpeaking ? Icons.stop : Icons.play_arrow),
                   ),
                 ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Velocidade da leitura em voz alta'),
+                  subtitle: Text('${_preferences.speechRate.toStringAsFixed(2)}×'),
+                ),
+                Slider(
+                  value: _preferences.speechRate.clamp(0.25, 1.0),
+                  min: 0.25,
+                  max: 1.0,
+                  divisions: 15,
+                  label: '${_preferences.speechRate.toStringAsFixed(2)}×',
+                  onChanged: (value) => update(
+                    () => _updatePreferences(
+                      _preferences.copyWith(speechRate: value),
+                    ),
+                  ),
+                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.volume_up_outlined),
@@ -1711,6 +1729,66 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     );
   }
 
+  Future<bool> _editAnnotationNote(
+    Map<String, dynamic> annotation,
+  ) async {
+    final controller = TextEditingController(
+      text: annotation['note'] as String? ?? '',
+    );
+    final shouldSave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Nota da anotação'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 6,
+          maxLength: 1000,
+          decoration: const InputDecoration(
+            hintText: 'Escreva uma observação sobre este trecho…',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Salvar nota'),
+          ),
+        ],
+      ),
+    );
+    if (shouldSave != true) {
+      controller.dispose();
+      return false;
+    }
+
+    final bookId = widget.book['id'] as String;
+    final cfi = annotation['cfi'];
+    final current = widget.box.get(bookId);
+    if (current is Map) {
+      final updated = (current['annotations'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .map((item) {
+            if (item['cfi'] == cfi) item['note'] = controller.text.trim();
+            return item;
+          })
+          .toList();
+      await widget.box.put(bookId, {
+        ...Map<String, dynamic>.from(current),
+        'annotations': updated,
+      });
+      annotation['note'] = controller.text.trim();
+    }
+    controller.dispose();
+    return true;
+  }
+
   Future<void> _showAnnotations() async {
     final bookId = widget.book['id'] as String;
     final current = widget.box.get(bookId);
@@ -1768,7 +1846,12 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               subtitle: Text(
-                                isUnderline ? 'Sublinhado' : 'Destaque',
+                                [
+                                  isUnderline ? 'Sublinhado' : 'Destaque',
+                                  (item['note'] as String? ?? '').trim(),
+                                ].where((value) => value.isNotEmpty).join(' · '),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
                               onTap: cfi.isEmpty
                                   ? null
@@ -1776,10 +1859,23 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                                       Navigator.pop(sheetContext);
                                       _controller.display(cfi: cfi);
                                     },
-                              trailing: IconButton(
-                                tooltip: 'Excluir anotação',
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed: () async {
+                              trailing: Wrap(
+                                spacing: 0,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Editar nota',
+                                    icon: const Icon(Icons.edit_note),
+                                    onPressed: () async {
+                                      final changed = await _editAnnotationNote(item);
+                                      if (changed && sheetContext.mounted) {
+                                        setSheetState(() {});
+                                      }
+                                    },
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Excluir anotação',
+                                    icon: const Icon(Icons.delete_outline),
+                                    onPressed: () async {
                                   if (cfi.isNotEmpty) {
                                     if (isUnderline) {
                                       _controller.removeUnderline(cfi: cfi);
@@ -1806,7 +1902,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                                   if (sheetContext.mounted) {
                                     setSheetState(() {});
                                   }
-                                },
+                                    },
+                                  ),
+                                ],
                               ),
                             );
                           },
@@ -2013,6 +2111,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         annotations.add({
           'cfi': cfi,
           'text': selection.selectedText,
+          'note': '',
           'type': underline ? 'underline' : 'highlight',
           'color': 0xFFFFE082,
         });
@@ -2203,11 +2302,12 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       }
     });
     _tts.setErrorHandler((message) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _ttsSpeaking = false;
           _spokenWord = null;
         });
+      }
     });
     unawaited(_loadSettings());
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
