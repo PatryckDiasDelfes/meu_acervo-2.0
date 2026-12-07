@@ -7,6 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
+
 import 'package:meu_acervo/core/config/app_config.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/core/theme/app_theme.dart';
@@ -85,6 +88,7 @@ class MeuAcervoApp extends StatefulWidget {
 class _MeuAcervoAppState extends State<MeuAcervoApp> {
   late final _session = SessionController(widget.auth);
   final _http = http.Client();
+  final _guestLibrary = GuestLibrary.local();
 
   late final AcervoApi _api = AcervoApi(
     widget.apiUrl.replaceFirst(RegExp(r'/$'), ''),
@@ -113,11 +117,23 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
         return recovering ? null : '/recuperar-senha';
       }
       if (recovering) return authenticated ? '/' : '/entrar';
-      if (!authenticated && !onSignIn) return '/entrar';
-      if (authenticated && onSignIn) return '/';
+      final onGuest = state.matchedLocation == '/acervo-local';
+      if (!authenticated && !onSignIn && !onGuest) {
+        return const {'/', '/acervo'}.contains(state.matchedLocation)
+            ? '/acervo-local'
+            : '/entrar';
+      }
+      if (authenticated && (onSignIn || onGuest)) return '/';
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/acervo-local',
+        builder: (context, _) => GuestLibraryPage(
+          library: _guestLibrary,
+          onSignIn: () => context.go('/entrar'),
+        ),
+      ),
       GoRoute(
         path: '/admin/premium',
         redirect: (_, _) => _session.isPremiumAdmin ? null : '/',
@@ -261,8 +277,15 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
   }
 }
 
-class SetupRequiredApp extends StatelessWidget {
+class SetupRequiredApp extends StatefulWidget {
   const SetupRequiredApp({super.key});
+
+  @override
+  State<SetupRequiredApp> createState() => _SetupRequiredAppState();
+}
+
+class _SetupRequiredAppState extends State<SetupRequiredApp> {
+  final _library = GuestLibrary.local();
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -270,17 +293,11 @@ class SetupRequiredApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light(),
     darkTheme: AppTheme.dark(),
-    home: const Scaffold(
-      body: Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Meu Acervo precisa da configuração da API e do Supabase. '
-            'Consulte o README para iniciar o ambiente.',
-            textAlign: TextAlign.center,
-          ),
-        ),
-      ),
+    home: GuestLibraryPage(
+      library: _library,
+      notice:
+          'Meu Acervo precisa da configuração da API e do Supabase '
+          'para acessar uma conta. O acervo local está disponível.',
     ),
   );
 }

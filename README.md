@@ -35,3 +35,16 @@ públicas do aplicativo e o teste com uma conta fictícia.
 O Flutter usa Supabase Auth e a API hospedada para catálogo, acervo e
 leitura. O [guia do banco](READ.ME.Banco) descreve a API, as migrações e os
 testes locais de integração.
+
+## Acervo sem conta
+
+Ao abrir sem sessão, o Android oferece um acervo local. Cadastre cada
+exemplar com título e, se quiser, autor e estante. Toque no exemplar para
+editar ou use o botão de remoção. O botão de download salva um JSON local
+com os IDs dos exemplares. O arquivo deste modo usa o formato
+`meu-acervo-visitante` e é independente do contrato de importação do
+catálogo.
+
+O acervo de visitante pertence à instalação do aplicativo. O login abre o
+acervo da conta e o logout permite voltar ao acervo local. A incorporação
+com prévia e a sincronização do acervo local serão entregues separadamente.
