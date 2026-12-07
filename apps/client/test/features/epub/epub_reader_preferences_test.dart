@@ -74,6 +74,23 @@ void main() {
       expect(restored.customThemes.single.preferences.fontSize, 24);
     });
 
+    test('applying a preset preserves independent reader preferences', () {
+      final current = const EpubReaderPreferences(
+        theme: EpubReaderTheme.sepia,
+        flow: EpubReaderFlow.scrolled,
+        rulerEnabled: true,
+        showClock: true,
+      );
+      final updated = current.applyPreset(EpubReaderPreset.large);
+
+      expect(updated.fontSize, 22);
+      expect(updated.theme, EpubReaderTheme.sepia);
+      expect(updated.flow, EpubReaderFlow.scrolled);
+      expect(updated.rulerEnabled, isTrue);
+      expect(updated.showClock, isTrue);
+      expect(updated.preset, EpubReaderPreset.large);
+    });
+
     test('presets provide consistent typography and layout values', () {
       final compact = EpubReaderPreferences.presetFor(EpubReaderPreset.compact);
       final standard = EpubReaderPreferences.presetFor(EpubReaderPreset.standard);
