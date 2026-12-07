@@ -622,25 +622,19 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   Future<void> _setOrientationLock(EpubReaderOrientationLock lock) async {
-    await _updatePreferences(_preferences.copyWith(orientationLock: lock));
     if (kIsWeb) return;
+    final orientation = MediaQuery.orientationOf(context);
+    await _updatePreferences(_preferences.copyWith(orientationLock: lock));
+    if (!mounted) return;
     if (lock == EpubReaderOrientationLock.system) {
       await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
       return;
     }
-    final orientation = MediaQuery.orientationOf(context);
     await SystemChrome.setPreferredOrientations(
       orientation == Orientation.portrait
           ? [DeviceOrientation.portraitUp]
           : [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight],
     );
-  }
-
-  Future<void> _resetSettings() async {
-    await _updatePreferences(const EpubReaderPreferences());
-    if (!kIsWeb) {
-      await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
-    }
   }
 
   Color get _backgroundColor {
@@ -719,17 +713,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   Future<void> _resetSettings() async {
-    setState(() {
-      _fontSize = 18;
-      _lineHeight = 1.6;
-      _paragraphSpacing = 0.8;
-      _pageMargin = 8;
-      _fontFamily = 'Georgia';
-      _readingTheme = 'light';
-      _alignment = 'left';
-    });
-    _applyDisplaySettings();
-    await _persistSettings();
+    await _updatePreferences(const EpubReaderPreferences());
+    if (!kIsWeb) {
+      await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    }
   }
 
   Future<void> _showReadingSettings() async {
@@ -1330,7 +1317,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       displaySettings: EpubDisplaySettings(
         flow: _preferences.flow == EpubReaderFlow.scrolled ? EpubFlow.scrolled : EpubFlow.paginated,
         snap: true,
-        fontSize: _fontSize.toDouble(),
+        fontSize: _fontSize,
         theme: _buildTheme(),
         allowScriptedContent: false,
       ),
