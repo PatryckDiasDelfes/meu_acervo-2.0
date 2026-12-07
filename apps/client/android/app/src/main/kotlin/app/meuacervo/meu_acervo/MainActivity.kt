@@ -1,5 +1,6 @@
 package app.meuacervo.meu_acervo
 
+import android.content.Intent
 import android.view.KeyEvent
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
@@ -26,6 +27,21 @@ class MainActivity : FlutterActivity() {
                 "setVolumePageTurningEnabled" -> {
                     volumePageTurningEnabled = call.argument<Boolean>("enabled") ?: false
                     result.success(null)
+                }
+                "shareSelectedText" -> {
+                    val text = call.argument<String>("text")
+                    val title = call.argument<String>("title") ?: "Compartilhar trecho"
+                    if (text.isNullOrBlank()) {
+                        result.error("EMPTY_SELECTION", "No selected text to share", null)
+                    } else {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, text)
+                            putExtra(Intent.EXTRA_SUBJECT, title)
+                        }
+                        startActivity(Intent.createChooser(intent, "Compartilhar trecho"))
+                        result.success(null)
+                    }
                 }
                 "setApplicationBrightness" -> {
                     val brightness = call.argument<Double>("brightness")
