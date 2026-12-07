@@ -232,8 +232,12 @@ class EpubReaderPreferences {
       );
 
   factory EpubReaderPreferences.fromJson(Map<String, dynamic> json) {
-    T enumValue<T extends Enum>(List<T> values, Object? value, T fallback) =>
-        values.where((item) => item.name == value).firstOrNull ?? fallback;
+    T enumValue<T extends Enum>(List<T> values, Object? value, T fallback) {
+      for (final item in values) {
+        if (item.name == value) return item;
+      }
+      return fallback;
+    }
     final rawThemes = json['customThemes'];
     final customThemes = rawThemes is List
         ? rawThemes.whereType<Map>().map((item) =>
