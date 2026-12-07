@@ -69,7 +69,6 @@ void main() {
 
     await tester.tap(find.text('Lista'));
     await tester.pumpAndSettle();
-    await tester.runAsync(box.flush);
     expect(box.get('__layout'), 'list');
     expect(find.byType(SliverList), findsOneWidget);
     await tester.tap(find.text('Lendo'));
