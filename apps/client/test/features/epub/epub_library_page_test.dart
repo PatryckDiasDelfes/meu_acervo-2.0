@@ -79,5 +79,4 @@ void main() {
     expect(find.text('Livro para ler'), findsNothing);
     expect(find.text('Em andamento'), findsOneWidget);
   });
-
 }

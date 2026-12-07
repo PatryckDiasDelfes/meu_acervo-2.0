@@ -548,11 +548,19 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       try {
         final values = jsonDecode(raw) as Map<String, dynamic>;
         _fontSize = (values['fontSize'] as num?)?.round().clamp(14, 32) ?? 18;
-        _lineHeight = (values['lineHeight'] as num?)?.toDouble().clamp(1.2, 2.2) ?? 1.6;
-        _paragraphSpacing = (values['paragraphSpacing'] as num?)?.toDouble().clamp(0, 2) ?? 0.8;
-        _pageMargin = (values['pageMargin'] as num?)?.toDouble().clamp(0, 24) ?? 8;
-        _fontFamily = _fontFamilies.containsKey(values['fontFamily']) ? values['fontFamily'] as String : 'Georgia';
-        _readingTheme = ['light', 'sepia', 'dark', 'green'].contains(values['theme']) ? values['theme'] as String : 'light';
+        _lineHeight =
+            (values['lineHeight'] as num?)?.toDouble().clamp(1.2, 2.2) ?? 1.6;
+        _paragraphSpacing =
+            (values['paragraphSpacing'] as num?)?.toDouble().clamp(0, 2) ?? 0.8;
+        _pageMargin =
+            (values['pageMargin'] as num?)?.toDouble().clamp(0, 24) ?? 8;
+        _fontFamily = _fontFamilies.containsKey(values['fontFamily'])
+            ? values['fontFamily'] as String
+            : 'Georgia';
+        _readingTheme =
+            ['light', 'sepia', 'dark', 'green'].contains(values['theme'])
+            ? values['theme'] as String
+            : 'light';
         _alignment = values['alignment'] == 'justify' ? 'justify' : 'left';
       } catch (_) {
         // Preferências antigas/inválidas não devem impedir a abertura do livro.
@@ -565,15 +573,18 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   Future<void> _persistSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_settingsKey, jsonEncode({
-      'fontSize': _fontSize,
-      'lineHeight': _lineHeight,
-      'paragraphSpacing': _paragraphSpacing,
-      'pageMargin': _pageMargin,
-      'fontFamily': _fontFamily,
-      'theme': _readingTheme,
-      'alignment': _alignment,
-    }));
+    await prefs.setString(
+      _settingsKey,
+      jsonEncode({
+        'fontSize': _fontSize,
+        'lineHeight': _lineHeight,
+        'paragraphSpacing': _paragraphSpacing,
+        'pageMargin': _pageMargin,
+        'fontFamily': _fontFamily,
+        'theme': _readingTheme,
+        'alignment': _alignment,
+      }),
+    );
   }
 
   Color get _backgroundColor => switch (_readingTheme) {
@@ -590,7 +601,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     _ => const Color(0xFF292821),
   };
 
-  String _cssColor(Color color) => '#${(color.r * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}${(color.g * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}${(color.b * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}';
+  String _cssColor(Color color) =>
+      '#${(color.r * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}${(color.g * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}${(color.b * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}';
 
   EpubTheme _buildTheme() => EpubTheme.custom(
     backgroundDecoration: BoxDecoration(color: _backgroundColor),
@@ -608,7 +620,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         'font-family': _fontFamilies[_fontFamily]!,
         'line-height': _lineHeight.toString(),
         'margin-bottom': '${_paragraphSpacing}em !important',
-        'text-align': '${_alignment == 'justify' ? 'justify' : 'left'} !important',
+        'text-align':
+            '${_alignment == 'justify' ? 'justify' : 'left'} !important',
       },
       'li, blockquote': {
         'font-family': _fontFamilies[_fontFamily]!,
@@ -664,7 +677,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [Text(label, style: Theme.of(context).textTheme.titleSmall), Text(value)],
+                children: [
+                  Text(label, style: Theme.of(context).textTheme.titleSmall),
+                  Text(value),
+                ],
               ),
               Slider(
                 value: current.clamp(min, max),
@@ -678,7 +694,12 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
           return SafeArea(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                8,
+                20,
+                20 + MediaQuery.viewInsetsOf(context).bottom,
+              ),
               child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -686,52 +707,185 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   children: [
                     Row(
                       children: [
-                        const Expanded(child: Text('Personalizar leitura', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
-                        TextButton(onPressed: () async { await _resetSettings(); setSheetState(() {}); }, child: const Text('Restaurar')),
+                        const Expanded(
+                          child: Text(
+                            'Personalizar leitura',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            await _resetSettings();
+                            setSheetState(() {});
+                          },
+                          child: const Text('Restaurar'),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 16),
                     Text('Tema', style: Theme.of(context).textTheme.titleSmall),
                     const SizedBox(height: 8),
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      _themeChoice('Claro', 'light', const Color(0xFFFAF8F1), const Color(0xFF292821), change, setSheetState),
-                      _themeChoice('Sépia', 'sepia', const Color(0xFFF1E6CE), const Color(0xFF493B2B), change, setSheetState),
-                      _themeChoice('Escuro', 'dark', const Color(0xFF171717), const Color(0xFFE8E5DE), change, setSheetState),
-                      _themeChoice('Verde suave', 'green', const Color(0xFFEAF0E2), const Color(0xFF293629), change, setSheetState),
-                    ]),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _themeChoice(
+                          'Claro',
+                          'light',
+                          const Color(0xFFFAF8F1),
+                          const Color(0xFF292821),
+                          change,
+                          setSheetState,
+                        ),
+                        _themeChoice(
+                          'Sépia',
+                          'sepia',
+                          const Color(0xFFF1E6CE),
+                          const Color(0xFF493B2B),
+                          change,
+                          setSheetState,
+                        ),
+                        _themeChoice(
+                          'Escuro',
+                          'dark',
+                          const Color(0xFF171717),
+                          const Color(0xFFE8E5DE),
+                          change,
+                          setSheetState,
+                        ),
+                        _themeChoice(
+                          'Verde suave',
+                          'green',
+                          const Color(0xFFEAF0E2),
+                          const Color(0xFF293629),
+                          change,
+                          setSheetState,
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 18),
-                    Text('Fonte', style: Theme.of(context).textTheme.titleSmall),
+                    Text(
+                      'Fonte',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
                       initialValue: _fontFamily,
-                      decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-                      items: _fontFamilies.keys.map((name) => DropdownMenuItem(value: name, child: Text(name, style: TextStyle(fontFamily: _fontFamilies[name])))).toList(),
-                      onChanged: (value) { if (value != null) change(() => _fontFamily = value); },
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
+                      items: _fontFamilies.keys
+                          .map(
+                            (name) => DropdownMenuItem(
+                              value: name,
+                              child: Text(
+                                name,
+                                style: TextStyle(
+                                  fontFamily: _fontFamilies[name],
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) change(() => _fontFamily = value);
+                      },
                     ),
                     const SizedBox(height: 12),
-                    sliderControl(label: 'Tamanho da fonte', value: '$_fontSize px', current: _fontSize.toDouble(), min: 14, max: 32, divisions: 18, onChanged: (v) => change(() => _fontSize = v.round())),
-                    sliderControl(label: 'Espaçamento entre linhas', value: _lineHeight.toStringAsFixed(1), current: _lineHeight, min: 1.2, max: 2.2, divisions: 10, onChanged: (v) => change(() => _lineHeight = v)),
-                    sliderControl(label: 'Espaçamento entre parágrafos', value: '${_paragraphSpacing.toStringAsFixed(1)} em', current: _paragraphSpacing, min: 0, max: 2, divisions: 20, onChanged: (v) => change(() => _paragraphSpacing = v)),
-                    sliderControl(label: 'Margens laterais', value: '${_pageMargin.round()} px', current: _pageMargin, min: 0, max: 24, divisions: 12, onChanged: (v) => change(() => _pageMargin = v)),
+                    sliderControl(
+                      label: 'Tamanho da fonte',
+                      value: '$_fontSize px',
+                      current: _fontSize.toDouble(),
+                      min: 14,
+                      max: 32,
+                      divisions: 18,
+                      onChanged: (v) => change(() => _fontSize = v.round()),
+                    ),
+                    sliderControl(
+                      label: 'Espaçamento entre linhas',
+                      value: _lineHeight.toStringAsFixed(1),
+                      current: _lineHeight,
+                      min: 1.2,
+                      max: 2.2,
+                      divisions: 10,
+                      onChanged: (v) => change(() => _lineHeight = v),
+                    ),
+                    sliderControl(
+                      label: 'Espaçamento entre parágrafos',
+                      value: '${_paragraphSpacing.toStringAsFixed(1)} em',
+                      current: _paragraphSpacing,
+                      min: 0,
+                      max: 2,
+                      divisions: 20,
+                      onChanged: (v) => change(() => _paragraphSpacing = v),
+                    ),
+                    sliderControl(
+                      label: 'Margens laterais',
+                      value: '${_pageMargin.round()} px',
+                      current: _pageMargin,
+                      min: 0,
+                      max: 24,
+                      divisions: 12,
+                      onChanged: (v) => change(() => _pageMargin = v),
+                    ),
                     const SizedBox(height: 8),
-                    Text('Alinhamento', style: Theme.of(context).textTheme.titleSmall),
+                    Text(
+                      'Alinhamento',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
                     SegmentedButton<String>(
                       segments: const [
-                        ButtonSegment(value: 'left', icon: Icon(Icons.format_align_left), label: Text('Esquerda')),
-                        ButtonSegment(value: 'justify', icon: Icon(Icons.format_align_justify), label: Text('Justificado')),
+                        ButtonSegment(
+                          value: 'left',
+                          icon: Icon(Icons.format_align_left),
+                          label: Text('Esquerda'),
+                        ),
+                        ButtonSegment(
+                          value: 'justify',
+                          icon: Icon(Icons.format_align_justify),
+                          label: Text('Justificado'),
+                        ),
                       ],
                       selected: {_alignment},
-                      onSelectionChanged: (v) => change(() => _alignment = v.first),
+                      onSelectionChanged: (v) =>
+                          change(() => _alignment = v.first),
                     ),
                     const SizedBox(height: 18),
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(color: _backgroundColor, borderRadius: BorderRadius.circular(12), border: Border.all(color: Theme.of(context).dividerColor)),
-                      child: Text('A leitura deve ser confortável. Ajuste fonte, linhas e margens até encontrar seu ritmo.', style: TextStyle(color: _foregroundColor, fontFamily: _fontFamilies[_fontFamily], fontSize: _fontSize.toDouble(), height: _lineHeight)),
+                      decoration: BoxDecoration(
+                        color: _backgroundColor,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Theme.of(context).dividerColor,
+                        ),
+                      ),
+                      child: Text(
+                        'A leitura deve ser confortável. Ajuste fonte, linhas e margens até encontrar seu ritmo.',
+                        style: TextStyle(
+                          color: _foregroundColor,
+                          fontFamily: _fontFamilies[_fontFamily],
+                          fontSize: _fontSize.toDouble(),
+                          height: _lineHeight,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 8),
-                    SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('Concluir'))),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(sheetContext),
+                        child: const Text('Concluir'),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -742,13 +896,26 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     );
   }
 
-  Widget _themeChoice(String label, String value, Color background, Color foreground, Future<void> Function(VoidCallback) change, StateSetter setSheetState) {
+  Widget _themeChoice(
+    String label,
+    String value,
+    Color background,
+    Color foreground,
+    Future<void> Function(VoidCallback) change,
+    StateSetter setSheetState,
+  ) {
     final selected = _readingTheme == value;
     return ChoiceChip(
       selected: selected,
-      avatar: CircleAvatar(backgroundColor: background, child: Icon(Icons.text_fields, size: 14, color: foreground)),
+      avatar: CircleAvatar(
+        backgroundColor: background,
+        child: Icon(Icons.text_fields, size: 14, color: foreground),
+      ),
       label: Text(label),
-      onSelected: (_) async { await change(() => _readingTheme = value); setSheetState(() {}); },
+      onSelected: (_) async {
+        await change(() => _readingTheme = value);
+        setSheetState(() {});
+      },
     );
   }
 
@@ -776,42 +943,66 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
     return Scaffold(
       backgroundColor: _backgroundColor,
-      appBar: _controlsVisible ? AppBar(
-        backgroundColor: _backgroundColor,
-        foregroundColor: _foregroundColor,
-        title: Text(_title(widget.book), maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          IconButton(tooltip: 'Página anterior', onPressed: _failed ? null : _controller.prev, icon: const Icon(Icons.chevron_left)),
-          IconButton(tooltip: 'Próxima página', onPressed: _failed ? null : _controller.next, icon: const Icon(Icons.chevron_right)),
-          IconButton(tooltip: 'Personalizar leitura', onPressed: _failed ? null : _showReadingSettings, icon: const Icon(Icons.tune)),
-        ],
-      ) : null,
+      appBar: _controlsVisible
+          ? AppBar(
+              backgroundColor: _backgroundColor,
+              foregroundColor: _foregroundColor,
+              title: Text(
+                _title(widget.book),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              actions: [
+                IconButton(
+                  tooltip: 'Página anterior',
+                  onPressed: _failed ? null : _controller.prev,
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                IconButton(
+                  tooltip: 'Próxima página',
+                  onPressed: _failed ? null : _controller.next,
+                  icon: const Icon(Icons.chevron_right),
+                ),
+                IconButton(
+                  tooltip: 'Personalizar leitura',
+                  onPressed: _failed ? null : _showReadingSettings,
+                  icon: const Icon(Icons.tune),
+                ),
+              ],
+            )
+          : null,
       body: SafeArea(
-        child: widget.readerViewOverride ?? EpubViewer(
-            epubController: _controller,
-            epubSource: EpubSource.fromData(bytes),
-            initialCfi: cfi,
-            displaySettings: EpubDisplaySettings(
-              flow: EpubFlow.paginated,
-              snap: true,
-              fontSize: _fontSize,
-              theme: _buildTheme(),
-              allowScriptedContent: false,
+        child:
+            widget.readerViewOverride ??
+            EpubViewer(
+              epubController: _controller,
+              epubSource: EpubSource.fromData(bytes),
+              initialCfi: cfi,
+              displaySettings: EpubDisplaySettings(
+                flow: EpubFlow.paginated,
+                snap: true,
+                fontSize: _fontSize,
+                theme: _buildTheme(),
+                allowScriptedContent: false,
+              ),
+              onRelocated: _savePosition,
+              onTouchUp: (x, y) {
+                if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
+                  setState(() => _controlsVisible = !_controlsVisible);
+                }
+              },
+              onLoadError: (error) {
+                if (!mounted) return;
+                setState(() => _failed = true);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Não foi possível abrir este EPUB: ${error.message}',
+                    ),
+                  ),
+                );
+              },
             ),
-            onRelocated: _savePosition,
-            onTouchUp: (x, y) {
-              if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
-                setState(() => _controlsVisible = !_controlsVisible);
-              }
-            },
-            onLoadError: (error) {
-              if (!mounted) return;
-              setState(() => _failed = true);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Não foi possível abrir este EPUB: ${error.message}')),
-              );
-            },
-          ),
       ),
     );
   }
