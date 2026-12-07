@@ -1743,6 +1743,16 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     }
   }
 
+  Future<void> _copySelectedText() async {
+    final text = _selectedText?.selectedText.trim();
+    if (text == null || text.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Trecho copiado para a área de transferência.')),
+    );
+  }
+
   void _onTextSelected(EpubTextSelection selection) {
     if (!mounted || !_preferences.annotationSelectionMenu) return;
     setState(() => _selectedText = selection);
@@ -1760,6 +1770,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             TextButton(
               onPressed: () => _saveAnnotation(underline: false),
               child: const Text('Destacar'),
+            ),
+            TextButton(
+              onPressed: _copySelectedText,
+              child: const Text('Copiar'),
             ),
             TextButton(
               onPressed: () => _saveAnnotation(underline: true),
