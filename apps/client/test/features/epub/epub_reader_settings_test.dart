@@ -181,6 +181,7 @@ void main() {
     expect(saved['preset'], 'large');
     expect(saved['fontSize'], 22);
 
+    await tester.ensureVisible(find.text('Salvar configuração como tema'));
     await tester.tap(find.text('Salvar configuração como tema'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Noite de leitura');
