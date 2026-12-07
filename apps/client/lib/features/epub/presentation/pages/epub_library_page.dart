@@ -590,16 +590,16 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       'html, body': {
         'background': _cssColor(_backgroundColor),
         'color': _cssColor(_foregroundColor),
-        'font-family': _fontFamilies[_fontFamily]!,
-        'line-height': _lineHeight.toString(),
-        'padding-left': '${_pageMargin}px',
-        'padding-right': '${_pageMargin}px',
+        'font-family': '${_fontFamilies[_fontFamily]} !important',
+        'line-height': '${_lineHeight} !important',
+        'padding-left': '${_pageMargin}px !important',
+        'padding-right': '${_pageMargin}px !important',
       },
       'p': {
         'font-family': _fontFamilies[_fontFamily]!,
         'line-height': _lineHeight.toString(),
-        'margin-bottom': '${_paragraphSpacing}em',
-        'text-align': _alignment == 'justify' ? 'justify' : 'left',
+        'margin-bottom': '${_paragraphSpacing}em !important',
+        'text-align': '${_alignment == 'justify' ? 'justify' : 'left'} !important',
       },
       'li, blockquote': {
         'font-family': _fontFamilies[_fontFamily]!,
@@ -610,7 +610,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   void _applyDisplaySettings() {
     if (!_settingsLoaded) return;
-    _controller.setFontSize(_fontSize);
+    _controller.setFontSize(fontSize: _fontSize);
     _controller.updateTheme(theme: _buildTheme());
   }
 
@@ -797,7 +797,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             ),
             onRelocated: _savePosition,
             onTouchUp: (x, y) {
-              if (mounted) setState(() => _controlsVisible = !_controlsVisible);
+              if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
+                setState(() => _controlsVisible = !_controlsVisible);
+              }
             },
             onLoadError: (error) {
               if (!mounted) return;
