@@ -48,9 +48,9 @@ jobs:
           flutter-version: ${{ steps.version.outputs.flutter }}
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
+      - run: dart format --output=none --set-exit-if-changed lib test
 
   supabase:
     runs-on: ubuntu-latest
