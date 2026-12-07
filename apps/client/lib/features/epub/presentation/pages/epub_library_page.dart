@@ -1711,6 +1711,115 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     );
   }
 
+  Future<void> _showAnnotations() async {
+    final bookId = widget.book['id'] as String;
+    final current = widget.box.get(bookId);
+    final annotations = current is Map
+        ? (current['annotations'] as List? ?? const [])
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList()
+        : <Map<String, dynamic>>[];
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.65,
+            child: Column(
+              children: [
+                const ListTile(
+                  title: Text(
+                    'Anotações e destaques',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(
+                    'Toque em um trecho para voltar à posição no livro.',
+                  ),
+                ),
+                Expanded(
+                  child: annotations.isEmpty
+                      ? const Center(
+                          child: Text('Você ainda não salvou anotações.'),
+                        )
+                      : ListView.separated(
+                          itemCount: annotations.length,
+                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          itemBuilder: (_, index) {
+                            final item = annotations[index];
+                            final cfi = item['cfi'] as String? ?? '';
+                            final isUnderline = item['type'] == 'underline';
+                            final selectedText =
+                                (item['text'] as String? ?? '').trim();
+                            return ListTile(
+                              leading: Icon(
+                                isUnderline
+                                    ? Icons.format_underlined
+                                    : Icons.highlight,
+                              ),
+                              title: Text(
+                                selectedText.isEmpty
+                                    ? 'Trecho sem texto salvo'
+                                    : selectedText,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                isUnderline ? 'Sublinhado' : 'Destaque',
+                              ),
+                              onTap: cfi.isEmpty
+                                  ? null
+                                  : () {
+                                      Navigator.pop(sheetContext);
+                                      _controller.display(cfi: cfi);
+                                    },
+                              trailing: IconButton(
+                                tooltip: 'Excluir anotação',
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () async {
+                                  if (cfi.isNotEmpty) {
+                                    if (isUnderline) {
+                                      _controller.removeUnderline(cfi: cfi);
+                                    } else {
+                                      _controller.removeHighlight(cfi: cfi);
+                                    }
+                                  }
+                                  final latest = widget.box.get(bookId);
+                                  if (latest is Map) {
+                                    final remaining =
+                                        (latest['annotations'] as List? ??
+                                                const [])
+                                            .whereType<Map>()
+                                            .where(
+                                              (entry) => entry['cfi'] != cfi,
+                                            )
+                                            .toList();
+                                    await widget.box.put(bookId, {
+                                      ...Map<String, dynamic>.from(latest),
+                                      'annotations': remaining,
+                                    });
+                                  }
+                                  annotations.removeAt(index);
+                                  if (sheetContext.mounted) {
+                                    setSheetState(() {});
+                                  }
+                                },
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _showContents() async {
     if (_chapters.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2288,6 +2397,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                         _searchBook();
                       case 'bookmarks':
                         _showBookmarks();
+                      case 'annotations':
+                        _showAnnotations();
                     }
                   },
                   itemBuilder: (_) => const [
@@ -2312,6 +2423,14 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                       child: ListTile(
                         leading: Icon(Icons.bookmarks_outlined),
                         title: Text('Marcadores'),
+                        dense: true,
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'annotations',
+                      child: ListTile(
+                        leading: Icon(Icons.collections_bookmark_outlined),
+                        title: Text('Anotações e destaques'),
                         dense: true,
                       ),
                     ),
