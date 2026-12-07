@@ -945,12 +945,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         ],
       ) : null,
       body: SafeArea(
-        child: widget.readerViewOverride ??
-            (_showContentsPanel
-                ? _buildContentsPanel()
-                : _showSearchPanel
-                    ? _buildSearchPanel()
-                    : EpubViewer(
+        child: _showContentsPanel
+            ? _buildContentsPanel()
+            : _showSearchPanel
+                ? _buildSearchPanel()
+                : widget.readerViewOverride ?? EpubViewer(
             epubController: _controller,
             epubSource: EpubSource.fromData(bytes),
             initialCfi: cfi,
@@ -977,7 +976,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                 SnackBar(content: Text('Não foi possível abrir este EPUB: ${error.message}')),
               );
             },
-          )),
+          ),
       ),
     );
   }
