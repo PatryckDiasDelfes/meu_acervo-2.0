@@ -66,6 +66,7 @@ npm --prefix apps/api run openapi
 | Onde | Variável | Uso |
 |---|---|---|
 | API | `DATABASE_URL` | URI PostgreSQL do login dedicado `meu_acervo_backend`. |
+| API | `DATABASE_SSL_CA` | Certificado CA em PEM para verificar a conexão TLS com o PostgreSQL hospedado. |
 | API | `SUPABASE_URL` | URL do projeto Supabase usado para autenticação. |
 | API | `SUPABASE_JWT_SECRET` | Segredo server-side somente para a configuração de JWT HS256. Para JWT assimétrico, a API usa o JWKS público do Supabase. |
 | API | `SUPABASE_JWT_ISSUER` | Override do emissor quando o ambiente usar um emissor diferente de `SUPABASE_URL/auth/v1`. |
@@ -210,7 +211,16 @@ normalmente é `meu_acervo_backend.SEUPROJECTREF`. Mantenha o host e a
 porta correspondentes ao modo de conexão exibido no painel.
 
 Para diagnosticar um erro 503, confira nos logs do deploy de produção a
-fase indicada por `Database unavailable`. Em `connect`, confira
+fase indicada por `Database unavailable`. Se a fase `connect` mostrar
+`SELF_SIGNED_CERT_IN_CHAIN`, baixe o certificado oficial em **Database →
+Settings → SSL Configuration → Download certificate** no projeto Supabase.
+Na Vercel, salve o texto inteiro do arquivo `.crt` em `DATABASE_SSL_CA` no
+ambiente **Production** e faça um novo deploy. A API usa esse certificado
+somente para o PostgreSQL e verifica o nome do servidor. A configuração
+aceita tanto PEM com quebras de linha quanto quebras escritas como `\n`.
+Veja as [instruções sobre SSL do Supabase](https://supabase.com/docs/guides/platform/ssl-enforcement).
+
+Para outras falhas em `connect`, confira
 `DATABASE_URL` no ambiente **Production**, o usuário, a senha codificada na
 URI e o host do pooler do mesmo projeto indicado por `SUPABASE_URL`. Em
 `role` ou `account`, confira o papel dedicado e as migrações. O SQL Editor
