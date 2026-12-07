@@ -58,7 +58,7 @@ void main() {
     expect(find.text('Espaçamento entre parágrafos'), findsOneWidget);
 
     await tester.tap(find.text('Layout'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('Cor da página'), findsOneWidget);
     expect(find.text('Modo de leitura'), findsOneWidget);
     expect(find.text('Margens'), findsOneWidget);
@@ -88,7 +88,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Layout'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.tap(find.text('Preto'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -172,9 +172,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Temas'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.tap(find.text('Grande'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
 
     var prefs = await SharedPreferences.getInstance();
     var saved = jsonDecode(
@@ -185,10 +185,10 @@ void main() {
 
     await tester.ensureVisible(find.text('Salvar configuração como tema'));
     await tester.tap(find.text('Salvar configuração como tema'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.enterText(find.byType(TextField).last, 'Noite de leitura');
     await tester.tap(find.text('Salvar').last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
 
     prefs = await SharedPreferences.getInstance();
     saved = jsonDecode(
