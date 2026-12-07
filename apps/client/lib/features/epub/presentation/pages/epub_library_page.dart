@@ -93,12 +93,13 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     if (mounted) setState(() {});
   }
 
-  void _openBook(Map<String, dynamic> book) {
-    Navigator.of(context).push(
+  Future<void> _openBook(Map<String, dynamic> book) async {
+    await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => EpubReaderPage(book: book),
       ),
     );
+    if (mounted) setState(() {});
   }
 
   @override
