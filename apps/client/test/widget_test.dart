@@ -9,6 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meu_acervo/main.dart';
+import 'package:mockito/mockito.dart';
+
+class _TestPreferences extends Fake implements SharedPreferencesAsync {}
 
 void main() {
   late Directory directory;
@@ -32,7 +35,7 @@ void main() {
       MeuAcervoApp(
         auth: auth,
         apiUrl: 'https://api.example.test',
-        appearance: ThemeController(SharedPreferencesAsync(), ThemeMode.system),
+        appearance: ThemeController(_TestPreferences(), ThemeMode.system),
       ),
     );
     await tester.pumpAndSettle();
