@@ -970,6 +970,249 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     );
   }
 
+  Future<void> _addBookmark() async {
+    try {
+      final location = await _controller.getCurrentLocation();
+      final id = widget.book['id'] as String;
+      final current = widget.box.get(id);
+      if (current is! Map) return;
+      final bookmarks = (current['bookmarks'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+      if (bookmarks.any((item) => item['cfi'] == location.startCfi)) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Esta posição já está marcada.')));
+        return;
+      }
+      bookmarks.add({'cfi': location.startCfi, 'progress': location.progress, 'createdAt': DateTime.now().toIso8601String()});
+      await widget.box.put(id, {...Map<String, dynamic>.from(current), 'bookmarks': bookmarks});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Marcador salvo.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Não foi possível salvar o marcador.')));
+    }
+  }
+
+  Future<void> _showBookmarks() async {
+    final current = widget.box.get(widget.book['id']);
+    final bookmarks = current is Map
+        ? (current['bookmarks'] as List? ?? const []).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+        : <Map<String, dynamic>>[];
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.55,
+          child: Column(children: [
+            const ListTile(title: Text('Marcadores', style: TextStyle(fontWeight: FontWeight.bold))),
+            Expanded(
+              child: bookmarks.isEmpty
+                  ? const Center(child: Text('Você ainda não salvou marcadores.'))
+                  : ListView.builder(
+                      itemCount: bookmarks.length,
+                      itemBuilder: (_, index) {
+                        final item = bookmarks[index];
+                        final progress = ((item['progress'] as num?)?.toDouble() ?? 0).clamp(0.0, 1.0);
+                        return ListTile(
+                          leading: const Icon(Icons.bookmark_outline),
+                          title: Text('Posição \${(progress * 100).round()}%'),
+                          subtitle: Text(item['createdAt'] as String? ?? ''),
+                          onTap: () {
+                            Navigator.pop(sheetContext);
+                            _controller.display(cfi: item['cfi'] as String);
+                          },
+                          trailing: IconButton(
+                            tooltip: 'Excluir marcador',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              final id = widget.book['id'] as String;
+                              final value = widget.box.get(id);
+                              if (value is! Map) return;
+                              final next = (value['bookmarks'] as List? ?? const []).whereType<Map>().where((entry) => entry['cfi'] != item['cfi']).toList();
+                              await widget.box.put(id, {...Map<String, dynamic>.from(value), 'bookmarks': next});
+                              if (sheetContext.mounted) Navigator.pop(sheetContext);
+                              await _showBookmarks();
+                            },
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showContents() async {
+    if (_chapters.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('O sumário ainda não foi carregado.')));
+      return;
+    }
+    Widget chapterTile(EpubChapter chapter, int depth) => Padding(
+      padding: EdgeInsets.only(left: depth * 16.0),
+      child: Column(children: [
+        ListTile(
+          dense: true,
+          title: Text(chapter.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+          onTap: () {
+            Navigator.pop(context);
+            _controller.display(cfi: chapter.href);
+          },
+        ),
+        for (final child in chapter.subitems) chapterTile(child, depth + 1),
+      ]),
+    );
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.7,
+          child: ListView(children: [
+            const ListTile(title: Text('Sumário', style: TextStyle(fontWeight: FontWeight.bold))),
+            for (final chapter in _chapters) chapterTile(chapter, 0),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _searchBook() async {
+    final queryController = TextEditingController();
+    List<EpubSearchResult> results = [];
+    bool searching = false;
+    String? error;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Buscar no livro'),
+          content: SizedBox(
+            width: 480,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(
+                controller: queryController,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Digite uma palavra ou frase',
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.search),
+                    onPressed: searching ? null : () async {
+                      final query = queryController.text.trim();
+                      if (query.isEmpty) return;
+                      setDialogState(() { searching = true; error = null; });
+                      try {
+                        final found = await _controller.search(query: query);
+                        setDialogState(() => results = found);
+                      } catch (_) {
+                        setDialogState(() => error = 'A busca demorou demais ou não pôde ser concluída.');
+                      } finally {
+                        setDialogState(() => searching = false);
+                      }
+                    },
+                  ),
+                ),
+                onSubmitted: (_) async {
+                  final query = queryController.text.trim();
+                  if (query.isEmpty || searching) return;
+                  setDialogState(() { searching = true; error = null; });
+                  try {
+                    final found = await _controller.search(query: query);
+                    setDialogState(() => results = found);
+                  } catch (_) {
+                    setDialogState(() => error = 'A busca demorou demais ou não pôde ser concluída.');
+                  } finally {
+                    setDialogState(() => searching = false);
+                  }
+                },
+              ),
+              if (searching) const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()),
+              if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+              if (!searching && results.isNotEmpty)
+                SizedBox(
+                  height: 280,
+                  child: ListView.builder(
+                    itemCount: results.length,
+                    itemBuilder: (_, index) => ListTile(
+                      title: Text(results[index].excerpt, maxLines: 3, overflow: TextOverflow.ellipsis),
+                      onTap: () {
+                        Navigator.pop(dialogContext);
+                        _controller.display(cfi: results[index].cfi);
+                      },
+                    ),
+                  ),
+                ),
+              if (!searching && results.isEmpty && error == null && queryController.text.isNotEmpty)
+                const Padding(padding: EdgeInsets.all(12), child: Text('Nenhuma ocorrência encontrada.')),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Fechar'))],
+        ),
+      ),
+    );
+    queryController.dispose();
+  }
+
+  Future<void> _saveAnnotation({required bool underline}) async {
+    final selection = _selectedText;
+    if (selection == null || selection.selectedText.trim().isEmpty) return;
+    final cfi = selection.selectionCfi;
+    try {
+      if (underline) {
+        _controller.addUnderline(cfi: cfi);
+      } else {
+        _controller.addHighlight(cfi: cfi, color: const Color(0xFFFFE082));
+      }
+      final id = widget.book['id'] as String;
+      final current = widget.box.get(id);
+      if (current is Map) {
+        final annotations = (current['annotations'] as List? ?? const []).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+        annotations.removeWhere((item) => item['cfi'] == cfi);
+        annotations.add({'cfi': cfi, 'text': selection.selectedText, 'type': underline ? 'underline' : 'highlight', 'color': 0xFFFFE082});
+        await widget.box.put(id, {...Map<String, dynamic>.from(current), 'annotations': annotations});
+      }
+      _controller.clearSelection();
+      if (mounted) setState(() => _selectedText = null);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Não foi possível salvar a anotação.')));
+    }
+  }
+
+  Future<void> _restoreAnnotations() async {
+    final current = widget.box.get(widget.book['id']);
+    if (current is! Map) return;
+    final annotations = (current['annotations'] as List? ?? const []).whereType<Map>();
+    for (final annotation in annotations) {
+      final cfi = annotation['cfi'];
+      if (cfi is! String || cfi.isEmpty) continue;
+      if (annotation['type'] == 'underline') {
+        _controller.addUnderline(cfi: cfi);
+      } else {
+        final color = (annotation['color'] as num?)?.toInt() ?? 0xFFFFE082;
+        _controller.addHighlight(cfi: cfi, color: Color(color));
+      }
+    }
+  }
+
+  void _onTextSelected(EpubTextSelection selection) {
+    if (!mounted || !_preferences.annotationSelectionMenu) return;
+    setState(() => _selectedText = selection);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Trecho selecionado: \${selection.selectedText}', maxLines: 2, overflow: TextOverflow.ellipsis),
+        action: SnackBarAction(label: 'Destacar', onPressed: () => _saveAnnotation(underline: false)),
+        duration: const Duration(seconds: 8),
+      ),
+    );
+  }
+
+  void _onRelocated(EpubLocation location) {
+    if (mounted) setState(() => _currentLocation = location);
+    unawaited(_savePosition(location));
+  }
+
   Future<void> _savePosition(EpubLocation location) async {
     final id = widget.book['id'] as String;
     final current = widget.box.get(id);
