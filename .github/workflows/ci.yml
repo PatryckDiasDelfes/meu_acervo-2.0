@@ -59,10 +59,10 @@ jobs:
       - run: flutter analyze
       - name: Formatar e disponibilizar o leitor EPUB
         run: |
-          dart format lib/features/epub/presentation/pages/epub_library_page.dart test/features/epub/epub_library_page_test.dart test/features/epub/epub_reader_settings_test.dart
-          mkdir -p /tmp/epub-format/lib/features/epub/presentation/pages /tmp/epub-format/test/features/epub
-          cp lib/features/epub/presentation/pages/epub_library_page.dart /tmp/epub-format/lib/features/epub/presentation/pages/
-          cp test/features/epub/epub_library_page_test.dart test/features/epub/epub_reader_settings_test.dart /tmp/epub-format/test/features/epub/
+          dart format lib/features/epub test/features/epub
+          mkdir -p /tmp/epub-format/lib /tmp/epub-format/test
+          cp -R lib/features/epub /tmp/epub-format/lib/
+          cp -R test/features/epub /tmp/epub-format/test/
       - uses: actions/upload-artifact@v4
         with:
           name: epub-reader-formatted-source
@@ -71,10 +71,10 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - name: Persistir formatação do leitor e dos testes
         run: |
-          if ! git -C ../.. diff --quiet -- apps/client/lib/features/epub/presentation/pages/epub_library_page.dart apps/client/test/features/epub/epub_library_page_test.dart apps/client/test/features/epub/epub_reader_settings_test.dart; then
+          if ! git -C ../.. diff --quiet -- apps/client/lib/features/epub apps/client/test/features/epub; then
             git -C ../.. config user.name "github-actions[bot]"
             git -C ../.. config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git -C ../.. add apps/client/lib/features/epub/presentation/pages/epub_library_page.dart apps/client/test/features/epub/epub_library_page_test.dart apps/client/test/features/epub/epub_reader_settings_test.dart
+            git -C ../.. add apps/client/lib/features/epub apps/client/test/features/epub
             git -C ../.. commit -m "style(epub): format reader and widget tests"
             git -C ../.. push origin "HEAD:${GITHUB_HEAD_REF}"
           fi
