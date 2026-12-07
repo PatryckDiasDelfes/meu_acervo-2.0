@@ -67,11 +67,9 @@ void main() {
     expect(find.text('Importar EPUB'), findsOneWidget);
     expect(find.text('Paginômetro'), findsOneWidget);
 
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Lista'));
-      await box.flush();
-    });
+    await tester.tap(find.text('Lista'));
     await tester.pumpAndSettle();
+    await tester.runAsync(box.flush);
     expect(box.get('__layout'), 'list');
     expect(find.byType(SliverList), findsOneWidget);
     await tester.tap(find.text('Lendo'));
