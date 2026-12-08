@@ -3095,135 +3095,135 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         return true;
       },
       child: Scaffold(
-      backgroundColor: _backgroundColor,
-      appBar: _controlsVisible
-          ? AppBar(
-              backgroundColor: _backgroundColor,
-              foregroundColor: _foregroundColor,
-              title: Text(
-                _title(widget.book),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              actions: [
-                PopupMenuButton<String>(
-                  tooltip: 'Ferramentas do livro',
-                  onSelected: (value) {
-                    switch (value) {
-                      case 'contents':
-                        _showContents();
-                      case 'search':
-                        _searchBook();
-                      case 'bookmarks':
-                        _showBookmarks();
-                      case 'annotations':
-                        _showAnnotations();
-                    }
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'contents',
-                      child: ListTile(
-                        leading: Icon(Icons.menu_book_outlined),
-                        title: Text('Sumário'),
-                        dense: true,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'search',
-                      child: ListTile(
-                        leading: Icon(Icons.search),
-                        title: Text('Buscar no livro'),
-                        dense: true,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'bookmarks',
-                      child: ListTile(
-                        leading: Icon(Icons.bookmarks_outlined),
-                        title: Text('Marcadores'),
-                        dense: true,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'annotations',
-                      child: ListTile(
-                        leading: Icon(Icons.collections_bookmark_outlined),
-                        title: Text('Anotações e destaques'),
-                        dense: true,
-                      ),
-                    ),
-                  ],
+        backgroundColor: _backgroundColor,
+        appBar: _controlsVisible
+            ? AppBar(
+                backgroundColor: _backgroundColor,
+                foregroundColor: _foregroundColor,
+                title: Text(
+                  _title(widget.book),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                if (kIsWeb && _selectedText != null) ...[
-                  PopupMenuButton<int>(
-                    tooltip: 'Destacar trecho selecionado',
-                    icon: const Icon(Icons.highlight),
-                    onSelected: (color) => _saveAnnotation(
-                      underline: false,
-                      color: color,
-                    ),
+                actions: [
+                  PopupMenuButton<String>(
+                    tooltip: 'Ferramentas do livro',
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'contents':
+                          _showContents();
+                        case 'search':
+                          _searchBook();
+                        case 'bookmarks':
+                          _showBookmarks();
+                        case 'annotations':
+                          _showAnnotations();
+                      }
+                    },
                     itemBuilder: (_) => const [
-                      PopupMenuItem(value: 0xFFFFE082, child: Text('Amarelo')),
-                      PopupMenuItem(value: 0xFFA5D6A7, child: Text('Verde')),
-                      PopupMenuItem(value: 0xFF90CAF9, child: Text('Azul')),
-                      PopupMenuItem(value: 0xFFF48FB1, child: Text('Rosa')),
+                      PopupMenuItem(
+                        value: 'contents',
+                        child: ListTile(
+                          leading: Icon(Icons.menu_book_outlined),
+                          title: Text('Sumário'),
+                          dense: true,
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'search',
+                        child: ListTile(
+                          leading: Icon(Icons.search),
+                          title: Text('Buscar no livro'),
+                          dense: true,
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'bookmarks',
+                        child: ListTile(
+                          leading: Icon(Icons.bookmarks_outlined),
+                          title: Text('Marcadores'),
+                          dense: true,
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'annotations',
+                        child: ListTile(
+                          leading: Icon(Icons.collections_bookmark_outlined),
+                          title: Text('Anotações e destaques'),
+                          dense: true,
+                        ),
+                      ),
                     ],
                   ),
+                  if (kIsWeb && _selectedText != null) ...[
+                    PopupMenuButton<int>(
+                      tooltip: 'Destacar trecho selecionado',
+                      icon: const Icon(Icons.highlight),
+                      onSelected: (color) => _saveAnnotation(
+                        underline: false,
+                        color: color,
+                      ),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 0xFFFFE082, child: Text('Amarelo')),
+                        PopupMenuItem(value: 0xFFA5D6A7, child: Text('Verde')),
+                        PopupMenuItem(value: 0xFF90CAF9, child: Text('Azul')),
+                        PopupMenuItem(value: 0xFFF48FB1, child: Text('Rosa')),
+                      ],
+                    ),
+                    IconButton(
+                      tooltip: 'Sublinhar trecho selecionado',
+                      onPressed: () => _saveAnnotation(underline: true),
+                      icon: const Icon(Icons.format_underlined),
+                    ),
+                    IconButton(
+                      tooltip: 'Copiar trecho selecionado',
+                      onPressed: _copySelectedText,
+                      icon: const Icon(Icons.copy),
+                    ),
+                  ],
                   IconButton(
-                    tooltip: 'Sublinhar trecho selecionado',
-                    onPressed: () => _saveAnnotation(underline: true),
-                    icon: const Icon(Icons.format_underlined),
+                    tooltip: 'Adicionar marcador',
+                    onPressed: _failed ? null : _addBookmark,
+                    icon: const Icon(Icons.bookmark_add_outlined),
                   ),
                   IconButton(
-                    tooltip: 'Copiar trecho selecionado',
-                    onPressed: _copySelectedText,
-                    icon: const Icon(Icons.copy),
+                    tooltip: 'Personalizar leitura',
+                    onPressed: _failed ? null : _showReadingSettings,
+                    icon: const Icon(Icons.tune),
                   ),
                 ],
-                IconButton(
-                  tooltip: 'Adicionar marcador',
-                  onPressed: _failed ? null : _addBookmark,
-                  icon: const Icon(Icons.bookmark_add_outlined),
-                ),
-                IconButton(
-                  tooltip: 'Personalizar leitura',
-                  onPressed: _failed ? null : _showReadingSettings,
-                  icon: const Icon(Icons.tune),
-                ),
-              ],
-            )
-          : null,
-      body: SafeArea(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            reader,
-            if (_preferences.rulerEnabled && _supportsAndroidReaderControls)
-              Center(
-                child: IgnorePointer(
-                  child: Container(
-                    height: _preferences.rulerHeight,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: Color(
-                        _parseReaderHexColor(_preferences.rulerColor) ?? 0xFFF5D76E,
-                      ).withValues(alpha: _preferences.rulerOpacity),
-                      border: Border.symmetric(
-                        horizontal: BorderSide(
-                          color: const Color(0x99D6A600),
-                          width: 1,
+              )
+            : null,
+        body: SafeArea(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              reader,
+              if (_preferences.rulerEnabled && _supportsAndroidReaderControls)
+                Center(
+                  child: IgnorePointer(
+                    child: Container(
+                      height: _preferences.rulerHeight,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: Color(
+                          _parseReaderHexColor(_preferences.rulerColor) ?? 0xFFF5D76E,
+                        ).withValues(alpha: _preferences.rulerOpacity),
+                        border: Border.symmetric(
+                          horizontal: BorderSide(
+                            color: const Color(0x99D6A600),
+                            width: 1,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-      ),
-      bottomNavigationBar: _controlsVisible ? _readerFooter() : null,
-      ),
+        bottomNavigationBar: _controlsVisible ? _readerFooter() : null,
+        ),
     );
   }
 }
