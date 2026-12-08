@@ -542,6 +542,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   double _lineHeight = 1.6;
   double _paragraphSpacing = 0.8;
   double _pageMargin = 8;
+  double _verticalPageMargin = 12;
   double _screenBrightness = 0.5;
   bool _brightnessChanged = false;
   bool _ttsSpeaking = false;
@@ -560,6 +561,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     'Times New Roman': '"Times New Roman", serif',
     'Arial': 'Arial, sans-serif',
     'Verdana': 'Verdana, sans-serif',
+    'Roboto': 'Roboto, Arial, sans-serif',
+    'Monospace': 'monospace',
   };
 
   Future<void> _loadSettings() async {
@@ -576,6 +579,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             .clamp(0, 3)
             .toDouble();
         _pageMargin = _preferences.pageMargin.clamp(0, 40).toDouble();
+        _verticalPageMargin = _preferences.verticalPageMargin.clamp(0, 32).toDouble();
         _fontFamily = _fontFamilies.containsKey(_preferences.fontFamily)
             ? _preferences.fontFamily
             : 'Georgia';
@@ -612,6 +616,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       lineHeight: _lineHeight,
       paragraphSpacing: _paragraphSpacing,
       pageMargin: _pageMargin,
+      verticalPageMargin: _verticalPageMargin,
       fontFamily: _fontFamily,
       theme: EpubReaderTheme.values.byName(_readingTheme),
       alignment: EpubReaderAlignment.values.byName(_alignment),
@@ -628,6 +633,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       _lineHeight = next.lineHeight;
       _paragraphSpacing = next.paragraphSpacing;
       _pageMargin = next.pageMargin;
+      _verticalPageMargin = next.verticalPageMargin;
       _fontFamily = _fontFamilies.containsKey(next.fontFamily)
           ? next.fontFamily
           : 'Georgia';
@@ -894,6 +900,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     }
     return switch (_readingTheme) {
       'dark' => const Color(0xFF171717),
+      'amoled' => const Color(0xFF000000),
       'sepia' => const Color(0xFFF1E6CE),
       'green' => const Color(0xFFEAF0E2),
       _ => const Color(0xFFFAF8F1),
@@ -908,6 +915,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     }
     return switch (_readingTheme) {
       'dark' => const Color(0xFFE8E5DE),
+      'amoled' => const Color(0xFFF4F4F4),
       'sepia' => const Color(0xFF493B2B),
       'green' => const Color(0xFF293629),
       _ => const Color(0xFF292821),
@@ -933,6 +941,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           'line-height': '$_lineHeight !important',
           'padding-left': '${_pageMargin}px !important',
           'padding-right': '${_pageMargin}px !important',
+          'padding-top': '${_verticalPageMargin}px !important',
+          'padding-bottom': '${_verticalPageMargin}px !important',
         },
         'p': {
           'font-family': _fontFamilies[_fontFamily]!,
@@ -1174,6 +1184,18 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                       }),
                       setSheetState,
                     ),
+                    _themeChoice(
+                      'AMOLED',
+                      'amoled',
+                      const Color(0xFF000000),
+                      const Color(0xFFF4F4F4),
+                      (fn) => update(() async {
+                        fn();
+                        await _persistSettings();
+                        setState(() {});
+                      }),
+                      setSheetState,
+                    ),
                   ],
                 ),
                 SwitchListTile(
@@ -1240,6 +1262,23 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     () => _updatePreferences(
                       _preferences.copyWith(
                         pageMargin: v.first,
+                        preset: EpubReaderPreset.custom,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                sliderControl(
+                  label: 'Margens verticais',
+                  value: '${_verticalPageMargin.round()} px',
+                  current: _verticalPageMargin,
+                  min: 0,
+                  max: 32,
+                  divisions: 16,
+                  onChanged: (v) => update(
+                    () => _updatePreferences(
+                      _preferences.copyWith(
+                        verticalPageMargin: v,
                         preset: EpubReaderPreset.custom,
                       ),
                     ),
@@ -2247,9 +2286,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                                 error = null;
                               });
                               try {
-                                final found = await _controller.search(
-                                  query: query,
-                                );
+                                final found = await _controller
+                                    .search(query: query)
+                                    .timeout(const Duration(seconds: 20));
                                 setDialogState(() => results = found);
                               } catch (_) {
                                 setDialogState(
@@ -2269,7 +2308,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                       error = null;
                     });
                     try {
-                      final found = await _controller.search(query: query);
+                      final found = await _controller
+                          .search(query: query)
+                          .timeout(const Duration(seconds: 20));
                       setDialogState(() => results = found);
                     } catch (_) {
                       setDialogState(
