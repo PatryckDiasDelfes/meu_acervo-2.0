@@ -137,6 +137,45 @@ void main() {
       expect(updated.preset, EpubReaderPreset.large);
     });
 
+    test('falls back safely when persisted values have unexpected types', () {
+      final preferences = EpubReaderPreferences.fromJson({
+        'fontFamily': 42,
+        'fontSize': 'large',
+        'lineHeight': 'spacious',
+        'paragraphSpacing': false,
+        'pageMargin': null,
+        'theme': 42,
+        'useSystemTheme': 'yes',
+        'rulerEnabled': 1,
+        'speechRate': 'fast',
+        'ttsVoiceName': 99,
+      });
+
+      expect(preferences.fontFamily, 'Georgia');
+      expect(preferences.fontSize, 18);
+      expect(preferences.lineHeight, 1.6);
+      expect(preferences.paragraphSpacing, 0.8);
+      expect(preferences.pageMargin, 8);
+      expect(preferences.theme, EpubReaderTheme.light);
+      expect(preferences.useSystemTheme, isFalse);
+      expect(preferences.rulerEnabled, isFalse);
+      expect(preferences.speechRate, closeTo(0.48, 0.001));
+      expect(preferences.ttsVoiceName, isNull);
+    });
+
+    test('can clear a previously selected text-to-speech voice', () {
+      const selected = EpubReaderPreferences(
+        ttsVoiceName: 'Voice A',
+        ttsVoiceLocale: 'pt-BR',
+      );
+
+      final reset = selected.copyWith(clearTtsVoice: true);
+
+      expect(reset.ttsVoiceName, isNull);
+      expect(reset.ttsVoiceLocale, isNull);
+      expect(reset.copyWith().ttsVoiceName, 'Voice A');
+    });
+
     test('presets provide consistent typography and layout values', () {
       final compact = EpubReaderPreferences.presetFor(EpubReaderPreset.compact);
       final standard = EpubReaderPreferences.presetFor(
