@@ -53,7 +53,7 @@ void main() {
     expect(find.text('Livros na biblioteca'), findsOneWidget);
     expect(find.text('Destaques e sublinhados'), findsOneWidget);
     expect(find.text('Marcadores'), findsOneWidget);
-    expect(find.text('1'), findsNWidgets(3));
+    expect(find.text('1'), findsNWidgets(4));
     expect(find.text('2'), findsOneWidget);
   });
 
