@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_import.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
+import 'package:meu_acervo/features/epub/presentation/pages/epub_library_statistics_page.dart';
 
 /// Biblioteca local de arquivos EPUB.
 ///
@@ -342,6 +343,17 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                             onPressed: () => context.push('/paginometro'),
                             icon: const Icon(Icons.speed_outlined),
                             label: const Text('Paginômetro'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.of(context).push<void>(
+                              MaterialPageRoute<void>(
+                                builder: (_) => EpubLibraryStatisticsPage(
+                                  library: box,
+                                ),
+                              ),
+                            ),
+                            icon: const Icon(Icons.insights_outlined),
+                            label: const Text('Estatísticas'),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => context.push('/leitura/capitulos'),
