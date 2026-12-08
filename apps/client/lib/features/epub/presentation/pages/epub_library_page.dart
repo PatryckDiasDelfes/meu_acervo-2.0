@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart'
-    show compute, kIsWeb, visibleForTesting;
+    show compute, defaultTargetPlatform, kIsWeb, TargetPlatform, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -557,6 +557,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   String get _settingsKey => 'epub_reader_settings_${widget.book['id']}';
 
+  bool get _supportsAndroidReaderControls =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   static const _fontFamilies = <String, String>{
     'Georgia': 'Georgia, serif',
     'Literata': 'Literata, Georgia, serif',
@@ -597,6 +600,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     if (mounted) setState(() {});
     _applyDisplaySettings();
     await _syncVolumePageTurning();
+    await _applySavedBrightness();
     if (!kIsWeb &&
         _preferences.orientationLock == EpubReaderOrientationLock.current &&
         mounted) {
@@ -649,7 +653,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   Future<void> _syncVolumePageTurning() async {
-    if (kIsWeb) return;
+    if (!_supportsAndroidReaderControls) return;
     try {
       await _readerPlatformChannel.invokeMethod<void>(
         'setVolumePageTurningEnabled',
@@ -666,8 +670,41 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     }
   }
 
+  Future<void> _applySavedBrightness() async {
+    if (!_supportsAndroidReaderControls ||
+        !_preferences.screenBrightnessEnabled) {
+      return;
+    }
+    try {
+      await _readerPlatformChannel.invokeMethod<void>(
+        'setApplicationBrightness',
+        {'brightness': _preferences.screenBrightness},
+      );
+      _brightnessChanged = true;
+    } on PlatformException {
+      // Keep the saved preference; the native window may reject the request.
+    } on MissingPluginException {
+      // Older builds do not expose the Android bridge.
+    }
+  }
+
+  Future<void> _resetApplicationBrightness() async {
+    if (!_supportsAndroidReaderControls || !_brightnessChanged) return;
+    try {
+      await _readerPlatformChannel.invokeMethod<void>(
+        'resetApplicationBrightness',
+      );
+    } on PlatformException {
+      // The Activity also restores its original value when it is destroyed.
+    } on MissingPluginException {
+      // No native bridge is available.
+    } finally {
+      _brightnessChanged = false;
+    }
+  }
+
   Future<void> _setApplicationBrightness(double value) async {
-    if (kIsWeb) return;
+    if (!_supportsAndroidReaderControls) return;
     try {
       await _readerPlatformChannel.invokeMethod<void>(
         'setApplicationBrightness',
@@ -676,7 +713,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       _brightnessChanged = true;
       if (mounted) {
         await _updatePreferences(
-          _preferences.copyWith(screenBrightness: value),
+          _preferences.copyWith(
+            screenBrightness: value,
+            screenBrightnessEnabled: true,
+          ),
         );
       }
     } on PlatformException {
@@ -984,6 +1024,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   Future<void> _resetSettings() async {
+    await _resetApplicationBrightness();
     await _updatePreferences(
       const EpubReaderPreferences().copyWith(
         customThemes: _preferences.customThemes,
@@ -1502,8 +1543,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   subtitle: const Text(
                     'Sobreposição visual disponível apenas no Android nesta versão.',
                   ),
-                  value: _preferences.rulerEnabled && !kIsWeb,
-                  onChanged: kIsWeb
+                  value: _preferences.rulerEnabled && _supportsAndroidReaderControls,
+                  onChanged: !_supportsAndroidReaderControls
                       ? null
                       : (v) => update(
                           () => _updatePreferences(
@@ -1511,7 +1552,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                           ),
                         ),
                 ),
-                if (!kIsWeb && _preferences.rulerEnabled) ...[
+                if (_supportsAndroidReaderControls && _preferences.rulerEnabled) ...[
                   const SizedBox(height: 8),
                   const Text('Cor da régua'),
                   Wrap(
@@ -1671,7 +1712,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                           ),
                         ),
                 ),
-                if (!kIsWeb) ...[
+                if (_supportsAndroidReaderControls) ...[
                   const Divider(),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -1692,7 +1733,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                         update(() => _setApplicationBrightness(value)),
                   ),
                 ],
-                if (!kIsWeb)
+                if (_supportsAndroidReaderControls)
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     secondary: const Icon(Icons.auto_awesome_motion_outlined),
@@ -2741,7 +2782,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     _clockTimer?.cancel();
     unawaited(_stopTtsSafely());
     _readerPlatformChannel.setMethodCallHandler(null);
-    if (!kIsWeb) {
+    if (_supportsAndroidReaderControls) {
       unawaited(
         _readerPlatformChannel.invokeMethod<void>(
           'setVolumePageTurningEnabled',
@@ -2749,11 +2790,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         ),
       );
       if (_brightnessChanged) {
-        unawaited(
-          _readerPlatformChannel.invokeMethod<void>(
-            'resetApplicationBrightness',
-          ),
-        );
+        unawaited(_resetApplicationBrightness());
       }
     }
     if (!kIsWeb &&
@@ -2876,7 +2913,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             fontSize: _fontSize,
             theme: _buildTheme(),
             allowScriptedContent: false,
-            useSnapAnimationAndroid: _preferences.pageAnimation && !kIsWeb,
+            useSnapAnimationAndroid:
+                _preferences.pageAnimation && _supportsAndroidReaderControls,
           ),
           onEpubLoaded: () => unawaited(_restoreAnnotations()),
           onLocationLoaded: () {
@@ -2985,7 +3023,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           fit: StackFit.expand,
           children: [
             reader,
-            if (_preferences.rulerEnabled && !kIsWeb)
+            if (_preferences.rulerEnabled && _supportsAndroidReaderControls)
               Center(
                 child: IgnorePointer(
                   child: Container(
