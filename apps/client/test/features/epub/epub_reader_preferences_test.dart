@@ -109,6 +109,17 @@ void main() {
       );
     });
 
+    test('persists the selected text-to-speech voice', () {
+      const original = EpubReaderPreferences(
+        ttsVoiceName: 'English (United States)',
+        ttsVoiceLocale: 'en-US',
+      );
+      final restored = EpubReaderPreferences.decode(original.encode());
+
+      expect(restored.ttsVoiceName, 'English (United States)');
+      expect(restored.ttsVoiceLocale, 'en-US');
+    });
+
     test('applying a preset preserves independent reader preferences', () {
       final current = const EpubReaderPreferences(
         theme: EpubReaderTheme.sepia,
