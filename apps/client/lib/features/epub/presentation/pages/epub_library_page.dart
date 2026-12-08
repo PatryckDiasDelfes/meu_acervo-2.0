@@ -2751,6 +2751,17 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     return '~${duration.inMinutes} min restantes';
   }
 
+  Future<void> _saveLocations(List<String> locations) async {
+    if (locations.isEmpty) return;
+    final id = widget.book['id'] as String;
+    final current = widget.box.get(id);
+    if (current is! Map) return;
+    await widget.box.put(id, {
+      ...Map<String, dynamic>.from(current),
+      'locations': locations,
+    });
+  }
+
   Future<void> _savePosition(EpubLocation location) async {
     final id = widget.book['id'] as String;
     final current = widget.box.get(id);
@@ -2921,6 +2932,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   Widget build(BuildContext context) {
     final bytes = _bookBytes(widget.book['bytes'] as List);
     final cfi = widget.book['cfi'] as String?;
+    final rawLocations = widget.book['locations'];
+    final initialLocations = rawLocations is List
+        ? rawLocations.whereType<String>().toList(growable: false)
+        : null;
 
     final reader =
         widget.readerViewOverride ??
@@ -2928,6 +2943,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           epubController: _controller,
           epubSource: EpubSource.fromData(bytes),
           initialCfi: cfi,
+          initialLocations: initialLocations,
           displaySettings: EpubDisplaySettings(
             flow: _preferences.flow == EpubReaderFlow.scrolled
                 ? EpubFlow.scrolled
@@ -2942,6 +2958,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           onEpubLoaded: () => unawaited(_restoreAnnotations()),
           onLocationLoaded: () {
             if (mounted) setState(() => _locationReady = true);
+          },
+          onLocationsGenerated: (locations) {
+            unawaited(_saveLocations(locations));
           },
           onChaptersLoaded: (chapters) {
             if (mounted) setState(() => _chapters = chapters);
