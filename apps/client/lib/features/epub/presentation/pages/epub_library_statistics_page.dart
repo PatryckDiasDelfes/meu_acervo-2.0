@@ -55,7 +55,10 @@ class EpubLibraryStatisticsPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Progresso médio', style: theme.textTheme.titleMedium),
+                        Text(
+                          'Progresso médio',
+                          style: theme.textTheme.titleMedium,
+                        ),
                         const SizedBox(height: 12),
                         Text(
                           '$percent%',
@@ -65,7 +68,8 @@ class EpubLibraryStatisticsPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         Semantics(
-                          label: 'Progresso médio da biblioteca: $percent por cento',
+                          label:
+                              'Progresso médio da biblioteca: $percent por cento',
                           child: LinearProgressIndicator(
                             value: statistics.averageProgress,
                             minHeight: 10,
@@ -81,14 +85,41 @@ class EpubLibraryStatisticsPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                metric('Livros na biblioteca', statistics.totalBooks, Icons.menu_book_outlined),
-                metric('Concluídos', statistics.finishedBooks, Icons.check_circle_outline),
-                metric('Em andamento', statistics.readingBooks, Icons.auto_stories_outlined),
-                metric('Não iniciados', statistics.unreadBooks, Icons.bookmark_border),
+                metric(
+                  'Livros na biblioteca',
+                  statistics.totalBooks,
+                  Icons.menu_book_outlined,
+                ),
+                metric(
+                  'Concluídos',
+                  statistics.finishedBooks,
+                  Icons.check_circle_outline,
+                ),
+                metric(
+                  'Em andamento',
+                  statistics.readingBooks,
+                  Icons.auto_stories_outlined,
+                ),
+                metric(
+                  'Não iniciados',
+                  statistics.unreadBooks,
+                  Icons.bookmark_border,
+                ),
                 const SizedBox(height: 12),
-                Text('Registros de leitura', style: theme.textTheme.titleMedium),
-                metric('Destaques e sublinhados', statistics.totalAnnotations, Icons.format_ink_highlighter),
-                metric('Marcadores', statistics.totalBookmarks, Icons.bookmark_outline),
+                Text(
+                  'Registros de leitura',
+                  style: theme.textTheme.titleMedium,
+                ),
+                metric(
+                  'Destaques e sublinhados',
+                  statistics.totalAnnotations,
+                  Icons.format_ink_highlighter,
+                ),
+                metric(
+                  'Marcadores',
+                  statistics.totalBookmarks,
+                  Icons.bookmark_outline,
+                ),
                 const SizedBox(height: 8),
                 Text(
                   'Os indicadores são calculados localmente com os dados disponíveis. '
