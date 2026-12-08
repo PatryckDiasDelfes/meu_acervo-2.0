@@ -529,6 +529,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   List<EpubChapter> _chapters = [];
   bool _chaptersLoaded = false;
   List<EpubSearchResult> _searchResults = [];
+  EpubTextSelection? _selectedText;
+  EpubLocation? _currentLocation;
   int _fontSize = 18;
   double _lineHeight = 1.6;
   double _paragraphSpacing = 0.8;
@@ -880,6 +882,52 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     );
   }
 
+  Future<void> _saveHighlight(EpubTextSelection selection, int colorValue) async {
+    final id = widget.book['id'] as String;
+    final current = widget.box.get(id);
+    if (current is! Map) return;
+
+    final highlights = <Map<String, dynamic>>[];
+    final stored = current['highlights'];
+    if (stored is List) {
+      for (final item in stored) {
+        if (item is Map && item['cfi'] != selection.selectionCfi) {
+          highlights.add(Map<String, dynamic>.from(item));
+        }
+      }
+    }
+    highlights.add({
+      'cfi': selection.selectionCfi,
+      'text': selection.selectedText,
+      'color': colorValue,
+    });
+
+    await widget.box.put(id, {
+      ...Map<String, dynamic>.from(current),
+      'highlights': highlights,
+    });
+    _controller.addHighlight(
+      cfi: selection.selectionCfi,
+      color: Color(colorValue),
+    );
+    _controller.clearSelection();
+    if (mounted) setState(() => _selectedText = null);
+  }
+
+  void _restoreHighlights() {
+    final storedBook = widget.box.get(widget.book['id']);
+    if (storedBook is! Map || storedBook['highlights'] is! List) return;
+
+    for (final item in storedBook['highlights'] as List) {
+      if (item is! Map) continue;
+      final cfi = item['cfi'];
+      final color = item['color'];
+      if (cfi is String && color is int) {
+        _controller.addHighlight(cfi: cfi, color: Color(color));
+      }
+    }
+  }
+
   void _navigateTo(String target) {
     setState(() {
       _showContentsPanel = false;
@@ -898,6 +946,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       'cfi': location.startCfi,
       'progress': location.progress,
     });
+    if (mounted) setState(() => _currentLocation = location);
   }
 
   @override
@@ -936,6 +985,30 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
               icon: const Icon(Icons.arrow_back),
             )
           else ...[
+            if (_selectedText case final selection?)
+              PopupMenuButton<int>(
+                tooltip: 'Destacar trecho selecionado',
+                icon: const Icon(Icons.highlight),
+                onSelected: (color) => _saveHighlight(selection, color),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 0xFFFFE082,
+                    child: Text('Destaque amarelo'),
+                  ),
+                  PopupMenuItem(
+                    value: 0xFFA5D6A7,
+                    child: Text('Destaque verde'),
+                  ),
+                  PopupMenuItem(
+                    value: 0xFF90CAF9,
+                    child: Text('Destaque azul'),
+                  ),
+                  PopupMenuItem(
+                    value: 0xFFF48FB1,
+                    child: Text('Destaque rosa'),
+                  ),
+                ],
+              ),
             IconButton(
               tooltip: 'Sumário',
               onPressed: _failed ? null : () => setState(() {
@@ -979,6 +1052,13 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   allowScriptedContent: false,
                 ),
                 onRelocated: _savePosition,
+                onEpubLoaded: _restoreHighlights,
+                onTextSelected: (selection) {
+                  if (mounted) setState(() => _selectedText = selection);
+                },
+                onDeselection: () {
+                  if (mounted) setState(() => _selectedText = null);
+                },
                 onChaptersLoaded: (chapters) {
                   if (mounted) {
                     setState(() {
@@ -1013,6 +1093,43 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                 child: Material(
                   color: _backgroundColor,
                   child: _buildSearchPanel(),
+                ),
+              ),
+            if (_controlsVisible && _currentLocation != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Material(
+                  color: _backgroundColor,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        LinearProgressIndicator(
+                          value: _currentLocation!.progress.clamp(0.0, 1.0),
+                          semanticsLabel: 'Progresso da leitura',
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${(_currentLocation!.progress * 100).round()}% do livro',
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                            if (_currentLocation!.chapterPage != null &&
+                                _currentLocation!.chapterTotalPages != null)
+                              Text(
+                                'Página ${_currentLocation!.chapterPage} de ${_currentLocation!.chapterTotalPages} do capítulo',
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
           ],
