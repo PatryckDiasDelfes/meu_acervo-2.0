@@ -36,8 +36,8 @@ class EpubReaderCustomTheme {
   factory EpubReaderCustomTheme.fromJson(Map<String, dynamic> json) {
     final raw = json['preferences'];
     return EpubReaderCustomTheme(
-      id: json['id'] as String? ?? '',
-      name: json['name'] as String? ?? '',
+      id: json['id'] is String ? json['id'] as String : '',
+      name: json['name'] is String ? json['name'] as String : '',
       preferences: EpubReaderPreferences.fromJson(
         raw is Map ? Map<String, dynamic>.from(raw) : const {},
       ),
@@ -356,8 +356,12 @@ class EpubReaderPreferences {
       speechRate: numberValue('speechRate', 0.48).toDouble()
           .clamp(0.25, 1.0)
           .toDouble(),
-      ttsVoiceName: json['ttsVoiceName'] is String ? json['ttsVoiceName'] as String : null,
-      ttsVoiceLocale: json['ttsVoiceLocale'] is String ? json['ttsVoiceLocale'] as String : null,
+      ttsVoiceName: json['ttsVoiceName'] is String
+          ? json['ttsVoiceName'] as String
+          : null,
+      ttsVoiceLocale: json['ttsVoiceLocale'] is String
+          ? json['ttsVoiceLocale'] as String
+          : null,
       annotationSelectionMenu: boolValue('annotationSelectionMenu', true),
       customThemes: customThemes,
     );
