@@ -34,7 +34,7 @@ class EpubLibraryStatistics {
       total++;
       final rawProgress = value['progress'];
       final progress = rawProgress is num
-          ? rawProgress.toDouble().clamp(0.0, 1.0)
+          ? rawProgress.toDouble().clamp(0.0, 1.0).toDouble()
           : 0.0;
       progressSum += progress;
       final isFinished =
@@ -42,7 +42,7 @@ class EpubLibraryStatistics {
           (value['finished'] == null && progress >= 1);
       if (isFinished) {
         finished++;
-      } else if (progress > 0 || (value['cfi'] as String?)?.isNotEmpty == true) {
+      } else if (progress > 0 || value['cfi'] is String && (value['cfi'] as String).isNotEmpty) {
         reading++;
       } else {
         unread++;
