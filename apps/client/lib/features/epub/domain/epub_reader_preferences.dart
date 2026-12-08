@@ -74,6 +74,8 @@ class EpubReaderPreferences {
     this.volumePageTurning = false,
     this.screenBrightness = 0.5,
     this.speechRate = 0.48,
+    this.ttsVoiceName,
+    this.ttsVoiceLocale,
     this.annotationSelectionMenu = true,
     this.customThemes = const [],
   });
@@ -103,6 +105,8 @@ class EpubReaderPreferences {
   final bool volumePageTurning;
   final double screenBrightness;
   final double speechRate;
+  final String? ttsVoiceName;
+  final String? ttsVoiceLocale;
   final bool annotationSelectionMenu;
   final List<EpubReaderCustomTheme> customThemes;
 
@@ -130,6 +134,8 @@ class EpubReaderPreferences {
     bool? volumePageTurning,
     double? screenBrightness,
     double? speechRate,
+    String? ttsVoiceName,
+    String? ttsVoiceLocale,
     bool? annotationSelectionMenu,
     List<EpubReaderCustomTheme>? customThemes,
   }) => EpubReaderPreferences(
@@ -157,6 +163,8 @@ class EpubReaderPreferences {
     volumePageTurning: volumePageTurning ?? this.volumePageTurning,
     screenBrightness: screenBrightness ?? this.screenBrightness,
     speechRate: speechRate ?? this.speechRate,
+    ttsVoiceName: ttsVoiceName ?? this.ttsVoiceName,
+    ttsVoiceLocale: ttsVoiceLocale ?? this.ttsVoiceLocale,
     annotationSelectionMenu:
         annotationSelectionMenu ?? this.annotationSelectionMenu,
     customThemes: customThemes ?? this.customThemes,
@@ -236,6 +244,8 @@ class EpubReaderPreferences {
     'volumePageTurning': volumePageTurning,
     'screenBrightness': screenBrightness,
     'speechRate': speechRate,
+    'ttsVoiceName': ttsVoiceName,
+    'ttsVoiceLocale': ttsVoiceLocale,
     'annotationSelectionMenu': annotationSelectionMenu,
     'customThemes': customThemes.map((theme) => theme.toJson()).toList(),
   };
@@ -330,6 +340,8 @@ class EpubReaderPreferences {
       speechRate: ((json['speechRate'] as num?)?.toDouble() ?? 0.48)
           .clamp(0.25, 1.0)
           .toDouble(),
+      ttsVoiceName: json['ttsVoiceName'] as String?,
+      ttsVoiceLocale: json['ttsVoiceLocale'] as String?,
       annotationSelectionMenu: json['annotationSelectionMenu'] as bool? ?? true,
       customThemes: customThemes,
     );
