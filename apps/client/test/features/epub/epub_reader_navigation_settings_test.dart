@@ -14,7 +14,9 @@ void main() {
   late Box<dynamic> box;
 
   setUp(() async {
-    directory = await Directory.systemTemp.createTemp('epub-reader-navigation-');
+    directory = await Directory.systemTemp.createTemp(
+      'epub-reader-navigation-',
+    );
     Hive.init(directory.path);
     box = await Hive.openBox<dynamic>('reader-navigation-settings');
     SharedPreferences.setMockInitialValues({});
