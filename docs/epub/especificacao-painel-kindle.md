@@ -283,3 +283,32 @@ Consulta realizada em 07/12/2026 na documentação pública do pacote e no chang
 - [x] O modelo permite limpar explicitamente a voz TTS selecionada (clearTtsVoice) sem confundir a operação com ausência de atualização.
 - [x] Testes unitários adicionados para preferências com tipos incorretos, temas personalizados malformados e limpeza da voz TTS.
 - [ ] Executar os novos testes e a suíte completa no runner Flutter. As tentativas recentes do GitHub Actions encerraram todos os jobs antes de iniciar qualquer etapa (runner_id 0, zero steps); portanto, ainda não há resultado de execução para esta atualização.
+
+## 17. Auditoria e correções de conclusão — 08/12/2026
+
+### Correções entregues nesta revisão
+- [x] Removida uma duplicação de implementação da página do leitor que deixava duas declarações de `EpubReaderPage` no mesmo arquivo.
+- [x] Callback `onFootnoteTapped` conectado à engine; Android/iOS mostram painel de nota e Web usa aviso textual não bloqueante, pois overlays Flutter sobre o iframe podem não receber interação.
+- [x] Ações de seleção na Web migradas para a AppBar (destaque colorido, sublinhado e cópia), fora da camada do iframe; seleção é limpa pelo callback de deselection.
+- [x] Régua agora aplica cor, opacidade e altura persistidas, com controles de configuração para as quatro cores suportadas.
+- [x] Temas personalizados impedem nomes duplicados (ignorando diferenças de caixa/espaços) e pedem confirmação antes de excluir.
+- [x] Controles de volume, brilho, régua e animação nativa são exibidos/ativados somente no Android; iOS e Web não recebem controles que dependem do MethodChannel Android.
+- [x] Brilho do app possui estado explícito `screenBrightnessEnabled`: a escolha é reaplicada ao reabrir o leitor e restaurada ao fechar ou redefinir as configurações.
+- [x] Localizações geradas pela engine são armazenadas por livro e passadas em `initialLocations` na próxima abertura, reduzindo a espera para o progresso ficar disponível.
+- [x] Teste de modelo para persistência do estado de brilho adicionado.
+
+### Limitações técnicas que permanecem
+- **TTS no conteúdo:** a palavra falada é exibida no indicador externo. O plugin TTS informa offsets no texto extraído, mas a engine não expõe um mapeamento estável desses offsets para CFI/DOM; não aplicar uma marcação dentro do EPUB por aproximação, pois destacaria ocorrências incorretas.
+- **Deep links CFI:** o arquivo EPUB é local e não é transferido com o link. Um deep link só pode abrir o trecho se o livro correspondente já existir no dispositivo de destino. Ainda falta definir um domínio/URI de aplicação e o fluxo de resolução/ausência do arquivo; não anunciar link universal funcional.
+- **Teclas de volume:** captura física implementada apenas no Android. iOS não oferece API pública equivalente para interceptar teclas de volume; no Web, teclas multimídia variam por navegador/dispositivo e não são uma fonte confiável de paginação.
+- **Brilho físico:** controle de brilho implementado apenas para a janela Android. iOS/Web não oferecem, nesta arquitetura, API pública de brilho global/da janela que permita o mesmo comportamento.
+- **Fixed-layout e corpus EPUB:** não declarar compatibilidade completa sem validar EPUB 2/3 reflowable e fixed-layout, CSS, SVG, imagens, tabelas, RTL e footnotes em dispositivos/navegadores reais.
+- **Rolagem contínua:** disponível pela engine, mas a navegação por capítulo possui limitação conhecida. O painel informa a ressalva; manter validação real antes de prometer navegação precisa neste modo.
+
+### Validação
+- [x] Inspeção estática da branch: uma declaração de `EpubReaderPage`, callbacks de footnote/deselection, persistência de localizações e gates por plataforma presentes.
+- [x] Teste unitário de serialização do estado de brilho adicionado.
+- [ ] `dart format`, `flutter analyze`, testes EPUB, suíte Flutter e builds Android/Web no runner.
+- [ ] Testes de integração com EPUBs reais em Android e navegador Web.
+
+As tentativas recentes do GitHub Actions nesta PR encerraram os jobs com `runner_id: 0` e zero etapas; isso indica que os runners não chegaram a executar os comandos. Não considerar as validações Flutter aprovadas até haver execução real.
