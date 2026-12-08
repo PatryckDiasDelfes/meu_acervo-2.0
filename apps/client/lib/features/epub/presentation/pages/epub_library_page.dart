@@ -693,6 +693,79 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     }
   }
 
+  Future<void> _chooseTtsVoice() async {
+    try {
+      final rawVoices = await _tts.getVoices;
+      final voices = rawVoices
+          .whereType<Map>()
+          .map((voice) => Map<String, dynamic>.from(voice))
+          .where((voice) =>
+              (voice['name'] as String?)?.isNotEmpty == true &&
+              (voice['locale'] as String?)?.isNotEmpty == true)
+          .toList()
+        ..sort((a, b) {
+          final locale = (a['locale'] as String).compareTo(
+            b['locale'] as String,
+          );
+          return locale != 0
+              ? locale
+              : (a['name'] as String).compareTo(b['name'] as String);
+        });
+      if (!mounted) return;
+      if (voices.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Nenhuma voz TTS foi encontrada no aparelho.')),
+        );
+        return;
+      }
+      final selected = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Voz da leitura'),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 360,
+            child: ListView.builder(
+              itemCount: voices.length,
+              itemBuilder: (_, index) {
+                final voice = voices[index];
+                final name = voice['name'] as String;
+                final locale = voice['locale'] as String;
+                final active = name == _preferences.ttsVoiceName &&
+                    locale == _preferences.ttsVoiceLocale;
+                return ListTile(
+                  title: Text(name),
+                  subtitle: Text(locale),
+                  trailing: active ? const Icon(Icons.check) : null,
+                  onTap: () => Navigator.pop(dialogContext, voice),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancelar'),
+            ),
+          ],
+        ),
+      );
+      if (selected == null || !mounted) return;
+      final name = selected['name'] as String;
+      final locale = selected['locale'] as String;
+      await _tts.setVoice({'name': name, 'locale': locale});
+      await _updatePreferences(
+        _preferences.copyWith(ttsVoiceName: name, ttsVoiceLocale: locale),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível carregar as vozes deste aparelho.')),
+        );
+      }
+    }
+  }
+
   Future<void> _startOrStopTts() async {
     if (_ttsSpeaking) {
       _ttsStopRequested = true;
@@ -719,6 +792,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         return;
       }
       _ttsStopRequested = false;
+      final voiceName = _preferences.ttsVoiceName;
+      final voiceLocale = _preferences.ttsVoiceLocale;
+      if (voiceName != null && voiceLocale != null) {
+        await _tts.setVoice({'name': voiceName, 'locale': voiceLocale});
+      }
       await _tts.setSpeechRate(_preferences.speechRate);
       await _tts.awaitSpeakCompletion(true);
       if (mounted) {
@@ -1439,6 +1517,17 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   subtitle: Text(
                     '${(_preferences.speechRate * 100).round()}% da escala do motor de voz',
                   ),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Voz utilizada'),
+                  subtitle: Text(
+                    _preferences.ttsVoiceName == null
+                        ? 'Voz padrão do aparelho'
+                        : '${_preferences.ttsVoiceName} · ${_preferences.ttsVoiceLocale ?? ''}',
+                  ),
+                  trailing: const Icon(Icons.record_voice_over_outlined),
+                  onTap: _chooseTtsVoice,
                 ),
                 Slider(
                   value: _preferences.speechRate.clamp(0.25, 1.0),
