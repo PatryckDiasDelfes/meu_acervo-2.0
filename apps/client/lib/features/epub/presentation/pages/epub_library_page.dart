@@ -880,7 +880,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       final currentChunk = _ttsCurrentChunk;
       if (currentChunk.isNotEmpty) {
         final offset = _ttsCurrentChunkOffset.clamp(0, currentChunk.length);
-        final resumeText = defaultTargetPlatform == TargetPlatform.android
+        final resumeText = !kIsWeb &&
+                defaultTargetPlatform == TargetPlatform.android
             ? currentChunk
             : currentChunk.substring(offset);
         _ttsCurrentChunk = resumeText;
