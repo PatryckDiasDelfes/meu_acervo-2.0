@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
@@ -57,50 +58,50 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  testWidgets('voltar do Android fecha o leitor e retorna à biblioteca', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: TextButton(
-                onPressed: () {
-                  Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => EpubReaderPage(
-                        book: {
-                          'id': 'book-back-navigation',
-                          'title': 'Livro de teste',
-                          'bytes': Uint8List(0),
-                        },
-                        box: box,
-                        readerViewOverride: const ColoredBox(
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-                child: const Text('Abrir leitor'),
+  testWidgets(
+    'voltar do Android fecha o leitor e retorna à biblioteca',
+    (tester) async {
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => context.push('/reader'),
+                  child: const Text('Abrir leitor'),
+                ),
               ),
             ),
           ),
-        ),
-      ),
-    );
+          GoRoute(
+            path: '/reader',
+            builder: (context, state) => EpubReaderPage(
+              book: {
+                'id': 'book-back-navigation',
+                'title': 'Livro de teste',
+                'bytes': Uint8List(0),
+              },
+              box: box,
+              readerViewOverride: const ColoredBox(color: Colors.white),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
 
-    await tester.tap(find.text('Abrir leitor'));
-    await tester.pumpAndSettle();
-    expect(find.byType(EpubReaderPage), findsOneWidget);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.tap(find.text('Abrir leitor'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EpubReaderPage), findsOneWidget);
 
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
 
-    expect(find.byType(EpubReaderPage), findsNothing);
-    expect(find.text('Abrir leitor'), findsOneWidget);
-  });
+      expect(find.byType(EpubReaderPage), findsNothing);
+      expect(find.text('Abrir leitor'), findsOneWidget);
+    },
+  );
 
   testWidgets('oferece tema AMOLED com fundo preto puro', (tester) async {
     await openSettings(tester);
