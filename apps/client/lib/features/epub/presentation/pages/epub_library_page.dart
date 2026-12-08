@@ -445,7 +445,6 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   }
 }
 
-
 int? _parseReaderHexColor(String value) {
   final normalized = value.trim().replaceFirst('#', '');
   if (!RegExp(r'^[0-9a-fA-F]{6}
@@ -1543,8 +1542,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   subtitle: const Text(
                     'Sobreposição visual disponível apenas no Android nesta versão.',
                   ),
-                  value: _preferences.rulerEnabled && _supportsAndroidReaderControls,
-                  onChanged: !_supportsAndroidReaderControls
+                  value: _preferences.rulerEnabled && !kIsWeb,
+                  onChanged: kIsWeb
                       ? null
                       : (v) => update(
                           () => _updatePreferences(
@@ -1552,7 +1551,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                           ),
                         ),
                 ),
-                if (_supportsAndroidReaderControls && _preferences.rulerEnabled) ...[
+                if (!kIsWeb && _preferences.rulerEnabled) ...[
                   const SizedBox(height: 8),
                   const Text('Cor da régua'),
                   Wrap(
@@ -1694,7 +1693,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     ),
                   ),
                 ),
-                SwitchListTile(
+                if (!kIsWeb)
+                  SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.volume_up_outlined),
                   title: const Text('Botões de volume viram páginas'),
@@ -1712,7 +1712,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                           ),
                         ),
                 ),
-                if (_supportsAndroidReaderControls) ...[
+                if (!kIsWeb) ...[
                   const Divider(),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -1733,7 +1733,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                         update(() => _setApplicationBrightness(value)),
                   ),
                 ],
-                if (_supportsAndroidReaderControls)
+                if (!kIsWeb)
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     secondary: const Icon(Icons.auto_awesome_motion_outlined),
@@ -1803,11 +1803,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     );
   }
 
-
   bool _hasDuplicateThemeName(String name, {String? excludingId}) {
     final normalized = name.trim().toLowerCase();
     return _preferences.customThemes.any(
-      (theme) => theme.id != excludingId && theme.name.trim().toLowerCase() == normalized,
+      (theme) => theme.id != excludingId &&
+          theme.name.trim().toLowerCase() == normalized,
     );
   }
 
@@ -2338,9 +2338,16 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Nota de rodapé', style: Theme.of(sheetContext).textTheme.titleLarge),
+                Text(
+                  'Nota de rodapé',
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
                 const SizedBox(height: 12),
-                SelectableText(content.isEmpty ? 'Esta nota não possui texto extraído.' : content),
+                SelectableText(
+                  content.isEmpty
+                      ? 'Esta nota não possui texto extraído.'
+                      : content,
+                ),
               ],
             ),
           ),
@@ -2782,7 +2789,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     _clockTimer?.cancel();
     unawaited(_stopTtsSafely());
     _readerPlatformChannel.setMethodCallHandler(null);
-    if (_supportsAndroidReaderControls) {
+    if (!kIsWeb) {
       unawaited(
         _readerPlatformChannel.invokeMethod<void>(
           'setVolumePageTurningEnabled',
@@ -2790,7 +2797,11 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         ),
       );
       if (_brightnessChanged) {
-        unawaited(_resetApplicationBrightness());
+        unawaited(
+          _readerPlatformChannel.invokeMethod<void>(
+            'resetApplicationBrightness',
+          ),
+        );
       }
     }
     if (!kIsWeb &&
@@ -2914,7 +2925,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             theme: _buildTheme(),
             allowScriptedContent: false,
             useSnapAnimationAndroid:
-                _preferences.pageAnimation && _supportsAndroidReaderControls,
+                _preferences.pageAnimation && !kIsWeb,
           ),
           onEpubLoaded: () => unawaited(_restoreAnnotations()),
           onLocationLoaded: () {
@@ -3023,7 +3034,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           fit: StackFit.expand,
           children: [
             reader,
-            if (_preferences.rulerEnabled && _supportsAndroidReaderControls)
+            if (_preferences.rulerEnabled && !kIsWeb)
               Center(
                 child: IgnorePointer(
                   child: Container(
