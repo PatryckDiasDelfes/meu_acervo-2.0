@@ -775,7 +775,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   Future<void> _runSearch(String query) async {
     final normalized = query.trim();
-    if (normalized.isEmpty || _searching) return;
+    if (normalized.isEmpty || _searching) {
+      return;
+    }
     setState(() {
       _searching = true;
       _searchError = null;
@@ -783,7 +785,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       _searchResults = [];
     });
     try {
-      final results = await _controller.search(query: normalized);
+      final results = await _controller
+          .search(query: normalized)
+          .timeout(const Duration(seconds: 20));
       if (!mounted) return;
       setState(() => _searchResults = results);
     } on TimeoutException {
