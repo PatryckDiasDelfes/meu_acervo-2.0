@@ -263,3 +263,14 @@ Consulta realizada em 07/12/2026 na documentação pública do pacote e no chang
 - [ ] Testar EPUB 2 e EPUB 3 com fontes embutidas, imagens, SVG, tabelas, links, notas de rodapé, CSS do editor e livros RTL.
 - [ ] Testar retomada CFI, busca, sumário, destaques, rolagem, TTS, volume, brilho e mudança de tema em Android e Web.
 - [ ] Confirmar acessibilidade e lifecycle de orientação/régua.
+
+
+## 15. Organização de anotações e vozes TTS — atualização 08/12/2026
+
+- [x] O painel de anotações agora permite pesquisar pelo texto selecionado e pela nota associada.
+- [x] Filtros por Todas, Destaques e Sublinhados.
+- [x] Ordenação por mais recentes, mais antigas e ordem alfabética. Novas anotações recebem timestamp; anotações antigas sem data permanecem compatíveis e são ordenadas abaixo das datadas quando a ordenação é cronológica.
+- [x] Seleção de voz TTS a partir das vozes que o mecanismo do próprio dispositivo disponibiliza. Nome e locale da voz escolhida são persistidos por livro e reaplicados ao iniciar a leitura em voz alta.
+- [x] Testes de modelo para persistência de voz e widget tests para busca/filtros.
+- [ ] Deep links para abrir um livro diretamente em um CFI: requer resolver a disponibilidade do arquivo EPUB local no dispositivo de destino e definir um contrato de compartilhamento seguro. Não há link funcional nesta entrega.
+- [ ] Destaque de palavra falada dentro do DOM do EPUB: continua bloqueado pela ausência de mapeamento confiável de offsets TTS para CFI na API pública da engine.
