@@ -57,6 +57,51 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
+  testWidgets('voltar do Android fecha o leitor e retorna à biblioteca', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () {
+                  Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => EpubReaderPage(
+                        book: {
+                          'id': 'book-back-navigation',
+                          'title': 'Livro de teste',
+                          'bytes': Uint8List(0),
+                        },
+                        box: box,
+                        readerViewOverride: const ColoredBox(
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Abrir leitor'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Abrir leitor'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EpubReaderPage), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EpubReaderPage), findsNothing);
+    expect(find.text('Abrir leitor'), findsOneWidget);
+  });
+
   testWidgets('oferece tema AMOLED com fundo preto puro', (tester) async {
     await openSettings(tester);
     await selectTab(tester, 1);
