@@ -529,7 +529,6 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   List<EpubChapter> _chapters = [];
   bool _chaptersLoaded = false;
   List<EpubSearchResult> _searchResults = [];
-  String? _pendingNavigation;
   int _fontSize = 18;
   double _lineHeight = 1.6;
   double _paragraphSpacing = 0.8;
@@ -814,10 +813,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             contentPadding: EdgeInsets.only(left: 16 + depth * 14, right: 16),
             title: Text(chapter.title),
             dense: depth > 0,
-            onTap: () {
-              _pendingNavigation = chapter.href;
-              setState(() => _showContentsPanel = false);
-            },
+            onTap: () => _navigateTo(chapter.href),
           ),
           for (final child in chapter.subitems) buildChapter(child, depth + 1),
         ],
@@ -875,19 +871,22 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
               return ListTile(
                 leading: const Icon(Icons.manage_search),
                 title: Text(result.excerpt, maxLines: 4, overflow: TextOverflow.ellipsis),
-                onTap: () {
-                  _pendingNavigation = result.cfi;
-                  setState(() {
-                    _showSearchPanel = false;
-                    _showContentsPanel = false;
-                  });
-                },
+                onTap: () => _navigateTo(result.cfi),
               );
             },
           ),
         ),
       ],
     );
+  }
+
+  void _navigateTo(String target) {
+    setState(() {
+      _showContentsPanel = false;
+      _showSearchPanel = false;
+    });
+    // The viewer remains mounted behind the panels, so its rendition is ready.
+    _controller.display(cfi: target);
   }
 
   Future<void> _savePosition(EpubLocation location) async {
@@ -962,50 +961,62 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         ],
       ) : null,
       body: SafeArea(
-        child: _showContentsPanel
-            ? _buildContentsPanel()
-            : _showSearchPanel
-                ? _buildSearchPanel()
-                : widget.readerViewOverride ?? EpubViewer(
-            epubController: _controller,
-            epubSource: EpubSource.fromData(bytes),
-            initialCfi: cfi,
-            displaySettings: EpubDisplaySettings(
-              flow: EpubFlow.paginated,
-              snap: true,
-              fontSize: _fontSize,
-              theme: _buildTheme(),
-              allowScriptedContent: false,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Visibility(
+              visible: !_showContentsPanel && !_showSearchPanel,
+              maintainState: true,
+              child: widget.readerViewOverride ?? EpubViewer(
+                epubController: _controller,
+                epubSource: EpubSource.fromData(bytes),
+                initialCfi: cfi,
+                displaySettings: EpubDisplaySettings(
+                  flow: EpubFlow.paginated,
+                  snap: true,
+                  fontSize: _fontSize,
+                  theme: _buildTheme(),
+                  allowScriptedContent: false,
+                ),
+                onRelocated: _savePosition,
+                onChaptersLoaded: (chapters) {
+                  if (mounted) {
+                    setState(() {
+                      _chapters = chapters;
+                      _chaptersLoaded = true;
+                    });
+                  }
+                },
+                onTouchUp: (x, y) {
+                  if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
+                    setState(() => _controlsVisible = !_controlsVisible);
+                  }
+                },
+                onLoadError: (error) {
+                  if (!mounted) return;
+                  setState(() => _failed = true);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Não foi possível abrir este EPUB: ${error.message}')),
+                  );
+                },
+              ),
             ),
-            onEpubLoaded: () {
-              final target = _pendingNavigation;
-              if (target != null) {
-                _pendingNavigation = null;
-                _controller.display(cfi: target);
-              }
-            },
-            onRelocated: _savePosition,
-            onChaptersLoaded: (chapters) {
-              if (mounted) {
-                setState(() {
-                  _chapters = chapters;
-                  _chaptersLoaded = true;
-                });
-              }
-            },
-            onTouchUp: (x, y) {
-              if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
-                setState(() => _controlsVisible = !_controlsVisible);
-              }
-            },
-            onLoadError: (error) {
-              if (!mounted) return;
-              setState(() => _failed = true);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Não foi possível abrir este EPUB: ${error.message}')),
-              );
-            },
-          ),
+            if (_showContentsPanel)
+              Positioned.fill(
+                child: Material(
+                  color: _backgroundColor,
+                  child: _buildContentsPanel(),
+                ),
+              ),
+            if (_showSearchPanel)
+              Positioned.fill(
+                child: Material(
+                  color: _backgroundColor,
+                  child: _buildSearchPanel(),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
