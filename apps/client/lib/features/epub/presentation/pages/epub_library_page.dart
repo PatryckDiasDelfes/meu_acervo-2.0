@@ -3083,7 +3083,18 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           },
         );
 
-    return Scaffold(
+    return BackButtonListener(
+      onBackButtonPressed: () async {
+        // Let dialogs, sheets and other routes above the reader handle Back first.
+        if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
+          return false;
+        }
+        final navigator = Navigator.of(context);
+        if (!navigator.canPop()) return false;
+        navigator.pop();
+        return true;
+      },
+      child: Scaffold(
       backgroundColor: _backgroundColor,
       appBar: _controlsVisible
           ? AppBar(
@@ -3212,6 +3223,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         ),
       ),
       bottomNavigationBar: _controlsVisible ? _readerFooter() : null,
+      ),
     );
   }
 }
