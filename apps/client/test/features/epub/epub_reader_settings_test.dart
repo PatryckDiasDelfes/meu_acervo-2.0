@@ -9,6 +9,15 @@ import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.da
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  Future<void> selectSettingsTab(WidgetTester tester, int index) async {
+    final tab = find
+        .descendant(of: find.byType(TabBar), matching: find.byType(Tab))
+        .at(index);
+    await tester.ensureVisible(tab);
+    await tester.tap(tab);
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
   late Directory directory;
   late Box<dynamic> box;
 
@@ -57,8 +66,7 @@ void main() {
     expect(find.text('Espaçamento entre linhas'), findsOneWidget);
     expect(find.text('Espaçamento entre parágrafos'), findsOneWidget);
 
-    await tester.tap(find.text('Layout'));
-    await tester.pump(const Duration(milliseconds: 400));
+    await selectSettingsTab(tester, 1);
     expect(find.text('Cor da página'), findsOneWidget);
     expect(find.text('Modo de leitura'), findsOneWidget);
     expect(find.text('Margens'), findsOneWidget);
@@ -86,9 +94,16 @@ void main() {
     await tester.tap(find.byTooltip('Personalizar leitura'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Mais'));
-    await tester.pump(const Duration(milliseconds: 400));
+    await selectSettingsTab(tester, 3);
 
+    await tester.scrollUntilVisible(
+      find.text('Botões de volume viram páginas'),
+      240,
+      scrollable: find.descendant(
+        of: find.byType(TabBarView),
+        matching: find.byType(Scrollable),
+      ).last,
+    );
     expect(find.text('Botões de volume viram páginas'), findsOneWidget);
     await tester.tap(find.text('Botões de volume viram páginas'));
     await tester.pump();
@@ -125,6 +140,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('Layout'));
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.ensureVisible(find.text('Preto'));
     await tester.tap(find.text('Preto'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -207,8 +223,8 @@ void main() {
     await tester.tap(find.byTooltip('Personalizar leitura'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('Temas'));
-    await tester.pump(const Duration(milliseconds: 400));
+    await selectSettingsTab(tester, 2);
+    await tester.ensureVisible(find.text('Grande'));
     await tester.tap(find.text('Grande'));
     await tester.pump(const Duration(milliseconds: 350));
 
@@ -270,10 +286,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Um trecho importante'), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('Editar nota'));
     await tester.tap(find.byTooltip('Editar nota'));
-    await tester.pump();
-    await tester.enterText(find.byType(TextField), 'Minha interpretação');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Nota da anotação'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Minha interpretação');
     await tester.tap(find.text('Salvar nota'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pump();
 
     final saved = box.get('book-notes') as Map;
