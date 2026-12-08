@@ -1889,129 +1889,248 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
               .map((item) => Map<String, dynamic>.from(item))
               .toList()
         : <Map<String, dynamic>>[];
+    final searchController = TextEditingController();
+    var typeFilter = 'all';
+    var sortOrder = 'recent';
 
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => SafeArea(
-          child: SizedBox(
-            height: MediaQuery.sizeOf(context).height * 0.65,
-            child: Column(
-              children: [
-                const ListTile(
-                  title: Text(
-                    'Anotações e destaques',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+        builder: (context, setSheetState) {
+          final query = searchController.text.trim().toLowerCase();
+          final visible = annotations.where((item) {
+            final type = item['type'] == 'underline' ? 'underline' : 'highlight';
+            final matchesType = typeFilter == 'all' || type == typeFilter;
+            final searchable = '${item['text'] ?? ''} ${item['note'] ?? ''}'
+                .toLowerCase();
+            return matchesType && (query.isEmpty || searchable.contains(query));
+          }).toList();
+          visible.sort((left, right) {
+            if (sortOrder == 'alphabetical') {
+              return (left['text'] as String? ?? '').toLowerCase().compareTo(
+                    (right['text'] as String? ?? '').toLowerCase(),
+                  );
+            }
+            final leftDate = DateTime.tryParse(left['createdAt'] as String? ?? '');
+            final rightDate = DateTime.tryParse(right['createdAt'] as String? ?? '');
+            final comparison = (leftDate ?? DateTime.fromMillisecondsSinceEpoch(0))
+                .compareTo(rightDate ?? DateTime.fromMillisecondsSinceEpoch(0));
+            return sortOrder == 'oldest' ? comparison : -comparison;
+          });
+
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.sizeOf(context).height * 0.78,
+              child: Column(
+                children: [
+                  const ListTile(
+                    title: Text(
+                      'Anotações e destaques',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(
+                      'Pesquise, filtre e organize os trechos salvos neste livro.',
+                    ),
                   ),
-                  subtitle: Text(
-                    'Toque em um trecho para voltar à posição no livro.',
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: TextField(
+                      controller: searchController,
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search),
+                        hintText: 'Buscar no trecho ou na nota',
+                        suffixIcon: searchController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Limpar busca',
+                                onPressed: () {
+                                  searchController.clear();
+                                  setSheetState(() {});
+                                },
+                                icon: const Icon(Icons.close),
+                              ),
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: (_) => setSheetState(() {}),
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: annotations.isEmpty
-                      ? const Center(
-                          child: Text('Você ainda não salvou anotações.'),
-                        )
-                      : ListView.separated(
-                          itemCount: annotations.length,
-                          separatorBuilder: (_, _) => const Divider(height: 1),
-                          itemBuilder: (_, index) {
-                            final item = annotations[index];
-                            final cfi = item['cfi'] as String? ?? '';
-                            final isUnderline = item['type'] == 'underline';
-                            final selectedText = (item['text'] as String? ?? '')
-                                .trim();
-                            return ListTile(
-                              leading: Icon(
-                                isUnderline
-                                    ? Icons.format_underlined
-                                    : Icons.highlight,
-                              ),
-                              title: Text(
-                                selectedText.isEmpty
-                                    ? 'Trecho sem texto salvo'
-                                    : selectedText,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                [
-                                      isUnderline ? 'Sublinhado' : 'Destaque',
-                                      (item['note'] as String? ?? '').trim(),
-                                    ]
-                                    .where((value) => value.isNotEmpty)
-                                    .join(' · '),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              onTap: cfi.isEmpty
-                                  ? null
-                                  : () {
-                                      Navigator.pop(sheetContext);
-                                      _controller.display(cfi: cfi);
-                                    },
-                              trailing: Wrap(
-                                spacing: 0,
-                                children: [
-                                  IconButton(
-                                    tooltip: 'Editar nota',
-                                    icon: const Icon(Icons.edit_note),
-                                    onPressed: () async {
-                                      final changed = await _editAnnotationNote(
-                                        item,
-                                      );
-                                      if (changed && sheetContext.mounted) {
-                                        setSheetState(() {});
-                                      }
-                                    },
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                ChoiceChip(
+                                  label: const Text('Todas'),
+                                  selected: typeFilter == 'all',
+                                  onSelected: (_) => setSheetState(
+                                    () => typeFilter = 'all',
                                   ),
-                                  IconButton(
-                                    tooltip: 'Excluir anotação',
-                                    icon: const Icon(Icons.delete_outline),
-                                    onPressed: () async {
-                                      if (cfi.isNotEmpty) {
-                                        if (isUnderline) {
-                                          _controller.removeUnderline(cfi: cfi);
-                                        } else {
-                                          _controller.removeHighlight(cfi: cfi);
-                                        }
-                                      }
-                                      final latest = widget.box.get(bookId);
-                                      if (latest is Map) {
-                                        final remaining =
-                                            (latest['annotations'] as List? ??
-                                                    const [])
-                                                .whereType<Map>()
-                                                .where(
-                                                  (entry) =>
-                                                      entry['cfi'] != cfi,
-                                                )
-                                                .toList();
-                                        await widget.box.put(bookId, {
-                                          ...Map<String, dynamic>.from(latest),
-                                          'annotations': remaining,
-                                        });
-                                      }
-                                      annotations.removeAt(index);
-                                      if (sheetContext.mounted) {
-                                        setSheetState(() {});
-                                      }
-                                    },
+                                ),
+                                const SizedBox(width: 8),
+                                ChoiceChip(
+                                  label: const Text('Destaques'),
+                                  selected: typeFilter == 'highlight',
+                                  onSelected: (_) => setSheetState(
+                                    () => typeFilter = 'highlight',
                                   ),
-                                ],
-                              ),
-                            );
-                          },
+                                ),
+                                const SizedBox(width: 8),
+                                ChoiceChip(
+                                  label: const Text('Sublinhados'),
+                                  selected: typeFilter == 'underline',
+                                  onSelected: (_) => setSheetState(
+                                    () => typeFilter = 'underline',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                ),
-              ],
+                        PopupMenuButton<String>(
+                          tooltip: 'Ordenar anotações',
+                          initialValue: sortOrder,
+                          onSelected: (value) => setSheetState(
+                            () => sortOrder = value,
+                          ),
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: 'recent',
+                              child: Text('Mais recentes'),
+                            ),
+                            PopupMenuItem(
+                              value: 'oldest',
+                              child: Text('Mais antigas'),
+                            ),
+                            PopupMenuItem(
+                              value: 'alphabetical',
+                              child: Text('Ordem alfabética'),
+                            ),
+                          ],
+                          icon: const Icon(Icons.sort),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${visible.length} de ${annotations.length} anotações',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: annotations.isEmpty
+                        ? const Center(
+                            child: Text('Você ainda não salvou anotações.'),
+                          )
+                        : visible.isEmpty
+                            ? const Center(
+                                child: Text('Nenhuma anotação corresponde à busca.'),
+                              )
+                            : ListView.separated(
+                                itemCount: visible.length,
+                                separatorBuilder: (_, _) => const Divider(height: 1),
+                                itemBuilder: (_, index) {
+                                  final item = visible[index];
+                                  final cfi = item['cfi'] as String? ?? '';
+                                  final isUnderline = item['type'] == 'underline';
+                                  final selectedText =
+                                      (item['text'] as String? ?? '').trim();
+                                  return ListTile(
+                                    leading: Icon(
+                                      isUnderline
+                                          ? Icons.format_underlined
+                                          : Icons.highlight,
+                                    ),
+                                    title: Text(
+                                      selectedText.isEmpty
+                                          ? 'Trecho sem texto salvo'
+                                          : selectedText,
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    subtitle: Text(
+                                      [
+                                        isUnderline ? 'Sublinhado' : 'Destaque',
+                                        (item['note'] as String? ?? '').trim(),
+                                      ].where((value) => value.isNotEmpty).join(' · '),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    onTap: cfi.isEmpty
+                                        ? null
+                                        : () {
+                                            Navigator.pop(sheetContext);
+                                            _controller.display(cfi: cfi);
+                                          },
+                                    trailing: Wrap(
+                                      spacing: 0,
+                                      children: [
+                                        IconButton(
+                                          tooltip: 'Editar nota',
+                                          icon: const Icon(Icons.edit_note),
+                                          onPressed: () async {
+                                            final changed =
+                                                await _editAnnotationNote(item);
+                                            if (changed && sheetContext.mounted) {
+                                              setSheetState(() {});
+                                            }
+                                          },
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Excluir anotação',
+                                          icon: const Icon(Icons.delete_outline),
+                                          onPressed: () async {
+                                            if (cfi.isNotEmpty) {
+                                              if (isUnderline) {
+                                                _controller.removeUnderline(cfi: cfi);
+                                              } else {
+                                                _controller.removeHighlight(cfi: cfi);
+                                              }
+                                            }
+                                            final latest = widget.box.get(bookId);
+                                            if (latest is Map) {
+                                              final remaining =
+                                                  (latest['annotations'] as List? ?? const [])
+                                                      .whereType<Map>()
+                                                      .where((entry) => entry['cfi'] != cfi)
+                                                      .toList();
+                                              await widget.box.put(bookId, {
+                                                ...Map<String, dynamic>.from(latest),
+                                                'annotations': remaining,
+                                              });
+                                            }
+                                            annotations.removeWhere(
+                                              (entry) => entry['cfi'] == cfi,
+                                            );
+                                            if (sheetContext.mounted) {
+                                              setSheetState(() {});
+                                            }
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
+    searchController.dispose();
   }
 
   Future<void> _showContents() async {
@@ -2210,6 +2329,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           'note': '',
           'type': underline ? 'underline' : 'highlight',
           'color': 0xFFFFE082,
+          'createdAt': DateTime.now().toIso8601String(),
         });
         await widget.box.put(id, {
           ...Map<String, dynamic>.from(current),
