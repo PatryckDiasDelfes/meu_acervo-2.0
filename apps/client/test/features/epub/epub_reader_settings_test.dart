@@ -280,4 +280,64 @@ void main() {
     final annotations = saved['annotations'] as List;
     expect(annotations.single['note'], 'Minha interpretação');
   });
+
+  testWidgets('pesquisa e filtra anotações por tipo e conteúdo', (tester) async {
+    await box.put('book-filter', {
+      'annotations': [
+        {
+          'cfi': 'epubcfi(/6/2)',
+          'text': 'Trecho sobre dragões',
+          'type': 'highlight',
+          'color': 0xFFFFE082,
+          'note': 'Ideia principal',
+        },
+        {
+          'cfi': 'epubcfi(/6/4)',
+          'text': 'Trecho sobre castelos',
+          'type': 'underline',
+          'color': 0xFFFFE082,
+          'note': 'Revisar depois',
+        },
+      ],
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EpubReaderPage(
+          book: {
+            'id': 'book-filter',
+            'title': 'Livro de teste',
+            'bytes': Uint8List(0),
+          },
+          box: box,
+          readerViewOverride: const ColoredBox(color: Colors.white),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byTooltip('Ferramentas do livro'));
+    await tester.pump();
+    await tester.tap(find.text('Anotações e destaques'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Trecho sobre dragões'), findsOneWidget);
+    expect(find.text('Trecho sobre castelos'), findsOneWidget);
+
+    await tester.tap(find.text('Destaques'));
+    await tester.pump();
+    expect(find.text('Trecho sobre dragões'), findsOneWidget);
+    expect(find.text('Trecho sobre castelos'), findsNothing);
+
+    await tester.tap(find.text('Todas'));
+    await tester.pump();
+    await tester.enterText(
+      find.byType(TextField),
+      'Revisar depois',
+    );
+    await tester.pump();
+    expect(find.text('Trecho sobre castelos'), findsOneWidget);
+    expect(find.text('Trecho sobre dragões'), findsNothing);
+  });
 }
