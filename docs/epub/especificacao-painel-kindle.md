@@ -274,3 +274,12 @@ Consulta realizada em 07/12/2026 na documentação pública do pacote e no chang
 - [x] Testes de modelo para persistência de voz e widget tests para busca/filtros.
 - [ ] Deep links para abrir um livro diretamente em um CFI: requer resolver a disponibilidade do arquivo EPUB local no dispositivo de destino e definir um contrato de compartilhamento seguro. Não há link funcional nesta entrega.
 - [ ] Destaque de palavra falada dentro do DOM do EPUB: continua bloqueado pela ausência de mapeamento confiável de offsets TTS para CFI na API pública da engine.
+
+
+## 16. Robustez de preferências — atualização 08/12/2026
+
+- [x] Decodificação tolerante a tipos inesperados em preferências persistidas: valores numéricos, booleanos e strings inválidos usam defaults seguros em vez de provocar falha de carregamento.
+- [x] Registros de temas personalizados com campos básicos inválidos são recuperados com valores padrão.
+- [x] O modelo permite limpar explicitamente a voz TTS selecionada (clearTtsVoice) sem confundir a operação com ausência de atualização.
+- [x] Testes unitários adicionados para preferências com tipos incorretos, temas personalizados malformados e limpeza da voz TTS.
+- [ ] Executar os novos testes e a suíte completa no runner Flutter. As tentativas recentes do GitHub Actions encerraram todos os jobs antes de iniciar qualquer etapa (runner_id 0, zero steps); portanto, ainda não há resultado de execução para esta atualização.
