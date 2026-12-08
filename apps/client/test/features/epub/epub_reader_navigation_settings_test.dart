@@ -140,7 +140,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Sumário'));
-    await tester.pumpAndSettle();
+    // The indeterminate loader never settles; pump one frame instead.
+    await tester.pump();
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.byKey(const ValueKey('reader-surface')), findsOneWidget);
