@@ -314,3 +314,27 @@ Consulta realizada em 07/12/2026 na documentação pública do pacote e no chang
 - [ ] Testes de integração com EPUBs reais em Android e navegador Web.
 
 As tentativas recentes do GitHub Actions nesta PR encerraram os jobs com `runner_id: 0` e zero etapas; isso indica que os runners não chegaram a executar os comandos. Não considerar as validações Flutter aprovadas até haver execução real.
+
+## 18. Painel de estatísticas locais — atualização 08/12/2026
+
+### Implementado
+- [x] A biblioteca EPUB oferece acesso ao painel **Estatísticas**.
+- [x] Total de livros importados, concluídos, em andamento e não iniciados.
+- [x] Progresso médio da biblioteca, calculado a partir dos percentuais persistidos por livro.
+- [x] Total de destaques/sublinhados e marcadores salvos.
+- [x] Estado vazio para biblioteca sem livros.
+- [x] Indicador de progresso com rótulo semântico para leitores de tela.
+- [x] Modelo de domínio isolado da interface e testes unitários para registros malformados, status e agregações.
+- [x] Widget tests para o painel e seu estado vazio.
+
+### Limites deliberados
+- O painel não inventa tempo de leitura, páginas lidas ou velocidade média. A implementação atual não mantém um histórico confiável de sessões ativas e a engine não fornece uma contagem global de páginas impressas para EPUB reflowable.
+- O progresso médio inclui todos os livros importados, inclusive os ainda não iniciados. É uma média da biblioteca, não uma métrica de ritmo individual.
+- Os dados são locais e não são enviados para serviços externos.
+
+### Validação pendente
+- [ ] Executar `dart format` nos arquivos novos/alterados.
+- [ ] Executar `flutter analyze`.
+- [ ] Executar os testes `epub_library_statistics_test.dart` e `epub_library_statistics_page_test.dart` no runner Flutter.
+- [ ] Executar a suíte EPUB e os builds Android/Web.
+- [ ] Validar a navegação do painel em Android e Web.
