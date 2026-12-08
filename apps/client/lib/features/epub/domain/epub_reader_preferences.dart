@@ -74,6 +74,7 @@ class EpubReaderPreferences {
     this.showClock = false,
     this.volumePageTurning = false,
     this.screenBrightness = 0.5,
+    this.screenBrightnessEnabled = false,
     this.speechRate = 0.48,
     this.ttsVoiceName,
     this.ttsVoiceLocale,
@@ -106,6 +107,7 @@ class EpubReaderPreferences {
   final bool showClock;
   final bool volumePageTurning;
   final double screenBrightness;
+  final bool screenBrightnessEnabled;
   final double speechRate;
   final String? ttsVoiceName;
   final String? ttsVoiceLocale;
@@ -136,6 +138,7 @@ class EpubReaderPreferences {
     bool? showClock,
     bool? volumePageTurning,
     double? screenBrightness,
+    bool? screenBrightnessEnabled,
     double? speechRate,
     String? ttsVoiceName,
     String? ttsVoiceLocale,
@@ -167,6 +170,7 @@ class EpubReaderPreferences {
     showClock: showClock ?? this.showClock,
     volumePageTurning: volumePageTurning ?? this.volumePageTurning,
     screenBrightness: screenBrightness ?? this.screenBrightness,
+    screenBrightnessEnabled: screenBrightnessEnabled ?? this.screenBrightnessEnabled,
     speechRate: speechRate ?? this.speechRate,
     ttsVoiceName: clearTtsVoice ? null : (ttsVoiceName ?? this.ttsVoiceName),
     ttsVoiceLocale: clearTtsVoice ? null : (ttsVoiceLocale ?? this.ttsVoiceLocale),
@@ -249,6 +253,7 @@ class EpubReaderPreferences {
     'showClock': showClock,
     'volumePageTurning': volumePageTurning,
     'screenBrightness': screenBrightness,
+    'screenBrightnessEnabled': screenBrightnessEnabled,
     'speechRate': speechRate,
     'ttsVoiceName': ttsVoiceName,
     'ttsVoiceLocale': ttsVoiceLocale,
@@ -345,6 +350,7 @@ class EpubReaderPreferences {
       showClock: boolValue('showClock', false),
       volumePageTurning: boolValue('volumePageTurning', false),
       screenBrightness: numberValue('screenBrightness', 0.5).toDouble().clamp(0.0, 1.0).toDouble(),
+      screenBrightnessEnabled: boolValue('screenBrightnessEnabled', false),
       speechRate: numberValue('speechRate', 0.48).toDouble().clamp(0.25, 1.0).toDouble(),
       ttsVoiceName: json['ttsVoiceName'] is String
           ? json['ttsVoiceName'] as String
