@@ -2330,7 +2330,18 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   Future<void> _showFootnote(EpubFootnote note) async {
     final content = note.text.trim();
-    await showModalBottomSheet<void>(
+    if (kIsWeb) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            content.isEmpty ? 'Nota de rodapé sem texto extraído.' : content,
+          ),
+          duration: const Duration(seconds: 12),
+        ),
+      );
+      return;
+    }
+    await showModalBottomSheet<void>
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -2639,6 +2650,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   void _onTextSelected(EpubTextSelection selection) {
     if (!mounted || !_preferences.annotationSelectionMenu) return;
     setState(() => _selectedText = selection);
+    if (kIsWeb) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
@@ -2935,6 +2947,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             if (mounted) setState(() => _chapters = chapters);
           },
           onTextSelected: _onTextSelected,
+          onDeselection: () {
+            if (mounted) setState(() => _selectedText = null);
+          },
           onFootnoteTapped: _showFootnote,
           onRelocated: _onRelocated,
           onTouchUp: (x, y) {
@@ -3016,6 +3031,32 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     ),
                   ],
                 ),
+                if (kIsWeb && _selectedText != null) ...[
+                  PopupMenuButton<int>(
+                    tooltip: 'Destacar trecho selecionado',
+                    icon: const Icon(Icons.highlight),
+                    onSelected: (color) => _saveAnnotation(
+                      underline: false,
+                      color: color,
+                    ),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 0xFFFFE082, child: Text('Amarelo')),
+                      PopupMenuItem(value: 0xFFA5D6A7, child: Text('Verde')),
+                      PopupMenuItem(value: 0xFF90CAF9, child: Text('Azul')),
+                      PopupMenuItem(value: 0xFFF48FB1, child: Text('Rosa')),
+                    ],
+                  ),
+                  IconButton(
+                    tooltip: 'Sublinhar trecho selecionado',
+                    onPressed: () => _saveAnnotation(underline: true),
+                    icon: const Icon(Icons.format_underlined),
+                  ),
+                  IconButton(
+                    tooltip: 'Copiar trecho selecionado',
+                    onPressed: _copySelectedText,
+                    icon: const Icon(Icons.copy),
+                  ),
+                ],
                 IconButton(
                   tooltip: 'Adicionar marcador',
                   onPressed: _failed ? null : _addBookmark,

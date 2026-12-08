@@ -209,5 +209,19 @@ void main() {
       expect(lowVision.lineHeight, greaterThan(standard.lineHeight));
       expect(lowVision.theme, EpubReaderTheme.dark);
     });
+    test('persists whether Android window brightness is enabled', () {
+      const defaults = EpubReaderPreferences();
+      expect(defaults.screenBrightnessEnabled, isFalse);
+
+      final selected = defaults.copyWith(
+        screenBrightness: 0.32,
+        screenBrightnessEnabled: true,
+      );
+      final restored = EpubReaderPreferences.decode(selected.encode());
+
+      expect(restored.screenBrightness, 0.32);
+      expect(restored.screenBrightnessEnabled, isTrue);
+    });
+
   });
 }
