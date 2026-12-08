@@ -2720,6 +2720,17 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                       style: TextStyle(color: _foregroundColor, fontSize: 12),
                     ),
                   ),
+                  if (_currentLocation?.chapterPage != null &&
+                      _currentLocation?.chapterTotalPages != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        '${_currentLocation!.chapterPage}/${_currentLocation!.chapterTotalPages}',
+                        semanticsLabel:
+                            'Página ${_currentLocation!.chapterPage} de ${_currentLocation!.chapterTotalPages} do capítulo',
+                        style: TextStyle(color: _foregroundColor, fontSize: 11),
+                      ),
+                    ),
                   if (_preferences.showClock)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
