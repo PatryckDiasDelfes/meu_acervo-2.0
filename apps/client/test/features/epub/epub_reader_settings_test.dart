@@ -138,8 +138,7 @@ void main() {
     await tester.tap(find.byTooltip('Personalizar leitura'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('Layout'));
-    await tester.pump(const Duration(milliseconds: 400));
+    await selectSettingsTab(tester, 1);
     await tester.ensureVisible(find.text('Preto'));
     await tester.tap(find.text('Preto'));
     await tester.pump();
