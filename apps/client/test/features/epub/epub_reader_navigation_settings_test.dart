@@ -146,4 +146,21 @@ void main() {
     expect(find.byKey(const ValueKey('reader-surface')), findsOneWidget);
   });
 
+  test('substitui destaque do mesmo CFI sem duplicar e preserva os demais', () {
+    final highlights = mergeEpubHighlights(
+      existing: [
+        {'cfi': 'epubcfi(/6/2)', 'text': 'antigo', 'color': 0xFFFFE082},
+        {'cfi': 'epubcfi(/6/4)', 'text': 'outro trecho', 'color': 0xFFA5D6A7},
+      ],
+      cfi: 'epubcfi(/6/2)',
+      text: 'trecho atualizado',
+      color: 0xFF90CAF9,
+    );
+
+    expect(highlights, hasLength(2));
+    expect(highlights.first['text'], 'trecho atualizado');
+    expect(highlights.first['color'], 0xFF90CAF9);
+    expect(highlights.last['cfi'], 'epubcfi(/6/4)');
+  });
+
 }
