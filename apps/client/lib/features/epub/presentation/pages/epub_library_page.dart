@@ -2378,7 +2378,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     queryController.dispose();
   }
 
-  Future<void> _saveAnnotation({required bool underline}) async {
+  Future<void> _saveAnnotation({
+    required bool underline,
+    int color = 0xFFFFE082,
+  }) async {
     final selection = _selectedText;
     if (selection == null || selection.selectedText.trim().isEmpty) return;
     final cfi = selection.selectionCfi;
@@ -2386,7 +2389,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       if (underline) {
         _controller.addUnderline(cfi: cfi);
       } else {
-        _controller.addHighlight(cfi: cfi, color: const Color(0xFFFFE082));
+        _controller.addHighlight(cfi: cfi, color: Color(color));
       }
       final id = widget.book['id'] as String;
       final current = widget.box.get(id);
@@ -2401,7 +2404,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           'text': selection.selectedText,
           'note': '',
           'type': underline ? 'underline' : 'highlight',
-          'color': 0xFFFFE082,
+          'color': color,
           'createdAt': DateTime.now().toIso8601String(),
         });
         await widget.box.put(id, {
@@ -2491,9 +2494,32 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            TextButton(
-              onPressed: () => _saveAnnotation(underline: false),
-              child: const Text('Destacar'),
+            PopupMenuButton<int>(
+              tooltip: 'Escolher cor do destaque',
+              onSelected: (color) =>
+                  _saveAnnotation(underline: false, color: color),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 0xFFFFE082,
+                  child: Text('Amarelo'),
+                ),
+                PopupMenuItem(
+                  value: 0xFFA5D6A7,
+                  child: Text('Verde'),
+                ),
+                PopupMenuItem(
+                  value: 0xFF90CAF9,
+                  child: Text('Azul'),
+                ),
+                PopupMenuItem(
+                  value: 0xFFF48FB1,
+                  child: Text('Rosa'),
+                ),
+              ],
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                child: Text('Destacar'),
+              ),
             ),
             TextButton(
               onPressed: _copySelectedText,
