@@ -696,25 +696,30 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   Future<void> _chooseTtsVoice() async {
     try {
       final rawVoices = await _tts.getVoices;
-      final voices = rawVoices
-          .whereType<Map>()
-          .map((voice) => Map<String, dynamic>.from(voice))
-          .where((voice) =>
-              (voice['name'] as String?)?.isNotEmpty == true &&
-              (voice['locale'] as String?)?.isNotEmpty == true)
-          .toList()
-        ..sort((a, b) {
-          final locale = (a['locale'] as String).compareTo(
-            b['locale'] as String,
-          );
-          return locale != 0
-              ? locale
-              : (a['name'] as String).compareTo(b['name'] as String);
-        });
+      final voices =
+          rawVoices
+              .whereType<Map>()
+              .map((voice) => Map<String, dynamic>.from(voice))
+              .where(
+                (voice) =>
+                    (voice['name'] as String?)?.isNotEmpty == true &&
+                    (voice['locale'] as String?)?.isNotEmpty == true,
+              )
+              .toList()
+            ..sort((a, b) {
+              final locale = (a['locale'] as String).compareTo(
+                b['locale'] as String,
+              );
+              return locale != 0
+                  ? locale
+                  : (a['name'] as String).compareTo(b['name'] as String);
+            });
       if (!mounted) return;
       if (voices.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Nenhuma voz TTS foi encontrada no aparelho.')),
+          const SnackBar(
+            content: Text('Nenhuma voz TTS foi encontrada no aparelho.'),
+          ),
         );
         return;
       }
@@ -731,7 +736,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                 final voice = voices[index];
                 final name = voice['name'] as String;
                 final locale = voice['locale'] as String;
-                final active = name == _preferences.ttsVoiceName &&
+                final active =
+                    name == _preferences.ttsVoiceName &&
                     locale == _preferences.ttsVoiceLocale;
                 return ListTile(
                   title: Text(name),
@@ -760,7 +766,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Não foi possível carregar as vozes deste aparelho.')),
+          const SnackBar(
+            content: Text('Não foi possível carregar as vozes deste aparelho.'),
+          ),
         );
       }
     }
@@ -1901,7 +1909,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         builder: (context, setSheetState) {
           final query = searchController.text.trim().toLowerCase();
           final visible = annotations.where((item) {
-            final type = item['type'] == 'underline' ? 'underline' : 'highlight';
+            final type = item['type'] == 'underline'
+                ? 'underline'
+                : 'highlight';
             final matchesType = typeFilter == 'all' || type == typeFilter;
             final searchable = '${item['text'] ?? ''} ${item['note'] ?? ''}'
                 .toLowerCase();
@@ -1910,13 +1920,19 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           visible.sort((left, right) {
             if (sortOrder == 'alphabetical') {
               return (left['text'] as String? ?? '').toLowerCase().compareTo(
-                    (right['text'] as String? ?? '').toLowerCase(),
-                  );
+                (right['text'] as String? ?? '').toLowerCase(),
+              );
             }
-            final leftDate = DateTime.tryParse(left['createdAt'] as String? ?? '');
-            final rightDate = DateTime.tryParse(right['createdAt'] as String? ?? '');
-            final comparison = (leftDate ?? DateTime.fromMillisecondsSinceEpoch(0))
-                .compareTo(rightDate ?? DateTime.fromMillisecondsSinceEpoch(0));
+            final leftDate = DateTime.tryParse(
+              left['createdAt'] as String? ?? '',
+            );
+            final rightDate = DateTime.tryParse(
+              right['createdAt'] as String? ?? '',
+            );
+            final comparison =
+                (leftDate ?? DateTime.fromMillisecondsSinceEpoch(0)).compareTo(
+                  rightDate ?? DateTime.fromMillisecondsSinceEpoch(0),
+                );
             return sortOrder == 'oldest' ? comparison : -comparison;
           });
 
@@ -1968,9 +1984,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                                 ChoiceChip(
                                   label: const Text('Todas'),
                                   selected: typeFilter == 'all',
-                                  onSelected: (_) => setSheetState(
-                                    () => typeFilter = 'all',
-                                  ),
+                                  onSelected: (_) =>
+                                      setSheetState(() => typeFilter = 'all'),
                                 ),
                                 const SizedBox(width: 8),
                                 ChoiceChip(
@@ -1995,9 +2010,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                         PopupMenuButton<String>(
                           tooltip: 'Ordenar anotações',
                           initialValue: sortOrder,
-                          onSelected: (value) => setSheetState(
-                            () => sortOrder = value,
-                          ),
+                          onSelected: (value) =>
+                              setSheetState(() => sortOrder = value),
                           itemBuilder: (_) => const [
                             PopupMenuItem(
                               value: 'recent',
@@ -2018,7 +2032,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
@@ -2033,95 +2050,110 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                             child: Text('Você ainda não salvou anotações.'),
                           )
                         : visible.isEmpty
-                            ? const Center(
-                                child: Text('Nenhuma anotação corresponde à busca.'),
-                              )
-                            : ListView.separated(
-                                itemCount: visible.length,
-                                separatorBuilder: (_, _) => const Divider(height: 1),
-                                itemBuilder: (_, index) {
-                                  final item = visible[index];
-                                  final cfi = item['cfi'] as String? ?? '';
-                                  final isUnderline = item['type'] == 'underline';
-                                  final selectedText =
-                                      (item['text'] as String? ?? '').trim();
-                                  return ListTile(
-                                    leading: Icon(
-                                      isUnderline
-                                          ? Icons.format_underlined
-                                          : Icons.highlight,
-                                    ),
-                                    title: Text(
-                                      selectedText.isEmpty
-                                          ? 'Trecho sem texto salvo'
-                                          : selectedText,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    subtitle: Text(
-                                      [
+                        ? const Center(
+                            child: Text(
+                              'Nenhuma anotação corresponde à busca.',
+                            ),
+                          )
+                        : ListView.separated(
+                            itemCount: visible.length,
+                            separatorBuilder: (_, _) =>
+                                const Divider(height: 1),
+                            itemBuilder: (_, index) {
+                              final item = visible[index];
+                              final cfi = item['cfi'] as String? ?? '';
+                              final isUnderline = item['type'] == 'underline';
+                              final selectedText =
+                                  (item['text'] as String? ?? '').trim();
+                              return ListTile(
+                                leading: Icon(
+                                  isUnderline
+                                      ? Icons.format_underlined
+                                      : Icons.highlight,
+                                ),
+                                title: Text(
+                                  selectedText.isEmpty
+                                      ? 'Trecho sem texto salvo'
+                                      : selectedText,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  [
                                         isUnderline ? 'Sublinhado' : 'Destaque',
                                         (item['note'] as String? ?? '').trim(),
-                                      ].where((value) => value.isNotEmpty).join(' · '),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
+                                      ]
+                                      .where((value) => value.isNotEmpty)
+                                      .join(' · '),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                onTap: cfi.isEmpty
+                                    ? null
+                                    : () {
+                                        Navigator.pop(sheetContext);
+                                        _controller.display(cfi: cfi);
+                                      },
+                                trailing: Wrap(
+                                  spacing: 0,
+                                  children: [
+                                    IconButton(
+                                      tooltip: 'Editar nota',
+                                      icon: const Icon(Icons.edit_note),
+                                      onPressed: () async {
+                                        final changed =
+                                            await _editAnnotationNote(item);
+                                        if (changed && sheetContext.mounted) {
+                                          setSheetState(() {});
+                                        }
+                                      },
                                     ),
-                                    onTap: cfi.isEmpty
-                                        ? null
-                                        : () {
-                                            Navigator.pop(sheetContext);
-                                            _controller.display(cfi: cfi);
-                                          },
-                                    trailing: Wrap(
-                                      spacing: 0,
-                                      children: [
-                                        IconButton(
-                                          tooltip: 'Editar nota',
-                                          icon: const Icon(Icons.edit_note),
-                                          onPressed: () async {
-                                            final changed =
-                                                await _editAnnotationNote(item);
-                                            if (changed && sheetContext.mounted) {
-                                              setSheetState(() {});
-                                            }
-                                          },
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Excluir anotação',
-                                          icon: const Icon(Icons.delete_outline),
-                                          onPressed: () async {
-                                            if (cfi.isNotEmpty) {
-                                              if (isUnderline) {
-                                                _controller.removeUnderline(cfi: cfi);
-                                              } else {
-                                                _controller.removeHighlight(cfi: cfi);
-                                              }
-                                            }
-                                            final latest = widget.box.get(bookId);
-                                            if (latest is Map) {
-                                              final remaining =
-                                                  (latest['annotations'] as List? ?? const [])
-                                                      .whereType<Map>()
-                                                      .where((entry) => entry['cfi'] != cfi)
-                                                      .toList();
-                                              await widget.box.put(bookId, {
-                                                ...Map<String, dynamic>.from(latest),
-                                                'annotations': remaining,
-                                              });
-                                            }
-                                            annotations.removeWhere(
-                                              (entry) => entry['cfi'] == cfi,
+                                    IconButton(
+                                      tooltip: 'Excluir anotação',
+                                      icon: const Icon(Icons.delete_outline),
+                                      onPressed: () async {
+                                        if (cfi.isNotEmpty) {
+                                          if (isUnderline) {
+                                            _controller.removeUnderline(
+                                              cfi: cfi,
                                             );
-                                            if (sheetContext.mounted) {
-                                              setSheetState(() {});
-                                            }
-                                          },
-                                        ),
-                                      ],
+                                          } else {
+                                            _controller.removeHighlight(
+                                              cfi: cfi,
+                                            );
+                                          }
+                                        }
+                                        final latest = widget.box.get(bookId);
+                                        if (latest is Map) {
+                                          final remaining =
+                                              (latest['annotations'] as List? ??
+                                                      const [])
+                                                  .whereType<Map>()
+                                                  .where(
+                                                    (entry) =>
+                                                        entry['cfi'] != cfi,
+                                                  )
+                                                  .toList();
+                                          await widget.box.put(bookId, {
+                                            ...Map<String, dynamic>.from(
+                                              latest,
+                                            ),
+                                            'annotations': remaining,
+                                          });
+                                        }
+                                        annotations.removeWhere(
+                                          (entry) => entry['cfi'] == cfi,
+                                        );
+                                        if (sheetContext.mounted) {
+                                          setSheetState(() {});
+                                        }
+                                      },
                                     ),
-                                  );
-                                },
-                              ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
                   ),
                 ],
               ),
