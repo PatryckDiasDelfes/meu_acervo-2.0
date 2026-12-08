@@ -136,6 +136,7 @@ class EpubReaderPreferences {
     double? speechRate,
     String? ttsVoiceName,
     String? ttsVoiceLocale,
+    bool clearTtsVoice = false,
     bool? annotationSelectionMenu,
     List<EpubReaderCustomTheme>? customThemes,
   }) => EpubReaderPreferences(
@@ -163,8 +164,8 @@ class EpubReaderPreferences {
     volumePageTurning: volumePageTurning ?? this.volumePageTurning,
     screenBrightness: screenBrightness ?? this.screenBrightness,
     speechRate: speechRate ?? this.speechRate,
-    ttsVoiceName: ttsVoiceName ?? this.ttsVoiceName,
-    ttsVoiceLocale: ttsVoiceLocale ?? this.ttsVoiceLocale,
+    ttsVoiceName: clearTtsVoice ? null : (ttsVoiceName ?? this.ttsVoiceName),
+    ttsVoiceLocale: clearTtsVoice ? null : (ttsVoiceLocale ?? this.ttsVoiceLocale),
     annotationSelectionMenu:
         annotationSelectionMenu ?? this.annotationSelectionMenu,
     customThemes: customThemes ?? this.customThemes,
@@ -265,6 +266,21 @@ class EpubReaderPreferences {
       return fallback;
     }
 
+    num numberValue(String key, num fallback) {
+      final value = json[key];
+      return value is num ? value : fallback;
+    }
+
+    String stringValue(String key, String fallback) {
+      final value = json[key];
+      return value is String && value.trim().isNotEmpty ? value : fallback;
+    }
+
+    bool boolValue(String key, bool fallback) {
+      final value = json[key];
+      return value is bool ? value : fallback;
+    }
+
     final rawThemes = json['customThemes'];
     final customThemes = rawThemes is List
         ? rawThemes
@@ -278,17 +294,17 @@ class EpubReaderPreferences {
         : <EpubReaderCustomTheme>[];
     return EpubReaderPreferences(
       schemaVersion: currentSchemaVersion,
-      fontFamily: json['fontFamily'] as String? ?? 'Georgia',
-      fontSize: ((json['fontSize'] as num?)?.round() ?? 18)
+      fontFamily: stringValue('fontFamily', 'Georgia'),
+      fontSize: (numberValue('fontSize', 18).round())
           .clamp(14, 40)
           .toInt(),
-      lineHeight: ((json['lineHeight'] as num?)?.toDouble() ?? 1.6)
+      lineHeight: numberValue('lineHeight', 1.6).toDouble()
           .clamp(1.0, 2.5)
           .toDouble(),
-      paragraphSpacing: ((json['paragraphSpacing'] as num?)?.toDouble() ?? 0.8)
+      paragraphSpacing: numberValue('paragraphSpacing', 0.8).toDouble()
           .clamp(0.0, 3.0)
           .toDouble(),
-      pageMargin: ((json['pageMargin'] as num?)?.toDouble() ?? 8)
+      pageMargin: numberValue('pageMargin', 8).toDouble()
           .clamp(0.0, 40.0)
           .toDouble(),
       theme: enumValue(
@@ -316,15 +332,15 @@ class EpubReaderPreferences {
         json['preset'],
         EpubReaderPreset.standard,
       ),
-      useSystemTheme: json['useSystemTheme'] as bool? ?? false,
-      respectPublisherStyles: json['respectPublisherStyles'] as bool? ?? false,
-      pageAnimation: json['pageAnimation'] as bool? ?? false,
-      rulerEnabled: json['rulerEnabled'] as bool? ?? false,
-      rulerColor: json['rulerColor'] as String? ?? '#F5D76E',
-      rulerOpacity: ((json['rulerOpacity'] as num?)?.toDouble() ?? 0.28)
+      useSystemTheme: boolValue('useSystemTheme', false),
+      respectPublisherStyles: boolValue('respectPublisherStyles', false),
+      pageAnimation: boolValue('pageAnimation', false),
+      rulerEnabled: boolValue('rulerEnabled', false),
+      rulerColor: stringValue('rulerColor', '#F5D76E'),
+      rulerOpacity: numberValue('rulerOpacity', 0.28).toDouble()
           .clamp(0.0, 1.0)
           .toDouble(),
-      rulerHeight: ((json['rulerHeight'] as num?)?.toDouble() ?? 44)
+      rulerHeight: numberValue('rulerHeight', 44).toDouble()
           .clamp(16.0, 120.0)
           .toDouble(),
       progressDisplay: enumValue(
@@ -332,17 +348,17 @@ class EpubReaderPreferences {
         json['progressDisplay'],
         EpubReaderProgressDisplay.location,
       ),
-      showClock: json['showClock'] as bool? ?? false,
-      volumePageTurning: json['volumePageTurning'] as bool? ?? false,
-      screenBrightness: ((json['screenBrightness'] as num?)?.toDouble() ?? 0.5)
+      showClock: boolValue('showClock', false),
+      volumePageTurning: boolValue('volumePageTurning', false),
+      screenBrightness: numberValue('screenBrightness', 0.5).toDouble()
           .clamp(0.0, 1.0)
           .toDouble(),
-      speechRate: ((json['speechRate'] as num?)?.toDouble() ?? 0.48)
+      speechRate: numberValue('speechRate', 0.48).toDouble()
           .clamp(0.25, 1.0)
           .toDouble(),
-      ttsVoiceName: json['ttsVoiceName'] as String?,
-      ttsVoiceLocale: json['ttsVoiceLocale'] as String?,
-      annotationSelectionMenu: json['annotationSelectionMenu'] as bool? ?? true,
+      ttsVoiceName: json['ttsVoiceName'] is String ? json['ttsVoiceName'] as String : null,
+      ttsVoiceLocale: json['ttsVoiceLocale'] is String ? json['ttsVoiceLocale'] as String : null,
+      annotationSelectionMenu: boolValue('annotationSelectionMenu', true),
       customThemes: customThemes,
     );
   }
