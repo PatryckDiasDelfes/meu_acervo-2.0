@@ -296,6 +296,7 @@ Consulta realizada em 07/12/2026 na documentação pública do pacote e no chang
 - [x] Brilho do app possui estado explícito `screenBrightnessEnabled`: a escolha é reaplicada ao reabrir o leitor e restaurada ao fechar ou redefinir as configurações.
 - [x] Localizações geradas pela engine são armazenadas por livro e passadas em `initialLocations` na próxima abertura, reduzindo a espera para o progresso ficar disponível.
 - [x] TTS da página atual agora permite pausar, continuar do cursor reportado pelo motor e parar; a retomada Android respeita o mecanismo de offset do plugin, enquanto iOS/Web usam o offset informado pelo callback.
+- [x] Estado de reprodução permanece ativo entre blocos de fala; a conclusão de um bloco intermediário não oculta os controles de pausa/retomada.
 - [x] Teste de modelo para persistência do estado de brilho adicionado.
 
 ### Limitações técnicas que permanecem
