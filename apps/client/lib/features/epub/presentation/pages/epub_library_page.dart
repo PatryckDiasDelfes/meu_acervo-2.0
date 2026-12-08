@@ -2879,7 +2879,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       }
     });
     _tts.setCompletionHandler(() {
-      if (mounted && !_ttsStopRequested) {
+      if (mounted &&
+          !_ttsStopRequested &&
+          !_ttsPaused &&
+          _ttsNextChunkOffset >= _ttsText.length) {
         setState(() {
           _ttsSpeaking = false;
           _spokenWord = null;
