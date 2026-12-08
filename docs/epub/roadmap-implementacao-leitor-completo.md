@@ -18,7 +18,7 @@ O trabalho deve resultar em funcionalidades reais. Não aceitar botões sem aç�
 
 A implementação já existente inclui biblioteca EPUB, importação local, abertura do arquivo, navegação paginada, posição CFI/progresso, retomada, organização em grade/lista, filtros e integração com a área Leitura. A PR #13 adiciona em sua branch painel de personalização com temas claro/sépia/escuro/verde, famílias tipográficas, tamanho, entrelinha, espaçamento de parágrafo, margem lateral, alinhamento, persistência local por livro e alternância dos controles por toque.
 
-**Atenção:** a PR #13 está em Draft e ainda declara validações pendentes (formatação, análise, testes e testes manuais com EPUBs reais em Android e Web). Este plano é empilhado sobre essa PR. Não presumir que ela foi integrada à `main`; manter a relação de dependência explícita e, após o merge da PR #13, atualizar a base desta PR para `main`.
+**Estado atualizado em 08/12/2026:** a PR #13 foi integrada à `main`. Sua validação automatizada registrada incluiu `flutter analyze`, formatação Dart e 31 testes Flutter aprovados. A validação manual com EPUBs reais em Android e Web continua necessária. A PR #14 foi retargeteada para `main`; a implementação incremental segue na PR #15.
 
 Antes de iniciar cada fase, auditar o código e atualizar a matriz abaixo com evidências de arquivos, testes e comportamento. Se uma funcionalidade já estiver pronta, validar e marcar como existente em vez de reimplementá-la.
 
@@ -270,3 +270,35 @@ O relatório final deve incluir:
 9. Pendências que exigem decisão humana.
 
 **Não marcar este plano inteiro como concluído por implementar apenas a personalização.** Cada fase tem seus próprios critérios de saída.
+
+## 11. Auditoria inicial da engine — 08/12/2026
+
+**Engine identificada:** `flutter_epub_viewer 2.2.1`, baseada em epub.js. A documentação pública da versão consultada declara suporte a Android e Web, com renderização em WebView/iframe. A tabela abaixo separa capacidade da engine de implementação já comprovada no Meu Acervo.
+
+| Capacidade | Evidência da engine | Estado no Meu Acervo |
+|---|---|---|
+| EPUB em bytes locais | `EpubSource.fromData` | Implementado na biblioteca |
+| Paginação | `EpubFlow.paginated` | Implementado |
+| Rolagem contínua | `EpubFlow.scrolled` | Disponível na API, não ativar antes de resolver/validar navegação de capítulos |
+| Sumário | `onChaptersLoaded`, `EpubChapter.href` e `display` | Implementado na PR #15 |
+| Busca | `search` com resultados e CFI | Implementado na PR #15 |
+| Progresso | `EpubLocation.progress`, CFI e páginas por capítulo | Persistência do CFI/progresso e indicador por capítulo implementados na PR #15 |
+| Destaques | `addHighlight` / `removeHighlight` | Persistência local por CFI e restauração adicionadas na PR #15 |
+| Sublinhado | `addUnderline` / `removeUnderline` | API disponível; integração de produto pendente |
+| Seleção de texto | `onTextSelected`, `onSelection` | Seleção conectada ao fluxo de destaque na PR #15 |
+| Notas de rodapé | Callback `onFootnoteTapped` | API documentada; interface do Meu Acervo pendente |
+| Fixed-layout | Não há garantia explícita na documentação consultada | Não declarar suporte até prova com corpus real |
+| Contagem total de páginas | A engine não fornece total global confiável | Usar progresso percentual e páginas do capítulo; não inventar total global |
+| TTS, dicionário e tradução | Não fazem parte das APIs da engine | Exigem implementação/integração separada |
+
+### Limitações técnicas conhecidas
+
+- Na Web, o conteúdo EPUB é renderizado em iframe acima da cena Flutter; controles Flutter sobrepostos podem não receber toques. Manter ações no AppBar/painéis Flutter e não desmontar a engine ao abrir os painéis.
+- A documentação da engine registra que, no modo de rolagem contínua, a navegação para capítulos pode pousar além da posição solicitada. A implementação mantém o modo paginado até que essa limitação seja testada e resolvida.
+- O progresso percentual só é confiável depois que a engine termina de gerar as localizações. Não apresentar progresso inicial como definitivo.
+- A engine não oferece uma contagem total global de páginas; `chapterPage` e `chapterTotalPages` são páginas do capítulo atual.
+- A documentação consultada não comprova suporte completo a fixed-layout, MathML ou conformidade integral com EPUB 2/3. Esses itens dependem do corpus de testes e não devem ser anunciados como garantidos.
+
+### Evidências e limites desta auditoria
+
+A auditoria identifica APIs documentadas, mas não substitui testes com EPUBs reais. Permanecem obrigatórios testes Android e Web com EPUB 2, EPUB 3, CSS complexo, imagens/SVG, notas, tabelas e fixed-layout. A validação de integração deve verificar links, seleção, CFI, temas, destaques, retomada e comportamento de lifecycle.
