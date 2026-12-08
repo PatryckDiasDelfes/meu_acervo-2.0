@@ -34,7 +34,10 @@ void main() {
             'bytes': Uint8List(0),
           },
           box: box,
-          readerViewOverride: const ColoredBox(color: Colors.white),
+          readerViewOverride: const KeyedSubtree(
+            key: ValueKey('reader-surface'),
+            child: ColoredBox(color: Colors.white),
+          ),
         ),
       ),
     );
@@ -117,6 +120,7 @@ void main() {
 
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('Digite um termo para pesquisar no conteúdo do livro.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('reader-surface')), findsOneWidget);
   });
 
   testWidgets('abre o painel do sumário enquanto a engine carrega', (tester) async {
@@ -139,6 +143,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byKey(const ValueKey('reader-surface')), findsOneWidget);
   });
 
 }
