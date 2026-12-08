@@ -163,6 +163,23 @@ void main() {
       expect(preferences.ttsVoiceName, isNull);
     });
 
+    test('ignores malformed custom theme fields without crashing', () {
+      final preferences = EpubReaderPreferences.fromJson({
+        'customThemes': [
+          {'id': 7, 'name': false, 'preferences': 'invalid'},
+          'not-a-theme',
+        ],
+      });
+
+      expect(preferences.customThemes, hasLength(1));
+      expect(preferences.customThemes.single.id, '');
+      expect(preferences.customThemes.single.name, '');
+      expect(
+        preferences.customThemes.single.preferences.fontSize,
+        18,
+      );
+    });
+
     test('can clear a previously selected text-to-speech voice', () {
       const selected = EpubReaderPreferences(
         ttsVoiceName: 'Voice A',
