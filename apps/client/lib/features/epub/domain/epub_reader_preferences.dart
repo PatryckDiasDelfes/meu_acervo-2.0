@@ -4,7 +4,7 @@ import 'dart:convert';
 ///
 /// O modelo não depende da engine. A camada de apresentação deve traduzir
 /// somente as propriedades que a engine/plataforma realmente suporta.
-enum EpubReaderTheme { light, sepia, green, dark }
+enum EpubReaderTheme { light, sepia, green, dark, amoled }
 
 enum EpubReaderAlignment { left, justify }
 
@@ -57,6 +57,7 @@ class EpubReaderPreferences {
     this.lineHeight = 1.6,
     this.paragraphSpacing = 0.8,
     this.pageMargin = 8,
+    this.verticalPageMargin = 12,
     this.theme = EpubReaderTheme.light,
     this.alignment = EpubReaderAlignment.left,
     this.flow = EpubReaderFlow.paginated,
@@ -88,6 +89,7 @@ class EpubReaderPreferences {
   final double lineHeight;
   final double paragraphSpacing;
   final double pageMargin;
+  final double verticalPageMargin;
   final EpubReaderTheme theme;
   final EpubReaderAlignment alignment;
   final EpubReaderFlow flow;
@@ -117,6 +119,7 @@ class EpubReaderPreferences {
     double? lineHeight,
     double? paragraphSpacing,
     double? pageMargin,
+    double? verticalPageMargin,
     EpubReaderTheme? theme,
     EpubReaderAlignment? alignment,
     EpubReaderFlow? flow,
@@ -146,6 +149,7 @@ class EpubReaderPreferences {
     lineHeight: lineHeight ?? this.lineHeight,
     paragraphSpacing: paragraphSpacing ?? this.paragraphSpacing,
     pageMargin: pageMargin ?? this.pageMargin,
+    verticalPageMargin: verticalPageMargin ?? this.verticalPageMargin,
     theme: theme ?? this.theme,
     alignment: alignment ?? this.alignment,
     flow: flow ?? this.flow,
@@ -228,6 +232,7 @@ class EpubReaderPreferences {
     'lineHeight': lineHeight,
     'paragraphSpacing': paragraphSpacing,
     'pageMargin': pageMargin,
+    'verticalPageMargin': verticalPageMargin,
     'theme': theme.name,
     'alignment': alignment.name,
     'flow': flow.name,
@@ -299,6 +304,7 @@ class EpubReaderPreferences {
       lineHeight: numberValue('lineHeight', 1.6).toDouble().clamp(1.0, 2.5).toDouble(),
       paragraphSpacing: numberValue('paragraphSpacing', 0.8).toDouble().clamp(0.0, 3.0).toDouble(),
       pageMargin: numberValue('pageMargin', 8).toDouble().clamp(0.0, 40.0).toDouble(),
+      verticalPageMargin: numberValue('verticalPageMargin', 12).toDouble().clamp(0.0, 32.0).toDouble(),
       theme: enumValue(
         EpubReaderTheme.values,
         json['theme'],
