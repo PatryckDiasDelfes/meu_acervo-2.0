@@ -471,6 +471,21 @@ String _title(Map<String, dynamic> book) =>
 Uint8List _bookBytes(List bytes) =>
     bytes is Uint8List ? bytes : Uint8List.fromList(bytes.cast<int>());
 
+@visibleForTesting
+List<Map<String, dynamic>> mergeEpubHighlights({
+  required List<dynamic> existing,
+  required String cfi,
+  required String text,
+  required int color,
+}) {
+  final highlights = <Map<String, dynamic>>[
+    for (final item in existing)
+      if (item is Map && item['cfi'] != cfi) Map<String, dynamic>.from(item),
+  ];
+  highlights.add({'cfi': cfi, 'text': text, 'color': color});
+  return highlights;
+}
+
 class _BookCover extends StatelessWidget {
   const _BookCover({required this.bytes});
 
@@ -887,20 +902,13 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     final current = widget.box.get(id);
     if (current is! Map) return;
 
-    final highlights = <Map<String, dynamic>>[];
     final stored = current['highlights'];
-    if (stored is List) {
-      for (final item in stored) {
-        if (item is Map && item['cfi'] != selection.selectionCfi) {
-          highlights.add(Map<String, dynamic>.from(item));
-        }
-      }
-    }
-    highlights.add({
-      'cfi': selection.selectionCfi,
-      'text': selection.selectedText,
-      'color': colorValue,
-    });
+    final highlights = mergeEpubHighlights(
+      existing: stored is List ? stored : const [],
+      cfi: selection.selectionCfi,
+      text: selection.selectedText,
+      color: colorValue,
+    );
 
     await widget.box.put(id, {
       ...Map<String, dynamic>.from(current),
