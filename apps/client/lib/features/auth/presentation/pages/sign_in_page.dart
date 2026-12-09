@@ -118,7 +118,8 @@ class _SignInPageState extends State<SignInPage> {
                           const PageIntro(
                             eyebrow: 'Bem-vindo',
                             title: 'Seu universo literário',
-                            description: 'Entre ou crie sua conta para manter sua biblioteca conectada.',
+                            description:
+                                'Entre ou crie sua conta para manter sua biblioteca conectada.',
                             icon: Icons.auto_stories_outlined,
                           ),
                           const SizedBox(height: 28),
