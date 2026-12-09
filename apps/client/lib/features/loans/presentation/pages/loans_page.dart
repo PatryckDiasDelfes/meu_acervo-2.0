@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:meu_acervo/features/loans/domain/entities/organization.dart';
 import 'package:meu_acervo/features/loans/domain/repositories/organization_repository.dart';
 import 'package:meu_acervo/features/loans/presentation/controllers/organization_controller.dart';
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 String _loanDate(DateTime date) {
   final day = date.day.toString().padLeft(2, '0');
@@ -105,6 +106,12 @@ class _LoansPageState extends State<LoansPage> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              PageIntro(
+                eyebrow: 'Compartilhe histórias',
+                title: 'Empréstimos',
+                description: 'Acompanhe livros emprestados, recebimentos, devoluções e seu histórico.',
+                icon: LucideIcons.arrowLeftRight,
+              ),
               if (c.loans.isNotEmpty) ...[
                 Card(
                   child: ListTile(
