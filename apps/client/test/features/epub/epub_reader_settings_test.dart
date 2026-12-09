@@ -487,4 +487,76 @@ void main() {
     expect(find.text('Trecho sobre castelos'), findsOneWidget);
     expect(find.text('Trecho sobre dragões'), findsNothing);
   });
+  testWidgets('cria, renomeia e exclui perfil nomeado', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EpubReaderPage(
+          book: {
+            'id': 'named-profile-book',
+            'title': 'Livro de teste',
+            'bytes': Uint8List(0),
+          },
+          box: box,
+          readerViewOverride: const ColoredBox(color: Colors.white),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byTooltip('Personalizar leitura'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await selectSettingsTab(tester, 2);
+
+    await tester.ensureVisible(find.text('Salvar ajustes como perfil'));
+    await tester.tap(find.text('Salvar ajustes como perfil'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextField).last, 'Meu perfil');
+    await tester.tap(find.text('Salvar').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    var profiles = Map<String, String>.from(
+      jsonDecode(box.get('__reader_named_profiles') as String) as Map,
+    );
+    expect(profiles, contains('Meu perfil'));
+    expect(
+      EpubReaderPreferences.decode(profiles['Meu perfil']!).fontSize,
+      18,
+    );
+
+    await tester.tap(find.byTooltip('Opções do perfil Meu perfil'));
+    await tester.pump();
+    await tester.tap(find.text('Renomear'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextField).last, 'Perfil atualizado');
+    await tester.tap(find.text('Salvar').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    profiles = Map<String, String>.from(
+      jsonDecode(box.get('__reader_named_profiles') as String) as Map,
+    );
+    expect(profiles, contains('Perfil atualizado'));
+    expect(profiles, isNot(contains('Meu perfil')));
+
+    await tester.tap(find.byTooltip('Opções do perfil Perfil atualizado'));
+    await tester.pump();
+    await tester.tap(find.text('Excluir'));
+    await tester.pump();
+    await tester.tap(find.text('Excluir').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    profiles = Map<String, String>.from(
+      jsonDecode(box.get('__reader_named_profiles') as String) as Map,
+    );
+    expect(profiles, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
 }
