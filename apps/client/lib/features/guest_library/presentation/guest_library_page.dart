@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:file_saver/file_saver.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 class GuestLibraryPage extends StatefulWidget {
   const GuestLibraryPage({
@@ -203,8 +205,11 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
             children: [
-              const Text(
-                'Acervo local · Seus exemplares ficam neste dispositivo.',
+              const PageIntro(
+                eyebrow: 'Biblioteca pessoal',
+                title: 'Seu acervo',
+                description: 'Organize seus exemplares e estantes neste dispositivo. Seus dados permanecem locais até você decidir entrar.',
+                icon: LucideIcons.library,
               ),
               if (widget.notice case final notice?) Text(notice),
               Row(
