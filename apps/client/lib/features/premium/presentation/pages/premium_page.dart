@@ -108,8 +108,11 @@ class _PremiumPageState extends State<PremiumPage> {
             children: [
               PageIntro(
                 eyebrow: 'Experiência ampliada',
-                title: status?['premium'] == true ? 'Premium ativo' : 'Meu Acervo Premium',
-                description: 'Amplie sua experiência de leitura e organize capítulos em operações em lote.',
+                title: status?['premium'] == true
+                    ? 'Premium ativo'
+                    : 'Meu Acervo Premium',
+                description:
+                    'Amplie sua experiência de leitura e organize capítulos em operações em lote.',
                 icon: Icons.workspace_premium_outlined,
               ),
               const Text(
