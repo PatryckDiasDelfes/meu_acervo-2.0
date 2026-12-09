@@ -42,12 +42,22 @@ class EpubLibraryStatisticsPage extends StatelessWidget {
           final percent = (statistics.averageProgress * 100).round();
 
           if (statistics.totalBooks == 0) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Importe um EPUB para começar a acompanhar sua biblioteca.',
-                  textAlign: TextAlign.center,
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const PageIntro(
+                        eyebrow: 'Sua biblioteca digital',
+                        title: 'Ainda sem estatísticas',
+                        description: 'Importe seu primeiro EPUB para acompanhar o progresso, os destaques e os marcadores da sua leitura.',
+                        icon: Icons.auto_graph_outlined,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
