@@ -18,7 +18,7 @@ O trabalho deve resultar em funcionalidades reais. Não aceitar botões sem aç�
 
 A implementação já existente inclui biblioteca EPUB, importação local, abertura do arquivo, navegação paginada, posição CFI/progresso, retomada, organização em grade/lista, filtros e integração com a área Leitura. A PR #13 adiciona em sua branch painel de personalização com temas claro/sépia/escuro/verde, famílias tipográficas, tamanho, entrelinha, espaçamento de parágrafo, margem lateral, alinhamento, persistência local por livro e alternância dos controles por toque.
 
-**Estado atualizado em 09/12/2026:** a PR #13 foi integrada à `main`. A PR #16 foi encerrada sem merge; seu escopo foi incorporado à PR #16, que concentra a experiência completa do leitor (personalização, navegação, anotações, TTS, controles Android, estatísticas e perfis). A PR #16 permanece aberta em Draft, baseada em `main`. A CI consultada não chegou a executar etapas nos runners, portanto não há aprovação automatizada atual. Testes com EPUBs reais em Android e Web continuam pendentes.
+**Estado atualizado em 09/12/2026:** a PR #13 foi integrada à `main`. A PR #15 foi encerrada sem merge; seu escopo foi incorporado à PR #16, que concentra a experiência completa do leitor (personalização, navegação, anotações, TTS, controles Android, estatísticas e perfis). A PR #16 permanece aberta em Draft, baseada em `main`. A CI consultada não chegou a executar etapas nos runners, portanto não há aprovação automatizada atual. Testes com EPUBs reais em Android e Web continuam pendentes.
 
 Antes de iniciar cada fase, auditar o código e atualizar a matriz abaixo com evidências de arquivos, testes e comportamento. Se uma funcionalidade já estiver pronta, validar e marcar como existente em vez de reimplementá-la.
 
