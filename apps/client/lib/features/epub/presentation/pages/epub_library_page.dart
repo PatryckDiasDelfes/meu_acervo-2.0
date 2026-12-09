@@ -603,10 +603,53 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     'Monospace': 'monospace',
   };
 
+  static const _accountSettingsKey = '__reader_account_defaults';
+
+  EpubReaderPreferences _withReadingAppearance(
+    EpubReaderPreferences target,
+    EpubReaderPreferences appearance,
+  ) => target.copyWith(
+    fontSize: appearance.fontSize,
+    fontFamily: appearance.fontFamily,
+    lineHeight: appearance.lineHeight,
+    paragraphSpacing: appearance.paragraphSpacing,
+    pageMargin: appearance.pageMargin,
+    verticalPageMargin: appearance.verticalPageMargin,
+    theme: appearance.theme,
+    alignment: appearance.alignment,
+    flow: appearance.flow,
+    useSystemTheme: appearance.useSystemTheme,
+    preset: appearance.preset,
+  );
+
+  Future<void> _saveAccountDefaults() async {
+    final appearance = _withReadingAppearance(
+      const EpubReaderPreferences(),
+      _preferences,
+    );
+    await widget.box.put(_accountSettingsKey, appearance.encode());
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Padrão de leitura da conta salvo.')),
+      );
+    }
+  }
+
+  Future<void> _applyAccountDefaults() async {
+    final raw = widget.box.get(_accountSettingsKey);
+    if (raw is! String) return;
+    await _updatePreferences(
+      _withReadingAppearance(_preferences, EpubReaderPreferences.decode(raw)),
+    );
+  }
+
   Future<void> _loadSettings() async {
     if (_settingsLoaded) return;
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_settingsKey);
+    final accountDefaults = widget.box.get(_accountSettingsKey);
+    final raw =
+        prefs.getString(_settingsKey) ??
+        (accountDefaults is String ? accountDefaults : null);
     if (raw != null) {
       try {
         final values = Map<String, dynamic>.from(jsonDecode(raw) as Map);
@@ -1182,16 +1225,21 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             }) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
                   children: [Text(label), Text(value)],
                 ),
-                Slider(
-                  value: current.clamp(min, max).toDouble(),
-                  min: min,
-                  max: max,
-                  divisions: divisions,
-                  onChanged: onChanged,
+                Semantics(
+                  label: label,
+                  child: Slider(
+                    value: current.clamp(min, max).toDouble(),
+                    min: min,
+                    max: max,
+                    divisions: divisions,
+                    semanticFormatterCallback: (_) => value,
+                    onChanged: onChanged,
+                  ),
                 ),
               ],
             );
@@ -1665,6 +1713,27 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             Widget moreTab() => ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Preferências de leitura'),
+                  subtitle: Text(
+                    'Os ajustes são salvos neste livro. O padrão da conta é usado em livros sem ajustes próprios.',
+                  ),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.save_outlined),
+                  title: const Text('Salvar como padrão da conta'),
+                  onTap: () => update(_saveAccountDefaults),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.settings_backup_restore),
+                  title: const Text('Aplicar padrão da conta neste livro'),
+                  enabled: widget.box.get(_accountSettingsKey) is String,
+                  onTap: () => update(_applyAccountDefaults),
+                ),
+
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Régua de leitura'),

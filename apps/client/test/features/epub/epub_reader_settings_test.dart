@@ -34,6 +34,38 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  testWidgets('usa o padrão da conta em livro sem ajustes próprios', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => box.put('__reader_account_defaults', '{"theme":"amoled"}'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: EpubReaderPage(
+          book: {'id': 'novo', 'title': 'EPUB', 'bytes': Uint8List(0)},
+          box: box,
+          readerViewOverride: const ColoredBox(color: Colors.white),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+      Colors.black,
+    );
+    await tester.tap(find.byTooltip('Personalizar leitura'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Personalizar leitura'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('abre painel e apresenta controles de personalização', (
     tester,
   ) async {
