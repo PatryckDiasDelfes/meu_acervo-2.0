@@ -7,9 +7,11 @@ class AcervoNavigation extends StatelessWidget {
     super.key,
     required this.location,
     required this.child,
+    this.guest = false,
   });
 
   final String location;
+  final bool guest;
   final StatefulNavigationShell child;
   static const _destinations = [
     (path: '/acervo', label: 'Acervo', icon: LucideIcons.library),
@@ -25,7 +27,9 @@ class AcervoNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final current = _destinations.indexWhere((item) => item.path == location);
+    final branches = guest ? const [0, 2] : const [0, 1, 2, 3, 4];
+    final destinations = branches.map((index) => _destinations[index]).toList();
+    final current = destinations.indexWhere((item) => item.path == location);
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       body: child,
@@ -41,10 +45,10 @@ class AcervoNavigation extends StatelessWidget {
               animationDuration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
                   : const Duration(milliseconds: 120),
-              selectedIndex: current < 0 ? 2 : current,
-              onDestinationSelected: (index) => child.goBranch(index),
+              selectedIndex: current < 0 ? branches.indexOf(2) : current,
+              onDestinationSelected: (index) => child.goBranch(branches[index]),
               destinations: [
-                for (final item in _destinations)
+                for (final item in destinations)
                   NavigationDestination(
                     label: item.label,
                     icon: item.path == '/'

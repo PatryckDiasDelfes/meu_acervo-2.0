@@ -1,0 +1,231 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'package:meu_acervo/core/network/acervo_api.dart';
+import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
+import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+import 'package:meu_acervo/features/home/presentation/pages/guest_home_page.dart';
+import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
+import 'package:meu_acervo/features/guest_library/presentation/guest_transfer_page.dart';
+import 'package:meu_acervo/features/account/presentation/pages/account_page.dart';
+import 'package:meu_acervo/features/auth/presentation/pages/recovery_page.dart';
+import 'package:meu_acervo/features/auth/presentation/pages/sign_in_page.dart';
+import 'package:meu_acervo/features/catalog/data/repositories/rest_cover_repository.dart';
+import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
+import 'package:meu_acervo/features/collection/data/repositories/rest_library_repository.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
+import 'package:meu_acervo/features/collection/presentation/pages/workspace_page.dart';
+import 'package:meu_acervo/features/contributions/presentation/pages/contribution_page.dart';
+import 'package:meu_acervo/features/loans/presentation/pages/loans_page.dart';
+import 'package:meu_acervo/features/mascots/presentation/pages/mascot_page.dart';
+import 'package:meu_acervo/features/premium/presentation/pages/premium_admin_page.dart';
+import 'package:meu_acervo/features/premium/presentation/pages/premium_page.dart';
+import 'package:meu_acervo/features/reading/presentation/pages/reading_page.dart';
+import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
+import 'package:meu_acervo/features/social/presentation/pages/social_page.dart';
+import 'package:meu_acervo/features/profile/presentation/pages/profile_page.dart';
+import 'package:meu_acervo/features/settings/presentation/pages/settings_page.dart';
+import 'package:meu_acervo/shared/widgets/acervo_navigation.dart';
+
+GoRouter createAppRouter({
+  required SessionController session,
+  required AcervoApi api,
+  required GuestLibrary guestLibrary,
+  required AcervoApi Function(String accountId) transferApi,
+}) => GoRouter(
+  refreshListenable: session,
+  redirect: (_, state) {
+    final authenticated = session.session != null;
+    final onSignIn = state.matchedLocation == '/entrar';
+    final recovering = state.matchedLocation == '/recuperar-senha';
+    if (authenticated && session.recovering) {
+      return recovering ? null : '/recuperar-senha';
+    }
+    if (recovering) return authenticated ? '/' : '/entrar';
+    if (!authenticated &&
+        !const {
+          '/',
+          '/acervo',
+          '/acervo-local',
+          '/entrar',
+        }.contains(state.matchedLocation)) {
+      return '/entrar';
+    }
+    if (authenticated && onSignIn) return '/';
+    return null;
+  },
+  routes: [
+    GoRoute(
+      path: '/acervo-local',
+      redirect: (_, _) => session.session == null ? '/acervo' : null,
+      builder: (context, _) {
+        final authenticated = session.session != null;
+        return GuestLibraryPage(
+          library: guestLibrary,
+          onSignIn: () => context.go(authenticated ? '/acervo' : '/entrar'),
+          exitLabel: authenticated ? 'Voltar à conta' : 'Entrar',
+        );
+      },
+    ),
+    GoRoute(
+      path: '/incorporar-acervo',
+      builder: (_, _) {
+        final user = session.session!.user;
+        return GuestTransferPage(
+          key: ValueKey(user.id),
+          library: guestLibrary,
+          account: user.email ?? user.id,
+          api: transferApi(user.id),
+        );
+      },
+    ),
+    GoRoute(
+      path: '/admin/premium',
+      redirect: (_, _) => session.isPremiumAdmin ? null : '/',
+      builder: (_, _) => PremiumAdminPage(api: api),
+    ),
+    GoRoute(path: '/recuperar-senha', builder: (_, _) => const RecoveryPage()),
+    GoRoute(path: '/conta', builder: (_, _) => const AccountPage()),
+
+    GoRoute(path: '/epubs', redirect: (_, _) => '/leitura'),
+    GoRoute(
+      path: '/leitura/capitulos',
+      builder: (_, state) => ReadingPage(
+        key: ValueKey(state.uri.queryParameters['obra']),
+        initialWork: state.uri.queryParameters['obra'],
+        initialTitle: state.uri.queryParameters['titulo'],
+      ),
+    ),
+    GoRoute(
+      path: '/paginometro',
+      builder: (_, _) => const ReadingPage(meterOnly: true),
+    ),
+    GoRoute(path: '/emprestimos', builder: (_, _) => const LoansPage()),
+    GoRoute(path: '/mascote', builder: (_, _) => const MascotPage()),
+    GoRoute(
+      path: '/solicitacoes',
+      builder: (_, _) => ContributionsPage(api: api),
+    ),
+    GoRoute(path: '/social', builder: (_, _) => const SocialPage()),
+
+    GoRoute(
+      path: '/premium',
+      builder: (_, _) => PremiumPage(api: api),
+    ),
+
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) {
+        final accountId = context.watch<SessionController>().session?.user.id;
+        return AcervoNavigation(
+          key: ValueKey(accountId),
+          location: state.uri.path,
+          guest: accountId == null,
+          child: navigationShell,
+        );
+      },
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/acervo',
+              builder: (context, _) =>
+                  context.watch<SessionController>().session == null
+                  ? GuestLibraryPage(
+                      library: guestLibrary,
+                      onSignIn: () => context.push('/entrar'),
+                    )
+                  : MultiProvider(
+                      providers: [
+                        ChangeNotifierProvider(
+                          create: (_) {
+                            final controller = LibraryController(
+                              RestLibraryRepository(api),
+                            );
+                            unawaited(controller.initialize());
+                            return controller;
+                          },
+                        ),
+                        ChangeNotifierProvider(
+                          create: (_) =>
+                              CoverPreviewsController(RestCoverRepository(api)),
+                        ),
+                      ],
+                      child: const WorkspacePage(),
+                    ),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/leitura',
+              redirect: (_, state) =>
+                  state.uri.queryParameters.containsKey('obra')
+                  ? state.uri.replace(path: '/leitura/capitulos').toString()
+                  : null,
+              builder: (_, _) {
+                final accountId = session.session!.user.id;
+                return EpubLibraryPage(
+                  key: ValueKey(accountId),
+                  accountId: accountId,
+                );
+              },
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, _) =>
+                  context.watch<SessionController>().session == null
+                  ? GuestHomePage(
+                      onOpenLibrary: () => context.go('/acervo'),
+                      onSignIn: () => context.push('/entrar'),
+                    )
+                  : const SocialPage(home: true),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(path: '/perfil', builder: (_, _) => const ProfilePage()),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/configuracoes',
+              builder: (_, _) => const SettingsPage(),
+            ),
+          ],
+        ),
+      ],
+    ),
+
+    GoRoute(path: '/entrar', builder: (_, _) => const SignInPage()),
+  ],
+);
+
+GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
+  redirect: (_, state) =>
+      const {'/', '/acervo'}.contains(state.matchedLocation) ? null : '/',
+  routes: [
+    GoRoute(
+      path: '/',
+      builder: (context, _) => GuestHomePage(
+        onOpenLibrary: () => context.push('/acervo'),
+        notice:
+            'Meu Acervo precisa da configuração da API e do Supabase '
+            'para acessar uma conta. O acervo local está disponível.',
+      ),
+    ),
+    GoRoute(
+      path: '/acervo',
+      builder: (_, _) => GuestLibraryPage(library: library),
+    ),
+  ],
+);
