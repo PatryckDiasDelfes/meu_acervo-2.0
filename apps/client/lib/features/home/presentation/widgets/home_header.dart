@@ -57,10 +57,44 @@ class HomeHeader extends StatelessWidget {
         children: [
           FutureBuilder<String>(
             future: greeting,
-            builder: (context, snapshot) => Text(
-              snapshot.data ?? 'Olá, leitor.',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
+            builder: (context, snapshot) {
+              final colors = Theme.of(context).colorScheme;
+              final text = Theme.of(context).textTheme;
+              return Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'SUA JORNADA LITERÁRIA',
+                      style: text.labelSmall?.copyWith(
+                        color: colors.onPrimaryContainer.withValues(alpha: 0.72),
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      snapshot.data ?? 'Olá, leitor.',
+                      style: text.headlineSmall?.copyWith(
+                        color: colors.onPrimaryContainer,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      'Cada página é mais um passo na sua história.',
+                      style: text.bodyMedium?.copyWith(
+                        color: colors.onPrimaryContainer.withValues(alpha: 0.86),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
           const SizedBox(height: 12),
           if (controller.pages case final pages?)
