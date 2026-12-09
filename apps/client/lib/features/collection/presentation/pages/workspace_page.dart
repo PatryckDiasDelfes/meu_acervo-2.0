@@ -1085,6 +1085,12 @@ class _EditDialogState extends State<_EditDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            PageIntro(
+              eyebrow: 'Organização da biblioteca',
+              title: widget.title,
+              description: widget.subtitle ?? 'Preencha os dados para atualizar sua coleção.',
+              icon: Icons.library_books_outlined,
+            ),
             if (widget.subtitle case final text?) ...[
               Text(text),
               const SizedBox(height: 12),
