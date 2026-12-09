@@ -29,7 +29,11 @@ class AcervoNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     final branches = guest ? const [0, 2] : const [0, 1, 2, 3, 4];
     final destinations = branches.map((index) => _destinations[index]).toList();
-    final current = destinations.indexWhere((item) => item.path == location);
+    final current = destinations.indexWhere(
+      (item) =>
+          location == item.path ||
+          (item.path != '/' && location.startsWith('${item.path}/')),
+    );
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       body: child,
