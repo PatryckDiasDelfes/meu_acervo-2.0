@@ -156,7 +156,7 @@ class _ReadingPageState extends State<ReadingPage> {
                 description: widget.meterOnly
                     ? 'Registre páginas, acompanhe seu histórico e mantenha sua meta diária.'
                     : 'Acompanhe volumes e capítulos concluídos em cada obra.',
-                icon: LucideIcons.bookOpenCheck,
+                icon: LucideIcons.bookOpen,
               ),
               if (widget.meterOnly)
                 OutlinedButton.icon(
