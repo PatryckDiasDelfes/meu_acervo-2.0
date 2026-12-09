@@ -52,9 +52,25 @@ GoRouter createAppRouter({
           '/acervo-local',
           '/entrar',
         }.contains(state.matchedLocation)) {
-      return '/entrar';
+      final destination = Uri.encodeComponent(state.uri.toString());
+      return '/entrar?redirect=$destination';
     }
-    if (authenticated && onSignIn) return '/';
+    if (authenticated && onSignIn) {
+      final requested = state.uri.queryParameters['redirect'];
+      if (requested != null) {
+        final destination = Uri.tryParse(requested);
+        final path = destination?.path ?? '';
+        if (destination != null &&
+            destination.hasScheme == false &&
+            destination.hasAuthority == false &&
+            path.startsWith('/') &&
+            path != '/entrar' &&
+            path != '/recuperar-senha') {
+          return destination.toString();
+        }
+      }
+      return '/';
+    }
     return null;
   },
   routes: [
