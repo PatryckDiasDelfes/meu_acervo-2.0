@@ -681,7 +681,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _updatePreferences(_preferences.withReadingAppearance(appearance));
 
   Future<void> _saveAccountDefaults() async {
-    final appearance = const EpubReaderPreferences().withReadingAppearance(_preferences);
+    final appearance = const EpubReaderPreferences().withReadingAppearance(
+      _preferences,
+    );
     await widget.box.put(_accountSettingsKey, appearance.encode());
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2155,7 +2157,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       builder: (dialogContext) => AlertDialog(
         title: Text(
           isProfile
-              ? 'Novo perfil de leitura'
+              ? initialValue.isEmpty
+                    ? 'Novo perfil de leitura'
+                    : 'Renomear perfil de leitura'
               : initialValue.isEmpty
               ? 'Novo tema'
               : 'Renomear tema',
