@@ -69,7 +69,7 @@ class GuestHomePage extends StatelessWidget {
                           child: Padding(
                             padding: const EdgeInsets.all(12),
                             child: Icon(
-                              LucideIcons.libraryBig,
+                              LucideIcons.library,
                               size: 28,
                               color: colors.onPrimaryContainer,
                             ),
@@ -127,7 +127,7 @@ class GuestHomePage extends StatelessWidget {
                 Card(
                   child: ListTile(
                     leading: Icon(
-                      LucideIcons.lockKeyhole,
+                      LucideIcons.shield,
                       color: colors.primary,
                     ),
                     title: const Text('Quer sincronizar sua coleção?'),
