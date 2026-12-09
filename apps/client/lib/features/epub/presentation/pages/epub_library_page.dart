@@ -606,23 +606,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   static const _accountSettingsKey = '__reader_account_defaults';
 
-  EpubReaderPreferences _withReadingAppearance(
-    EpubReaderPreferences target,
-    EpubReaderPreferences appearance,
-  ) => target.copyWith(
-    fontSize: appearance.fontSize,
-    fontFamily: appearance.fontFamily,
-    lineHeight: appearance.lineHeight,
-    paragraphSpacing: appearance.paragraphSpacing,
-    pageMargin: appearance.pageMargin,
-    verticalPageMargin: appearance.verticalPageMargin,
-    theme: appearance.theme,
-    alignment: appearance.alignment,
-    flow: appearance.flow,
-    useSystemTheme: appearance.useSystemTheme,
-    preset: appearance.preset,
-  );
-
   static const _profilesKey = '__reader_named_profiles';
   static const _profileStore = EpubReaderProfileStore();
 
@@ -639,7 +622,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       final profiles = _profileStore.save(
         _readingProfiles(),
         name,
-        _withReadingAppearance(const EpubReaderPreferences(), _preferences),
+        const EpubReaderPreferences().withReadingAppearance(_preferences),
       );
       await _writeReadingProfiles(profiles);
     } on StateError {
@@ -695,13 +678,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _applyReadingProfile(EpubReaderPreferences appearance) =>
-      _updatePreferences(_withReadingAppearance(_preferences, appearance));
+      _updatePreferences(_preferences.withReadingAppearance(appearance));
 
   Future<void> _saveAccountDefaults() async {
-    final appearance = _withReadingAppearance(
-      const EpubReaderPreferences(),
-      _preferences,
-    );
+    final appearance = const EpubReaderPreferences().withReadingAppearance(_preferences);
     await widget.box.put(_accountSettingsKey, appearance.encode());
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -714,7 +694,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     final raw = widget.box.get(_accountSettingsKey);
     if (raw is! String) return;
     await _updatePreferences(
-      _withReadingAppearance(_preferences, EpubReaderPreferences.decode(raw)),
+      _preferences.withReadingAppearance(EpubReaderPreferences.decode(raw)),
     );
   }
 
