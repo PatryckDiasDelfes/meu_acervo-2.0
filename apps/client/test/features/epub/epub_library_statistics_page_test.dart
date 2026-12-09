@@ -43,9 +43,7 @@ void main() {
     });
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: EpubLibraryStatisticsPage(library: library),
-      ),
+      MaterialApp(home: EpubLibraryStatisticsPage(library: library)),
     );
 
     expect(find.text('Estatísticas da leitura'), findsOneWidget);
@@ -59,14 +57,35 @@ void main() {
 
   testWidgets('apresenta estado vazio sem livros importados', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: EpubLibraryStatisticsPage(library: library),
-      ),
+      MaterialApp(home: EpubLibraryStatisticsPage(library: library)),
     );
 
     expect(
       find.text('Importe um EPUB para começar a acompanhar sua biblioteca.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('atualiza os indicadores quando a biblioteca muda', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: EpubLibraryStatisticsPage(library: library)),
+    );
+
+    expect(
+      find.text('Importe um EPUB para começar a acompanhar sua biblioteca.'),
+      findsOneWidget,
+    );
+
+    await library.put('new-book', {
+      'id': 'new-book',
+      'bytes': [1, 2, 3],
+      'progress': 0.25,
+    });
+    await tester.pump();
+
+    expect(find.text('25%'), findsOneWidget);
+    expect(find.text('Livros na biblioteca'), findsOneWidget);
   });
 }
