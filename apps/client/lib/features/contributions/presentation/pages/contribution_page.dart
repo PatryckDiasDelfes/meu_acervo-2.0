@@ -154,7 +154,9 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
               children: [
                 PageIntro(
                   eyebrow: 'Dados bibliográficos',
-                  title: widget.correction == null ? 'Cadastrar edição' : 'Sugerir correção',
+                  title: widget.correction == null
+                      ? 'Cadastrar edição'
+                      : 'Sugerir correção',
                   description: widget.correction == null
                       ? 'Cadastre um título privado e informe os dados da edição.'
                       : 'Proponha ajustes que serão avaliados antes de atualizar o catálogo.',
@@ -303,7 +305,8 @@ class _ContributionsPageState extends State<ContributionsPage> {
               const PageIntro(
                 eyebrow: 'Catálogo colaborativo',
                 title: 'Solicitações do catálogo',
-                description: 'Acompanhe correções e publicações ou revise contribuições pendentes.',
+                description:
+                    'Acompanhe correções e publicações ou revise contribuições pendentes.',
                 icon: Icons.fact_check_outlined,
               ),
               if (moderator)
