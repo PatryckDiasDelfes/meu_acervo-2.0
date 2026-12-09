@@ -74,6 +74,32 @@ void main() {
       );
     });
 
+    test('aplica aparência sem sobrescrever preferências independentes', () {
+      const current = EpubReaderPreferences(
+        fontSize: 16,
+        theme: EpubReaderTheme.dark,
+        speechRate: 0.7,
+        showClock: true,
+        rulerEnabled: true,
+      );
+      const profile = EpubReaderPreferences(
+        fontSize: 26,
+        fontFamily: 'Verdana',
+        theme: EpubReaderTheme.sepia,
+        flow: EpubReaderFlow.scrolled,
+      );
+
+      final applied = current.withReadingAppearance(profile);
+
+      expect(applied.fontSize, 26);
+      expect(applied.fontFamily, 'Verdana');
+      expect(applied.theme, EpubReaderTheme.sepia);
+      expect(applied.flow, EpubReaderFlow.scrolled);
+      expect(applied.speechRate, 0.7);
+      expect(applied.showClock, isTrue);
+      expect(applied.rulerEnabled, isTrue);
+    });
+
     test('rejeita nome vazio e perfil inexistente', () {
       expect(
         () => store.save({}, '   ', const EpubReaderPreferences()),
