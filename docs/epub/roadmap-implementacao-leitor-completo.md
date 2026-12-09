@@ -4,7 +4,7 @@
 **Área:** Leitura / biblioteca digital / leitor EPUB  
 **Branch:** `feature/epub-reader-complete-experience`  
 **Dependência:** PR #13 — `feature/p1-conclusao-leitor-epub-sync`  
-**Status:** plano executável para o Codex; implementação ainda não iniciada por este documento.
+**Status:** roadmap em execução; implementação principal consolidada na PR #16 (Draft), ainda sujeita a validação automatizada e testes manuais Android/Web.
 
 ## 1. Objetivo
 
@@ -18,9 +18,18 @@ O trabalho deve resultar em funcionalidades reais. Não aceitar botões sem aç�
 
 A implementação já existente inclui biblioteca EPUB, importação local, abertura do arquivo, navegação paginada, posição CFI/progresso, retomada, organização em grade/lista, filtros e integração com a área Leitura. A PR #13 adiciona em sua branch painel de personalização com temas claro/sépia/escuro/verde, famílias tipográficas, tamanho, entrelinha, espaçamento de parágrafo, margem lateral, alinhamento, persistência local por livro e alternância dos controles por toque.
 
-**Estado atualizado em 08/12/2026:** a PR #13 foi integrada à `main`. Sua validação automatizada registrada incluiu `flutter analyze`, formatação Dart e 31 testes Flutter aprovados. A validação manual com EPUBs reais em Android e Web continua necessária. A PR #14 foi retargeteada para `main`; a implementação incremental segue na PR #15.
+**Estado atualizado em 09/12/2026:** a PR #13 foi integrada à `main`. A PR #16 foi encerrada sem merge; seu escopo foi incorporado à PR #16, que concentra a experiência completa do leitor (personalização, navegação, anotações, TTS, controles Android, estatísticas e perfis). A PR #16 permanece aberta em Draft, baseada em `main`. A CI consultada não chegou a executar etapas nos runners, portanto não há aprovação automatizada atual. Testes com EPUBs reais em Android e Web continuam pendentes.
 
 Antes de iniciar cada fase, auditar o código e atualizar a matriz abaixo com evidências de arquivos, testes e comportamento. Se uma funcionalidade já estiver pronta, validar e marcar como existente em vez de reimplementá-la.
+
+## 2.1. Estado consolidado na PR #16
+
+A PR #16 é a implementação de referência deste roadmap. O código atual já contempla biblioteca/importação local, preferências tipadas e versionadas, presets, temas personalizados, perfis nomeados, sumário, busca, marcadores, destaques, anotações, TTS, progresso, controles Android e painel de estatísticas. A presença de uma funcionalidade no código não equivale a suporte integral da engine nem a aceite multiplataforma.
+
+- **Implementado no código:** funcionalidades descritas na seção de implementação da PR #16; consultar arquivos e testes da branch `feature/epub-kindle-reader-settings`.
+- **Em melhoria estrutural:** extração gradual de responsabilidades da página `epub_library_page.dart` para serviços/modelos/widgets menores, sem reescrita ampla que aumente risco de regressão.
+- **Validação pendente:** CI aprovada no HEAD atual, testes de integração com EPUBs reais e validação manual em Android e Web.
+- **Não presumir concluído:** fixed-layout, conformidade integral EPUB 2/3, MathML e capacidades não comprovadas por corpus real.
 
 ## 3. Princípios técnicos obrigatórios
 
@@ -280,12 +289,12 @@ O relatório final deve incluir:
 | EPUB em bytes locais | `EpubSource.fromData` | Implementado na biblioteca |
 | Paginação | `EpubFlow.paginated` | Implementado |
 | Rolagem contínua | `EpubFlow.scrolled` | Disponível na API, não ativar antes de resolver/validar navegação de capítulos |
-| Sumário | `onChaptersLoaded`, `EpubChapter.href` e `display` | Implementado na PR #15 |
-| Busca | `search` com resultados e CFI | Implementado na PR #15 |
-| Progresso | `EpubLocation.progress`, CFI e páginas por capítulo | Persistência do CFI/progresso e indicador por capítulo implementados na PR #15 |
-| Destaques | `addHighlight` / `removeHighlight` | Persistência local por CFI e restauração adicionadas na PR #15 |
+| Sumário | `onChaptersLoaded`, `EpubChapter.href` e `display` | Implementado na PR #16 |
+| Busca | `search` com resultados e CFI | Implementado na PR #16 |
+| Progresso | `EpubLocation.progress`, CFI e páginas por capítulo | Persistência do CFI/progresso e indicador por capítulo implementados na PR #16 |
+| Destaques | `addHighlight` / `removeHighlight` | Persistência local por CFI e restauração adicionadas na PR #16 |
 | Sublinhado | `addUnderline` / `removeUnderline` | API disponível; integração de produto pendente |
-| Seleção de texto | `onTextSelected`, `onSelection` | Seleção conectada ao fluxo de destaque na PR #15 |
+| Seleção de texto | `onTextSelected`, `onSelection` | Seleção conectada ao fluxo de destaque na PR #16 |
 | Notas de rodapé | Callback `onFootnoteTapped` | API documentada; interface do Meu Acervo pendente |
 | Fixed-layout | Não há garantia explícita na documentação consultada | Não declarar suporte até prova com corpus real |
 | Contagem total de páginas | A engine não fornece total global confiável | Usar progresso percentual e páginas do capítulo; não inventar total global |
