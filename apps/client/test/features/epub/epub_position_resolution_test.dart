@@ -23,7 +23,7 @@ void main() {
       expect(result.shouldUpload, isFalse);
     });
 
-    test('mantém e agenda envio da posição local quando ela é mais recente', () {
+    test('mantém a posição local mais recente e agenda o envio', () {
       final local = {
         'cfi': 'local-cfi',
         'progress': 0.8,
@@ -74,7 +74,7 @@ void main() {
       expect(result.shouldUpload, isTrue);
     });
 
-    test('ignora timestamp local inválido quando existe posição remota válida', () {
+    test('usa a posição remota quando o timestamp local é inválido', () {
       final result = resolveEpubPosition(
         local: {
           'cfi': 'local-cfi',
