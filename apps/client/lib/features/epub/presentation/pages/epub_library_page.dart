@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+import 'package:file_saver/file_saver.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart'
     show
@@ -20,6 +24,8 @@ import 'package:uuid/uuid.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_import.dart';
+import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
+import 'package:meu_acervo/features/epub/domain/epub_annotation_export.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_profile_store.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_library_statistics_page.dart';
@@ -189,13 +195,54 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     if (mounted) setState(() {});
   }
 
+  bool _openingBook = false;
+
   Future<void> _openBook(Box<dynamic> box, Map<String, dynamic> book) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => EpubReaderPage(book: book, box: box),
-      ),
-    );
-    if (mounted) setState(() {});
+    if (_openingBook) return;
+    _openingBook = true;
+    try {
+      final id = book['id'] as String;
+      final saved = box.get(id);
+      if (saved is! Map) return;
+      var current = Map<String, dynamic>.from(saved);
+      EpubPositionSync? sync;
+      try {
+        final client = Supabase.instance.client;
+        if (client.auth.currentUser?.id == widget.accountId) {
+          final hash =
+              (current['sha256'] as String?) ??
+              await compute<Uint8List, String>(
+                _epubHash,
+                _bookBytes(current['bytes'] as List),
+              );
+          sync = EpubPositionSync(client, widget.accountId, hash);
+          final position = await sync.reconcile(current);
+          if (!mounted || !box.isOpen) return;
+          final latest = box.get(id);
+          if (latest is! Map) return;
+          current = {
+            ...Map<String, dynamic>.from(latest),
+            'sha256': hash,
+            'cfi': position['cfi'],
+            'progress': position['progress'],
+            'positionChangedAt': position['positionChangedAt'],
+          };
+          await box.put(id, current);
+        }
+      } catch (_) {
+        // The local copy remains readable without a connection or session.
+      }
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              EpubReaderPage(book: current, box: box, positionSync: sync),
+        ),
+      );
+    } finally {
+      _openingBook = false;
+      if (mounted) setState(() {});
+    }
   }
 
   Future<void> _bookAction(
@@ -524,16 +571,20 @@ class _BookCover extends StatelessWidget {
   }
 }
 
+String _epubHash(Uint8List bytes) => sha256.convert(bytes).toString();
+
 class EpubReaderPage extends StatefulWidget {
   const EpubReaderPage({
     super.key,
     required this.book,
     required this.box,
+    this.positionSync,
     @visibleForTesting this.readerViewOverride,
   });
 
   final Map<String, dynamic> book;
   final Box<dynamic> box;
+  final EpubPositionSync? positionSync;
 
   /// Permite testar os controles sem inicializar o WebView nativo.
   @visibleForTesting
@@ -2985,6 +3036,98 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     }
   }
 
+  void _readerMessage(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _lookupSelectedText({required bool translate}) async {
+    final text = _selectedText?.selectedText.trim();
+    if (text == null || text.isEmpty) return;
+    if (!translate &&
+        !RegExp(
+          r"^[\p{L}][\p{L}\p{M}'’-]{0,79}$",
+          unicode: true,
+        ).hasMatch(text)) {
+      _readerMessage('Selecione uma palavra para consultar o dicionário.');
+      return;
+    }
+    if (translate && text.length > 1500) {
+      _readerMessage('Selecione até 1.500 caracteres para traduzir.');
+      return;
+    }
+    final uri = translate
+        ? Uri.https('translate.google.com', '/', {
+            'sl': 'auto',
+            'tl': 'pt',
+            'text': text,
+            'op': 'translate',
+          })
+        : Uri.https('www.dicio.com.br', '/pesquisa.php', {'q': text});
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // Some Android devices have no handler installed.
+    }
+    _readerMessage('Não foi possível abrir a consulta no navegador.');
+  }
+
+  Future<void> _exportAnnotations() async {
+    final current = widget.box.get(widget.book['id']);
+    final raw = current is Map ? current['annotations'] : null;
+    final annotations = raw is List ? raw.whereType<Map>().toList() : <Map>[];
+    if (annotations.isEmpty) {
+      _readerMessage('Este livro ainda não tem notas ou destaques.');
+      return;
+    }
+    try {
+      await FileSaver.instance.saveFile(
+        name: 'anotacoes-epub-${widget.book['id']}',
+        bytes: Uint8List.fromList(
+          utf8.encode(
+            epubAnnotationsMarkdown(_title(widget.book), annotations),
+          ),
+        ),
+        fileExtension: 'md',
+        mimeType: MimeType.custom,
+        customMimeType: 'text/markdown',
+      );
+      _readerMessage('Arquivo Markdown gerado.');
+    } catch (_) {
+      _readerMessage('Não foi possível exportar as anotações.');
+    }
+  }
+
+  Widget _selectionActions() => PopupMenuButton<String>(
+    tooltip: 'Ações do trecho selecionado',
+    onSelected: (action) {
+      switch (action) {
+        case 'dictionary':
+          _lookupSelectedText(translate: false);
+        case 'translate':
+          _lookupSelectedText(translate: true);
+        case 'copy':
+          _copySelectedText();
+        case 'share':
+          _shareSelectedText();
+        case 'underline':
+          _saveAnnotation(underline: true);
+      }
+    },
+    itemBuilder: (_) => const [
+      PopupMenuItem(value: 'dictionary', child: Text('Consultar no Dicio')),
+      PopupMenuItem(
+        value: 'translate',
+        child: Text('Traduzir no Google Tradutor'),
+      ),
+      PopupMenuItem(value: 'copy', child: Text('Copiar')),
+      PopupMenuItem(value: 'share', child: Text('Compartilhar')),
+      PopupMenuItem(value: 'underline', child: Text('Sublinhar')),
+    ],
+  );
+
   void _onTextSelected(EpubTextSelection selection) {
     if (!mounted || !_preferences.annotationSelectionMenu) return;
     setState(() => _selectedText = selection);
@@ -3015,18 +3158,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                 child: Text('Destacar'),
               ),
             ),
-            TextButton(
-              onPressed: _copySelectedText,
-              child: const Text('Copiar'),
-            ),
-            TextButton(
-              onPressed: _shareSelectedText,
-              child: const Text('Compartilhar'),
-            ),
-            TextButton(
-              onPressed: () => _saveAnnotation(underline: true),
-              child: const Text('Sublinhar'),
-            ),
+            _selectionActions(),
           ],
         ),
         duration: const Duration(seconds: 10),
@@ -3090,15 +3222,41 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     });
   }
 
+  Timer? _positionUpload;
+
+  Future<void> _flushPosition() async {
+    _positionUpload?.cancel();
+    if (widget.positionSync == null || !widget.box.isOpen) return;
+    final book = widget.box.get(widget.book['id']);
+    if (book is! Map) return;
+    try {
+      await widget.positionSync!.upload(book);
+    } catch (_) {
+      // The local timestamp allows retry the next time this book is opened.
+    }
+  }
+
   Future<void> _savePosition(EpubLocation location) async {
     final id = widget.book['id'] as String;
     final current = widget.box.get(id);
-    if (current is! Map) return;
+    if (current is! Map ||
+        !location.progress.isFinite ||
+        current['cfi'] == location.startCfi) {
+      return;
+    }
+    final changedAt = DateTime.now().toUtc().toIso8601String();
     await widget.box.put(id, <String, dynamic>{
       ...Map<String, dynamic>.from(current),
       'cfi': location.startCfi,
-      'progress': location.progress,
+      'progress': location.progress.clamp(0.0, 1.0),
+      'positionChangedAt': changedAt,
     });
+    if (!mounted) {
+      await _flushPosition();
+    } else if (widget.positionSync != null) {
+      _positionUpload?.cancel();
+      _positionUpload = Timer(const Duration(seconds: 2), _flushPosition);
+    }
   }
 
   @override
@@ -3153,6 +3311,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     if (_active) {
       unawaited(_applySavedBrightness());
     } else {
+      unawaited(_flushPosition());
       _stopReaderAudio();
       unawaited(_resetApplicationBrightness());
     }
@@ -3171,6 +3330,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     WidgetsBinding.instance.removeObserver(this);
     _active = false;
     _clockTimer?.cancel();
+    unawaited(_flushPosition());
     _stopReaderAudio();
     _readerPlatformChannel.setMethodCallHandler(null);
     unawaited(_syncVolumePageTurning());
@@ -3367,6 +3527,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                         _showBookmarks();
                       case 'annotations':
                         _showAnnotations();
+                      case 'export-annotations':
+                        _exportAnnotations();
                     }
                   },
                   itemBuilder: (_) => const [
@@ -3402,9 +3564,14 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                         dense: true,
                       ),
                     ),
+                    PopupMenuItem(
+                      value: 'export-annotations',
+                      child: Text('Exportar notas e destaques (.md)'),
+                    ),
                   ],
                 ),
                 if (kIsWeb && _selectedText != null) ...[
+                  _selectionActions(),
                   PopupMenuButton<int>(
                     tooltip: 'Destacar trecho selecionado',
                     icon: const Icon(Icons.highlight),

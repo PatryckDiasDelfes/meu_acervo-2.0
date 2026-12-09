@@ -346,3 +346,27 @@ As tentativas recentes do GitHub Actions nesta PR encerraram os jobs com `runner
 - [x] Estado vazio e métricas passam a refletir alterações feitas enquanto o painel está aberto, sem exigir que o usuário saia e entre novamente.
 - [x] Widget test adicionado para cobrir a transição de biblioteca vazia para biblioteca com livro importado.
 - [ ] Executar format, analyze e testes Flutter no runner. A consulta ao Actions para o SHA mais recente não retornou execuções associadas; não há validação automatizada aprovada.
+
+## Sincronização de posição, consulta e exportação
+
+Entre aparelhos, entre na mesma conta e importe o mesmo arquivo EPUB.
+O aplicativo identifica o arquivo pelo SHA-256 e sincroniza a posição
+(CFI e progresso) ao abrir o livro e depois de mudar de trecho. Se o
+aparelho estiver sem conexão, o leitor usa a posição local e tenta
+sincronizá-la na próxima abertura. Em caso de conflito, prevalece a
+posição com a data e hora mais recente. O EPUB e suas anotações ficam
+no dispositivo.
+
+Para habilitar a sincronização no Supabase, aplique a migração
+`20261209002400_epub_reading_positions.sql` no ambiente de teste.
+A tabela usa RLS para isolar as contas, e os registros são removidos
+quando a conta é excluída.
+
+Ao selecionar texto no leitor, abra **Ações do trecho selecionado**.
+**Consultar no Dicio** abre a busca de uma palavra em português.
+**Traduzir no Google Tradutor** abre o trecho com destino em português.
+O texto é enviado ao serviço indicado ao selecionar a ação.
+
+Em **Ferramentas do livro → Exportar notas e destaques (.md)**, o
+aplicativo gera um arquivo Markdown com o título, os destaques,
+os sublinhados e as notas do livro.
