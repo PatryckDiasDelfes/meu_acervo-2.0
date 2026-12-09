@@ -53,7 +53,8 @@ class EpubLibraryStatisticsPage extends StatelessWidget {
                       const PageIntro(
                         eyebrow: 'Sua biblioteca digital',
                         title: 'Ainda sem estatísticas',
-                        description: 'Importe seu primeiro EPUB para acompanhar o progresso, os destaques e os marcadores da sua leitura.',
+                        description:
+                            'Importe seu primeiro EPUB para acompanhar o progresso, os destaques e os marcadores da sua leitura.',
                         icon: Icons.auto_graph_outlined,
                       ),
                     ],
@@ -69,7 +70,8 @@ class EpubLibraryStatisticsPage extends StatelessWidget {
               const PageIntro(
                 eyebrow: 'Sua biblioteca digital',
                 title: 'Estatísticas da leitura',
-                description: 'Indicadores calculados a partir dos livros e registros disponíveis neste dispositivo.',
+                description:
+                    'Indicadores calculados a partir dos livros e registros disponíveis neste dispositivo.',
                 icon: Icons.insights_outlined,
               ),
               Card(
