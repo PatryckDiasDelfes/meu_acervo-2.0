@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -527,6 +528,15 @@ void main() {
       EpubReaderPreferences.decode(profiles['Meu perfil']!).fontSize,
       18,
     );
+
+    await tester.tap(find.text('Meu perfil'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final savedSettings = await SharedPreferences.getInstance();
+    final applied = EpubReaderPreferences.decode(
+      savedSettings.getString('epub_reader_settings_named-profile-book')!,
+    );
+    expect(applied.fontSize, 18);
 
     await tester.tap(find.byTooltip('Opções do perfil Meu perfil'));
     await tester.pump();
