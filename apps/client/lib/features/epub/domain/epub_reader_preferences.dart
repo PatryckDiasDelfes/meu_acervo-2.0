@@ -182,6 +182,24 @@ class EpubReaderPreferences {
     customThemes: customThemes ?? this.customThemes,
   );
 
+  /// Applies the visual reading profile while preserving independent
+  /// reader settings (TTS, accessibility, ruler, clock and saved profiles).
+  EpubReaderPreferences withReadingAppearance(
+    EpubReaderPreferences appearance,
+  ) => copyWith(
+    fontSize: appearance.fontSize,
+    fontFamily: appearance.fontFamily,
+    lineHeight: appearance.lineHeight,
+    paragraphSpacing: appearance.paragraphSpacing,
+    pageMargin: appearance.pageMargin,
+    verticalPageMargin: appearance.verticalPageMargin,
+    theme: appearance.theme,
+    alignment: appearance.alignment,
+    flow: appearance.flow,
+    useSystemTheme: appearance.useSystemTheme,
+    preset: appearance.preset,
+  );
+
   /// Applies only the typography/layout values of a preset, preserving
   /// independent accessibility and navigation preferences.
   EpubReaderPreferences applyPreset(EpubReaderPreset selectedPreset) {
