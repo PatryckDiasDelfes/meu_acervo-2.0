@@ -36,6 +36,7 @@ GoRouter createAppRouter({
   required GuestLibrary guestLibrary,
   required AcervoApi Function(String accountId) transferApi,
 }) => GoRouter(
+  initialLocation: '/',
   refreshListenable: session,
   redirect: (_, state) {
     final authenticated = session.session != null;
@@ -227,6 +228,7 @@ GoRouter createAppRouter({
 );
 
 GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
+  initialLocation: '/',
   redirect: (_, state) =>
       const {'/', '/acervo'}.contains(state.matchedLocation) ? null : '/',
   routes: [
