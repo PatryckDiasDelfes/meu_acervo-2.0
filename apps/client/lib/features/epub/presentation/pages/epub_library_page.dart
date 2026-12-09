@@ -1794,11 +1794,11 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                     ),
                     trailing: PopupMenuButton<String>(
                       tooltip: 'Opções do perfil ${entry.key}',
-                      onSelected: (action) {
+                      onSelected: (action) async {
                         if (action == 'rename') {
-                          update(() => _renameReadingProfile(entry.key));
+                          await update(() => _renameReadingProfile(entry.key));
                         } else if (action == 'delete') {
-                          update(() => _deleteReadingProfile(entry.key));
+                          await update(() => _deleteReadingProfile(entry.key));
                         }
                       },
                       itemBuilder: (_) => const [
