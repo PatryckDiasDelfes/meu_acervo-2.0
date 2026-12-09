@@ -21,6 +21,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_import.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
+import 'package:meu_acervo/features/epub/domain/epub_reader_profile_store.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_library_statistics_page.dart';
 
 /// Biblioteca local de arquivos EPUB.
@@ -623,34 +624,74 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   );
 
   static const _profilesKey = '__reader_named_profiles';
+  static const _profileStore = EpubReaderProfileStore();
 
-  Map<String, String> _readingProfiles() {
-    final raw = widget.box.get(_profilesKey);
-    if (raw is! String) return {};
-    try {
-      return Map<String, String>.from(jsonDecode(raw) as Map);
-    } on FormatException {
-      return {};
-    } on TypeError {
-      return {};
-    }
-  }
+  Map<String, String> _readingProfiles() =>
+      _profileStore.decode(widget.box.get(_profilesKey));
+
+  Future<void> _writeReadingProfiles(Map<String, String> profiles) =>
+      widget.box.put(_profilesKey, _profileStore.encode(profiles));
 
   Future<void> _saveReadingProfile() async {
     final name = (await _askThemeName(isProfile: true))?.trim();
     if (!mounted || name == null || name.isEmpty) return;
-    final profiles = _readingProfiles();
-    if (profiles.keys.any((key) => key.toLowerCase() == name.toLowerCase())) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Já existe um perfil com esse nome.')),
+    try {
+      final profiles = _profileStore.save(
+        _readingProfiles(),
+        name,
+        _withReadingAppearance(const EpubReaderPreferences(), _preferences),
       );
-      return;
+      await _writeReadingProfiles(profiles);
+    } on StateError {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Já existe um perfil com esse nome.')),
+        );
+      }
     }
-    profiles[name] = _withReadingAppearance(
-      const EpubReaderPreferences(),
-      _preferences,
-    ).encode();
-    await widget.box.put(_profilesKey, jsonEncode(profiles));
+  }
+
+  Future<void> _renameReadingProfile(String currentName) async {
+    final name = (await _askThemeName(
+      initialValue: currentName,
+      isProfile: true,
+    ))?.trim();
+    if (!mounted || name == null || name.isEmpty || name == currentName) return;
+    try {
+      await _writeReadingProfiles(
+        _profileStore.rename(_readingProfiles(), currentName, name),
+      );
+      if (mounted) setState(() {});
+    } on StateError {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Já existe um perfil com esse nome.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteReadingProfile(String name) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Excluir perfil?'),
+        content: Text('O perfil "$name" será removido.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _writeReadingProfiles(_profileStore.delete(_readingProfiles(), name));
+    if (mounted) setState(() {});
   }
 
   Future<void> _applyReadingProfile(EpubReaderPreferences appearance) =>
@@ -1756,13 +1797,35 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                     'Leitura rápida',
                     EpubReaderPreferences.presetFor(EpubReaderPreset.compact),
                   ),
-                  for (final entry in _readingProfiles().entries)
-                    (entry.key, EpubReaderPreferences.decode(entry.value)),
                 ])
                   ListTile(
                     leading: const Icon(Icons.book_outlined),
                     title: Text(name),
                     onTap: () => update(() => _applyReadingProfile(appearance)),
+                  ),
+                for (final entry in _readingProfiles().entries)
+                  ListTile(
+                    leading: const Icon(Icons.bookmark_outline),
+                    title: Text(entry.key),
+                    onTap: () => update(
+                      () => _applyReadingProfile(
+                        EpubReaderPreferences.decode(entry.value),
+                      ),
+                    ),
+                    trailing: PopupMenuButton<String>(
+                      tooltip: 'Opções do perfil ${entry.key}',
+                      onSelected: (action) {
+                        if (action == 'rename') {
+                          _renameReadingProfile(entry.key);
+                        } else if (action == 'delete') {
+                          _deleteReadingProfile(entry.key);
+                        }
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'rename', child: Text('Renomear')),
+                        PopupMenuItem(value: 'delete', child: Text('Excluir')),
+                      ],
+                    ),
                   ),
                 ListTile(
                   leading: const Icon(Icons.add),
