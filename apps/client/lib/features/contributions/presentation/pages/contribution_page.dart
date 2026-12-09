@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
@@ -291,6 +292,12 @@ class _ContributionsPageState extends State<ContributionsPage> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              const PageIntro(
+                eyebrow: 'Catálogo colaborativo',
+                title: 'Solicitações do catálogo',
+                description: 'Acompanhe correções e publicações ou revise contribuições pendentes.',
+                icon: Icons.fact_check_outlined,
+              ),
               if (moderator)
                 SegmentedButton<bool>(
                   selected: {_moderating},
