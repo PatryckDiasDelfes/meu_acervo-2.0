@@ -162,7 +162,8 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
         const PageIntro(
           eyebrow: 'Migração de biblioteca',
           title: 'Incorporar acervo local',
-          description: 'Revise seus exemplares neste dispositivo e associe cada um a uma edição da sua conta.',
+          description:
+              'Revise seus exemplares neste dispositivo e associe cada um a uma edição da sua conta.',
           icon: Icons.library_add_outlined,
         ),
         Text('Conta: ${widget.account}'),
