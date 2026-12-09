@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -102,6 +103,12 @@ class _CoverDialogState extends State<CoverDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const PageIntro(
+                eyebrow: 'Personalização da edição',
+                title: 'Capa privada',
+                description: 'Adicione uma imagem visível apenas na sua biblioteca.',
+                icon: Icons.image_outlined,
+              ),
               Text(widget.edition.title),
               const SizedBox(height: 12),
               if (image != null)
