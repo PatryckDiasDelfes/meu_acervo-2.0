@@ -338,3 +338,11 @@ As tentativas recentes do GitHub Actions nesta PR encerraram os jobs com `runner
 - [ ] Executar os testes `epub_library_statistics_test.dart` e `epub_library_statistics_page_test.dart` no runner Flutter.
 - [ ] Executar a suíte EPUB e os builds Android/Web.
 - [ ] Validar a navegação do painel em Android e Web.
+
+
+## 19. Atualização reativa das estatísticas — 09/12/2026
+
+- [x] O painel observa as alterações da Box Hive com `library.watch()` e recalcula os indicadores quando livros, progresso, anotações ou marcadores são gravados/removidos.
+- [x] Estado vazio e métricas passam a refletir alterações feitas enquanto o painel está aberto, sem exigir que o usuário saia e entre novamente.
+- [x] Widget test adicionado para cobrir a transição de biblioteca vazia para biblioteca com livro importado.
+- [ ] Executar format, analyze e testes Flutter no runner. A consulta ao Actions para o SHA mais recente não retornou execuções associadas; não há validação automatizada aprovada.
