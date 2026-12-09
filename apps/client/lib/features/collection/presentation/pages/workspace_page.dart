@@ -21,6 +21,7 @@ import 'package:meu_acervo/features/collection/presentation/controllers/library_
 import 'package:meu_acervo/features/collection/presentation/widgets/copy_actions_dialog.dart';
 import 'package:meu_acervo/features/collection/presentation/widgets/transfer_dialog.dart';
 import 'package:meu_acervo/features/contributions/presentation/pages/contribution_page.dart';
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 class WorkspacePage extends StatefulWidget {
   const WorkspacePage({super.key});
@@ -434,6 +435,12 @@ class _WorkspacePageState extends State<WorkspacePage> {
                   ),
                   child: Column(
                     children: [
+                      const PageIntro(
+                        eyebrow: 'Biblioteca pessoal',
+                        title: 'Seu mundo de histórias',
+                        description: 'Organize exemplares, explore edições e mantenha sua coleção sempre em ordem.',
+                        icon: LucideIcons.library,
+                      ),
                       if (!desktop)
                         SegmentedButton<bool>(
                           selected: {_showCatalog},
