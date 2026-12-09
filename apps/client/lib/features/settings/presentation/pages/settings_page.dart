@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'package:meu_acervo/core/theme/theme_controller.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -22,6 +23,12 @@ class SettingsPage extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              const PageIntro(
+                eyebrow: 'Preferências',
+                title: 'Personalize seu espaço',
+                description: 'Ajuste a experiência de leitura, sua conta e os recursos da comunidade.',
+                icon: LucideIcons.slidersHorizontal,
+              ),
               Text('Aparência', style: text.titleLarge),
               const SizedBox(height: 8),
               Card(
