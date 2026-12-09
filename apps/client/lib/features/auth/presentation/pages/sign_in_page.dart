@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
 
 class SignInPage extends StatefulWidget {
@@ -114,13 +115,11 @@ class _SignInPageState extends State<SignInPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            'Meu Acervo',
-                            style: theme.textTheme.headlineMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Organize seus livros, mangás e quadrinhos.',
+                          const PageIntro(
+                            eyebrow: 'Bem-vindo',
+                            title: 'Seu universo literário',
+                            description: 'Entre ou crie sua conta para manter sua biblioteca conectada.',
+                            icon: Icons.auto_stories_outlined,
                           ),
                           const SizedBox(height: 28),
                           TextFormField(
