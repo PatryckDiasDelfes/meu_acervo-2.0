@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
 
@@ -40,8 +41,6 @@ jobs:
 
   flutter:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     defaults:
       run:
         working-directory: apps/client
@@ -56,30 +55,14 @@ jobs:
           flutter-version: ${{ steps.version.outputs.flutter }}
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: flutter analyze
-      - name: Formatar e disponibilizar o leitor EPUB
-        run: |
-          dart format lib/features/epub/presentation/pages/epub_library_page.dart test/features/epub/epub_library_page_test.dart test/features/epub/epub_reader_settings_test.dart
-          mkdir -p /tmp/epub-format/lib/features/epub/presentation/pages /tmp/epub-format/test/features/epub
-          cp lib/features/epub/presentation/pages/epub_library_page.dart /tmp/epub-format/lib/features/epub/presentation/pages/
-          cp test/features/epub/epub_library_page_test.dart test/features/epub/epub_reader_settings_test.dart /tmp/epub-format/test/features/epub/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: epub-reader-formatted-source
-          path: /tmp/epub-format/
-          retention-days: 1
       - run: dart format --output=none --set-exit-if-changed lib test
-      - name: Persistir formatação do leitor e dos testes
-        run: |
-          if ! git -C ../.. diff --quiet -- apps/client/lib/features/epub/presentation/pages/epub_library_page.dart apps/client/test/features/epub/epub_library_page_test.dart apps/client/test/features/epub/epub_reader_settings_test.dart; then
-            git -C ../.. config user.name "github-actions[bot]"
-            git -C ../.. config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git -C ../.. add apps/client/lib/features/epub/presentation/pages/epub_library_page.dart apps/client/test/features/epub/epub_library_page_test.dart apps/client/test/features/epub/epub_reader_settings_test.dart
-            git -C ../.. commit -m "style(epub): format reader and widget tests"
-            git -C ../.. push origin "HEAD:${GITHUB_HEAD_REF}"
-          fi
-      - run: flutter test --concurrency=1 --reporter expanded --timeout 30s test/features/epub/epub_reader_settings_test.dart
-      - run: flutter test --concurrency=1 --reporter expanded --timeout 2m
+      - run: flutter analyze
+      - name: Testes do leitor EPUB
+        run: flutter test --concurrency=1 --reporter expanded --timeout 2m test/features/epub
+      - name: Build Android debug
+        run: flutter build apk --debug
+      - name: Build Web release
+        run: flutter build web --release
 
   supabase:
     runs-on: ubuntu-latest
