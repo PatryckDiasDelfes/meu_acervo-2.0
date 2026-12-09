@@ -152,6 +152,14 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                PageIntro(
+                  eyebrow: 'Dados bibliográficos',
+                  title: widget.correction == null ? 'Cadastrar edição' : 'Sugerir correção',
+                  description: widget.correction == null
+                      ? 'Cadastre um título privado e informe os dados da edição.'
+                      : 'Proponha ajustes que serão avaliados antes de atualizar o catálogo.',
+                  icon: Icons.menu_book_outlined,
+                ),
                 Text(
                   widget.correction == null
                       ? 'O título fica disponível apenas na sua conta.'
