@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../domain/epub_position_resolution.dart';
+
 /// The EPUB stays local. The hash identifies the same file on both devices.
 class EpubPositionSync {
   const EpubPositionSync(this.client, this.accountId, this.hash);
@@ -19,30 +21,12 @@ class EpubPositionSync {
         .eq('book_hash', hash)
         .maybeSingle()
         .timeout(const Duration(seconds: 3));
-    final localTime = local['positionChangedAt'] as String?;
-    final remoteTime = remote?['changed_at'] as String?;
-    if (remote != null &&
-        remoteTime != null &&
-        (localTime == null ||
-            DateTime.parse(remoteTime).isAfter(DateTime.parse(localTime)))) {
-      return {
-        ...local,
-        'cfi': remote['cfi'],
-        'progress': remote['progress'],
-        'positionChangedAt': remoteTime,
-      };
+
+    final resolution = resolveEpubPosition(local: local, remote: remote);
+    if (resolution.shouldUpload) {
+      await upload(resolution.position);
     }
-    if (remoteTime == null && localTime == null && local['cfi'] is String) {
-      final legacy = {...local, 'positionChangedAt': '1970-01-01T00:00:00Z'};
-      await upload(legacy);
-      return legacy;
-    }
-    if (remoteTime == null ||
-        (localTime != null &&
-            DateTime.parse(localTime).isAfter(DateTime.parse(remoteTime)))) {
-      await upload(local);
-    }
-    return local;
+    return resolution.position;
   }
 
   Future<void> upload(Map<dynamic, dynamic> book) async {
