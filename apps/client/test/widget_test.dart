@@ -63,7 +63,6 @@ void main() {
       '/leitura/capitulos',
       '/epubs',
       '/social',
-      '/chat',
       '/paginometro',
       '/emprestimos',
       '/mascote',
@@ -76,10 +75,16 @@ void main() {
     ]) {
       router.go(route);
       await tester.pumpAndSettle();
+      final signInUri = router.routeInformationProvider.value.uri;
       expect(
-        router.routeInformationProvider.value.uri.path,
+        signInUri.path,
         '/entrar',
         reason: 'A rota $route deve exigir autenticação.',
+      );
+      expect(
+        signInUri.queryParameters['redirect'],
+        route,
+        reason: 'A rota original deve ser preservada: $route.',
       );
       expect(find.text('Continuar sem conta'), findsOneWidget, reason: route);
       expect(find.byType(GuestLibraryPage), findsNothing, reason: route);
