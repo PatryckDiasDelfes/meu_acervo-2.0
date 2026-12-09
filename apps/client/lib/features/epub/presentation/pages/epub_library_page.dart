@@ -1796,9 +1796,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                       tooltip: 'Opções do perfil ${entry.key}',
                       onSelected: (action) {
                         if (action == 'rename') {
-                          _renameReadingProfile(entry.key);
+                          update(() => _renameReadingProfile(entry.key));
                         } else if (action == 'delete') {
-                          _deleteReadingProfile(entry.key);
+                          update(() => _deleteReadingProfile(entry.key));
                         }
                       },
                       itemBuilder: (_) => const [
