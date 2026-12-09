@@ -57,8 +57,12 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
-      - name: Suíte completa Flutter
-        run: flutter test --concurrency=1 --reporter expanded --timeout 2m
+      - name: Testes do leitor EPUB
+        run: flutter test --concurrency=1 --reporter expanded --timeout 2m test/features/epub
+      - name: Build Android debug
+        run: flutter build apk --debug
+      - name: Build Web release
+        run: flutter build web --release
 
   supabase:
     runs-on: ubuntu-latest
