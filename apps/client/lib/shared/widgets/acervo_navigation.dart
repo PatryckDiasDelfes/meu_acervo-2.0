@@ -51,21 +51,20 @@ class AcervoNavigation extends StatelessWidget {
                 for (final item in destinations)
                   NavigationDestination(
                     label: item.label,
-                    icon: item.path == '/'
-                        ? DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: colors.primaryContainer,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: Icon(
-                                item.icon,
-                                color: colors.onPrimaryContainer,
-                              ),
-                            ),
-                          )
-                        : Icon(item.icon),
+                    icon: Icon(item.icon),
+                    selectedIcon: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.primaryContainer,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Icon(
+                          item.icon,
+                          color: colors.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
                   ),
               ],
             ),
