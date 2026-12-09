@@ -40,17 +40,20 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(GuestHomePage), findsOneWidget);
-    final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    var navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
     expect(
       navigation.destinations.cast<NavigationDestination>().map(
         (item) => item.label,
       ),
       ['Acervo', 'Home'],
     );
+    expect(navigation.selectedIndex, 1);
 
     await tester.tap(find.text('Abrir meu acervo'));
     await tester.pumpAndSettle();
     expect(find.text('Seu acervo está vazio.'), findsOneWidget);
+    navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(navigation.selectedIndex, 0);
 
     final router = GoRouter.of(tester.element(find.byType(GuestLibraryPage)));
     for (final route in [
