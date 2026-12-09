@@ -109,8 +109,11 @@ class _PremiumPageState extends State<PremiumPage> {
               PageIntro(
                 eyebrow: 'Experiência ampliada',
                 title: status?['premium'] == true ? 'Premium ativo' : 'Meu Acervo Premium',
-                description: 'Mais recursos para cuidar da sua biblioteca e aprofundar sua experiência de leitura.',
+                description: 'Amplie sua experiência de leitura e organize capítulos em operações em lote.',
                 icon: Icons.workspace_premium_outlined,
+              ),
+              const Text(
+                'Marque ou desmarque intervalos de capítulos em uma operação.',
               ),
               const SizedBox(height: 12),
               if (kIsWeb && enabled) ...[
