@@ -61,10 +61,23 @@ void main() {
       '/epubs',
       '/social',
       '/chat',
+      '/paginometro',
+      '/emprestimos',
+      '/mascote',
+      '/solicitacoes',
+      '/premium',
+      '/admin/premium',
+      '/perfil',
+      '/configuracoes',
       '/incorporar-acervo',
     ]) {
       router.go(route);
       await tester.pumpAndSettle();
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        '/entrar',
+        reason: 'A rota $route deve exigir autenticação.',
+      );
       expect(find.text('Continuar sem conta'), findsOneWidget, reason: route);
       expect(find.byType(GuestLibraryPage), findsNothing, reason: route);
     }
