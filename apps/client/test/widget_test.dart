@@ -5,6 +5,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/core/theme/theme_controller.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
+import 'package:meu_acervo/features/home/presentation/pages/guest_home_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,7 +27,7 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  testWidgets('abre acervo sem sessão e protege uma rota de conta', (
+  testWidgets('abre na Home, libera o acervo e protege as rotas privadas', (
     tester,
   ) async {
     final auth = GoTrueClient(autoRefreshToken: false);
@@ -38,16 +39,63 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.byType(GuestHomePage), findsOneWidget);
+    var navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(
+      navigation.destinations.cast<NavigationDestination>().map(
+        (item) => item.label,
+      ),
+      ['Acervo', 'Home'],
+    );
+    expect(navigation.selectedIndex, 1);
+
+    await tester.tap(find.text('Abrir meu acervo'));
+    await tester.pumpAndSettle();
     expect(find.text('Seu acervo está vazio.'), findsOneWidget);
+    navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(navigation.selectedIndex, 0);
 
     final router = GoRouter.of(tester.element(find.byType(GuestLibraryPage)));
-    router.go('/conta');
-    await tester.pumpAndSettle();
-    expect(find.text('Continuar sem conta'), findsOneWidget);
+    for (final route in [
+      '/conta',
+      '/leitura',
+      '/leitura?obra=teste',
+      '/leitura/capitulos',
+      '/epubs',
+      '/social',
+      '/paginometro',
+      '/emprestimos',
+      '/mascote',
+      '/solicitacoes',
+      '/premium',
+      '/admin/premium',
+      '/perfil',
+      '/configuracoes',
+      '/incorporar-acervo',
+    ]) {
+      router.go(route);
+      await tester.pumpAndSettle();
+      final signInUri = router.routeInformationProvider.value.uri;
+      expect(
+        signInUri.path,
+        '/entrar',
+        reason: 'A rota $route deve exigir autenticação.',
+      );
+      expect(
+        signInUri.queryParameters['redirect'],
+        route,
+        reason: 'A rota original deve ser preservada: $route.',
+      );
+      expect(find.text('Continuar sem conta'), findsOneWidget, reason: route);
+      expect(find.byType(GuestLibraryPage), findsNothing, reason: route);
+    }
 
     await tester.tap(find.text('Continuar sem conta'));
     await tester.pumpAndSettle();
     expect(find.byType(GuestLibraryPage), findsOneWidget);
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GuestHomePage), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     auth.dispose();
   });
@@ -57,9 +105,14 @@ void main() {
   ) async {
     await tester.pumpWidget(const SetupRequiredApp());
 
+    await tester.pumpAndSettle();
+    expect(find.byType(GuestHomePage), findsOneWidget);
     expect(
       find.textContaining('Meu Acervo precisa da configuração'),
       findsOneWidget,
     );
+    await tester.tap(find.text('Abrir meu acervo'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GuestLibraryPage), findsOneWidget);
   });
 }

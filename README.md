@@ -38,7 +38,9 @@ testes locais de integração.
 
 ## Acervo sem conta
 
-Ao abrir sem sessão, o Android oferece um acervo local. Cadastre cada
+Ao abrir sem sessão, o app mostra a **Home**. Toque em **Abrir meu acervo** para
+organizar seus livros no dispositivo. Leitura e recursos sociais exigem
+entrar em uma conta. No acervo local, cadastre cada
 exemplar com título e, se quiser, autor e estante. Toque no exemplar para
 editar ou use o botão de remoção. O botão de download salva um JSON local
 com os IDs dos exemplares. O arquivo deste modo usa o formato
