@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:hive_ce/hive.dart';
 
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import '../../domain/epub_library_statistics.dart';
 
 /// Painel de indicadores calculados exclusivamente a partir da biblioteca local.
@@ -55,6 +56,12 @@ class EpubLibraryStatisticsPage extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              const PageIntro(
+                eyebrow: 'Sua biblioteca digital',
+                title: 'Estatísticas da leitura',
+                description: 'Indicadores calculados a partir dos livros e registros disponíveis neste dispositivo.',
+                icon: Icons.insights_outlined,
+              ),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(20),
