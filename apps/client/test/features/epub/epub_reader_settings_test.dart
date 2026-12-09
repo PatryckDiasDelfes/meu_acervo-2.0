@@ -326,7 +326,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     await tester.tap(find.byTooltip('Ferramentas do livro'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Anotações e destaques'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -334,7 +335,7 @@ void main() {
 
     expect(find.text('Um trecho importante'), findsOneWidget);
     await tester.ensureVisible(find.byTooltip('Editar nota'));
-    await tester.tap(find.byTooltip('Editar nota'));
+    await tester.runAsync(() => tester.tap(find.byTooltip('Editar nota')));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Nota da anotação'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'Minha interpretação');
@@ -392,7 +393,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byTooltip('Ferramentas do livro'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Anotações e destaques'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
