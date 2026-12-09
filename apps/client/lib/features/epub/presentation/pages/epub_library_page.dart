@@ -622,6 +622,40 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     preset: appearance.preset,
   );
 
+  static const _profilesKey = '__reader_named_profiles';
+
+  Map<String, String> _readingProfiles() {
+    final raw = widget.box.get(_profilesKey);
+    if (raw is! String) return {};
+    try {
+      return Map<String, String>.from(jsonDecode(raw) as Map);
+    } on FormatException {
+      return {};
+    } on TypeError {
+      return {};
+    }
+  }
+
+  Future<void> _saveReadingProfile() async {
+    final name = (await _askThemeName(isProfile: true))?.trim();
+    if (!mounted || name == null || name.isEmpty) return;
+    final profiles = _readingProfiles();
+    if (profiles.keys.any((key) => key.toLowerCase() == name.toLowerCase())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Já existe um perfil com esse nome.')),
+      );
+      return;
+    }
+    profiles[name] = _withReadingAppearance(
+      const EpubReaderPreferences(),
+      _preferences,
+    ).encode();
+    await widget.box.put(_profilesKey, jsonEncode(profiles));
+  }
+
+  Future<void> _applyReadingProfile(EpubReaderPreferences appearance) =>
+      _updatePreferences(_withReadingAppearance(_preferences, appearance));
+
   Future<void> _saveAccountDefaults() async {
     final appearance = _withReadingAppearance(
       const EpubReaderPreferences(),
@@ -1707,6 +1741,34 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                       ),
                     ),
                 ],
+                const SizedBox(height: 16),
+                const Text('Perfis de leitura'),
+                for (final (name, appearance) in [
+                  (
+                    'Leitura noturna',
+                    const EpubReaderPreferences(theme: EpubReaderTheme.dark),
+                  ),
+                  (
+                    'Texto ampliado',
+                    EpubReaderPreferences.presetFor(EpubReaderPreset.large),
+                  ),
+                  (
+                    'Leitura rápida',
+                    EpubReaderPreferences.presetFor(EpubReaderPreset.compact),
+                  ),
+                  for (final entry in _readingProfiles().entries)
+                    (entry.key, EpubReaderPreferences.decode(entry.value)),
+                ])
+                  ListTile(
+                    leading: const Icon(Icons.book_outlined),
+                    title: Text(name),
+                    onTap: () => update(() => _applyReadingProfile(appearance)),
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.add),
+                  title: const Text('Salvar ajustes como perfil'),
+                  onTap: () => update(_saveReadingProfile),
+                ),
               ],
             );
 
@@ -2040,17 +2102,28 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
-  Future<String?> _askThemeName({String initialValue = ''}) async {
+  Future<String?> _askThemeName({
+    String initialValue = '',
+    bool isProfile = false,
+  }) async {
     final controller = TextEditingController(text: initialValue);
     final result = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(initialValue.isEmpty ? 'Novo tema' : 'Renomear tema'),
+        title: Text(
+          isProfile
+              ? 'Novo perfil de leitura'
+              : initialValue.isEmpty
+              ? 'Novo tema'
+              : 'Renomear tema',
+        ),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLength: 32,
-          decoration: const InputDecoration(labelText: 'Nome do tema'),
+          decoration: InputDecoration(
+            labelText: isProfile ? 'Nome do perfil' : 'Nome do tema',
+          ),
           onSubmitted: (value) => Navigator.pop(dialogContext, value),
         ),
         actions: [

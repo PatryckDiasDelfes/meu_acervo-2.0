@@ -66,6 +66,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('aplica perfil nomeado e salva a aparência no livro', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EpubReaderPage(
+          book: {'id': 'perfil', 'title': 'EPUB', 'bytes': Uint8List(0)},
+          box: box,
+          readerViewOverride: const ColoredBox(color: Colors.white),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Personalizar leitura'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await selectSettingsTab(tester, 2);
+    await tester.scrollUntilVisible(
+      find.text('Texto ampliado'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(TabBarView),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
+    await tester.drag(find.byType(TabBarView), const Offset(0, -240));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Texto ampliado'));
+    await tester.pump();
+    final prefs = await SharedPreferences.getInstance();
+    final saved =
+        jsonDecode(prefs.getString('epub_reader_settings_perfil')!) as Map;
+    expect(saved['fontSize'], 22);
+  });
+
   testWidgets('abre painel e apresenta controles de personalização', (
     tester,
   ) async {
