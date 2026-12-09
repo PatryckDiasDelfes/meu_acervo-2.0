@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 
@@ -105,14 +106,11 @@ class _PremiumPageState extends State<PremiumPage> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text(
-                status?['premium'] == true
-                    ? 'Premium ativo'
-                    : 'Meu Acervo Premium',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const Text(
-                'Marque ou desmarque intervalos de capítulos em uma operação.',
+              PageIntro(
+                eyebrow: 'Experiência ampliada',
+                title: status?['premium'] == true ? 'Premium ativo' : 'Meu Acervo Premium',
+                description: 'Mais recursos para cuidar da sua biblioteca e aprofundar sua experiência de leitura.',
+                icon: Icons.workspace_premium_outlined,
               ),
               const SizedBox(height: 12),
               if (kIsWeb && enabled) ...[
