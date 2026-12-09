@@ -69,9 +69,16 @@ void main() {
         throwsStateError,
       );
       expect(
-        () => store.rename(profiles, 'Leitura noturna', 'leitura NOTURNA'),
+        () => store.rename(
+          {...profiles, 'Outro perfil': profiles.values.single},
+          'Outro perfil',
+          ' leitura NOTURNA ',
+        ),
         throwsStateError,
       );
+      expect(store.rename(profiles, 'Leitura noturna', 'Leitura Noturna'), {
+        'Leitura Noturna': profiles.values.single,
+      });
     });
 
     test('aplica aparência sem sobrescrever preferências independentes', () {
@@ -105,10 +112,7 @@ void main() {
         () => store.save({}, '   ', const EpubReaderPreferences()),
         throwsArgumentError,
       );
-      expect(
-        () => store.rename({}, 'ausente', 'Novo'),
-        throwsStateError,
-      );
+      expect(() => store.rename({}, 'ausente', 'Novo'), throwsStateError);
     });
 
     test('dados ausentes ou corrompidos não impedem abrir a biblioteca', () {

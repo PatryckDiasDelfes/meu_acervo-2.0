@@ -24,13 +24,16 @@ class EpubReaderProfileStore {
 
   String encode(Map<String, String> profiles) => jsonEncode(profiles);
 
-  bool containsName(Map<String, String> profiles, String name,
-      {String? excludingName}) {
+  bool containsName(
+    Map<String, String> profiles,
+    String name, {
+    String? excludingName,
+  }) {
     final normalized = name.trim().toLowerCase();
     return profiles.keys.any(
       (existing) =>
-          existing.toLowerCase() == normalized &&
-          existing.toLowerCase() != excludingName?.trim().toLowerCase(),
+          existing != excludingName &&
+          existing.trim().toLowerCase() == normalized,
     );
   }
 
@@ -59,7 +62,11 @@ class EpubReaderProfileStore {
       throw StateError('O perfil não existe mais.');
     }
     if (normalized.isEmpty) {
-      throw ArgumentError.value(newName, 'newName', 'O nome não pode ficar vazio.');
+      throw ArgumentError.value(
+        newName,
+        'newName',
+        'O nome não pode ficar vazio.',
+      );
     }
     if (containsName(profiles, normalized, excludingName: oldName)) {
       throw StateError('Já existe um perfil com esse nome.');
@@ -71,10 +78,7 @@ class EpubReaderProfileStore {
     return updated;
   }
 
-  Map<String, String> delete(
-    Map<String, String> profiles,
-    String name,
-  ) {
+  Map<String, String> delete(Map<String, String> profiles, String name) {
     if (!profiles.containsKey(name)) return profiles;
     return Map<String, String>.from(profiles)..remove(name);
   }

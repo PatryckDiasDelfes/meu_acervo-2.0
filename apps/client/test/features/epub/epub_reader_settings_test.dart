@@ -511,12 +511,26 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await selectSettingsTab(tester, 2);
 
-    await tester.ensureVisible(find.text('Salvar ajustes como perfil'));
-    await tester.tap(find.text('Salvar ajustes como perfil'));
+    await tester.scrollUntilVisible(
+      find.text('Salvar ajustes como perfil').hitTestable(),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(TabBarView),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
+    await tester.runAsync(
+      () => tester.tap(find.text('Salvar ajustes como perfil')),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.enterText(find.byType(TextField).last, 'Meu perfil');
-    await tester.tap(find.text('Salvar').last);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Salvar').last);
+      await box.flush();
+    });
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -524,10 +538,7 @@ void main() {
       jsonDecode(box.get('__reader_named_profiles') as String) as Map,
     );
     expect(profiles, contains('Meu perfil'));
-    expect(
-      EpubReaderPreferences.decode(profiles['Meu perfil']!).fontSize,
-      18,
-    );
+    expect(EpubReaderPreferences.decode(profiles['Meu perfil']!).fontSize, 18);
 
     await tester.tap(find.text('Meu perfil'));
     await tester.pump();
@@ -538,13 +549,19 @@ void main() {
     );
     expect(applied.fontSize, 18);
 
-    await tester.tap(find.byTooltip('Opções do perfil Meu perfil'));
+    await tester.runAsync(
+      () => tester.tap(find.byTooltip('Opções do perfil Meu perfil')),
+    );
     await tester.pump();
-    await tester.tap(find.text('Renomear'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() => tester.tap(find.text('Renomear')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.enterText(find.byType(TextField).last, 'Perfil atualizado');
-    await tester.tap(find.text('Salvar').last);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Salvar').last);
+      await box.flush();
+    });
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -554,11 +571,18 @@ void main() {
     expect(profiles, contains('Perfil atualizado'));
     expect(profiles, isNot(contains('Meu perfil')));
 
-    await tester.tap(find.byTooltip('Opções do perfil Perfil atualizado'));
+    await tester.runAsync(
+      () => tester.tap(find.byTooltip('Opções do perfil Perfil atualizado')),
+    );
     await tester.pump();
-    await tester.tap(find.text('Excluir'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() => tester.tap(find.text('Excluir')));
     await tester.pump();
-    await tester.tap(find.text('Excluir').last);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Excluir').last);
+      await box.flush();
+    });
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -568,5 +592,4 @@ void main() {
     expect(profiles, isEmpty);
     expect(tester.takeException(), isNull);
   });
-
 }

@@ -2151,8 +2151,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     String initialValue = '',
     bool isProfile = false,
   }) async {
-    final controller = TextEditingController(text: initialValue);
-    final result = await showDialog<String>(
+    var name = initialValue;
+    return showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
@@ -2164,14 +2164,15 @@ class _EpubReaderPageState extends State<EpubReaderPage>
               ? 'Novo tema'
               : 'Renomear tema',
         ),
-        content: TextField(
-          controller: controller,
+        content: TextFormField(
+          initialValue: initialValue,
+          onChanged: (value) => name = value,
           autofocus: true,
           maxLength: 32,
           decoration: InputDecoration(
             labelText: isProfile ? 'Nome do perfil' : 'Nome do tema',
           ),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value),
+          onFieldSubmitted: (value) => Navigator.pop(dialogContext, value),
         ),
         actions: [
           TextButton(
@@ -2179,14 +2180,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            onPressed: () => Navigator.pop(dialogContext, name),
             child: const Text('Salvar'),
           ),
         ],
       ),
     );
-    controller.dispose();
-    return result;
   }
 
   Widget _themeChoice(
