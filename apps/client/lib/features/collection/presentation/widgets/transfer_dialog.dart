@@ -118,7 +118,8 @@ class _TransferDialogState extends State<TransferDialog> {
             const PageIntro(
               eyebrow: 'Portabilidade',
               title: 'Importar e exportar',
-              description: 'Faça uma cópia do acervo ou mescle dados de um arquivo JSON.',
+              description:
+                  'Faça uma cópia do acervo ou mescle dados de um arquivo JSON.',
               icon: Icons.swap_horiz_outlined,
             ),
             Text(
