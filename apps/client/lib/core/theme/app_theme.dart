@@ -8,35 +8,55 @@ abstract final class AppTheme {
 
   static ThemeData _build(Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    final canvas = dark ? AppColors.darkCanvas : AppColors.ivory;
-    final panel = dark ? AppColors.darkPanel : AppColors.creamPanel;
-    final control = dark ? AppColors.darkControl : AppColors.creamControl;
-    final ink = dark ? AppColors.darkInk : AppColors.navyInk;
+    final canvas = dark ? AppColors.darkCanvas : AppColors.canvas;
+    final panel = dark ? AppColors.darkPanel : AppColors.surfaceLow;
+    final control = dark ? AppColors.darkControl : AppColors.surfaceHigh;
+    final ink = dark ? AppColors.darkInk : AppColors.onCanvas;
+
     final colors = ColorScheme.fromSeed(
-      seedColor: AppColors.greenPrimary,
+      seedColor: AppColors.primary,
       brightness: brightness,
     ).copyWith(
-      primary: dark ? AppColors.greenPrimary : AppColors.oliveInk,
-      onPrimary: dark ? AppColors.darkCanvas : Colors.white,
+      primary: dark ? const Color(0xFFB8D23C) : AppColors.primary,
+      onPrimary: dark ? AppColors.darkCanvas : AppColors.onPrimary,
       primaryContainer: dark
-          ? const Color(0xFF46552A)
-          : const Color(0xFFE5EDC7),
-      onPrimaryContainer: dark ? AppColors.darkInk : AppColors.oliveInk,
-      secondary: dark ? AppColors.darkBlue : AppColors.blueSecondary,
-      onSecondary: dark ? AppColors.darkCanvas : Colors.white,
+          ? const Color(0xFF8EA604)
+          : AppColors.primaryContainer,
+      onPrimaryContainer: dark
+          ? AppColors.onPrimaryContainer
+          : AppColors.onPrimaryContainer,
+      secondary: dark ? AppColors.darkBlue : AppColors.secondary,
+      onSecondary: dark ? AppColors.darkCanvas : AppColors.onSecondary,
+      secondaryContainer: dark
+          ? const Color(0xFF323E9F)
+          : AppColors.secondaryContainer,
+      onSecondaryContainer: dark
+          ? const Color(0xFFABB3FF)
+          : AppColors.onSecondaryContainer,
+      error: dark ? const Color(0xFFFFB4AB) : AppColors.error,
       surface: canvas,
       onSurface: ink,
-      surfaceContainerLowest: canvas,
+      surfaceContainerLowest: dark
+          ? const Color(0xFF100F00)
+          : AppColors.surfaceLowest,
       surfaceContainerLow: panel,
-      surfaceContainer: panel,
+      surfaceContainer: dark ? const Color(0xFF222101) : AppColors.surfaceContainer,
       surfaceContainerHigh: control,
+      surfaceContainerHighest: dark
+          ? const Color(0xFF373612)
+          : AppColors.surfaceHighest,
+      onSurfaceVariant: dark
+          ? const Color(0xFFC6C8B0)
+          : AppColors.onSurfaceVariant,
+      outline: dark ? const Color(0xFF90937C) : AppColors.outline,
       outlineVariant: dark
-          ? const Color(0xFF41483A)
-          : const Color(0xFFE5DFD0),
+          ? const Color(0xFF464836)
+          : AppColors.outlineVariant,
     );
 
     final base = ThemeData(
       colorScheme: colors,
+      // Fontes locais existentes; os pesos e a hierarquia seguem a referência.
       fontFamily: 'Inter',
       visualDensity: VisualDensity.standard,
       useMaterial3: true,
@@ -47,21 +67,38 @@ abstract final class AppTheme {
       fontWeight: FontWeight.w700,
       color: ink,
       height: 1.15,
+      letterSpacing: -0.35,
     );
 
     final text = base.textTheme;
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
     );
 
     return base.copyWith(
       textTheme: text.copyWith(
+        displayLarge: heading(text.displayLarge),
+        displayMedium: heading(text.displayMedium),
         displaySmall: heading(text.displaySmall),
         headlineLarge: heading(text.headlineLarge),
         headlineMedium: heading(text.headlineMedium),
         headlineSmall: heading(text.headlineSmall),
         titleLarge: heading(text.titleLarge),
-        titleMedium: heading(text.titleMedium),
+        titleMedium: text.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: ink,
+        ),
+        titleSmall: text.titleSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: ink,
+        ),
+        bodyLarge: text.bodyLarge?.copyWith(color: ink, height: 1.45),
+        bodyMedium: text.bodyMedium?.copyWith(color: ink, height: 1.4),
+        bodySmall: text.bodySmall?.copyWith(
+          color: colors.onSurfaceVariant,
+          height: 1.35,
+        ),
+        labelLarge: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
       ),
       scaffoldBackgroundColor: canvas,
       appBarTheme: AppBarThemeData(
@@ -81,42 +118,50 @@ abstract final class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: panel,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(24),
         ),
       ),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: panel,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: colors.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: colors.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: colors.primary, width: 1.5),
         ),
       ),
       chipTheme: base.chipTheme.copyWith(
         backgroundColor: control,
         selectedColor: colors.primaryContainer,
-        labelStyle: TextStyle(color: ink),
+        labelStyle: TextStyle(color: ink, fontWeight: FontWeight.w600),
         secondaryLabelStyle: TextStyle(color: colors.onPrimaryContainer),
         side: BorderSide.none,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: canvas,
         indicatorColor: colors.primaryContainer,
-        height: 72,
+        height: 76,
         elevation: 0,
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
             fontFamily: 'Inter',
             fontSize: 11,
+            color: states.contains(WidgetState.selected)
+                ? ink
+                : colors.onSurfaceVariant,
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w700
                 : FontWeight.w500,
@@ -149,6 +194,12 @@ abstract final class AppTheme {
         color: colors.outlineVariant,
         thickness: 1,
         space: 1,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: dark ? AppColors.darkControl : AppColors.onCanvas,
+        contentTextStyle: const TextStyle(color: Colors.white),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
