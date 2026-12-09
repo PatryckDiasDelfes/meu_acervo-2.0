@@ -142,7 +142,8 @@ class _MascotPageState extends State<MascotPage> {
                         const PageIntro(
                           eyebrow: 'Companheiro de leitura',
                           title: 'Seu mascote',
-                          description: 'Acompanhe sua evolução, desbloqueie recompensas e personalize seu companheiro.',
+                          description:
+                              'Acompanhe sua evolução, desbloqueie recompensas e personalize seu companheiro.',
                           icon: Icons.pets_outlined,
                         ),
                         _avatar(mascot.equippedReward, stage),
