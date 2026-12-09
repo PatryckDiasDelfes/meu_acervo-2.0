@@ -438,7 +438,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
                       const PageIntro(
                         eyebrow: 'Biblioteca pessoal',
                         title: 'Seu mundo de histórias',
-                        description: 'Organize exemplares, explore edições e mantenha sua coleção sempre em ordem.',
+                        description:
+                            'Organize exemplares, explore edições e mantenha sua coleção sempre em ordem.',
                         icon: LucideIcons.library,
                       ),
                       if (!desktop)
@@ -1088,7 +1089,9 @@ class _EditDialogState extends State<_EditDialog> {
             PageIntro(
               eyebrow: 'Organização da biblioteca',
               title: widget.title,
-              description: widget.subtitle ?? 'Preencha os dados para atualizar sua coleção.',
+              description:
+                  widget.subtitle ??
+                  'Preencha os dados para atualizar sua coleção.',
               icon: Icons.library_books_outlined,
             ),
             if (widget.subtitle case final text?) ...[
