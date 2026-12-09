@@ -10,13 +10,18 @@ void main() {
         'id': 'finished',
         'bytes': Uint8List.fromList([1]),
         'progress': 1.0,
-        'annotations': [{'cfi': 'a'}],
+        'annotations': [
+          {'cfi': 'a'},
+        ],
       },
       {
         'id': 'reading',
         'bytes': [1],
         'progress': 0.4,
-        'bookmarks': [{'cfi': 'b'}, {'cfi': 'c'}],
+        'bookmarks': [
+          {'cfi': 'b'},
+          {'cfi': 'c'},
+        ],
       },
       {
         'id': 'unread',
@@ -38,8 +43,16 @@ void main() {
 
   test('trata biblioteca vazia e registros malformados com segurança', () {
     final stats = EpubLibraryStatistics.fromBooks([
-      {'bytes': [1], 'progress': 'inválido', 'annotations': 'x'},
-      {'bytes': [1], 'progress': 4.0, 'bookmarks': [null, 'x']},
+      {
+        'bytes': [1],
+        'progress': 'inválido',
+        'annotations': 'x',
+      },
+      {
+        'bytes': [1],
+        'progress': 4.0,
+        'bookmarks': [null, 'x'],
+      },
     ]);
 
     expect(stats.totalBooks, 2);

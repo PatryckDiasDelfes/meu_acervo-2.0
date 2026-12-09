@@ -170,10 +170,13 @@ class EpubReaderPreferences {
     showClock: showClock ?? this.showClock,
     volumePageTurning: volumePageTurning ?? this.volumePageTurning,
     screenBrightness: screenBrightness ?? this.screenBrightness,
-    screenBrightnessEnabled: screenBrightnessEnabled ?? this.screenBrightnessEnabled,
+    screenBrightnessEnabled:
+        screenBrightnessEnabled ?? this.screenBrightnessEnabled,
     speechRate: speechRate ?? this.speechRate,
     ttsVoiceName: clearTtsVoice ? null : (ttsVoiceName ?? this.ttsVoiceName),
-    ttsVoiceLocale: clearTtsVoice ? null : (ttsVoiceLocale ?? this.ttsVoiceLocale),
+    ttsVoiceLocale: clearTtsVoice
+        ? null
+        : (ttsVoiceLocale ?? this.ttsVoiceLocale),
     annotationSelectionMenu:
         annotationSelectionMenu ?? this.annotationSelectionMenu,
     customThemes: customThemes ?? this.customThemes,
@@ -306,10 +309,22 @@ class EpubReaderPreferences {
       schemaVersion: currentSchemaVersion,
       fontFamily: stringValue('fontFamily', 'Georgia'),
       fontSize: numberValue('fontSize', 18).round().clamp(14, 40).toInt(),
-      lineHeight: numberValue('lineHeight', 1.6).toDouble().clamp(1.0, 2.5).toDouble(),
-      paragraphSpacing: numberValue('paragraphSpacing', 0.8).toDouble().clamp(0.0, 3.0).toDouble(),
-      pageMargin: numberValue('pageMargin', 8).toDouble().clamp(0.0, 40.0).toDouble(),
-      verticalPageMargin: numberValue('verticalPageMargin', 12).toDouble().clamp(0.0, 32.0).toDouble(),
+      lineHeight: numberValue(
+        'lineHeight',
+        1.6,
+      ).toDouble().clamp(1.0, 2.5).toDouble(),
+      paragraphSpacing: numberValue(
+        'paragraphSpacing',
+        0.8,
+      ).toDouble().clamp(0.0, 3.0).toDouble(),
+      pageMargin: numberValue(
+        'pageMargin',
+        8,
+      ).toDouble().clamp(0.0, 40.0).toDouble(),
+      verticalPageMargin: numberValue(
+        'verticalPageMargin',
+        12,
+      ).toDouble().clamp(0.0, 32.0).toDouble(),
       theme: enumValue(
         EpubReaderTheme.values,
         json['theme'],
@@ -340,8 +355,14 @@ class EpubReaderPreferences {
       pageAnimation: boolValue('pageAnimation', false),
       rulerEnabled: boolValue('rulerEnabled', false),
       rulerColor: stringValue('rulerColor', '#F5D76E'),
-      rulerOpacity: numberValue('rulerOpacity', 0.28).toDouble().clamp(0.0, 1.0).toDouble(),
-      rulerHeight: numberValue('rulerHeight', 44).toDouble().clamp(16.0, 120.0).toDouble(),
+      rulerOpacity: numberValue(
+        'rulerOpacity',
+        0.28,
+      ).toDouble().clamp(0.0, 1.0).toDouble(),
+      rulerHeight: numberValue(
+        'rulerHeight',
+        44,
+      ).toDouble().clamp(16.0, 120.0).toDouble(),
       progressDisplay: enumValue(
         EpubReaderProgressDisplay.values,
         json['progressDisplay'],
@@ -349,9 +370,15 @@ class EpubReaderPreferences {
       ),
       showClock: boolValue('showClock', false),
       volumePageTurning: boolValue('volumePageTurning', false),
-      screenBrightness: numberValue('screenBrightness', 0.5).toDouble().clamp(0.0, 1.0).toDouble(),
+      screenBrightness: numberValue(
+        'screenBrightness',
+        0.5,
+      ).toDouble().clamp(0.0, 1.0).toDouble(),
       screenBrightnessEnabled: boolValue('screenBrightnessEnabled', false),
-      speechRate: numberValue('speechRate', 0.48).toDouble().clamp(0.25, 1.0).toDouble(),
+      speechRate: numberValue(
+        'speechRate',
+        0.48,
+      ).toDouble().clamp(0.25, 1.0).toDouble(),
       ttsVoiceName: json['ttsVoiceName'] is String
           ? json['ttsVoiceName'] as String
           : null,

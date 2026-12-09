@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -29,6 +28,8 @@ void main() {
   });
 
   Future<void> openSettings(WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
         home: EpubReaderPage(
@@ -55,53 +56,57 @@ void main() {
         .at(index);
     await tester.ensureVisible(tab);
     await tester.tap(tab);
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  testWidgets(
-    'voltar do Android fecha o leitor e retorna à biblioteca',
-    (tester) async {
-      final router = GoRouter(
-        routes: [
-          GoRoute(
-            path: '/',
-            builder: (context, state) => Scaffold(
-              body: Center(
-                child: TextButton(
-                  onPressed: () => context.push('/reader'),
-                  child: const Text('Abrir leitor'),
-                ),
+  testWidgets('voltar do Android fecha o leitor e retorna à biblioteca', (
+    tester,
+  ) async {
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => context.push('/reader'),
+                child: const Text('Abrir leitor'),
               ),
             ),
           ),
-          GoRoute(
-            path: '/reader',
-            builder: (context, state) => EpubReaderPage(
-              book: {
-                'id': 'book-back-navigation',
-                'title': 'Livro de teste',
-                'bytes': Uint8List(0),
-              },
-              box: box,
-              readerViewOverride: const ColoredBox(color: Colors.white),
-            ),
+        ),
+        GoRoute(
+          path: '/reader',
+          builder: (context, state) => EpubReaderPage(
+            book: {
+              'id': 'book-back-navigation',
+              'title': 'Livro de teste',
+              'bytes': Uint8List(0),
+            },
+            box: box,
+            readerViewOverride: const ColoredBox(color: Colors.white),
           ),
-        ],
-      );
-      addTearDown(router.dispose);
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
 
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.tap(find.text('Abrir leitor'));
-      await tester.pumpAndSettle();
-      expect(find.byType(EpubReaderPage), findsOneWidget);
+    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.tap(find.text('Abrir leitor'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(EpubReaderPage), findsOneWidget);
 
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.byType(EpubReaderPage), findsNothing);
-      expect(find.text('Abrir leitor'), findsOneWidget);
-    },
-  );
+    expect(find.byType(EpubReaderPage), findsNothing);
+    expect(find.text('Abrir leitor'), findsOneWidget);
+  });
 
   testWidgets('oferece tema AMOLED com fundo preto puro', (tester) async {
     await openSettings(tester);
@@ -123,7 +128,27 @@ void main() {
     await openSettings(tester);
     await selectTab(tester, 1);
 
+    await tester.scrollUntilVisible(
+      find.text('Margens'),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(TabBarView),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
     expect(find.text('Margens'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Margens verticais'),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(TabBarView),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
     expect(find.text('Margens verticais'), findsOneWidget);
     expect(find.byType(Slider), findsOneWidget);
   });

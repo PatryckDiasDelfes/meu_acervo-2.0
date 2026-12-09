@@ -42,7 +42,8 @@ class EpubLibraryStatistics {
           (value['finished'] == null && progress >= 1);
       if (isFinished) {
         finished++;
-      } else if (progress > 0 || value['cfi'] is String && (value['cfi'] as String).isNotEmpty) {
+      } else if (progress > 0 ||
+          value['cfi'] is String && (value['cfi'] as String).isNotEmpty) {
         reading++;
       } else {
         unread++;

@@ -174,10 +174,7 @@ void main() {
       expect(preferences.customThemes, hasLength(1));
       expect(preferences.customThemes.single.id, '');
       expect(preferences.customThemes.single.name, '');
-      expect(
-        preferences.customThemes.single.preferences.fontSize,
-        18,
-      );
+      expect(preferences.customThemes.single.preferences.fontSize, 18);
     });
 
     test('can clear a previously selected text-to-speech voice', () {
@@ -190,7 +187,8 @@ void main() {
 
       expect(reset.ttsVoiceName, isNull);
       expect(reset.ttsVoiceLocale, isNull);
-      expect(reset.copyWith().ttsVoiceName, 'Voice A');
+      expect(reset.copyWith().ttsVoiceName, isNull);
+      expect(selected.copyWith().ttsVoiceName, 'Voice A');
     });
 
     test('presets provide consistent typography and layout values', () {
@@ -222,6 +220,5 @@ void main() {
       expect(restored.screenBrightness, 0.32);
       expect(restored.screenBrightnessEnabled, isTrue);
     });
-
   });
 }

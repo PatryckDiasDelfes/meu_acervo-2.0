@@ -15,6 +15,7 @@ void main() {
         .at(index);
     await tester.ensureVisible(tab);
     await tester.tap(tab);
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
   }
 
@@ -36,6 +37,8 @@ void main() {
   testWidgets('abre painel e apresenta controles de personalização', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
         home: EpubReaderPage(
@@ -64,18 +67,50 @@ void main() {
     expect(find.text('Mais'), findsOneWidget);
     expect(find.text('Tamanho da fonte'), findsOneWidget);
     expect(find.text('Espaçamento entre linhas'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Espaçamento entre parágrafos'),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(TabBarView),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
     expect(find.text('Espaçamento entre parágrafos'), findsOneWidget);
 
     await selectSettingsTab(tester, 1);
     expect(find.text('Cor da página'), findsOneWidget);
     expect(find.text('Modo de leitura'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Margens'),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(TabBarView),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
     expect(find.text('Margens'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Alinhamento'),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(TabBarView),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
     expect(find.text('Alinhamento'), findsOneWidget);
   });
 
   testWidgets('permite escolher se os botões de volume viram páginas', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
         home: EpubReaderPage(
@@ -99,10 +134,12 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Botões de volume viram páginas'),
       240,
-      scrollable: find.descendant(
-        of: find.byType(TabBarView),
-        matching: find.byType(Scrollable),
-      ).last,
+      scrollable: find
+          .descendant(
+            of: find.byType(TabBarView),
+            matching: find.byType(Scrollable),
+          )
+          .last,
     );
     expect(find.text('Botões de volume viram páginas'), findsOneWidget);
     await tester.tap(find.text('Botões de volume viram páginas'));
@@ -119,6 +156,8 @@ void main() {
   testWidgets('aplica tema escolhido e persiste a preferência por livro', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
         home: EpubReaderPage(
@@ -167,6 +206,8 @@ void main() {
       }),
     });
 
+    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
         home: EpubReaderPage(
@@ -204,6 +245,8 @@ void main() {
     expect(saved['alignment'], 'left');
   });
   testWidgets('aplica preset e salva um tema personalizado', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
         home: EpubReaderPage(
@@ -250,18 +293,22 @@ void main() {
   testWidgets('permite editar e persistir uma nota em uma anotação', (
     tester,
   ) async {
-    await box.put('book-notes', {
-      'annotations': [
-        {
-          'cfi': 'epubcfi(/6/2)',
-          'text': 'Um trecho importante',
-          'type': 'highlight',
-          'color': 0xFFFFE082,
-          'note': '',
-        },
-      ],
-    });
+    await tester.runAsync(
+      () => box.put('book-notes', {
+        'annotations': [
+          {
+            'cfi': 'epubcfi(/6/2)',
+            'text': 'Um trecho importante',
+            'type': 'highlight',
+            'color': 0xFFFFE082,
+            'note': '',
+          },
+        ],
+      }),
+    );
 
+    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
         home: EpubReaderPage(
@@ -279,10 +326,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     await tester.tap(find.byTooltip('Ferramentas do livro'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Anotações e destaques'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
 
     expect(find.text('Um trecho importante'), findsOneWidget);
     await tester.ensureVisible(find.byTooltip('Editar nota'));
@@ -290,12 +338,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Nota da anotação'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'Minha interpretação');
-    await tester.tap(find.text('Salvar nota'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Salvar nota'));
+      await box.flush();
+    });
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     final saved = box.get('book-notes') as Map;
     final annotations = saved['annotations'] as List;
@@ -305,25 +353,29 @@ void main() {
   testWidgets('pesquisa e filtra anotações por tipo e conteúdo', (
     tester,
   ) async {
-    await box.put('book-filter', {
-      'annotations': [
-        {
-          'cfi': 'epubcfi(/6/2)',
-          'text': 'Trecho sobre dragões',
-          'type': 'highlight',
-          'color': 0xFFFFE082,
-          'note': 'Ideia principal',
-        },
-        {
-          'cfi': 'epubcfi(/6/4)',
-          'text': 'Trecho sobre castelos',
-          'type': 'underline',
-          'color': 0xFFFFE082,
-          'note': 'Revisar depois',
-        },
-      ],
-    });
+    await tester.runAsync(
+      () => box.put('book-filter', {
+        'annotations': [
+          {
+            'cfi': 'epubcfi(/6/2)',
+            'text': 'Trecho sobre dragões',
+            'type': 'highlight',
+            'color': 0xFFFFE082,
+            'note': 'Ideia principal',
+          },
+          {
+            'cfi': 'epubcfi(/6/4)',
+            'text': 'Trecho sobre castelos',
+            'type': 'underline',
+            'color': 0xFFFFE082,
+            'note': 'Revisar depois',
+          },
+        ],
+      }),
+    );
 
+    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
         home: EpubReaderPage(
@@ -340,10 +392,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byTooltip('Ferramentas do livro'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Anotações e destaques'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
 
     expect(find.text('Trecho sobre dragões'), findsOneWidget);
     expect(find.text('Trecho sobre castelos'), findsOneWidget);

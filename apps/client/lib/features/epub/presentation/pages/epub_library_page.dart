@@ -4,7 +4,12 @@ import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart'
-    show compute, defaultTargetPlatform, kIsWeb, TargetPlatform, visibleForTesting;
+    show
+        compute,
+        defaultTargetPlatform,
+        kIsWeb,
+        TargetPlatform,
+        visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -347,9 +352,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                           OutlinedButton.icon(
                             onPressed: () => Navigator.of(context).push<void>(
                               MaterialPageRoute<void>(
-                                builder: (_) => EpubLibraryStatisticsPage(
-                                  library: box,
-                                ),
+                                builder: (_) =>
+                                    EpubLibraryStatisticsPage(library: box),
                               ),
                             ),
                             icon: const Icon(Icons.insights_outlined),
@@ -538,11 +542,19 @@ class EpubReaderPage extends StatefulWidget {
   State<EpubReaderPage> createState() => _EpubReaderPageState();
 }
 
-class _EpubReaderPageState extends State<EpubReaderPage> {
+class _EpubReaderPageState extends State<EpubReaderPage>
+    with WidgetsBindingObserver {
   static const _readerPlatformChannel = MethodChannel(
     'app.meuacervo/epub_reader',
   );
   late final EpubController _controller = EpubController();
+  late final _source = EpubSource.fromData(
+    _bookBytes(widget.book['bytes'] as List),
+  );
+  bool _viewerReady = false;
+  bool _active = true;
+  bool _applyingDisplay = false;
+  bool _displayPending = false;
   final FlutterTts _tts = FlutterTts();
   bool _failed = false;
   bool _controlsVisible = true;
@@ -605,7 +617,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             .clamp(0, 3)
             .toDouble();
         _pageMargin = _preferences.pageMargin.clamp(0, 40).toDouble();
-        _verticalPageMargin = _preferences.verticalPageMargin.clamp(0, 32).toDouble();
+        _verticalPageMargin = _preferences.verticalPageMargin
+            .clamp(0, 32)
+            .toDouble();
         _fontFamily = _fontFamilies.containsKey(_preferences.fontFamily)
             ? _preferences.fontFamily
             : 'Georgia';
@@ -618,7 +632,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     _settingsLoaded = true;
     _screenBrightness = _preferences.screenBrightness;
     if (mounted) setState(() {});
-    _applyDisplaySettings();
+    unawaited(_applyDisplaySettings());
     await _syncVolumePageTurning();
     await _applySavedBrightness();
     if (!kIsWeb &&
@@ -667,7 +681,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       _readingTheme = next.theme.name;
       _alignment = next.alignment.name;
     });
-    _applyDisplaySettings();
+    unawaited(_applyDisplaySettings());
     await _persistSettings();
     await _syncVolumePageTurning();
   }
@@ -679,6 +693,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         'setVolumePageTurningEnabled',
         {
           'enabled':
+              mounted &&
+              _active &&
               _preferences.volumePageTurning &&
               _preferences.flow == EpubReaderFlow.paginated,
         },
@@ -692,6 +708,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   Future<void> _applySavedBrightness() async {
     if (!_supportsAndroidReaderControls ||
+        !_active ||
+        !mounted ||
         !_preferences.screenBrightnessEnabled) {
       return;
     }
@@ -878,7 +896,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('A pausa não está disponível nesta versão do motor de voz.'),
+            content: Text(
+              'A pausa não está disponível nesta versão do motor de voz.',
+            ),
           ),
         );
       }
@@ -892,8 +912,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       final currentChunk = _ttsCurrentChunk;
       if (currentChunk.isNotEmpty) {
         final offset = _ttsCurrentChunkOffset.clamp(0, currentChunk.length);
-        final resumeText = !kIsWeb &&
-                defaultTargetPlatform == TargetPlatform.android
+        final resumeText =
+            !kIsWeb && defaultTargetPlatform == TargetPlatform.android
             ? currentChunk
             : currentChunk.substring(offset);
         _ttsCurrentChunk = resumeText;
@@ -933,6 +953,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     }
     try {
       final extracted = await _controller.extractCurrentPageText();
+      if (!mounted || !_active) return;
       final text = extracted.text?.trim() ?? '';
       if (text.isEmpty) {
         if (mounted) {
@@ -957,6 +978,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       }
       await _tts.setSpeechRate(_preferences.speechRate);
       await _tts.awaitSpeakCompletion(true);
+      if (!mounted || !_active || _ttsStopRequested) return;
       if (mounted) {
         setState(() {
           _ttsSpeaking = true;
@@ -1091,19 +1113,34 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     );
   }
 
-  void _applyDisplaySettings() {
-    if (!_settingsLoaded || widget.readerViewOverride != null) return;
+  Future<void> _applyDisplaySettings() async {
+    if (!_settingsLoaded || !_viewerReady || !mounted) return;
+    _displayPending = true;
+    if (_applyingDisplay) return;
+
+    _applyingDisplay = true;
+    final anchor = _currentLocation?.startCfi ?? widget.book['cfi'] as String?;
     try {
-      _controller.setFontSize(fontSize: _fontSize.toDouble());
-      _controller.setFlow(
-        flow: _preferences.flow == EpubReaderFlow.scrolled
+      while (_displayPending && mounted) {
+        _displayPending = false;
+        final flow = _preferences.flow == EpubReaderFlow.scrolled
             ? EpubFlow.scrolled
-            : EpubFlow.paginated,
-      );
-      _controller.updateTheme(theme: _buildTheme());
-    } catch (_) {
-      // The updated displaySettings are also passed when EpubViewer rebuilds.
-      // Ignore bridge calls made before the underlying WebView is ready.
+            : EpubFlow.paginated;
+        final size = _fontSize.toDouble();
+        final theme = _buildTheme();
+        await _controller.setFlow(flow: flow);
+        if (!mounted) return;
+        await _controller.setFontSize(fontSize: size);
+        if (!mounted) return;
+        await _controller.updateTheme(theme: theme);
+      }
+      if (mounted && anchor != null && anchor.isNotEmpty) {
+        _controller.display(cfi: anchor);
+      }
+    } catch (error, stack) {
+      debugPrint('Falha ao aplicar ajustes do EPUB: $error\n$stack');
+    } finally {
+      _applyingDisplay = false;
     }
   }
 
@@ -1270,7 +1307,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                       const Color(0xFF292821),
                       (fn) => update(() async {
                         fn();
-                        _applyDisplaySettings();
+                        unawaited(_applyDisplaySettings());
                         await _persistSettings();
                         setState(() {});
                       }),
@@ -1551,7 +1588,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                                 initialValue: theme.name,
                               );
                               if (name == null || name.trim().isEmpty) return;
-                              if (_hasDuplicateThemeName(name, excludingId: theme.id)) {
+                              if (_hasDuplicateThemeName(
+                                name,
+                                excludingId: theme.id,
+                              )) {
                                 _showThemeNameConflict();
                                 return;
                               }
@@ -1576,14 +1616,18 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                                 context: context,
                                 builder: (dialogContext) => AlertDialog(
                                   title: const Text('Excluir tema?'),
-                                  content: Text('O tema \"${theme.name}\" será removido.'),
+                                  content: Text(
+                                    'O tema "${theme.name}" será removido.',
+                                  ),
                                   actions: [
                                     TextButton(
-                                      onPressed: () => Navigator.pop(dialogContext, false),
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext, false),
                                       child: const Text('Cancelar'),
                                     ),
                                     FilledButton(
-                                      onPressed: () => Navigator.pop(dialogContext, true),
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext, true),
                                       child: const Text('Excluir'),
                                     ),
                                   ],
@@ -1627,7 +1671,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   subtitle: const Text(
                     'Sobreposição visual disponível apenas no Android nesta versão.',
                   ),
-                  value: _preferences.rulerEnabled && _supportsAndroidReaderControls,
+                  value:
+                      _preferences.rulerEnabled &&
+                      _supportsAndroidReaderControls,
                   onChanged: !_supportsAndroidReaderControls
                       ? null
                       : (v) => update(
@@ -1636,7 +1682,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                           ),
                         ),
                 ),
-                if (_supportsAndroidReaderControls && _preferences.rulerEnabled) ...[
+                if (_supportsAndroidReaderControls &&
+                    _preferences.rulerEnabled) ...[
                   const SizedBox(height: 8),
                   const Text('Cor da régua'),
                   Wrap(
@@ -1745,12 +1792,14 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     children: [
                       if (_ttsSpeaking)
                         IconButton.filledTonal(
-                          tooltip: _ttsPaused ? 'Continuar leitura' : 'Pausar leitura',
+                          tooltip: _ttsPaused
+                              ? 'Continuar leitura'
+                              : 'Pausar leitura',
                           onPressed: _failed
                               ? null
                               : _ttsPaused
-                                  ? _resumeTts
-                                  : _pauseTts,
+                              ? _resumeTts
+                              : _pauseTts,
                           icon: Icon(
                             _ttsPaused ? Icons.play_arrow : Icons.pause,
                           ),
@@ -1801,21 +1850,21 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     secondary: const Icon(Icons.volume_up_outlined),
-                  title: const Text('Botões de volume viram páginas'),
-                  subtitle: Text(
-                    _preferences.flow == EpubReaderFlow.paginated
-                        ? 'Volume +: próxima página. Volume −: página anterior. Quando ativado, os botões deixam de alterar o volume de mídia durante a leitura.'
-                        : 'Disponível no modo paginado. Mude o layout para páginas para ativar.',
-                  ),
-                  value: _preferences.volumePageTurning,
-                  onChanged: _preferences.flow != EpubReaderFlow.paginated
-                      ? null
-                      : (enabled) => update(
-                          () => _updatePreferences(
-                            _preferences.copyWith(volumePageTurning: enabled),
+                    title: const Text('Botões de volume viram páginas'),
+                    subtitle: Text(
+                      _preferences.flow == EpubReaderFlow.paginated
+                          ? 'Volume +: próxima página. Volume −: página anterior. Quando ativado, os botões deixam de alterar o volume de mídia durante a leitura.'
+                          : 'Disponível no modo paginado. Mude o layout para páginas para ativar.',
+                    ),
+                    value: _preferences.volumePageTurning,
+                    onChanged: _preferences.flow != EpubReaderFlow.paginated
+                        ? null
+                        : (enabled) => update(
+                            () => _updatePreferences(
+                              _preferences.copyWith(volumePageTurning: enabled),
+                            ),
                           ),
-                        ),
-                ),
+                  ),
                 if (_supportsAndroidReaderControls) ...[
                   const Divider(),
                   ListTile(
@@ -1910,7 +1959,8 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   bool _hasDuplicateThemeName(String name, {String? excludingId}) {
     final normalized = name.trim().toLowerCase();
     return _preferences.customThemes.any(
-      (theme) => theme.id != excludingId &&
+      (theme) =>
+          theme.id != excludingId &&
           theme.name.trim().toLowerCase() == normalized,
     );
   }
@@ -2441,7 +2491,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       );
       return;
     }
-    await showModalBottomSheet<void>
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -2767,22 +2817,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
               onSelected: (color) =>
                   _saveAnnotation(underline: false, color: color),
               itemBuilder: (_) => const [
-                PopupMenuItem(
-                  value: 0xFFFFE082,
-                  child: Text('Amarelo'),
-                ),
-                PopupMenuItem(
-                  value: 0xFFA5D6A7,
-                  child: Text('Verde'),
-                ),
-                PopupMenuItem(
-                  value: 0xFF90CAF9,
-                  child: Text('Azul'),
-                ),
-                PopupMenuItem(
-                  value: 0xFFF48FB1,
-                  child: Text('Rosa'),
-                ),
+                PopupMenuItem(value: 0xFFFFE082, child: Text('Amarelo')),
+                PopupMenuItem(value: 0xFFA5D6A7, child: Text('Verde')),
+                PopupMenuItem(value: 0xFF90CAF9, child: Text('Azul')),
+                PopupMenuItem(value: 0xFFF48FB1, child: Text('Rosa')),
               ],
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
@@ -2809,6 +2847,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   void _onRelocated(EpubLocation location) {
+    if (!mounted || _applyingDisplay) return;
     if (_ttsSpeaking) {
       _ttsStopRequested = true;
       _ttsPaused = false;
@@ -2852,7 +2891,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     return '~${duration.inMinutes} min restantes';
   }
 
-  Future<void> _saveLocations(List<String> locations) async {
+  Future<void> _saveLocations(String locations) async {
     if (locations.isEmpty) return;
     final id = widget.book['id'] as String;
     final current = widget.box.get(id);
@@ -2877,6 +2916,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _readerPlatformChannel.setMethodCallHandler(_handleReaderPlatformCall);
     _tts.setStartHandler(() {
       if (mounted) {
@@ -2918,21 +2958,35 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   @override
-  void dispose() {
-    _clockTimer?.cancel();
-    unawaited(_stopTtsSafely());
-    _readerPlatformChannel.setMethodCallHandler(null);
-    if (_supportsAndroidReaderControls) {
-      unawaited(
-        _readerPlatformChannel.invokeMethod<void>(
-          'setVolumePageTurningEnabled',
-          {'enabled': false},
-        ),
-      );
-      if (_brightnessChanged) {
-        unawaited(_resetApplicationBrightness());
-      }
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_active == (state == AppLifecycleState.resumed)) return;
+    _active = state == AppLifecycleState.resumed;
+    unawaited(_syncVolumePageTurning());
+    if (_active) {
+      unawaited(_applySavedBrightness());
+    } else {
+      _stopReaderAudio();
+      unawaited(_resetApplicationBrightness());
     }
+  }
+
+  void _stopReaderAudio() {
+    _ttsStopRequested = true;
+    _ttsPaused = false;
+    _ttsSpeaking = false;
+    _spokenWord = null;
+    unawaited(_stopTtsSafely());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _active = false;
+    _clockTimer?.cancel();
+    _stopReaderAudio();
+    _readerPlatformChannel.setMethodCallHandler(null);
+    unawaited(_syncVolumePageTurning());
+    unawaited(_resetApplicationBrightness());
     if (!kIsWeb &&
         _preferences.orientationLock == EpubReaderOrientationLock.current) {
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);
@@ -3036,18 +3090,19 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bytes = _bookBytes(widget.book['bytes'] as List);
     final cfi = widget.book['cfi'] as String?;
     final rawLocations = widget.book['locations'];
-    final initialLocations = rawLocations is List
-        ? rawLocations.whereType<String>().toList(growable: false)
-        : null;
+    final initialLocations = switch (rawLocations) {
+      String value => value,
+      List values => jsonEncode(values.whereType<String>().toList()),
+      _ => null,
+    };
 
     final reader =
         widget.readerViewOverride ??
         EpubViewer(
           epubController: _controller,
-          epubSource: EpubSource.fromData(bytes),
+          epubSource: _source,
           initialCfi: cfi,
           initialLocations: initialLocations,
           displaySettings: EpubDisplaySettings(
@@ -3061,7 +3116,12 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
             useSnapAnimationAndroid:
                 _preferences.pageAnimation && _supportsAndroidReaderControls,
           ),
-          onEpubLoaded: () => unawaited(_restoreAnnotations()),
+          onEpubLoaded: () {
+            if (!mounted) return;
+            _viewerReady = true;
+            unawaited(_restoreAnnotations());
+            unawaited(_applyDisplaySettings());
+          },
           onLocationLoaded: () {
             if (mounted) setState(() => _locationReady = true);
           },
@@ -3095,6 +3155,136 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           },
         );
 
+    final page = Scaffold(
+      backgroundColor: _backgroundColor,
+      appBar: _controlsVisible
+          ? AppBar(
+              backgroundColor: _backgroundColor,
+              foregroundColor: _foregroundColor,
+              title: Text(
+                _title(widget.book),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              actions: [
+                PopupMenuButton<String>(
+                  tooltip: 'Ferramentas do livro',
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'contents':
+                        _showContents();
+                      case 'search':
+                        _searchBook();
+                      case 'bookmarks':
+                        _showBookmarks();
+                      case 'annotations':
+                        _showAnnotations();
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'contents',
+                      child: ListTile(
+                        leading: Icon(Icons.menu_book_outlined),
+                        title: Text('Sumário'),
+                        dense: true,
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'search',
+                      child: ListTile(
+                        leading: Icon(Icons.search),
+                        title: Text('Buscar no livro'),
+                        dense: true,
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'bookmarks',
+                      child: ListTile(
+                        leading: Icon(Icons.bookmarks_outlined),
+                        title: Text('Marcadores'),
+                        dense: true,
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'annotations',
+                      child: ListTile(
+                        leading: Icon(Icons.collections_bookmark_outlined),
+                        title: Text('Anotações e destaques'),
+                        dense: true,
+                      ),
+                    ),
+                  ],
+                ),
+                if (kIsWeb && _selectedText != null) ...[
+                  PopupMenuButton<int>(
+                    tooltip: 'Destacar trecho selecionado',
+                    icon: const Icon(Icons.highlight),
+                    onSelected: (color) =>
+                        _saveAnnotation(underline: false, color: color),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 0xFFFFE082, child: Text('Amarelo')),
+                      PopupMenuItem(value: 0xFFA5D6A7, child: Text('Verde')),
+                      PopupMenuItem(value: 0xFF90CAF9, child: Text('Azul')),
+                      PopupMenuItem(value: 0xFFF48FB1, child: Text('Rosa')),
+                    ],
+                  ),
+                  IconButton(
+                    tooltip: 'Sublinhar trecho selecionado',
+                    onPressed: () => _saveAnnotation(underline: true),
+                    icon: const Icon(Icons.format_underlined),
+                  ),
+                  IconButton(
+                    tooltip: 'Copiar trecho selecionado',
+                    onPressed: _copySelectedText,
+                    icon: const Icon(Icons.copy),
+                  ),
+                ],
+                IconButton(
+                  tooltip: 'Adicionar marcador',
+                  onPressed: _failed ? null : _addBookmark,
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                ),
+                IconButton(
+                  tooltip: 'Personalizar leitura',
+                  onPressed: _failed ? null : _showReadingSettings,
+                  icon: const Icon(Icons.tune),
+                ),
+              ],
+            )
+          : null,
+      body: SafeArea(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            reader,
+            if (_preferences.rulerEnabled && _supportsAndroidReaderControls)
+              Center(
+                child: IgnorePointer(
+                  child: Container(
+                    height: _preferences.rulerHeight,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Color(
+                        _parseReaderHexColor(_preferences.rulerColor) ??
+                            0xFFF5D76E,
+                      ).withValues(alpha: _preferences.rulerOpacity),
+                      border: Border.symmetric(
+                        horizontal: BorderSide(
+                          color: const Color(0x99D6A600),
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: _controlsVisible ? _readerFooter() : null,
+    );
+    if (Router.maybeOf(context) == null) return page;
     return BackButtonListener(
       onBackButtonPressed: () async {
         // Let dialogs, sheets and other routes above the reader handle Back first.
@@ -3106,136 +3296,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         navigator.pop();
         return true;
       },
-      child: Scaffold(
-        backgroundColor: _backgroundColor,
-        appBar: _controlsVisible
-            ? AppBar(
-                backgroundColor: _backgroundColor,
-                foregroundColor: _foregroundColor,
-                title: Text(
-                  _title(widget.book),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                actions: [
-                  PopupMenuButton<String>(
-                    tooltip: 'Ferramentas do livro',
-                    onSelected: (value) {
-                      switch (value) {
-                        case 'contents':
-                          _showContents();
-                        case 'search':
-                          _searchBook();
-                        case 'bookmarks':
-                          _showBookmarks();
-                        case 'annotations':
-                          _showAnnotations();
-                      }
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'contents',
-                        child: ListTile(
-                          leading: Icon(Icons.menu_book_outlined),
-                          title: Text('Sumário'),
-                          dense: true,
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'search',
-                        child: ListTile(
-                          leading: Icon(Icons.search),
-                          title: Text('Buscar no livro'),
-                          dense: true,
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'bookmarks',
-                        child: ListTile(
-                          leading: Icon(Icons.bookmarks_outlined),
-                          title: Text('Marcadores'),
-                          dense: true,
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'annotations',
-                        child: ListTile(
-                          leading: Icon(Icons.collections_bookmark_outlined),
-                          title: Text('Anotações e destaques'),
-                          dense: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (kIsWeb && _selectedText != null) ...[
-                    PopupMenuButton<int>(
-                      tooltip: 'Destacar trecho selecionado',
-                      icon: const Icon(Icons.highlight),
-                      onSelected: (color) => _saveAnnotation(
-                        underline: false,
-                        color: color,
-                      ),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 0xFFFFE082, child: Text('Amarelo')),
-                        PopupMenuItem(value: 0xFFA5D6A7, child: Text('Verde')),
-                        PopupMenuItem(value: 0xFF90CAF9, child: Text('Azul')),
-                        PopupMenuItem(value: 0xFFF48FB1, child: Text('Rosa')),
-                      ],
-                    ),
-                    IconButton(
-                      tooltip: 'Sublinhar trecho selecionado',
-                      onPressed: () => _saveAnnotation(underline: true),
-                      icon: const Icon(Icons.format_underlined),
-                    ),
-                    IconButton(
-                      tooltip: 'Copiar trecho selecionado',
-                      onPressed: _copySelectedText,
-                      icon: const Icon(Icons.copy),
-                    ),
-                  ],
-                  IconButton(
-                    tooltip: 'Adicionar marcador',
-                    onPressed: _failed ? null : _addBookmark,
-                    icon: const Icon(Icons.bookmark_add_outlined),
-                  ),
-                  IconButton(
-                    tooltip: 'Personalizar leitura',
-                    onPressed: _failed ? null : _showReadingSettings,
-                    icon: const Icon(Icons.tune),
-                  ),
-                ],
-              )
-            : null,
-        body: SafeArea(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              reader,
-              if (_preferences.rulerEnabled && _supportsAndroidReaderControls)
-                Center(
-                  child: IgnorePointer(
-                    child: Container(
-                      height: _preferences.rulerHeight,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: Color(
-                          _parseReaderHexColor(_preferences.rulerColor) ?? 0xFFF5D76E,
-                        ).withValues(alpha: _preferences.rulerOpacity),
-                        border: Border.symmetric(
-                          horizontal: BorderSide(
-                            color: const Color(0x99D6A600),
-                            width: 1,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        bottomNavigationBar: _controlsVisible ? _readerFooter() : null,
-        ),
+      child: page,
     );
   }
 }

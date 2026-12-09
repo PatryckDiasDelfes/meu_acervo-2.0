@@ -73,7 +73,7 @@ class MainActivity : FlutterActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val isVolumeKey = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
             event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
-        if (volumePageTurningEnabled && isVolumeKey) {
+        if (volumePageTurningEnabled && hasWindowFocus() && isVolumeKey) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                 val direction = if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP) "next" else "previous"
                 readerChannel?.invokeMethod("volumeKey", direction)
