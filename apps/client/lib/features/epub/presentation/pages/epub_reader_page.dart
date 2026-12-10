@@ -22,7 +22,6 @@ import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_profil
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_annotation_export_service.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platform_adapter.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_text_selection_service.dart';
-import 'package:meu_acervo/features/epub/presentation/services/epub_reader_theme_resolver.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_app_bar.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_selection_actions.dart';
