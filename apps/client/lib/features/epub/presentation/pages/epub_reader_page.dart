@@ -660,40 +660,39 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                 initialLocations: initialLocations,
                 displaySettings: _initialDisplaySettings!,
                 onEpubLoaded: () {
-            if (!mounted) return;
-            _viewerReady = true;
-            unawaited(_restoreAnnotations());
-            unawaited(_applyDisplaySettings());
-          },
+                  if (!mounted) return;
+                  _viewerReady = true;
+                  unawaited(_restoreAnnotations());
+                  unawaited(_applyDisplaySettings());
+                },
                 onLocationLoaded: () {
-            if (mounted) setState(() => _locationReady = true);
-          },
+                  if (mounted) setState(() => _locationReady = true);
+                },
                 onLocationsGenerated: (locations) {
-            unawaited(_saveLocations(locations));
-          },
+                  unawaited(_saveLocations(locations));
+                },
                 onChaptersLoaded: (chapters) {
-            if (mounted) setState(() => _chapters = chapters);
-          },
+                  if (mounted) setState(() => _chapters = chapters);
+                },
                 onTextSelected: _onTextSelected,
                 onDeselection: () {
-            if (mounted) setState(() => _selectedText = null);
-          },
+                  if (mounted) setState(() => _selectedText = null);
+                },
                 onFootnoteTapped: _showFootnote,
                 onRelocated: _onRelocated,
                 onTouchUp: (x, y) {
-            if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
-              setState(() => _controlsVisible = !_controlsVisible);
-            }
-          },
+                  if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
+                    setState(() => _controlsVisible = !_controlsVisible);
+                  }
+                },
                 onLoadError: (error) {
-            if (!mounted) return;
-            setState(() => _failed = true);
-            _readerMessage(
-              'Não foi possível abrir este EPUB: ${error.message}',
-            );
-          },
-              ),
-            );
+                  if (!mounted) return;
+                  setState(() => _failed = true);
+                  _readerMessage(
+                    'Não foi possível abrir este EPUB: ${error.message}',
+                  );
+                },
+              ));
 
     final page = EpubReaderShell(
       backgroundColor: _backgroundColor,
