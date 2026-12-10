@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show VoidCallback, debugPrint;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
