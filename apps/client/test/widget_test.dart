@@ -35,9 +35,7 @@ void main() {
 
   testWidgets(
     'abre na Home e mantém as cinco áreas de navegação para visitante',
-    (
-    tester,
-  ) async {
+    (tester) async {
     final auth = GoTrueClient(autoRefreshToken: false);
     await tester.pumpWidget(
       MeuAcervoApp(
@@ -68,7 +66,6 @@ void main() {
     for (final route in [
       '/conta',
       '/leitura/capitulos',
-
       '/social',
       '/paginometro',
       '/emprestimos',
@@ -95,10 +92,7 @@ void main() {
 
     router.go('/leitura?obra=teste');
     await tester.pumpAndSettle();
-    expect(
-      router.routeInformationProvider.value.uri.path,
-      '/entrar',
-    );
+    expect(router.routeInformationProvider.value.uri.path, '/entrar');
 
     router.go('/leitura');
     await tester.pumpAndSettle();
