@@ -2,12 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/foundation.dart'
     show
-        compute,
         defaultTargetPlatform,
         kIsWeb,
         TargetPlatform,
@@ -15,7 +13,6 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -23,10 +20,8 @@ import 'package:uuid/uuid.dart';
 import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
 import 'package:meu_acervo/features/epub/domain/epub_annotation_export.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
-
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
-
 
 int? _parseReaderHexColor(String value) {
   final normalized = value.trim().replaceFirst('#', '');
@@ -43,7 +38,6 @@ String _title(Map<String, dynamic> book) =>
 Uint8List _bookBytes(List bytes) =>
     bytes is Uint8List ? bytes : Uint8List.fromList(bytes.cast<int>());
 
-String _epubHash(Uint8List bytes) => sha256.convert(bytes).toString();
 
 class EpubReaderPage extends StatefulWidget {
   const EpubReaderPage({
