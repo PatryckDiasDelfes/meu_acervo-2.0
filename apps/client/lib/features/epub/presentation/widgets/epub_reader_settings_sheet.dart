@@ -709,23 +709,6 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                 ),
               ),
             ],
-            if (widget.bindings.supportsAndroidReaderControls)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                secondary: const Icon(Icons.auto_awesome_motion_outlined),
-                title: const Text('Animação de encaixe Android'),
-                subtitle: const Text(
-                  'Usa a animação nativa de snap da engine. Experimental: a engine documenta possível falha no callback de progresso enquanto a animação está ativa.',
-                ),
-                value: widget.bindings.preferences.pageAnimation,
-                onChanged: (enabled) => update(
-                  () => widget.bindings.updatePreferences(
-                    widget.bindings.preferences.copyWith(
-                      pageAnimation: enabled,
-                    ),
-                  ),
-                ),
-              ),
           ],
         );
 
