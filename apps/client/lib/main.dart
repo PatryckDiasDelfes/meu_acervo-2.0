@@ -150,7 +150,8 @@ class _SetupRequiredAppState extends State<SetupRequiredApp> {
   late final _router = createOfflineRouter(GuestLibrary.local());
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider<ThemeController>.value(
+  Widget build(BuildContext context) =>
+      ChangeNotifierProvider<ThemeController>.value(
     value: widget.appearance,
     child: ListenableBuilder(
       listenable: widget.appearance,
