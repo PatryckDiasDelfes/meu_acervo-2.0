@@ -179,7 +179,8 @@ GoRouter createAppRouter({
                   ? state.uri.replace(path: '/leitura/capitulos').toString()
                   : null,
               builder: (context, _) {
-                final accountId = context.watch<SessionController>().session?.user.id;
+                final accountId =
+                    context.watch<SessionController>().session?.user.id;
                 if (accountId == null) {
                   return const EpubLibraryPage(
                     key: ValueKey('guest'),
@@ -213,10 +214,12 @@ GoRouter createAppRouter({
           routes: [
             GoRoute(
               path: '/perfil',
-              builder: (context, _) => context.watch<SessionController>().session == null
+              builder: (context, _) =>
+                  context.watch<SessionController>().session == null
                   ? GuestAccessPage(
                       title: 'Perfil',
-                      description: 'Crie sua identidade literária, destaque livros da sua coleção e acompanhe suas atividades.',
+                      description:
+                          'Crie sua identidade literária, destaque livros da sua coleção e acompanhe suas atividades.',
                       onSignIn: () => context.push('/entrar'),
                     )
                   : const ProfilePage(),
@@ -227,7 +230,8 @@ GoRouter createAppRouter({
           routes: [
             GoRoute(
               path: '/configuracoes',
-              builder: (context, _) => context.watch<SessionController>().session == null
+              builder: (context, _) =>
+                  context.watch<SessionController>().session == null
                   ? const SettingsPage(offlineMode: true)
                   : const SettingsPage(),
             ),
@@ -280,7 +284,8 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
               path: '/',
               builder: (context, _) => GuestHomePage(
                 onOpenLibrary: () => context.go('/acervo'),
-                notice: 'Modo local: seus exemplares ficam neste dispositivo. A configuração da API e do Supabase habilita os recursos conectados.',
+                notice:
+                    'Modo local: seus exemplares ficam neste dispositivo. A configuração da API e do Supabase habilita os recursos conectados.',
               ),
             ),
           ],
@@ -291,7 +296,8 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
               path: '/perfil',
               builder: (_, _) => const GuestAccessPage(
                 title: 'Perfil',
-                description: 'O perfil e a identidade literária estarão disponíveis quando a conta estiver configurada.',
+                description:
+                    'O perfil e a identidade literária estarão disponíveis quando a conta estiver configurada.',
                 onSignIn: null,
               ),
             ),
