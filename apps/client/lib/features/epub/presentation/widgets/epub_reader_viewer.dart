@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 
 /// Adaptador visual da engine EPUB para a página de leitura.
