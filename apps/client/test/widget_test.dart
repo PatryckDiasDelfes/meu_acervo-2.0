@@ -47,9 +47,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(GuestHomePage), findsOneWidget);
-      var navigation = tester.widget<NavigationBar>(
-        find.byType(NavigationBar),
-      );
+      var navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
       expect(
         navigation.destinations.cast<NavigationDestination>().map(
           (item) => item.label,
@@ -64,9 +62,7 @@ void main() {
       navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
       expect(navigation.selectedIndex, 0);
 
-      final router = GoRouter.of(
-        tester.element(find.byType(GuestLibraryPage)),
-      );
+      final router = GoRouter.of(tester.element(find.byType(GuestLibraryPage)));
       for (final route in [
         '/conta',
         '/leitura/capitulos',
@@ -115,20 +111,17 @@ void main() {
     },
   );
 
-  testWidgets(
-    'abre o modo local quando falta configuração do ambiente',
-    (tester) async {
-      await tester.pumpWidget(
-        SetupRequiredApp(appearance: _testAppearance()),
-      );
+  testWidgets('abre o modo local quando falta configuração do ambiente', (
+    tester,
+  ) async {
+    await tester.pumpWidget(SetupRequiredApp(appearance: _testAppearance()));
 
-      await tester.pumpAndSettle();
-      expect(find.byType(GuestHomePage), findsOneWidget);
-      expect(find.text('Modo local disponível'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(GuestHomePage), findsOneWidget);
+    expect(find.text('Modo local disponível'), findsOneWidget);
 
-      await tester.tap(find.text('Explorar meu acervo'));
-      await tester.pumpAndSettle();
-      expect(find.byType(GuestLibraryPage), findsOneWidget);
-    },
-  );
+    await tester.tap(find.text('Explorar meu acervo'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GuestLibraryPage), findsOneWidget);
+  });
 }
