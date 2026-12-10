@@ -6,6 +6,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_reader_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   late Directory directory;
@@ -13,6 +14,7 @@ void main() {
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('epub-library-test-');
     Hive.init(directory.path);
+    SharedPreferences.setMockInitialValues({});
     for (final (boxName, title) in [
       ('epub_library', 'Livro antigo'),
       ('epub_library_conta_a', 'Livro da conta A'),
