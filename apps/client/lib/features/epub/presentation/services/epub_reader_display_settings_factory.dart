@@ -19,7 +19,7 @@ class EpubReaderDisplaySettingsFactory {
     return EpubDisplaySettings(
       flow: isScrolled ? EpubFlow.scrolled : EpubFlow.paginated,
       snap: !isScrolled,
-      fontSize: preferences.fontSize.toDouble(),
+      fontSize: preferences.fontSize.clamp(14, 40).toInt(),
       theme: theme,
       allowScriptedContent: false,
       // In scrolled mode snap is false, so this does not enable the
