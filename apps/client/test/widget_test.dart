@@ -33,7 +33,9 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  testWidgets('abre na Home e mantém as cinco áreas de navegação para visitante', (
+  testWidgets(
+    'abre na Home e mantém as cinco áreas de navegação para visitante',
+    (
     tester,
   ) async {
     final auth = GoTrueClient(autoRefreshToken: false);
@@ -66,7 +68,7 @@ void main() {
     for (final route in [
       '/conta',
       '/leitura/capitulos',
-      '/leitura?obra=teste',
+
       '/social',
       '/paginometro',
       '/emprestimos',
@@ -90,6 +92,13 @@ void main() {
         reason: 'A rota original deve ser preservada: $route.',
       );
     }
+
+    router.go('/leitura?obra=teste');
+    await tester.pumpAndSettle();
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      '/entrar',
+    );
 
     router.go('/leitura');
     await tester.pumpAndSettle();
