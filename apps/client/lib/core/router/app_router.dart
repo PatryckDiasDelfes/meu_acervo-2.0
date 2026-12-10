@@ -228,11 +228,7 @@ GoRouter createAppRouter({
             GoRoute(
               path: '/configuracoes',
               builder: (context, _) => context.watch<SessionController>().session == null
-                  ? GuestAccessPage(
-                      title: 'Configurações',
-                      description: 'Entre na sua conta para configurar notificações, privacidade, comunidade e recursos conectados.',
-                      onSignIn: () => context.push('/entrar'),
-                    )
+                  ? const SettingsPage(offlineMode: true)
                   : const SettingsPage(),
             ),
           ],
@@ -305,11 +301,7 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
           routes: [
             GoRoute(
               path: '/configuracoes',
-              builder: (_, _) => const GuestAccessPage(
-                title: 'Configurações',
-                description: 'As configurações da conta e os recursos conectados estarão disponíveis quando a API e o Supabase estiverem configurados.',
-                onSignIn: null,
-              ),
+              builder: (_, _) => const SettingsPage(offlineMode: true),
             ),
           ],
         ),
