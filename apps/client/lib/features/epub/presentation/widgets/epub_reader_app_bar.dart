@@ -88,17 +88,25 @@ class EpubReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
         if (selectedTextVisible) ...[
           selectionActions,
-          PopupMenuButton<int>(
-            tooltip: 'Destacar trecho selecionado',
-            icon: const Icon(Icons.highlight),
-            onSelected: onHighlight,
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 0xFFFFE082, child: Text('Amarelo')),
-              PopupMenuItem(value: 0xFFA5D6A7, child: Text('Verde')),
-              PopupMenuItem(value: 0xFF90CAF9, child: Text('Azul')),
-              PopupMenuItem(value: 0xFFF48FB1, child: Text('Rosa')),
-            ],
-          ),
+          for (final (color, label) in const <(int, String)>[
+            (0xFFFFD54F, 'Amarelo'),
+            (0xFF81C784, 'Verde'),
+            (0xFF64B5F6, 'Azul'),
+            (0xFFF06292, 'Rosa'),
+          ])
+            IconButton(
+              tooltip: 'Marcar em $label',
+              onPressed: () => onHighlight(color),
+              icon: Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: Color(color),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: foregroundColor.withValues(alpha: 0.3)),
+                ),
+              ),
+            ),
           IconButton(
             tooltip: 'Sublinhar trecho selecionado',
             onPressed: onUnderline,
