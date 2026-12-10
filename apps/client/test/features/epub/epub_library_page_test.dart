@@ -80,7 +80,10 @@ void main() {
             height: 60,
             child: Center(child: Text('NAVEGAÇÃO GLOBAL')),
           ),
-          body: const EpubLibraryPage(accountId: 'rootnav'),
+          body: const EpubLibraryPage(
+            accountId: 'rootnav',
+            readerViewOverride: ColoredBox(color: Colors.white),
+          ),
         ),
       ),
     );
