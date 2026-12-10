@@ -118,18 +118,21 @@ class EpubReaderController {
 
   Future<void> savePosition(EpubLocation location) async {
     if (!library.isOpen || !location.progress.isFinite || _disposed) return;
-    final id = book['id'];
-    final current = _pendingPosition ?? library.get(id);
-    if (current is! Map || current['cfi'] == location.startCfi) return;
+    final current = library.get(book['id']);
+    if (current is! Map) return;
+    final pendingCfi = _pendingPosition?['cfi'] ?? current['cfi'];
+    if (pendingCfi == location.startCfi) return;
 
     _pendingPosition = {
-      ...Map<String, dynamic>.from(current),
       'cfi': location.startCfi,
       'progress': location.progress.clamp(0.0, 1.0),
       'positionChangedAt': DateTime.now().toUtc().toIso8601String(),
     };
     _positionSave?.cancel();
-    _positionSave = Timer(const Duration(milliseconds: 700), _persistPendingPosition);
+    _positionSave = Timer(
+      const Duration(milliseconds: 700),
+      _persistPendingPosition,
+    );
   }
 
   Future<void> _persistPendingPosition() async {
@@ -137,8 +140,13 @@ class EpubReaderController {
     _positionSave = null;
     final pending = _pendingPosition;
     if (pending == null || !library.isOpen) return;
+    final current = library.get(book['id']);
+    if (current is! Map) return;
     _pendingPosition = null;
-    await library.put(book['id'], pending);
+    await library.put(book['id'], {
+      ...Map<String, dynamic>.from(current),
+      ...pending,
+    });
     if (positionSync != null) {
       _positionUpload?.cancel();
       _positionUpload = Timer(const Duration(seconds: 2), flushPosition);
