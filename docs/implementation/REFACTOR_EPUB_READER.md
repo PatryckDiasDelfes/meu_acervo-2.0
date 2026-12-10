@@ -54,11 +54,11 @@ Os testes de navegação/configuração foram atualizados para importar EpubRead
 
 ## Validação
 
-O workflow `APK Android - dev-off e exportação` foi iniciado para a rodada de refatoração. O run mais recente observado é o número 88, associado à correção da estrutura da folha de configurações. Checkout, preparação do Java e instalação do Flutter foram concluídos; a configuração do Android SDK estava em andamento. Formatação, análise estática, testes EPUB e build ainda aguardam execução. Não considerar essas verificações aprovadas até a conclusão do workflow.
+O run 88 do workflow `APK Android - dev-off e exportação` concluiu a resolução de dependências, mas falhou na etapa `dart format --output=none --set-exit-if-changed lib test`. O formatador identificou 37 arquivos fora do padrão (incluindo arquivos de outras áreas do cliente); por isso, análise estática, testes EPUB e build foram ignorados. Essa execução não fornece evidência de erro de compilação. A formatação global ainda precisa ser regularizada e o workflow precisa ser executado novamente antes de considerar análise, testes ou APK aprovados.
 
 ## Próximas etapas de decomposição
 
-A página principal está abaixo de 50% do tamanho inicial desta rodada. Ainda podem ser extraídos o shell visual (AppBar, área do viewer, régua e rodapé), a barra de ferramentas contextual e os fluxos de seleção/compartilhamento de texto. Essas extrações devem preservar o ciclo de vida da engine e manter diálogos dependentes de contexto na camada de apresentação.
+A página principal está abaixo de 50% do tamanho inicial desta rodada. O shell visual e a barra superior já foram extraídos para widgets independentes; ainda podem ser isolados os fluxos de seleção/compartilhamento de texto e a composição dos callbacks do viewer. Essas extrações devem preservar o ciclo de vida da engine e manter diálogos dependentes de contexto na camada de apresentação.
 
 
 ## Abstrações arquiteturais adicionais
@@ -90,3 +90,18 @@ A página principal está abaixo de 50% do tamanho inicial desta rodada. Ainda p
   - Define `EpubReaderSettingsBindings` como contrato explícito de leitura de estado e callbacks; a folha não acessa controller, Hive ou armazenamento.
   - Os getters consultam o estado corrente da página, evitando manter uma cópia independente das preferências.
 - A extração da folha de configurações reduziu a página de 1.785 para aproximadamente 1.162 linhas. Considerando o início desta rodada (2.448 linhas), a redução acumulada é superior a 50%.
+
+
+## Shell visual e barra superior
+
+- `presentation/widgets/epub_reader_shell.dart`
+  - Encapsula o Scaffold, SafeArea, Stack do viewer, régua de leitura e slot do rodapé.
+  - Recebe AppBar, viewer, cores, dimensões e estado de visibilidade por parâmetros; não conhece controllers, preferências ou persistência.
+- `presentation/widgets/epub_reader_app_bar.dart`
+  - Encapsula título, menu de ferramentas, ações de seleção, destaque, sublinhado, cópia, marcador e personalização.
+  - Recebe callbacks da página; não executa navegação, persistência ou abertura de diálogos por conta própria.
+- `EpubReaderPage`
+  - Continua dona do ciclo de vida da engine e do estado da sessão.
+  - Mantém a visibilidade imersiva dos controles: AppBar e rodapé continuam ocultos quando `_controlsVisible` é falso.
+  - A régua permanece condicionada à preferência e ao suporte de controles Android.
+- A extração preserva os callbacks existentes do viewer e a ordem visual dos elementos. A validação automatizada permanece pendente devido à falha de formatação global descrita acima.
