@@ -120,6 +120,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         engine: _readerController.engine,
       );
   bool _settingsReady = false;
+  EpubDisplaySettings? _initialDisplaySettings;
   bool _viewerReady = false;
   bool _active = true;
   bool _failed = false;
@@ -213,6 +214,18 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   Future<void> _loadSettings() async {
     await _displayController.loadSettings();
     if (!mounted) return;
+    final preferences = _readerController.preferences;
+    _initialDisplaySettings = EpubDisplaySettings(
+      flow: preferences.flow == EpubReaderFlow.scrolled
+          ? EpubFlow.scrolled
+          : EpubFlow.paginated,
+      snap: preferences.flow == EpubReaderFlow.paginated,
+      fontSize: preferences.fontSize.toDouble(),
+      theme: _buildTheme(),
+      allowScriptedContent: false,
+      useSnapAnimationAndroid:
+          preferences.pageAnimation && _supportsAndroidReaderControls,
+    );
     setState(() => _settingsReady = true);
     if (
         kIsWeb ||
@@ -635,18 +648,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           source: _readerController.source,
           initialCfi: cfi,
           initialLocations: initialLocations,
-          displaySettings: EpubDisplaySettings(
-            flow: _readerController.preferences.flow == EpubReaderFlow.scrolled
-                ? EpubFlow.scrolled
-                : EpubFlow.paginated,
-            snap: _readerController.preferences.flow == EpubReaderFlow.paginated,
-            fontSize: _fontSize,
-            theme: _buildTheme(),
-            allowScriptedContent: false,
-            useSnapAnimationAndroid:
-                _readerController.preferences.pageAnimation &&
-                _supportsAndroidReaderControls,
-          ),
+          displaySettings: _initialDisplaySettings!,
           onEpubLoaded: () {
             if (!mounted) return;
             _viewerReady = true;
