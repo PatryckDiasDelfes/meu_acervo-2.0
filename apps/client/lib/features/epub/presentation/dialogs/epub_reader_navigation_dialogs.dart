@@ -112,22 +112,30 @@ class EpubReaderNavigationDialogs {
     var searching = false;
     String? error;
 
-    Future<void> runSearch(StateSetter setDialogState) async {
+    Future<void> runSearch(
+      BuildContext dialogContext,
+      StateSetter setDialogState,
+    ) async {
       final query = queryController.text.trim();
-      if (query.isEmpty || searching) return;
+      if (!dialogContext.mounted || query.isEmpty || searching) return;
       setDialogState(() {
         searching = true;
         error = null;
       });
       try {
         final found = await search(query).timeout(const Duration(seconds: 20));
+        if (!dialogContext.mounted) return;
         setDialogState(() => results = found);
       } catch (_) {
-        setDialogState(
-          () => error = 'A busca demorou demais ou não pôde ser concluída.',
-        );
+        if (dialogContext.mounted) {
+          setDialogState(
+            () => error = 'A busca demorou demais ou não pôde ser concluída.',
+          );
+        }
       } finally {
-        setDialogState(() => searching = false);
+        if (dialogContext.mounted) {
+          setDialogState(() => searching = false);
+        }
       }
     }
 
@@ -152,10 +160,10 @@ class EpubReaderNavigationDialogs {
                         icon: const Icon(Icons.search),
                         onPressed: searching
                             ? null
-                            : () => runSearch(setDialogState),
+                            : () => runSearch(dialogContext, setDialogState),
                       ),
                     ),
-                    onSubmitted: (_) => runSearch(setDialogState),
+                    onSubmitted: (_) => runSearch(dialogContext, setDialogState),
                   ),
                   if (searching)
                     const Padding(
