@@ -34,7 +34,8 @@ void main() {
     expect(find.text('Testar leitor EPUB'), findsOneWidget);
 
     await tester.tap(find.text('Testar leitor EPUB'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(EpubLibraryPage), findsOneWidget);
   });
