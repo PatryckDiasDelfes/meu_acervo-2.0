@@ -105,3 +105,34 @@ A página principal está abaixo de 50% do tamanho inicial desta rodada. O shell
   - Mantém a visibilidade imersiva dos controles: AppBar e rodapé continuam ocultos quando `_controlsVisible` é falso.
   - A régua permanece condicionada à preferência e ao suporte de controles Android.
 - A extração preserva os callbacks existentes do viewer e a ordem visual dos elementos. A validação automatizada permanece pendente devido à falha de formatação global descrita acima.
+
+
+## Decomposição complementar da experiência de leitura
+
+- `presentation/widgets/epub_reader_viewer.dart`
+  - Encapsula o adaptador visual de `EpubViewer`, recebendo controller, fonte, configuração de exibição e callbacks tipados.
+  - A página continua dona do estado e das reações aos eventos; o widget não persiste dados nem conhece preferências.
+- `presentation/widgets/epub_reader_selection_actions.dart`
+  - Centraliza o menu de ações do trecho selecionado e a apresentação contextual no Android.
+  - Mantém as ações como callbacks, sem executar regras de negócio dentro do widget.
+- `presentation/services/epub_reader_text_selection_service.dart`
+  - Isola cópia, compartilhamento nativo com fallback para clipboard, validação de palavra para dicionário e abertura de tradução/consulta externa.
+  - Não depende de BuildContext; retorna resultados explícitos para a página apresentar feedback.
+- `presentation/services/epub_reader_annotation_export_service.dart`
+  - Isola a geração e gravação do arquivo Markdown, mantendo a página responsável apenas por obter as anotações e comunicar o resultado.
+- `presentation/dialogs/epub_reader_profile_dialogs.dart`
+  - Centraliza nomeação e confirmação de exclusão de perfis/temas.
+- `presentation/dialogs/epub_reader_audio_dialogs.dart`
+  - Centraliza a seleção visual de voz TTS; a página continua responsável por aplicar a voz ao controller e persistir a preferência.
+- `test/features/epub/epub_reader_text_selection_service_test.dart`
+  - Adiciona testes determinísticos para validação de palavras, caracteres acentuados, pontuação e limite de tradução.
+
+## Estado da página após a decomposição
+
+A página principal passou de aproximadamente 2.448 linhas no início desta rodada para cerca de 911 linhas na última leitura do arquivo (redução aproximada de 62,8%). O número de linhas é apenas um indicador: a separação de responsabilidades e a preservação do comportamento continuam sendo os critérios principais.
+
+A página ainda mantém intencionalmente a orquestração de estado, ciclo de vida Flutter, preferências em uso, integração entre controllers e callbacks de navegação. Essas responsabilidades dependem do contexto e do estado da sessão; movê-las indiscriminadamente para widgets ou serviços criaria acoplamento e duplicação de estado.
+
+## Validação desta rodada
+
+A execução 95 concluiu a resolução de dependências e falhou na checagem global de formatação, que reportou 37 arquivos fora do padrão. A análise estática, os testes e o build foram ignorados. A execução 113 foi iniciada após as extrações complementares; sua validação ainda está em andamento. Não considerar a análise, os testes ou o APK aprovados até o workflow terminar.
