@@ -15,7 +15,7 @@ Desktop e aguarde o mecanismo ficar pronto antes de iniciar.
 Execute os comandos na raiz do repositório, em PowerShell:
 
 ```powershell
-.\\tooling\\supabase\\start-local.ps1
+.\tooling\supabase\start-local.ps1
 ```
 
 O script usa automaticamente a versão registrada em `.supabase-version`.
@@ -37,7 +37,7 @@ Serviços locais padrão:
 Para consultar as chaves e a URL local geradas pelo CLI:
 
 ```powershell
-.\\tooling\\supabase\\status-local.ps1
+.\tooling\supabase\status-local.ps1
 ```
 
 Use a chave publicável/anon somente no Flutter. A chave `service_role` e
@@ -49,13 +49,13 @@ Comandos de manutenção:
 
 ```powershell
 # Consultar serviços e chaves
-.\\tooling\\supabase\\status-local.ps1
+.\tooling\supabase\status-local.ps1
 
 # Parar containers preservando os dados locais
-.\\tooling\\supabase\\stop-local.ps1
+.\tooling\supabase\stop-local.ps1
 
 # Apagar e recriar o banco LOCAL, reaplicando migrations e seed
-.\\tooling\\supabase\\reset-local.ps1
+.\tooling\supabase\reset-local.ps1
 ```
 
 O reset é destrutivo para os dados do banco local e exige digitar
