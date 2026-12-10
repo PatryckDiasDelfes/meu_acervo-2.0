@@ -109,13 +109,18 @@ class EpubReaderAnnotationController {
     if (found) await _writeEntries('annotations', annotations);
   }
 
-  Future<void> deleteAnnotation(String cfi) async {
+  Future<void> deleteAnnotation(
+    String cfi, {
+    required bool underline,
+  }) async {
     final annotations = readAnnotations()
       ..removeWhere((entry) => entry['cfi'] == cfi);
     await _writeEntries('annotations', annotations);
-    // Remove both variants to tolerate legacy entries whose type was missing.
-    engine.removeHighlight(cfi: cfi);
-    engine.removeUnderline(cfi: cfi);
+    if (underline) {
+      engine.removeUnderline(cfi: cfi);
+    } else {
+      engine.removeHighlight(cfi: cfi);
+    }
   }
 
   Future<void> restoreAnnotations() async {
