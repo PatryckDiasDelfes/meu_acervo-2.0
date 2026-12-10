@@ -28,7 +28,8 @@ class SettingsPage extends StatelessWidget {
               const PageIntro(
                 eyebrow: 'Preferências',
                 title: 'Personalize seu espaço',
-                description: 'Ajuste a experiência de leitura, sua conta e os recursos da comunidade.',
+                description:
+                    'Ajuste a experiência de leitura, sua conta e os recursos da comunidade.',
                 icon: LucideIcons.settings,
               ),
               Text('Aparência', style: text.titleLarge),
@@ -98,12 +99,15 @@ class SettingsPage extends StatelessWidget {
                   child: ListTile(
                     leading: Icon(LucideIcons.wifiOff),
                     title: Text('Configurações disponíveis neste dispositivo'),
-                    subtitle: Text('Suas preferências de aparência são salvas localmente. Recursos de conta e sincronização ficam disponíveis após entrar.'),
+                    subtitle: Text(
+                      'Suas preferências de aparência são salvas localmente. Recursos de conta e sincronização ficam disponíveis após entrar.',
+                    ),
                   ),
                 ),
               ],
               const SizedBox(height: 8),
-              if (!offlineMode) Card(
+              if (!offlineMode)
+                Card(
                 child: Column(
                   children: [
                     for (final link in [
