@@ -119,7 +119,7 @@ npm --prefix apps/api run openapi
 
 | Onde | Variável | Uso |
 |---|---|---|
-| API | `DATABASE_URL` | URI PostgreSQL do login dedicado `meu_acervo_backend`. |
+| API | `DATABASE_URL` | URI PostgreSQL. Na CLI local, use `postgres` em `127.0.0.1:54322`; no ambiente hospedado, use o login dedicado `meu_acervo_backend`. |
 | API | `DATABASE_SSL_CA` | Certificado CA em PEM para verificar a conexão TLS com o PostgreSQL hospedado. |
 | API | `SUPABASE_URL` | URL do projeto Supabase usado para autenticação. |
 | API | `SUPABASE_JWT_SECRET` | Segredo server-side somente para a configuração de JWT HS256. Para JWT assimétrico, a API usa o JWKS público do Supabase. |
@@ -132,8 +132,10 @@ Use a senha do banco e o segredo HS256 somente no terminal do administrador
 e no ambiente da API. O cliente Flutter recebe a chave pública. Os comandos
 para iniciar o Flutter estão no [README do projeto](README.md).
 
-Teste de integração com PostgreSQL e dois usuários do Supabase Auth local.
-Execute a partir da raiz do projeto.
+Os comandos abaixo são o fluxo de testes de integração do Compose legado
+(arquivo `tooling/dev/.env`, portas `55421/55432`). Para a Supabase CLI,
+configure as variáveis no PowerShell conforme a seção anterior e adapte as
+credenciais de teste exigidas pelo conjunto de testes.
 
 ```sh
 set -a
