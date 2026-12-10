@@ -77,7 +77,9 @@ abstract final class EpubReaderSelectionFeedback {
         elevation: 10,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.55)),
+          side: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: 0.55),
+          ),
         ),
         content: Row(
           mainAxisSize: MainAxisSize.max,
@@ -87,7 +89,10 @@ abstract final class EpubReaderSelectionFeedback {
                 message: label,
                 child: IconButton(
                   visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 38,
+                    height: 38,
+                  ),
                   onPressed: () => onHighlight(value),
                   icon: Container(
                     width: 22,
