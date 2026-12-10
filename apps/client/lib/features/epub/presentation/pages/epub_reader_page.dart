@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
@@ -10,7 +9,6 @@ import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
-import 'package:meu_acervo/features/epub/domain/epub_annotation_export.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_audio_controller.dart';
@@ -21,6 +19,7 @@ import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_profil
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_settings_sheet.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_session_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platform_adapter.dart';
+import 'package:meu_acervo/features/epub/presentation/services/epub_reader_annotation_export_service.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_theme_resolver.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_text_selection_service.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_app_bar.dart';
@@ -69,6 +68,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   );
   final EpubReaderPlatformAdapter _platformAdapter =
       EpubReaderPlatformAdapter(channel: _readerPlatformChannel);
+  final EpubReaderAnnotationExportService _annotationExportService =
+      const EpubReaderAnnotationExportService();
   final EpubReaderTextSelectionService _textSelectionService =
       EpubReaderTextSelectionService(channel: _readerPlatformChannel);
   final EpubReaderSessionController _sessionController =
@@ -687,22 +688,16 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _readerMessage('Este livro ainda não tem notas ou destaques.');
       return;
     }
-    try {
-      await FileSaver.instance.saveFile(
-        name: 'anotacoes-epub-${widget.book['id']}',
-        bytes: Uint8List.fromList(
-          utf8.encode(
-            epubAnnotationsMarkdown(_title(widget.book), annotations),
-          ),
-        ),
-        fileExtension: 'md',
-        mimeType: MimeType.custom,
-        customMimeType: 'text/markdown',
-      );
-      _readerMessage('Arquivo Markdown gerado.');
-    } catch (_) {
-      _readerMessage('Não foi possível exportar as anotações.');
-    }
+    final exported = await _annotationExportService.export(
+      bookId: widget.book['id'] as String,
+      title: _title(widget.book),
+      annotations: annotations,
+    );
+    _readerMessage(
+      exported
+          ? 'Arquivo Markdown gerado.'
+          : 'Não foi possível exportar as anotações.',
+    );
   }
 
   Widget _selectionActions() => EpubReaderSelectionMenu(
