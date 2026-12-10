@@ -145,11 +145,11 @@ GoRouter createAppRouter({
               path: '/acervo',
               builder: (context, _) =>
                   context.watch<SessionController>().session == null
-                  ? GuestLibraryPage(
+                      ? GuestLibraryPage(
                       library: guestLibrary,
                       onSignIn: () => context.push('/entrar'),
                     )
-                  : MultiProvider(
+                      : MultiProvider(
                       providers: [
                         ChangeNotifierProvider(
                           create: (_) {
@@ -176,7 +176,7 @@ GoRouter createAppRouter({
               path: '/leitura',
               redirect: (_, state) =>
                   state.uri.queryParameters.containsKey('obra')
-                  ? state.uri.replace(path: '/leitura/capitulos').toString()
+                      ? state.uri.replace(path: '/leitura/capitulos').toString()
                   : null,
               builder: (context, _) {
                 final accountId =
@@ -202,11 +202,11 @@ GoRouter createAppRouter({
               path: '/',
               builder: (context, _) =>
                   context.watch<SessionController>().session == null
-                  ? GuestHomePage(
+                      ? GuestHomePage(
                       onOpenLibrary: () => context.go('/acervo'),
                       onSignIn: () => context.push('/entrar'),
                     )
-                  : const SocialPage(home: true),
+                      : const SocialPage(home: true),
             ),
           ],
         ),
@@ -216,13 +216,13 @@ GoRouter createAppRouter({
               path: '/perfil',
               builder: (context, _) =>
                   context.watch<SessionController>().session == null
-                  ? GuestAccessPage(
+                      ? GuestAccessPage(
                       title: 'Perfil',
                       description:
                           'Crie sua identidade literária, destaque livros da sua coleção e acompanhe suas atividades.',
                       onSignIn: () => context.push('/entrar'),
                     )
-                  : const ProfilePage(),
+                      : const ProfilePage(),
             ),
           ],
         ),
@@ -232,8 +232,8 @@ GoRouter createAppRouter({
               path: '/configuracoes',
               builder: (context, _) =>
                   context.watch<SessionController>().session == null
-                  ? const SettingsPage(offlineMode: true)
-                  : const SettingsPage(),
+                      ? const SettingsPage(offlineMode: true)
+                      : const SettingsPage(),
             ),
           ],
         ),
@@ -249,7 +249,7 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
   redirect: (_, state) =>
       const {'/', '/acervo', '/leitura', '/perfil', '/configuracoes'}
               .contains(state.matchedLocation)
-          ? null
+              ? null
           : '/',
   routes: [
     StatefulShellRoute.indexedStack(
