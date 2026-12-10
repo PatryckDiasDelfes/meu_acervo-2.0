@@ -177,7 +177,7 @@ GoRouter createAppRouter({
               redirect: (_, state) =>
                   state.uri.queryParameters.containsKey('obra')
                       ? state.uri.replace(path: '/leitura/capitulos').toString()
-                  : null,
+                      : null,
               builder: (context, _) {
                 final accountId =
                     context.watch<SessionController>().session?.user.id;
