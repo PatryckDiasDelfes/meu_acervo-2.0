@@ -26,6 +26,8 @@ Separar a biblioteca local da experiência de leitura e retirar do widget de pá
   - Controle deslizante reutilizável com semântica acessível e limites explícitos para os ajustes do leitor.
 - apps/client/lib/features/epub/presentation/widgets/epub_reader_font_settings_tab.dart
   - Aba de tipografia isolada da página, recebendo valores e callbacks para família, tamanho, espaçamentos e prévia.
+- apps/client/lib/features/epub/presentation/widgets/epub_reader_layout_settings_tab.dart
+  - Aba de layout isolada, cobrindo temas de página, fluxo, margens, alinhamento, orientação e formatação original do EPUB por meio de callbacks.
 - apps/client/lib/features/epub/presentation/controller/epub_reader_audio_controller.dart
   - Coordena extração do texto da página, configuração de voz e velocidade, divisão em blocos, reprodução, pausa, retomada e parada.
   - Mantém o estado de reprodução e recebe callbacks do motor TTS sem acessar BuildContext.
@@ -56,4 +58,4 @@ O ambiente atual não disponibilizou execução de runner nos workflows recentes
 
 ## Próxima etapa de decomposição
 
-A página do leitor ainda contém lógica de apresentação e orquestração que depende diretamente de BuildContext e do ciclo de vida do widget: parte das folhas de configuração, seleção de texto, menus e diálogos. A aba de tipografia e o controle deslizante comum já foram extraídos; a próxima extração deve priorizar as abas de layout e opções avançadas, mantendo callbacks explícitos e evitando colocar BuildContext dentro de controllers.
+A página do leitor ainda contém lógica de apresentação e orquestração que depende diretamente de BuildContext e do ciclo de vida do widget: parte das folhas de configuração, seleção de texto, menus e diálogos. As abas de tipografia e layout e o controle deslizante comum já foram extraídos; a próxima extração deve priorizar temas/perfis e opções avançadas, mantendo callbacks explícitos e evitando colocar BuildContext dentro de controllers.
