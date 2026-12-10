@@ -1283,7 +1283,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                     title: Text(name),
                     onTap: () => update(() => _applyReadingProfile(appearance)),
                   ),
-                for (final entry in _readingProfiles().entries)
+                for (final entry in _readerController.readProfiles().entries)
                   ListTile(
                     leading: const Icon(Icons.bookmark_outline),
                     title: Text(entry.key),
@@ -1335,7 +1335,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.settings_backup_restore),
                   title: const Text('Aplicar padrão da conta neste livro'),
-                  enabled: widget.box.get(_accountSettingsKey) is String,
+                  enabled: widget.box.get(EpubReaderController.accountSettingsKey) is String,
                   onTap: () => update(_applyAccountDefaults),
                 ),
 
