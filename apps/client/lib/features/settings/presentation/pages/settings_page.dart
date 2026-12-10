@@ -110,71 +110,71 @@ class SettingsPage extends StatelessWidget {
                 Card(
                   child: Column(
                     children: [
-                    for (final link in [
-                      (
-                        icon: LucideIcons.shield,
-                        label: 'Conta e privacidade',
-                        path: '/conta',
-                      ),
-                      (
-                        icon: LucideIcons.users,
-                        label: 'Controles da comunidade',
-                        path: '/social',
-                      ),
-                      (
-                        icon: LucideIcons.arrowLeftRight,
-                        label: 'Empréstimos',
-                        path: '/emprestimos',
-                      ),
-                      (
-                        icon: LucideIcons.pawPrint,
-                        label: 'Mascote',
-                        path: '/mascote',
-                      ),
-                      (
-                        icon: LucideIcons.library,
-                        label: 'Solicitações do catálogo',
-                        path: '/solicitacoes',
-                      ),
-                      (
-                        icon: LucideIcons.star,
-                        label: 'Meu Acervo Premium',
-                        path: '/premium',
-                      ),
-                      if (session?.isPremiumAdmin == true)
+                      for (final link in [
                         (
-                          icon: LucideIcons.settings,
-                          label: 'Administração Premium',
-                          path: '/admin/premium',
+                          icon: LucideIcons.shield,
+                          label: 'Conta e privacidade',
+                          path: '/conta',
                         ),
-                    ])
+                        (
+                          icon: LucideIcons.users,
+                          label: 'Controles da comunidade',
+                          path: '/social',
+                        ),
+                        (
+                          icon: LucideIcons.arrowLeftRight,
+                          label: 'Empréstimos',
+                          path: '/emprestimos',
+                        ),
+                        (
+                          icon: LucideIcons.pawPrint,
+                          label: 'Mascote',
+                          path: '/mascote',
+                        ),
+                        (
+                          icon: LucideIcons.library,
+                          label: 'Solicitações do catálogo',
+                          path: '/solicitacoes',
+                        ),
+                        (
+                          icon: LucideIcons.star,
+                          label: 'Meu Acervo Premium',
+                          path: '/premium',
+                        ),
+                        if (session?.isPremiumAdmin == true)
+                          (
+                            icon: LucideIcons.settings,
+                            label: 'Administração Premium',
+                            path: '/admin/premium',
+                          ),
+                      ])
+                        ListTile(
+                          leading: Icon(link.icon),
+                          title: Text(link.label),
+                          trailing: const Icon(LucideIcons.chevronRight),
+                          onTap: () => context.push(link.path),
+                        ),
                       ListTile(
-                        leading: Icon(link.icon),
-                        title: Text(link.label),
-                        trailing: const Icon(LucideIcons.chevronRight),
-                        onTap: () => context.push(link.path),
-                      ),
-                    ListTile(
-                      leading: const Icon(LucideIcons.logOut),
-                      title: const Text('Sair da conta'),
-                      onTap: () async {
-                        final currentSession = session;
-                        if (currentSession == null) return;
-                        try {
-                          await currentSession.signOut();
-                        } catch (_) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Não foi possível sair da conta.',
+                        leading: const Icon(LucideIcons.logOut),
+                        title: const Text('Sair da conta'),
+                        onTap: () async {
+                          final currentSession = session;
+                          if (currentSession == null) return;
+                          try {
+                            await currentSession.signOut();
+                          } catch (_) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Não foi possível sair da conta.',
+                                  ),
                                 ),
-                              ),
-                            );
+                              );
+                            }
                           }
-                        }
-                      },
-                    ),
+                        },
+                      ),
                     ],
                   ),
                 ),
