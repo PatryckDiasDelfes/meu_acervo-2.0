@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Menu de ações disponíveis para um trecho selecionado no leitor.
+/// Menu compacto de ações disponíveis para um trecho selecionado.
 class EpubReaderSelectionMenu extends StatelessWidget {
   const EpubReaderSelectionMenu({
     super.key,
@@ -19,8 +19,13 @@ class EpubReaderSelectionMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final surface = Theme.of(context).colorScheme.surface;
     return PopupMenuButton<String>(
-      tooltip: 'Ações do trecho selecionado',
+      tooltip: 'Mais ações',
+      icon: const Icon(Icons.more_horiz),
+      color: surface.withValues(alpha: 0.90),
+      surfaceTintColor: Colors.transparent,
+      elevation: 12,
       onSelected: (action) {
         switch (action) {
           case 'dictionary':
@@ -37,10 +42,7 @@ class EpubReaderSelectionMenu extends StatelessWidget {
       },
       itemBuilder: (_) => const [
         PopupMenuItem(value: 'dictionary', child: Text('Consultar no Dicio')),
-        PopupMenuItem(
-          value: 'translate',
-          child: Text('Traduzir no Google Tradutor'),
-        ),
+        PopupMenuItem(value: 'translate', child: Text('Traduzir')),
         PopupMenuItem(value: 'copy', child: Text('Copiar')),
         PopupMenuItem(value: 'share', child: Text('Compartilhar')),
         PopupMenuItem(value: 'underline', child: Text('Sublinhar')),
@@ -49,13 +51,13 @@ class EpubReaderSelectionMenu extends StatelessWidget {
   }
 }
 
-/// Apresenta as ações de seleção no formato adequado à plataforma.
+/// Exibe as cores como ações imediatas, sem rótulo textual "Destacar".
 abstract final class EpubReaderSelectionFeedback {
-  static const _highlightColors = <PopupMenuEntry<int>>[
-    PopupMenuItem(value: 0xFFFFE082, child: Text('Amarelo')),
-    PopupMenuItem(value: 0xFFA5D6A7, child: Text('Verde')),
-    PopupMenuItem(value: 0xFF90CAF9, child: Text('Azul')),
-    PopupMenuItem(value: 0xFFF48FB1, child: Text('Rosa')),
+  static const _highlightColors = <(int, String)>[
+    (0xFFFFD54F, 'Amarelo'),
+    (0xFF81C784, 'Verde'),
+    (0xFF64B5F6, 'Azul'),
+    (0xFFF06292, 'Rosa'),
   ];
 
   static void show({
@@ -66,26 +68,41 @@ abstract final class EpubReaderSelectionFeedback {
   }) {
     if (isWeb) return;
 
+    final colors = Theme.of(context).colorScheme;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: colors.surface.withValues(alpha: 0.86),
+        elevation: 10,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.55)),
+        ),
         content: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Expanded(
-              child: Text(
-                'Trecho selecionado',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+            for (final (value, label) in _highlightColors)
+              Tooltip(
+                message: label,
+                child: IconButton(
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+                  onPressed: () => onHighlight(value),
+                  icon: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: Color(value),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: colors.onSurface.withValues(alpha: 0.22),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
-            PopupMenuButton<int>(
-              tooltip: 'Escolher cor do destaque',
-              onSelected: onHighlight,
-              itemBuilder: (_) => _highlightColors,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                child: Text('Destacar'),
-              ),
-            ),
+            const Spacer(),
             selectionMenu,
           ],
         ),
