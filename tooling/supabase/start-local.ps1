@@ -7,7 +7,7 @@ try {
         throw 'Arquivo .supabase-version não encontrado.'
     }
     $version = (Get-Content $versionFile -Raw).Trim()
-    if ($version -notmatch '^\d+\.\d+\.\d+) {
+    if ($version -notmatch '^\d+\.\d+\.\d+$') {
         throw "Versão inválida em .supabase-version: $version"
     }
     if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
