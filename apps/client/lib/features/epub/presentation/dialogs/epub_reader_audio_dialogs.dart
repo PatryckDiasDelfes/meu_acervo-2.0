@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Diálogos relacionados à configuração de leitura em voz alta.
 abstract final class EpubReaderAudioDialogs {
