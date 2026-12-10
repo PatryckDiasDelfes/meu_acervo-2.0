@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:typed_data';
+
+import 'package:material_ui/material_ui.dart';
 
 /// Capa reutilizável de um arquivo EPUB armazenado localmente.
 class EpubBookCover extends StatelessWidget {
