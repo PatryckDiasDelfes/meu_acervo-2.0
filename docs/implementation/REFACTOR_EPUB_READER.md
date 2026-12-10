@@ -11,7 +11,7 @@ Separar a biblioteca local da experiência de leitura e retirar do widget de pá
   - Importação e remoção são acionadas pela página; os dados continuam persistidos no Hive.
 - apps/client/lib/features/epub/presentation/pages/epub_reader_page.dart
   - Composição da experiência de leitura, integração de callbacks da engine, diálogos, folhas de configuração e apresentação de anotações.
-  - Não instancia diretamente a engine EPUB nem o motor TTS.
+  - Não instancia diretamente a engine EPUB nem o motor TTS; delega a execução de voz ao EpubReaderAudioController.
 - apps/client/lib/features/epub/presentation/controller/epub_reader_controller.dart
   - Instancia e mantém EpubController, EpubSource e FlutterTts.
   - Mantém as preferências correntes do leitor.
@@ -22,6 +22,10 @@ Separar a biblioteca local da experiência de leitura e retirar do widget de pá
   - Widget reutilizável de capa, incluindo placeholder e fallback de erro.
 - apps/client/lib/features/epub/presentation/widgets/epub_reader_footer.dart
   - Rodapé reutilizável do leitor, isolando progresso, navegação de página, capítulo, relógio e estado de leitura em voz alta.
+- apps/client/lib/features/epub/presentation/controller/epub_reader_audio_controller.dart
+  - Coordena extração do texto da página, configuração de voz e velocidade, divisão em blocos, reprodução, pausa, retomada e parada.
+  - Mantém o estado de reprodução e recebe callbacks do motor TTS sem acessar BuildContext.
+  - A página permanece responsável pela seleção visual da voz e por apresentar mensagens de erro.
 
 ## Contratos preservados
 
@@ -44,4 +48,4 @@ O ambiente atual não disponibilizou execução de runner nos workflows recentes
 
 ## Próxima etapa de decomposição
 
-A página do leitor ainda contém lógica de apresentação e orquestração que depende diretamente de BuildContext e do ciclo de vida do widget (diálogos, folhas de configuração, seleção de texto, menus e callbacks da engine). Essa parte deve ser extraída por responsabilidade, com contratos explícitos e testes de widget, evitando colocar BuildContext dentro do controller ou fazer o controller depender da árvore de widgets.
+A página do leitor ainda contém lógica de apresentação e orquestração que depende diretamente de BuildContext e do ciclo de vida do widget: folhas de configuração, seleção de texto, menus, anotações, marcadores e callbacks da engine. A próxima extração deve priorizar esses domínios por responsabilidade, com contratos explícitos e testes, evitando colocar BuildContext dentro de controllers.
