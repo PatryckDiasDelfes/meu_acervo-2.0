@@ -51,13 +51,7 @@ class EpubReaderDisplayController {
   bool _applyingDisplay = false;
   bool _displayPending = false;
   int fontSize = 18;
-  double lineHeight = 1.6;
-  double paragraphSpacing = 0.8;
-  double pageMargin = 8;
-  double verticalPageMargin = 12;
   String fontFamily = 'Georgia';
-  String readingTheme = 'light';
-  String alignment = 'left';
 
   Future<void> loadSettings() async {
     if (_settingsLoaded) return;
@@ -66,15 +60,9 @@ class EpubReaderDisplayController {
 
     final preferences = reader.preferences;
     fontSize = preferences.fontSize.clamp(14, 40).toInt();
-    lineHeight = preferences.lineHeight.clamp(1.0, 2.5).toDouble();
-    paragraphSpacing = preferences.paragraphSpacing.clamp(0, 3).toDouble();
-    pageMargin = preferences.pageMargin.clamp(0, 40).toDouble();
-    verticalPageMargin = preferences.verticalPageMargin.clamp(0, 32).toDouble();
     fontFamily = fontFamilies.containsKey(preferences.fontFamily)
         ? preferences.fontFamily
         : 'Georgia';
-    readingTheme = preferences.theme.name;
-    alignment = preferences.alignment.name;
     _settingsLoaded = true;
     onChanged();
 
@@ -87,15 +75,9 @@ class EpubReaderDisplayController {
     if (!isMounted()) return;
     reader.preferences = next;
     fontSize = next.fontSize.clamp(14, 40).toInt();
-    lineHeight = next.lineHeight;
-    paragraphSpacing = next.paragraphSpacing;
-    pageMargin = next.pageMargin;
-    verticalPageMargin = next.verticalPageMargin;
     fontFamily = fontFamilies.containsKey(next.fontFamily)
         ? next.fontFamily
         : 'Georgia';
-    readingTheme = next.theme.name;
-    alignment = next.alignment.name;
     onChanged();
 
     unawaited(applyDisplaySettings());
