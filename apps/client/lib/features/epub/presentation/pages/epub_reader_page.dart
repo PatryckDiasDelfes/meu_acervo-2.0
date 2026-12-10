@@ -20,7 +20,7 @@ import 'package:uuid/uuid.dart';
 import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
 import 'package:meu_acervo/features/epub/domain/epub_annotation_export.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
-import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_readerController.engine.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
 
 int? _parseReaderHexColor(String value) {
@@ -64,10 +64,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     with WidgetsBindingObserver {
   static const _readerPlatformChannel = MethodChannel(
     'app.meuacervo/epub_reader',
-  );
-  late final EpubController _controller = EpubController();
-  late final _source = EpubSource.fromData(
-    _bookBytes(widget.book['bytes'] as List),
   );
   late final EpubReaderController _readerController = EpubReaderController(
     book: widget.book,
@@ -537,7 +533,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       return;
     }
     try {
-      final extracted = await _controller.extractCurrentPageText();
+      final extracted = await _readerController.engine.extractCurrentPageText();
       if (!mounted || !_active) return;
       final text = extracted.text?.trim() ?? '';
       if (text.isEmpty) {
@@ -597,9 +593,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       return;
     }
     if (call.arguments == 'next') {
-      _controller.next();
+      _readerController.engine.next();
     } else if (call.arguments == 'previous') {
-      _controller.prev();
+      _readerController.engine.prev();
     }
   }
 
@@ -713,14 +709,14 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             : EpubFlow.paginated;
         final size = _fontSize.toDouble();
         final theme = _buildTheme();
-        await _controller.setFlow(flow: flow);
+        await _readerController.engine.setFlow(flow: flow);
         if (!mounted) return;
-        await _controller.setFontSize(fontSize: size);
+        await _readerController.engine.setFontSize(fontSize: size);
         if (!mounted) return;
-        await _controller.updateTheme(theme: theme);
+        await _readerController.engine.updateTheme(theme: theme);
       }
       if (mounted && anchor != null && anchor.isNotEmpty) {
-        _controller.display(cfi: anchor);
+        _readerController.engine.display(cfi: anchor);
       }
     } catch (error, stack) {
       debugPrint('Falha ao aplicar ajustes do EPUB: $error\n$stack');
@@ -1698,7 +1694,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   Future<void> _addBookmark() async {
     try {
-      final location = await _controller.getCurrentLocation();
+      final location = await _readerController.engine.getCurrentLocation();
       final id = widget.book['id'] as String;
       final current = widget.box.get(id);
       if (current is! Map) return;
@@ -1776,7 +1772,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                             subtitle: Text(item['createdAt'] as String? ?? ''),
                             onTap: () {
                               Navigator.pop(sheetContext);
-                              _controller.display(cfi: item['cfi'] as String);
+                              _readerController.engine.display(cfi: item['cfi'] as String);
                             },
                             trailing: IconButton(
                               tooltip: 'Excluir marcador',
@@ -2078,7 +2074,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                                     ? null
                                     : () {
                                         Navigator.pop(sheetContext);
-                                        _controller.display(cfi: cfi);
+                                        _readerController.engine.display(cfi: cfi);
                                       },
                                 trailing: Wrap(
                                   spacing: 0,
@@ -2100,11 +2096,11 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                                       onPressed: () async {
                                         if (cfi.isNotEmpty) {
                                           if (isUnderline) {
-                                            _controller.removeUnderline(
+                                            _readerController.engine.removeUnderline(
                                               cfi: cfi,
                                             );
                                           } else {
-                                            _controller.removeHighlight(
+                                            _readerController.engine.removeHighlight(
                                               cfi: cfi,
                                             );
                                           }
@@ -2214,7 +2210,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             ),
             onTap: () {
               Navigator.pop(context);
-              _controller.display(cfi: chapter.href);
+              _readerController.engine.display(cfi: chapter.href);
             },
           ),
           for (final child in chapter.subitems) chapterTile(child, depth + 1),
@@ -2276,7 +2272,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                                 error = null;
                               });
                               try {
-                                final found = await _controller
+                                final found = await _readerController.engine
                                     .search(query: query)
                                     .timeout(const Duration(seconds: 20));
                                 setDialogState(() => results = found);
@@ -2298,7 +2294,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                       error = null;
                     });
                     try {
-                      final found = await _controller
+                      final found = await _readerController.engine
                           .search(query: query)
                           .timeout(const Duration(seconds: 20));
                       setDialogState(() => results = found);
@@ -2340,7 +2336,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                         ),
                         onTap: () {
                           Navigator.pop(dialogContext);
-                          _controller.display(cfi: results[index].cfi);
+                          _readerController.engine.display(cfi: results[index].cfi);
                         },
                       ),
                     ),
@@ -2377,9 +2373,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     final cfi = selection.selectionCfi;
     try {
       if (underline) {
-        _controller.addUnderline(cfi: cfi);
+        _readerController.engine.addUnderline(cfi: cfi);
       } else {
-        _controller.addHighlight(cfi: cfi, color: Color(color));
+        _readerController.engine.addHighlight(cfi: cfi, color: Color(color));
       }
       final id = widget.book['id'] as String;
       final current = widget.box.get(id);
@@ -2402,7 +2398,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           'annotations': annotations,
         });
       }
-      _controller.clearSelection();
+      _readerController.engine.clearSelection();
       if (mounted) setState(() => _selectedText = null);
     } catch (_) {
       if (mounted) {
@@ -2422,10 +2418,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       final cfi = annotation['cfi'];
       if (cfi is! String || cfi.isEmpty) continue;
       if (annotation['type'] == 'underline') {
-        _controller.addUnderline(cfi: cfi);
+        _readerController.engine.addUnderline(cfi: cfi);
       } else {
         final color = (annotation['color'] as num?)?.toInt() ?? 0xFFFFE082;
-        _controller.addHighlight(cfi: cfi, color: Color(color));
+        _readerController.engine.addHighlight(cfi: cfi, color: Color(color));
       }
     }
   }
@@ -2754,8 +2750,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       showClock: _preferences.showClock,
       clockLabel: _clockLabel,
       failed: _failed,
-      onPrevious: _controller.prev,
-      onNext: _controller.next,
+      onPrevious: _readerController.engine.prev,
+      onNext: _readerController.engine.next,
     );
   }
 
@@ -2772,8 +2768,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     final reader =
         widget.readerViewOverride ??
         EpubViewer(
-          epubController: _controller,
-          epubSource: _source,
+          epubController: _readerController.engine,
+          epubSource: _readerController.source,
           initialCfi: cfi,
           initialLocations: initialLocations,
           displaySettings: EpubDisplaySettings(
