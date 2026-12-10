@@ -61,9 +61,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  testWidgets('abre em modo imersivo com os controles ocultos', (
-    tester,
-  ) async {
+  testWidgets('abre em modo imersivo com os controles ocultos', (tester) async {
     await tester.binding.setSurfaceSize(const Size(800, 1500));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
