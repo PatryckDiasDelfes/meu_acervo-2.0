@@ -27,10 +27,12 @@ class EpubLibraryPage extends StatefulWidget {
     super.key,
     required this.accountId,
     this.offlineMode = false,
+    this.readerViewOverride,
   });
 
   final String accountId;
   final bool offlineMode;
+  final Widget? readerViewOverride;
 
   @override
   State<EpubLibraryPage> createState() => _EpubLibraryPageState();
