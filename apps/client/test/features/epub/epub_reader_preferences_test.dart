@@ -120,12 +120,28 @@ void main() {
       expect(restored.ttsVoiceLocale, 'en-US');
     });
 
+    test('appearance profiles preserve publisher style preference', () {
+      const appearance = EpubReaderPreferences(
+        respectPublisherStyles: true,
+        fontFamily: 'Verdana',
+        fontSize: 24,
+      );
+      final applied = const EpubReaderPreferences().withReadingAppearance(
+        appearance,
+      );
+
+      expect(applied.respectPublisherStyles, isTrue);
+      expect(applied.fontFamily, 'Verdana');
+      expect(applied.fontSize, 24);
+    });
+
     test('applying a preset preserves independent reader preferences', () {
       final current = const EpubReaderPreferences(
         theme: EpubReaderTheme.sepia,
         flow: EpubReaderFlow.scrolled,
         rulerEnabled: true,
         showClock: true,
+        respectPublisherStyles: true,
       );
       final updated = current.applyPreset(EpubReaderPreset.large);
 
@@ -134,6 +150,7 @@ void main() {
       expect(updated.flow, EpubReaderFlow.scrolled);
       expect(updated.rulerEnabled, isTrue);
       expect(updated.showClock, isTrue);
+      expect(updated.respectPublisherStyles, isFalse);
       expect(updated.preset, EpubReaderPreset.large);
     });
 
