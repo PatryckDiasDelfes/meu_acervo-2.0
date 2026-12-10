@@ -46,9 +46,9 @@ class EpubReaderController {
   String get _settingsKey => 'epub_reader_settings_${book['id']}';
 
   Future<EpubReaderPreferences> loadPreferences() async {
-    final preferences = await SharedPreferences.getInstance();
+    final storage = await SharedPreferences.getInstance();
     final accountDefaults = library.get(accountSettingsKey);
-    final raw = preferences.getString(_settingsKey) ??
+    final raw = storage.getString(_settingsKey) ??
         (accountDefaults is String ? accountDefaults : null);
     if (raw == null) return preferences;
     try {
