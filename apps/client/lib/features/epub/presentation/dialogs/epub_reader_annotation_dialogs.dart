@@ -62,6 +62,7 @@ class EpubReaderAnnotationDialogs {
                                 if (sheetContext.mounted) {
                                   Navigator.pop(sheetContext);
                                 }
+                                if (!context.mounted) return;
                                 await showBookmarks(context);
                               },
                             ),
@@ -128,7 +129,7 @@ class EpubReaderAnnotationDialogs {
   }
 
   Future<void> showAnnotations(BuildContext context) async {
-    final annotations = annotations.readAnnotations();
+    final annotationItems = this.annotations.readAnnotations();
     final searchController = TextEditingController();
     var typeFilter = 'all';
     var sortOrder = 'recent';
@@ -140,7 +141,7 @@ class EpubReaderAnnotationDialogs {
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
           final query = searchController.text.trim().toLowerCase();
-          final visible = annotations.where((item) {
+          final visible = annotationItems.where((item) {
             final type = item['type'] == 'underline'
                 ? 'underline'
                 : 'highlight';
@@ -271,13 +272,13 @@ class EpubReaderAnnotationDialogs {
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        '${visible.length} de ${annotations.length} anotações',
+                        '${visible.length} de ${annotationItems.length} anotações',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
                   ),
                   Expanded(
-                    child: annotations.isEmpty
+                    child: annotationItems.isEmpty
                         ? const Center(
                             child: Text('Você ainda não salvou anotações.'),
                           )
