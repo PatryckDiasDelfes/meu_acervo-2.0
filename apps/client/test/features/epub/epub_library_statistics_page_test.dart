@@ -69,7 +69,9 @@ void main() {
     );
 
     expect(
-      find.text('Importe seu primeiro EPUB para acompanhar o progresso, os destaques e os marcadores da sua leitura.'),
+      find.text(
+        'Importe seu primeiro EPUB para acompanhar o progresso, os destaques e os marcadores da sua leitura.',
+      ),
       findsOneWidget,
     );
   });
@@ -84,7 +86,9 @@ void main() {
     );
 
     expect(
-      find.text('Importe seu primeiro EPUB para acompanhar o progresso, os destaques e os marcadores da sua leitura.'),
+      find.text(
+        'Importe seu primeiro EPUB para acompanhar o progresso, os destaques e os marcadores da sua leitura.',
+      ),
       findsOneWidget,
     );
 
