@@ -592,6 +592,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_active == (state == AppLifecycleState.resumed)) return;
     _active = state == AppLifecycleState.resumed;
+    _sessionController.setActive(_active);
     unawaited(_syncVolumePageTurning());
     if (_active) {
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
