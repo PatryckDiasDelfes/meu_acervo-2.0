@@ -94,7 +94,7 @@ class EpubReaderAudioController {
       final start = _nextChunkOffset;
       var end = (start + _maxChunkLength).clamp(0, _text.length).toInt();
       if (end < _text.length) {
-        final boundary = _text.lastIndexOf(RegExp(r'\\s'), end);
+        final boundary = _text.lastIndexOf(RegExp(r'\s'), end);
         if (boundary > start + 500) end = boundary;
       }
       _currentChunk = _text.substring(start, end);
@@ -111,6 +111,7 @@ class EpubReaderAudioController {
 
   /// Retorna uma mensagem localizada se o texto não puder ser lido.
   Future<String?> start() async {
+    _stopRequested = false;
     try {
       final extracted = await engine.extractCurrentPageText();
       if (!isActive() || _stopRequested) return null;
@@ -123,7 +124,6 @@ class EpubReaderAudioController {
       _currentChunk = '';
       _currentChunkOffset = 0;
       _nextChunkOffset = 0;
-      _stopRequested = false;
       _paused = false;
 
       final currentPreferences = preferences();
