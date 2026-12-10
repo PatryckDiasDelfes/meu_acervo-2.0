@@ -41,21 +41,23 @@ class EpubReaderSessionController {
     final current = currentProgress;
     final activeSince = _activeSince;
     final startProgress = _startProgress;
-    if (current == null || startProgress == null) {
+    if (current == null || !current.isFinite || startProgress == null) {
       return null;
     }
+    final normalizedProgress = current.clamp(0.0, 1.0).toDouble();
 
-    final advanced = current - startProgress;
+    final advanced = normalizedProgress - startProgress;
     final elapsed =
         _elapsedActive +
         (activeSince == null
             ? Duration.zero
             : _clock().difference(activeSince));
-    if (advanced < 0.002 || elapsed.inSeconds < 30 || current >= 1) {
+    if (advanced < 0.002 || elapsed.inSeconds < 30 || normalizedProgress >= 1) {
       return null;
     }
 
-    final remainingSeconds = (elapsed.inSeconds * (1 - current) / advanced)
+    final remainingSeconds =
+        (elapsed.inSeconds * (1 - normalizedProgress) / advanced)
         .round();
     if (remainingSeconds <= 0 || remainingSeconds > 60 * 60 * 24 * 30) {
       return null;
