@@ -25,6 +25,7 @@ import 'package:meu_acervo/features/epub/presentation/services/epub_reader_theme
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_app_bar.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_shell.dart';
+import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_selection_actions.dart';
 
 int? _parseReaderHexColor(String value) {
   final normalized = value.trim().replaceFirst('#', '');
@@ -780,69 +781,25 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     }
   }
 
-  Widget _selectionActions() => PopupMenuButton<String>(
-    tooltip: 'Ações do trecho selecionado',
-    onSelected: (action) {
-      switch (action) {
-        case 'dictionary':
-          _lookupSelectedText(translate: false);
-        case 'translate':
-          _lookupSelectedText(translate: true);
-        case 'copy':
-          _copySelectedText();
-        case 'share':
-          _shareSelectedText();
-        case 'underline':
-          _saveAnnotation(underline: true);
-      }
-    },
-    itemBuilder: (_) => const [
-      PopupMenuItem(value: 'dictionary', child: Text('Consultar no Dicio')),
-      PopupMenuItem(
-        value: 'translate',
-        child: Text('Traduzir no Google Tradutor'),
-      ),
-      PopupMenuItem(value: 'copy', child: Text('Copiar')),
-      PopupMenuItem(value: 'share', child: Text('Compartilhar')),
-      PopupMenuItem(value: 'underline', child: Text('Sublinhar')),
-    ],
+  Widget _selectionActions() => EpubReaderSelectionMenu(
+    onDictionary: () => _lookupSelectedText(translate: false),
+    onTranslate: () => _lookupSelectedText(translate: true),
+    onCopy: _copySelectedText,
+    onShare: _shareSelectedText,
+    onUnderline: () => _saveAnnotation(underline: true),
   );
 
   void _onTextSelected(EpubTextSelection selection) {
-    if (!mounted || !_readerController.preferences.annotationSelectionMenu) return;
+    if (!mounted || !_readerController.preferences.annotationSelectionMenu) {
+      return;
+    }
     setState(() => _selectedText = selection);
-    if (kIsWeb) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Trecho selecionado',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            PopupMenuButton<int>(
-              tooltip: 'Escolher cor do destaque',
-              onSelected: (color) =>
-                  _saveAnnotation(underline: false, color: color),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 0xFFFFE082, child: Text('Amarelo')),
-                PopupMenuItem(value: 0xFFA5D6A7, child: Text('Verde')),
-                PopupMenuItem(value: 0xFF90CAF9, child: Text('Azul')),
-                PopupMenuItem(value: 0xFFF48FB1, child: Text('Rosa')),
-              ],
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                child: Text('Destacar'),
-              ),
-            ),
-            _selectionActions(),
-          ],
-        ),
-        duration: const Duration(seconds: 10),
-      ),
+    EpubReaderSelectionFeedback.show(
+      context: context,
+      isWeb: kIsWeb,
+      selectionMenu: _selectionActions(),
+      onHighlight: (color) =>
+          _saveAnnotation(underline: false, color: color),
     );
   }
 
