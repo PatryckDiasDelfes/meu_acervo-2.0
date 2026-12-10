@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -54,6 +55,44 @@ void main() {
     expect(find.text('Livro da conta B'), findsOneWidget);
     expect(find.text('Livro antigo'), findsNothing);
   });
+  testWidgets('abre o leitor acima da navegação global do aplicativo', (
+    tester,
+  ) async {
+    final library = await Hive.openBox<dynamic>('epub_library_rootnav');
+    await library.put('book-rootnav', {
+      'id': 'book-rootnav',
+      'title': 'Livro em tela integral',
+      'name': 'Livro em tela integral.epub',
+      'bytes': Uint8List(0),
+      'metadataLoaded': true,
+      'progress': 0.0,
+    });
+
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: const SizedBox(
+            height: 60,
+            child: Center(child: Text('NAVEGAÇÃO GLOBAL')),
+          ),
+          body: const EpubLibraryPage(accountId: 'rootnav'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
+    await tester.tap(find.text('Livro em tela integral'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.byType(EpubReaderPage), findsOneWidget);
+    expect(find.text('NAVEGAÇÃO GLOBAL'), findsNothing);
+  });
+
   testWidgets('troca layout e filtra por leitura na biblioteca da conta', (
     tester,
   ) async {
