@@ -558,6 +558,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       context: context,
       isWeb: kIsWeb,
       selectionMenu: _selectionActions(),
+      preferredHighlightColor: _readerController.preferences.highlightColor,
       onHighlight: (color) => _saveAnnotation(underline: false, color: color),
     );
   }
