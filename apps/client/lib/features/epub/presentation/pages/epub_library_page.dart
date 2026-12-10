@@ -225,7 +225,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         // The local copy remains readable without a connection or session.
       }
       if (!mounted) return;
-      await Navigator.of(context).push<void>(
+      await Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute<void>(
           builder: (_) =>
               EpubReaderPage(book: current, box: box, positionSync: sync),
