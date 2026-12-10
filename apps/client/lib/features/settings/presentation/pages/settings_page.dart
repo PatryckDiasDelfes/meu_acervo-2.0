@@ -154,8 +154,10 @@ class SettingsPage extends StatelessWidget {
                       leading: const Icon(LucideIcons.logOut),
                       title: const Text('Sair da conta'),
                       onTap: () async {
+                        final currentSession = session;
+                        if (currentSession == null) return;
                         try {
-                          await session.signOut();
+                          await currentSession.signOut();
                         } catch (_) {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
