@@ -579,7 +579,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   void _onRelocated(EpubLocation location) {
-    if (!mounted || _applyingDisplay) return;
+    if (!mounted || _displayController.isApplyingDisplay) return;
     if (_audioController.isSpeaking) {
       unawaited(_audioController.stop());
     }
