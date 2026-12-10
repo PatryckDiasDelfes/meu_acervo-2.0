@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -54,6 +55,50 @@ void main() {
     expect(restored.fontSize, 26);
     expect(restored.theme, EpubReaderTheme.sepia);
     expect(restored.lineHeight, 1.9);
+  });
+
+  test('persiste a posição sem apagar metadados do livro', () async {
+    await library.put('book-controller', {
+      'id': 'book-controller',
+      'title': 'Livro com metadados',
+      'annotations': [
+        {'cfi': 'annotation-cfi', 'text': 'Trecho salvo'},
+      ],
+      'locations': 'cached-locations',
+    });
+
+    await controller.savePosition(
+      EpubLocation(
+        startCfi: 'epubcfi(/6/4)',
+        endCfi: 'epubcfi(/6/6)',
+        progress: 0.42,
+      ),
+    );
+    await controller.flushPosition();
+
+    final saved = library.get('book-controller') as Map;
+    expect(saved['cfi'], 'epubcfi(/6/4)');
+    expect(saved['progress'], 0.42);
+    expect(saved['title'], 'Livro com metadados');
+    expect(saved['locations'], 'cached-locations');
+    expect(saved['annotations'], hasLength(1));
+    expect(saved['positionChangedAt'], isA<String>());
+  });
+
+  test('ignora posição com progresso inválido', () async {
+    await library.put('book-controller', {'id': 'book-controller'});
+
+    await controller.savePosition(
+      EpubLocation(
+        startCfi: 'epubcfi(/6/4)',
+        endCfi: 'epubcfi(/6/6)',
+        progress: double.nan,
+      ),
+    );
+    await controller.flushPosition();
+
+    final saved = library.get('book-controller') as Map;
+    expect(saved.containsKey('cfi'), isFalse);
   });
 
   test('salva, renomeia e remove perfis de leitura', () async {
