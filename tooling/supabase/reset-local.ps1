@@ -5,7 +5,7 @@ if ($confirmation -cne 'RESET LOCAL') {
     exit 0
 }
 
-$root = (Resolve-Path (Join-Path $PSScriptRoot '..\\..')).Path
+$root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 Push-Location $root
 try {
     $version = (Get-Content '.supabase-version' -Raw).Trim()
