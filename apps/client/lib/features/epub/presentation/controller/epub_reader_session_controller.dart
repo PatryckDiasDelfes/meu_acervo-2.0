@@ -44,8 +44,11 @@ class EpubReaderSessionController {
     }
 
     final advanced = current - startProgress;
-    final elapsed = _elapsedActive +
-        (activeSince == null ? Duration.zero : _clock().difference(activeSince));
+    final elapsed =
+        _elapsedActive +
+        (activeSince == null
+            ? Duration.zero
+            : _clock().difference(activeSince));
     if (advanced < 0.002 || elapsed.inSeconds < 30 || current >= 1) {
       return null;
     }
