@@ -74,3 +74,12 @@ A página do leitor ainda contém lógica de apresentação e orquestração que
   - Recebe o relógio por injeção para permitir testes determinísticos.
 - `EpubReaderPage`
   - Delega resolução visual, recursos nativos e métricas temporais às abstrações acima; continua responsável pelo ciclo de vida Flutter e pela apresentação de diálogos/snackbars.
+
+
+- `presentation/dialogs/epub_reader_annotation_dialogs.dart`
+  - Centraliza as folhas de marcadores, anotações e edição de notas.
+  - Recebe o controller de anotações e a engine por injeção; recebe BuildContext por método, sem armazená-lo.
+- `presentation/dialogs/epub_reader_navigation_dialogs.dart`
+  - Centraliza sumário, busca no conteúdo EPUB e apresentação de notas de rodapé.
+  - Recebe callbacks para navegação e mensagens, sem acoplar a página ao layout dos diálogos.
+- A página passou de 2.448 para aproximadamente 1.785 linhas nesta rodada, com responsabilidades extraídas para controllers, services e dialogs. A redução de linhas é um indicador secundário; os contratos e a preservação de comportamento são os critérios principais.
