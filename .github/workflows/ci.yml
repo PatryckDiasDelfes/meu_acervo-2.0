@@ -57,6 +57,17 @@ jobs:
           flutter-version: ${{ steps.version.outputs.flutter }}
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: Diagnóstico temporário de formatação EPUB
+        if: always()
+        run: |
+          for file in \
+            lib/features/epub/presentation/controller/epub_reader_session_controller.dart \
+            lib/features/epub/presentation/pages/epub_reader_page.dart \
+            test/features/epub/epub_reader_navigation_settings_test.dart; do
+            dart format --output=show "$file" > /tmp/formatted.dart
+            echo "FORMAT DIFF: $file"
+            diff -u "$file" /tmp/formatted.dart || true
+          done
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - name: Bateria completa de testes Flutter
