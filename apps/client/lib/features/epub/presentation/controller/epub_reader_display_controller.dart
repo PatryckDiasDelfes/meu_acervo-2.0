@@ -101,7 +101,7 @@ class EpubReaderDisplayController {
     alignment = next.alignment.name;
     onChanged();
 
-    applyDisplaySettings();
+    unawaited(applyDisplaySettings());
     await reader.persistPreferences(next);
     await syncVolumePageTurning();
   }
