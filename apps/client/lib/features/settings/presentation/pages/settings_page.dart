@@ -28,8 +28,7 @@ class SettingsPage extends StatelessWidget {
               const PageIntro(
                 eyebrow: 'Preferências',
                 title: 'Personalize seu espaço',
-                description:
-                    'Ajuste a experiência de leitura, sua conta e os recursos da comunidade.',
+                description: 'Ajuste a experiência de leitura, sua conta e os recursos da comunidade.',
                 icon: LucideIcons.settings,
               ),
               Text('Aparência', style: text.titleLarge),
