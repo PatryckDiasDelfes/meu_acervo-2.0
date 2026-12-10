@@ -639,6 +639,56 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
+  Widget _buildReader({
+    required String? cfi,
+    required String? initialLocations,
+  }) {
+    final override = widget.readerViewOverride;
+    if (override != null) return override;
+    if (!_settingsReady) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    return EpubReaderViewer(
+      controller: _readerController.engine,
+      source: _readerController.source,
+      initialCfi: cfi,
+      initialLocations: initialLocations,
+      displaySettings: _initialDisplaySettings!,
+      onEpubLoaded: () {
+        if (!mounted) return;
+        _viewerReady = true;
+        unawaited(_restoreAnnotations());
+        unawaited(_applyDisplaySettings());
+      },
+      onLocationLoaded: () {
+        if (mounted) setState(() => _locationReady = true);
+      },
+      onLocationsGenerated: (locations) {
+        unawaited(_saveLocations(locations));
+      },
+      onChaptersLoaded: (chapters) {
+        if (mounted) setState(() => _chapters = chapters);
+      },
+      onTextSelected: _onTextSelected,
+      onDeselection: () {
+        if (mounted) setState(() => _selectedText = null);
+      },
+      onFootnoteTapped: _showFootnote,
+      onRelocated: _onRelocated,
+      onTouchUp: (x, y) {
+        if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
+          setState(() => _controlsVisible = !_controlsVisible);
+        }
+      },
+      onLoadError: (error) {
+        if (!mounted) return;
+        setState(() => _failed = true);
+        _readerMessage('Não foi possível abrir este EPUB: ${error.message}');
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cfi = widget.book['cfi'] as String?;
@@ -648,51 +698,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       List values => jsonEncode(values.whereType<String>().toList()),
       _ => null,
     };
-
-    final reader =
-        widget.readerViewOverride ??
-        (!_settingsReady
-            ? const Center(child: CircularProgressIndicator())
-            : EpubReaderViewer(
-                controller: _readerController.engine,
-                source: _readerController.source,
-                initialCfi: cfi,
-                initialLocations: initialLocations,
-                displaySettings: _initialDisplaySettings!,
-                onEpubLoaded: () {
-                  if (!mounted) return;
-                  _viewerReady = true;
-                  unawaited(_restoreAnnotations());
-                  unawaited(_applyDisplaySettings());
-                },
-                onLocationLoaded: () {
-                  if (mounted) setState(() => _locationReady = true);
-                },
-                onLocationsGenerated: (locations) {
-                  unawaited(_saveLocations(locations));
-                },
-                onChaptersLoaded: (chapters) {
-                  if (mounted) setState(() => _chapters = chapters);
-                },
-                onTextSelected: _onTextSelected,
-                onDeselection: () {
-                  if (mounted) setState(() => _selectedText = null);
-                },
-                onFootnoteTapped: _showFootnote,
-                onRelocated: _onRelocated,
-                onTouchUp: (x, y) {
-                  if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
-                    setState(() => _controlsVisible = !_controlsVisible);
-                  }
-                },
-                onLoadError: (error) {
-                  if (!mounted) return;
-                  setState(() => _failed = true);
-                  _readerMessage(
-                    'Não foi possível abrir este EPUB: ${error.message}',
-                  );
-                },
-        ));
+    final reader = _buildReader(cfi: cfi, initialLocations: initialLocations);
 
     final page = EpubReaderShell(
       backgroundColor: _backgroundColor,
