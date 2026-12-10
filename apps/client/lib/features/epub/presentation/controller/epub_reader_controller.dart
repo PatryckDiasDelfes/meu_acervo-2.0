@@ -1,0 +1,145 @@
+import 'dart:async';
+
+import 'package:hive_ce/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
+import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
+import 'package:meu_acervo/features/epub/domain/epub_reader_profile_store.dart';
+
+/// Coordena persistência e estado operacional independente da interface do leitor.
+///
+/// A página continua responsável por diálogos, navegação e integração com a
+/// engine visual. Este controller centraliza preferências, perfis, posições,
+/// locais de leitura e sincronização remota, mantendo o Hive como fonte local.
+class EpubReaderController {
+  EpubReaderController({
+    required this.book,
+    required this.library,
+    this.positionSync,
+  });
+
+  final Map<String, dynamic> book;
+  final Box<dynamic> library;
+  final EpubPositionSync? positionSync;
+
+  static const String accountSettingsKey = '__reader_account_defaults';
+  static const String profilesKey = '__reader_named_profiles';
+  static const EpubReaderProfileStore _profileStore = EpubReaderProfileStore();
+
+  Timer? _positionUpload;
+  bool _disposed = false;
+
+  String get _settingsKey => 'epub_reader_settings_${book['id']}';
+
+  Future<EpubReaderPreferences> loadPreferences() async {
+    final preferences = await SharedPreferences.getInstance();
+    final accountDefaults = library.get(accountSettingsKey);
+    final raw = preferences.getString(_settingsKey) ??
+        (accountDefaults is String ? accountDefaults : null);
+    if (raw == null) return const EpubReaderPreferences();
+    try {
+      return EpubReaderPreferences.decode(raw);
+    } catch (_) {
+      // Configurações inválidas/legadas não impedem a abertura do livro.
+      return const EpubReaderPreferences();
+    }
+  }
+
+  Future<void> persistPreferences(EpubReaderPreferences value) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_settingsKey, value.encode());
+  }
+
+  Future<void> saveAccountDefaults(EpubReaderPreferences value) =>
+      library.put(
+        accountSettingsKey,
+        const EpubReaderPreferences().withReadingAppearance(value).encode(),
+      );
+
+  EpubReaderPreferences? loadAccountDefaults() {
+    final raw = library.get(accountSettingsKey);
+    if (raw is! String) return null;
+    return EpubReaderPreferences.decode(raw);
+  }
+
+  Map<String, String> readProfiles() =>
+      _profileStore.decode(library.get(profilesKey));
+
+  Future<void> writeProfiles(Map<String, String> profiles) =>
+      library.put(profilesKey, _profileStore.encode(profiles));
+
+  Future<void> saveProfile(
+    String name,
+    EpubReaderPreferences preferences,
+  ) async {
+    final profiles = _profileStore.save(
+      readProfiles(),
+      name,
+      const EpubReaderPreferences().withReadingAppearance(preferences),
+    );
+    await writeProfiles(profiles);
+  }
+
+  Future<void> renameProfile(String oldName, String newName) =>
+      writeProfiles(_profileStore.rename(readProfiles(), oldName, newName));
+
+  Future<void> deleteProfile(String name) =>
+      writeProfiles(_profileStore.delete(readProfiles(), name));
+
+  Future<void> saveLocations(String locations) async {
+    if (locations.isEmpty || !library.isOpen) return;
+    final id = book['id'];
+    final current = library.get(id);
+    if (current is! Map) return;
+    await library.put(id, {
+      ...Map<String, dynamic>.from(current),
+      'locations': locations,
+    });
+  }
+
+  Future<void> savePosition(EpubLocation location) async {
+    if (!library.isOpen) return;
+    final id = book['id'];
+    final current = library.get(id);
+    if (current is! Map ||
+        !location.progress.isFinite ||
+        current['cfi'] == location.startCfi) {
+      return;
+    }
+
+    final changedAt = DateTime.now().toUtc().toIso8601String();
+    await library.put(id, <String, dynamic>{
+      ...Map<String, dynamic>.from(current),
+      'cfi': location.startCfi,
+      'progress': location.progress.clamp(0.0, 1.0),
+      'positionChangedAt': changedAt,
+    });
+
+    if (positionSync != null) {
+      _positionUpload?.cancel();
+      _positionUpload = Timer(const Duration(seconds: 2), flushPosition);
+    }
+  }
+
+  Future<void> flushPosition() async {
+    _positionUpload?.cancel();
+    _positionUpload = null;
+    if (positionSync == null || !library.isOpen) return;
+    final savedBook = library.get(book['id']);
+    if (savedBook is! Map) return;
+    try {
+      await positionSync!.upload(savedBook);
+    } catch (_) {
+      // O timestamp local permite tentar novamente na próxima abertura.
+    }
+  }
+
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    _positionUpload?.cancel();
+    _positionUpload = null;
+    await flushPosition();
+  }
+}
