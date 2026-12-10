@@ -702,7 +702,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       onFootnoteTapped: _showFootnote,
       onRelocated: _onRelocated,
       onTouchUp: (x, y) {
-        if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
+        if (mounted &&
+            _selectedText == null &&
+            x > 0.35 &&
+            x < 0.65 &&
+            y > 0.2 &&
+            y < 0.8) {
           setState(() => _controlsVisible = !_controlsVisible);
         }
       },
