@@ -56,7 +56,7 @@ void main() {
       );
       expect(navigation.selectedIndex, 2);
 
-      await tester.tap(find.text('Abrir meu acervo'));
+      await tester.tap(find.text('Explorar meu acervo'));
       await tester.pumpAndSettle();
       expect(find.text('Seu acervo está vazio.'), findsOneWidget);
       navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
@@ -122,12 +122,9 @@ void main() {
 
       await tester.pumpAndSettle();
       expect(find.byType(GuestHomePage), findsOneWidget);
-      expect(
-        find.textContaining('Meu Acervo precisa da configuração'),
-        findsOneWidget,
-      );
+      expect(find.text('Modo local disponível'), findsOneWidget);
 
-      await tester.tap(find.text('Abrir meu acervo'));
+      await tester.tap(find.text('Explorar meu acervo'));
       await tester.pumpAndSettle();
       expect(find.byType(GuestLibraryPage), findsOneWidget);
     },
