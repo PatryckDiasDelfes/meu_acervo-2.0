@@ -64,10 +64,15 @@ abstract final class EpubReaderSelectionFeedback {
     required BuildContext context,
     required bool isWeb,
     required Widget selectionMenu,
+    required int preferredHighlightColor,
     required ValueChanged<int> onHighlight,
   }) {
     if (isWeb) return;
 
+    final highlightColors = <(int, String)>[
+      (preferredHighlightColor, 'Cor padrão'),
+      ..._highlightColors.where((item) => item.$1 != preferredHighlightColor),
+    ];
     final colors = Theme.of(context).colorScheme;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -84,7 +89,7 @@ abstract final class EpubReaderSelectionFeedback {
         content: Row(
           mainAxisSize: MainAxisSize.max,
           children: [
-            for (final (value, label) in _highlightColors)
+            for (final (value, label) in highlightColors)
               Tooltip(
                 message: label,
                 child: IconButton(
