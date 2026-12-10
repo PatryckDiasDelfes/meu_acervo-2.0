@@ -101,7 +101,12 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
     child: StatefulBuilder(
       builder: (context, setSheetState) {
         Future<void> update(Future<void> Function() action) async {
-          await action();
+          // A ação atualiza as preferências locais antes da primeira espera.
+          // Reconstrói imediatamente para que o slider acompanhe o dedo sem
+          // aguardar o término da gravação assíncrona no armazenamento.
+          final pending = action();
+          if (context.mounted) setSheetState(() {});
+          await pending;
           if (context.mounted) setSheetState(() {});
         }
 
