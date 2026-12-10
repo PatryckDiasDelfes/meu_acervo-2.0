@@ -208,21 +208,11 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                 _bookBytes(current['bytes'] as List),
               );
           sync = EpubPositionSync(client, widget.accountId, hash);
-          final position = await sync.reconcile(current);
-          if (!mounted || !box.isOpen) return;
-          final latest = box.get(id);
-          if (latest is! Map) return;
-          current = {
-            ...Map<String, dynamic>.from(latest),
-            'sha256': hash,
-            'cfi': position['cfi'],
-            'progress': position['progress'],
-            'positionChangedAt': position['positionChangedAt'],
-          };
+          current = {...current, 'sha256': hash};
           await box.put(id, current);
         }
       } catch (_) {
-        // The local copy remains readable without a connection or session.
+        // Local reading never depends on the cloud session or connectivity.
       }
       if (!mounted) return;
       await Navigator.of(context, rootNavigator: true).push<void>(
