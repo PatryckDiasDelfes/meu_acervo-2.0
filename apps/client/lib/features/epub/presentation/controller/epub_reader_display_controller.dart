@@ -33,13 +33,14 @@ class EpubReaderDisplayController {
   final VoidCallback onChanged;
 
   static const fontFamilies = <String, String>{
-    'Georgia': 'Georgia, serif',
     'Serif do sistema': 'serif',
-    'Palatino': 'Palatino, "Palatino Linotype", serif',
-    'Times New Roman': '"Times New Roman", serif',
-    'Arial': 'Arial, sans-serif',
-    'Verdana': 'Verdana, sans-serif',
-    'Roboto': 'Roboto, Arial, sans-serif',
+    'Sem serifa do sistema': 'sans-serif',
+    'Georgia': 'Georgia, "Times New Roman", serif',
+    'Times New Roman': '"Times New Roman", Georgia, serif',
+    'Palatino': 'Palatino, "Palatino Linotype", Georgia, serif',
+    'Arial': 'Arial, Helvetica, sans-serif',
+    'Verdana': 'Verdana, Arial, sans-serif',
+    'Roboto': 'Roboto, "Arial", sans-serif',
     'Monospace': 'monospace',
   };
 
