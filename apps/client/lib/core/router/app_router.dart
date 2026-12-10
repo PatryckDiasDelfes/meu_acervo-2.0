@@ -181,10 +181,10 @@ GoRouter createAppRouter({
               builder: (context, _) {
                 final accountId = context.watch<SessionController>().session?.user.id;
                 if (accountId == null) {
-                  return GuestAccessPage(
-                    title: 'Leitura',
-                    description: 'Entre na sua conta para acessar a biblioteca digital, os arquivos EPUB e os recursos de acompanhamento de leitura.',
-                    onSignIn: () => context.push('/entrar'),
+                  return const EpubLibraryPage(
+                    key: ValueKey('guest'),
+                    accountId: 'guest',
+                    offlineMode: true,
                   );
                 }
                 return EpubLibraryPage(
@@ -270,10 +270,10 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
           routes: [
             GoRoute(
               path: '/leitura',
-              builder: (_, _) => const GuestAccessPage(
-                title: 'Leitura',
-                description: 'A biblioteca digital e os recursos de leitura conectados estarão disponíveis quando a API e a conta estiverem configuradas.',
-                onSignIn: null,
+              builder: (_, _) => const EpubLibraryPage(
+                key: ValueKey('guest'),
+                accountId: 'guest',
+                offlineMode: true,
               ),
             ),
           ],
