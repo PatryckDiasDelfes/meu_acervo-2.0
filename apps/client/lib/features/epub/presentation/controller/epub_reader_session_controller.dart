@@ -4,17 +4,32 @@ class EpubReaderSessionController {
     : _clock = clock ?? DateTime.now;
 
   final DateTime Function() _clock;
-  DateTime? _startedAt;
+  DateTime? _activeSince;
+  Duration _elapsedActive = Duration.zero;
+  bool _isActive = true;
   double? _startProgress;
   double? _lastProgress;
+
+  void setActive(bool active) {
+    if (_isActive == active) return;
+    final now = _clock();
+    if (!active && _activeSince != null) {
+      _elapsedActive += now.difference(_activeSince!);
+      _activeSince = null;
+    } else if (active && _startProgress != null) {
+      _activeSince = now;
+    }
+    _isActive = active;
+  }
 
   void onProgressChanged(double progress) {
     final previous = _lastProgress;
     if (previous != null && progress < previous) {
-      _startedAt = _clock();
+      _elapsedActive = Duration.zero;
+      _activeSince = _isActive ? _clock() : null;
       _startProgress = progress;
     } else {
-      _startedAt ??= _clock();
+      _activeSince ??= _isActive ? _clock() : null;
       _startProgress ??= progress;
     }
     _lastProgress = progress;
@@ -22,14 +37,15 @@ class EpubReaderSessionController {
 
   String? estimatedRemainingLabel(double? currentProgress) {
     final current = currentProgress;
-    final startedAt = _startedAt;
+    final activeSince = _activeSince;
     final startProgress = _startProgress;
-    if (current == null || startedAt == null || startProgress == null) {
+    if (current == null || startProgress == null) {
       return null;
     }
 
     final advanced = current - startProgress;
-    final elapsed = _clock().difference(startedAt);
+    final elapsed = _elapsedActive +
+        (activeSince == null ? Duration.zero : _clock().difference(activeSince));
     if (advanced < 0.002 || elapsed.inSeconds < 30 || current >= 1) {
       return null;
     }
@@ -48,7 +64,8 @@ class EpubReaderSessionController {
   }
 
   void reset() {
-    _startedAt = null;
+    _activeSince = null;
+    _elapsedActive = Duration.zero;
     _startProgress = null;
     _lastProgress = null;
   }
