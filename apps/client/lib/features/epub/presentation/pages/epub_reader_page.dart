@@ -51,7 +51,7 @@ class EpubReaderPage extends StatefulWidget {
     required this.book,
     required this.box,
     this.positionSync,
-    @visibleForTesting this.readerViewOverride,
+    this.readerViewOverride,
     @visibleForTesting this.showControlsInitially = false,
   });
 
@@ -60,7 +60,6 @@ class EpubReaderPage extends StatefulWidget {
   final EpubPositionSync? positionSync;
 
   /// Permite testar os controles sem inicializar o WebView nativo.
-  @visibleForTesting
   final Widget? readerViewOverride;
   @visibleForTesting
   final bool showControlsInitially;
