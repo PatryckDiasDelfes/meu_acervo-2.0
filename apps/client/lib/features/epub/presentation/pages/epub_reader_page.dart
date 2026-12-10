@@ -26,6 +26,7 @@ import 'package:meu_acervo/features/epub/presentation/services/epub_reader_text_
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_app_bar.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_shell.dart';
+import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_viewer.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_selection_actions.dart';
 
 int? _parseReaderHexColor(String value) {
@@ -793,9 +794,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
     final reader =
         widget.readerViewOverride ??
-        EpubViewer(
-          epubController: _readerController.engine,
-          epubSource: _readerController.source,
+        EpubReaderViewer(
+          controller: _readerController.engine,
+          source: _readerController.source,
           initialCfi: cfi,
           initialLocations: initialLocations,
           displaySettings: EpubDisplaySettings(
@@ -807,7 +808,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             theme: _buildTheme(),
             allowScriptedContent: false,
             useSnapAnimationAndroid:
-                _readerController.preferences.pageAnimation && _supportsAndroidReaderControls,
+                _readerController.preferences.pageAnimation &&
+                _supportsAndroidReaderControls,
           ),
           onEpubLoaded: () {
             if (!mounted) return;
@@ -838,12 +840,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           onLoadError: (error) {
             if (!mounted) return;
             setState(() => _failed = true);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'Não foi possível abrir este EPUB: ${error.message}',
-                ),
-              ),
+            _readerMessage(
+              'Não foi possível abrir este EPUB: ${error.message}',
             );
           },
         );
