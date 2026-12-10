@@ -192,11 +192,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     if (mounted) setState(() {});
   }
 
-  Future<void> _applyReadingProfile(EpubReaderPreferences appearance) =>
-      _updatePreferences(
-        _readerController.preferences.withReadingAppearance(appearance),
-      );
-
   Future<void> _saveAccountDefaults() async {
     await _readerController.saveAccountDefaults(_readerController.preferences);
     if (mounted) {
@@ -328,15 +323,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     } else if (call.arguments == 'previous') {
       _readerController.engine.prev();
     }
-  }
-
-  Future<void> _applyPreset(EpubReaderPreset preset) =>
-      _updatePreferences(_readerController.preferences.applyPreset(preset));
-
-  Future<void> _setFlow(EpubReaderFlow flow) async {
-    await _updatePreferences(
-      _readerController.preferences.copyWith(flow: flow),
-    );
   }
 
   Future<void> _setOrientationLock(EpubReaderOrientationLock lock) async {
