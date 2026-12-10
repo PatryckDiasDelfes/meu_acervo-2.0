@@ -130,6 +130,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   int _viewerGeneration = 0;
   bool _active = true;
   bool _failed = false;
+  String? _loadErrorMessage;
   bool _controlsVisible = false;
   bool _locationReady = false;
   bool _hasInitialLocation = false;
@@ -737,10 +738,66 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
+  Widget _readerErrorView() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.menu_book_outlined,
+                size: 48,
+                color: _foregroundColor.withValues(alpha: 0.65),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Não foi possível abrir este EPUB',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: _foregroundColor,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _loadErrorMessage ??
+                    'O arquivo pode estar incompleto ou em um formato não compatível.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _foregroundColor),
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _failed = false;
+                    _loadErrorMessage = null;
+                    _viewerReady = false;
+                    _viewerGeneration++;
+                  });
+                },
+                icon: const Icon(Icons.refresh),
+                label: const Text('Tentar novamente'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                child: const Text('Voltar à biblioteca'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildReader({
     required String? cfi,
     required String? initialLocations,
   }) {
+    if (_failed) return _readerErrorView();
     final override = widget.readerViewOverride;
     if (override != null) return override;
     if (!_settingsReady) {
@@ -786,10 +843,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           onTouchUp: _onReaderTouchUp,
           onLoadError: (error) {
             if (!mounted) return;
-            setState(() => _failed = true);
-            _readerMessage(
-              'Não foi possível abrir este EPUB: ${error.message}',
-            );
+            setState(() {
+              _failed = true;
+              _viewerReady = true;
+              _controlsVisible = true;
+              _loadErrorMessage = error.message.toString();
+            });
           },
         ),
         if (!_viewerReady)
