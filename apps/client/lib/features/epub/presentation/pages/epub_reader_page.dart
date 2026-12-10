@@ -127,6 +127,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool _failed = false;
   bool _controlsVisible = true;
   bool _locationReady = false;
+  int _locationRevision = 0;
   final ValueNotifier<EpubLocation?> _locationNotifier = ValueNotifier(null);
   List<EpubChapter> _chapters = const [];
   EpubTextSelection? _selectedText;
@@ -529,13 +530,35 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   void _onRelocated(EpubLocation location) {
-    if (!mounted || _displayController.isApplyingDisplay) return;
+    if (!mounted) return;
+    _locationRevision++;
+    _locationNotifier.value = location;
+
+    // A reflow/flow switch can emit relocation events too. Keep the footer
+    // synchronized, but do not count a programmatic reposition as reading.
+    if (_displayController.isApplyingDisplay) return;
+
     if (_audioController.isSpeaking) {
       unawaited(_audioController.stop());
     }
     _sessionController.onProgressChanged(location.progress);
-    _locationNotifier.value = location;
     unawaited(_savePosition(location));
+  }
+
+  Future<void> _handleLocationsLoaded() async {
+    if (!mounted) return;
+    setState(() => _locationReady = true);
+
+    // Some WebViews finish location generation after the first relocation
+    // callback. Read the authoritative position once progress becomes valid.
+    final revision = _locationRevision;
+    try {
+      final location = await _readerController.engine.getCurrentLocation();
+      if (!mounted || revision != _locationRevision) return;
+      _onRelocated(location);
+    } catch (error) {
+      debugPrint('Não foi possível atualizar a posição EPUB: $error');
+    }
   }
 
   Future<void> _saveLocations(String locations) =>
@@ -571,6 +594,11 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     _active = state == AppLifecycleState.resumed;
     unawaited(_syncVolumePageTurning());
     if (_active) {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        unawaited(
+          SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+        );
+      }
       unawaited(_applySavedBrightness());
     } else {
       unawaited(_flushPosition());
@@ -657,9 +685,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         unawaited(_restoreAnnotations());
         unawaited(_applyDisplaySettings());
       },
-      onLocationLoaded: () {
-        if (mounted) setState(() => _locationReady = true);
-      },
+      onLocationLoaded: _handleLocationsLoaded,
       onLocationsGenerated: (locations) {
         unawaited(_saveLocations(locations));
       },
@@ -668,7 +694,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       },
       onTextSelected: _onTextSelected,
       onDeselection: () {
-        if (mounted) setState(() => _selectedText = null);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        setState(() => _selectedText = null);
       },
       onFootnoteTapped: _showFootnote,
       onRelocated: _onRelocated,
