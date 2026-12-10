@@ -149,6 +149,7 @@ class EpubReaderController {
     _positionUpload?.cancel();
     _positionSave?.cancel();
     await _persistPendingPosition();
+    _positionUpload?.cancel();
     _positionUpload = null;
     if (positionSync == null || !library.isOpen) return;
     final savedBook = library.get(book['id']);
