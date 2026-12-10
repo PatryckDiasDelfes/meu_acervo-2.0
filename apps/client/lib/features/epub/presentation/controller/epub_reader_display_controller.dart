@@ -50,7 +50,6 @@ class EpubReaderDisplayController {
   bool _applyingDisplay = false;
   bool _displayPending = false;
   EpubReaderPreferences? _appliedPreferences;
-  int fontSize = 18;
   String fontFamily = 'Georgia';
 
   Future<void> loadSettings() async {
@@ -59,7 +58,6 @@ class EpubReaderDisplayController {
     if (!isMounted()) return;
 
     final preferences = reader.preferences;
-    fontSize = preferences.fontSize.clamp(14, 40).toInt();
     fontFamily = fontFamilies.containsKey(preferences.fontFamily)
         ? preferences.fontFamily
         : 'Georgia';
@@ -75,7 +73,6 @@ class EpubReaderDisplayController {
   Future<void> updatePreferences(EpubReaderPreferences next) async {
     if (!isMounted()) return;
     reader.preferences = next;
-    fontSize = next.fontSize.clamp(14, 40).toInt();
     fontFamily = fontFamilies.containsKey(next.fontFamily)
         ? next.fontFamily
         : 'Georgia';
