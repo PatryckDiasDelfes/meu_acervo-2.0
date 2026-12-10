@@ -22,9 +22,9 @@ import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_settin
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_session_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platform_adapter.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_theme_resolver.dart';
+import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_app_bar.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_shell.dart';
-import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_app_bar.dart';
 
 int? _parseReaderHexColor(String value) {
   final normalized = value.trim().replaceFirst('#', '');
@@ -1008,7 +1008,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
     final page = EpubReaderShell(
       backgroundColor: _backgroundColor,
-      appBar: EpubReaderAppBar(
+      appBar: _controlsVisible
+          ? EpubReaderAppBar(
         backgroundColor: _backgroundColor,
         foregroundColor: _foregroundColor,
         title: _title(widget.book),
@@ -1035,7 +1036,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         onCopySelection: _copySelectedText,
         onAddBookmark: _addBookmark,
         onOpenSettings: _showReadingSettings,
-      ),
+      )
+          : null,
       reader: reader,
       showRuler:
           _readerController.preferences.rulerEnabled &&
