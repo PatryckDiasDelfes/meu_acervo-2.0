@@ -16,9 +16,8 @@ class EpubReaderDisplayController {
     required this.isMounted,
     required this.isActive,
     required this.isViewerReady,
-    required this.currentLocation,
-    required this.initialCfi,
     required this.systemBrightness,
+    required this.onFlowChanged,
     required this.onChanged,
   });
 
@@ -27,9 +26,8 @@ class EpubReaderDisplayController {
   final bool Function() isMounted;
   final bool Function() isActive;
   final bool Function() isViewerReady;
-  final EpubLocation? Function() currentLocation;
-  final String? Function() initialCfi;
   final Brightness Function() systemBrightness;
+  final VoidCallback onFlowChanged;
   final VoidCallback onChanged;
 
   static const fontFamilies = <String, String>{
@@ -161,13 +159,11 @@ class EpubReaderDisplayController {
             previous.useSystemTheme != next.useSystemTheme ||
             previous.respectPublisherStyles != next.respectPublisherStyles;
 
-        final anchor = currentLocation()?.startCfi ?? initialCfi();
         if (flowChanged) {
-          await reader.engine.setFlow(
-            flow: next.flow == EpubReaderFlow.scrolled
-                ? EpubFlow.scrolled
-                : EpubFlow.paginated,
-          );
+          // The EPUB engine decides its touch/swipe strategy at widget creation.
+          // Rebuild with a new displaySettings object instead of mutating flow
+          // underneath the existing WebView.
+          onFlowChanged();
           if (!isMounted()) return;
         }
         if (fontSizeChanged) {
@@ -182,10 +178,6 @@ class EpubReaderDisplayController {
         }
         _appliedPreferences = next;
 
-        // Only a flow transition needs an explicit position restoration.
-        if (flowChanged && anchor != null && anchor.isNotEmpty) {
-          await reader.engine.display(cfi: anchor);
-        }
       }
     } catch (error, stack) {
       debugPrint('Falha ao aplicar ajustes do EPUB: $error\n$stack');
