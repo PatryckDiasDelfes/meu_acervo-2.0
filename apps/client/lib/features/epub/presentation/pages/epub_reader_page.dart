@@ -24,6 +24,7 @@ import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platf
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_theme_resolver.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_shell.dart';
+import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_app_bar.dart';
 
 int? _parseReaderHexColor(String value) {
   final normalized = value.trim().replaceFirst('#', '');
@@ -1007,109 +1008,34 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
     final page = EpubReaderShell(
       backgroundColor: _backgroundColor,
-      appBar: _controlsVisible
-          ? AppBar(
-              backgroundColor: _backgroundColor,
-              foregroundColor: _foregroundColor,
-              title: Text(
-                _title(widget.book),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              actions: [
-                PopupMenuButton<String>(
-                  tooltip: 'Ferramentas do livro',
-                  onSelected: (value) {
-                    switch (value) {
-                      case 'contents':
-                        _showContents();
-                      case 'search':
-                        _searchBook();
-                      case 'bookmarks':
-                        _showBookmarks();
-                      case 'annotations':
-                        _showAnnotations();
-                      case 'export-annotations':
-                        _exportAnnotations();
-                    }
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'contents',
-                      child: ListTile(
-                        leading: Icon(Icons.menu_book_outlined),
-                        title: Text('Sumário'),
-                        dense: true,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'search',
-                      child: ListTile(
-                        leading: Icon(Icons.search),
-                        title: Text('Buscar no livro'),
-                        dense: true,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'bookmarks',
-                      child: ListTile(
-                        leading: Icon(Icons.bookmarks_outlined),
-                        title: Text('Marcadores'),
-                        dense: true,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'annotations',
-                      child: ListTile(
-                        leading: Icon(Icons.collections_bookmark_outlined),
-                        title: Text('Anotações e destaques'),
-                        dense: true,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'export-annotations',
-                      child: Text('Exportar notas e destaques (.md)'),
-                    ),
-                  ],
-                ),
-                if (kIsWeb && _selectedText != null) ...[
-                  _selectionActions(),
-                  PopupMenuButton<int>(
-                    tooltip: 'Destacar trecho selecionado',
-                    icon: const Icon(Icons.highlight),
-                    onSelected: (color) =>
-                        _saveAnnotation(underline: false, color: color),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 0xFFFFE082, child: Text('Amarelo')),
-                      PopupMenuItem(value: 0xFFA5D6A7, child: Text('Verde')),
-                      PopupMenuItem(value: 0xFF90CAF9, child: Text('Azul')),
-                      PopupMenuItem(value: 0xFFF48FB1, child: Text('Rosa')),
-                    ],
-                  ),
-                  IconButton(
-                    tooltip: 'Sublinhar trecho selecionado',
-                    onPressed: () => _saveAnnotation(underline: true),
-                    icon: const Icon(Icons.format_underlined),
-                  ),
-                  IconButton(
-                    tooltip: 'Copiar trecho selecionado',
-                    onPressed: _copySelectedText,
-                    icon: const Icon(Icons.copy),
-                  ),
-                ],
-                IconButton(
-                  tooltip: 'Adicionar marcador',
-                  onPressed: _failed ? null : _addBookmark,
-                  icon: const Icon(Icons.bookmark_add_outlined),
-                ),
-                IconButton(
-                  tooltip: 'Personalizar leitura',
-                  onPressed: _failed ? null : _showReadingSettings,
-                  icon: const Icon(Icons.tune),
-                ),
-              ],
-            )
-          : null,
+      appBar: EpubReaderAppBar(
+        backgroundColor: _backgroundColor,
+        foregroundColor: _foregroundColor,
+        title: _title(widget.book),
+        selectedTextVisible: kIsWeb && _selectedText != null,
+        failed: _failed,
+        selectionActions: _selectionActions(),
+        onToolSelected: (tool) {
+          switch (tool) {
+            case 'contents':
+              _showContents();
+            case 'search':
+              _searchBook();
+            case 'bookmarks':
+              _showBookmarks();
+            case 'annotations':
+              _showAnnotations();
+            case 'export-annotations':
+              _exportAnnotations();
+          }
+        },
+        onHighlight: (color) =>
+            _saveAnnotation(underline: false, color: color),
+        onUnderline: () => _saveAnnotation(underline: true),
+        onCopySelection: _copySelectedText,
+        onAddBookmark: _addBookmark,
+        onOpenSettings: _showReadingSettings,
+      ),
       reader: reader,
       showRuler:
           _readerController.preferences.rulerEnabled &&
