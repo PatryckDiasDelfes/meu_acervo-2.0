@@ -24,7 +24,7 @@ class EpubReaderSessionController {
 
   void onProgressChanged(double progress) {
     if (!progress.isFinite) return;
-    progress = progress.clamp(0.0, 1.0);
+    progress = progress.clamp(0.0, 1.0).toDouble();
     final previous = _lastProgress;
     if (previous != null && progress < previous) {
       _elapsedActive = Duration.zero;
