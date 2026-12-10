@@ -218,7 +218,12 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       await Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute<void>(
           builder: (_) =>
-              EpubReaderPage(book: current, box: box, positionSync: sync),
+              EpubReaderPage(
+                book: current,
+                box: box,
+                positionSync: sync,
+                readerViewOverride: readerViewOverride,
+              ),
         ),
       );
     } finally {
