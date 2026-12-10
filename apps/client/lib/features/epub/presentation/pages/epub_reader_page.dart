@@ -134,6 +134,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool _locationReady = false;
   bool _hasInitialLocation = false;
   int _locationRevision = 0;
+  double? _touchStartX;
+  double? _touchStartY;
+  DateTime? _touchStartedAt;
   final ValueNotifier<EpubLocation?> _locationNotifier = ValueNotifier(null);
   List<EpubChapter> _chapters = const [];
   EpubTextSelection? _selectedText;
@@ -546,6 +549,37 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
+  void _onReaderTouchDown(double x, double y) {
+    _touchStartX = x;
+    _touchStartY = y;
+    _touchStartedAt = DateTime.now();
+  }
+
+  void _onReaderTouchUp(double x, double y) {
+    final startX = _touchStartX;
+    final startY = _touchStartY;
+    final startedAt = _touchStartedAt;
+    _touchStartX = null;
+    _touchStartY = null;
+    _touchStartedAt = null;
+
+    if (!mounted ||
+        startX == null ||
+        startY == null ||
+        startedAt == null ||
+        _selectedText != null) {
+      return;
+    }
+
+    final moved = (x - startX).abs() > 0.025 || (y - startY).abs() > 0.025;
+    final duration = DateTime.now().difference(startedAt);
+    if (moved || duration > const Duration(milliseconds: 350)) return;
+
+    if (x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
+      setState(() => _controlsVisible = !_controlsVisible);
+    }
+  }
+
   void _onRelocated(EpubLocation location) {
     if (!mounted) return;
     if (_hasInitialLocation) {
@@ -748,16 +782,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           },
           onFootnoteTapped: _showFootnote,
           onRelocated: _onRelocated,
-          onTouchUp: (x, y) {
-            if (mounted &&
-                _selectedText == null &&
-                x > 0.35 &&
-                x < 0.65 &&
-                y > 0.2 &&
-                y < 0.8) {
-              setState(() => _controlsVisible = !_controlsVisible);
-            }
-          },
+          onTouchDown: _onReaderTouchDown,
+          onTouchUp: _onReaderTouchUp,
           onLoadError: (error) {
             if (!mounted) return;
             setState(() => _failed = true);
