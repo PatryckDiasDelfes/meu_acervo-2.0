@@ -151,7 +151,7 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
             );
 
             Widget layoutTab() => EpubReaderLayoutSettingsTab(
-              readingTheme: _readingTheme,
+              readingTheme: widget.bindings.preferences.theme.name,
               useSystemTheme: widget.bindings.preferences.useSystemTheme,
               respectPublisherStyles:
                   widget.bindings.preferences.respectPublisherStyles,
@@ -160,7 +160,7 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
               verticalPageMargin: widget.bindings.preferences.verticalPageMargin,
               alignment: widget.bindings.preferences.alignment,
               orientationLock: widget.bindings.preferences.orientationLock,
-              isWeb: kIsWeb,
+              isWeb: widget.bindings.isWeb,
               onThemeChanged: (value) => update(
                 () => widget.bindings.updatePreferences(
                   widget.bindings.preferences.copyWith(
@@ -180,7 +180,7 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                   ),
                 ),
               ),
-              onFlowChanged: (value) => update(() => (flow) => widget.bindings.updatePreferences(widget.bindings.preferences.copyWith(flow: flow))(value)),
+              onFlowChanged: (value) => update(() => widget.bindings.updatePreferences(widget.bindings.preferences.copyWith(flow: value))),
               onPageMarginChanged: (value) => update(
                 () => widget.bindings.updatePreferences(
                   widget.bindings.preferences.copyWith(
@@ -244,7 +244,7 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                       ),
                       title: Text(item.$2),
                       subtitle: Text(item.$3),
-                      onTap: () => update(() => (preset) => widget.bindings.updatePreferences(widget.bindings.preferences.applyPreset(preset))(item.$1)),
+                      onTap: () => update(() => widget.bindings.updatePreferences(widget.bindings.preferences.applyPreset(item.$1))),
                     ),
                   ),
                 const SizedBox(height: 12),
@@ -388,15 +388,17 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                   ListTile(
                     leading: const Icon(Icons.book_outlined),
                     title: Text(name),
-                    onTap: () => update(() => (appearance) => widget.bindings.updatePreferences(widget.bindings.preferences.withReadingAppearance(appearance))(appearance)),
+                    onTap: () => update(() => widget.bindings.updatePreferences(widget.bindings.preferences.withReadingAppearance(appearance))),
                   ),
                 for (final entry in widget.bindings.profiles.entries)
                   ListTile(
                     leading: const Icon(Icons.bookmark_outline),
                     title: Text(entry.key),
                     onTap: () => update(
-                      () => (appearance) => widget.bindings.updatePreferences(widget.bindings.preferences.withReadingAppearance(appearance))(
-                        EpubReaderPreferences.decode(entry.value),
+                      () => widget.bindings.updatePreferences(
+                        widget.bindings.preferences.withReadingAppearance(
+                          EpubReaderPreferences.decode(entry.value),
+                        ),
                       ),
                     ),
                     trailing: PopupMenuButton<String>(
@@ -442,7 +444,7 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.settings_backup_restore),
                   title: const Text('Aplicar padrão da conta neste livro'),
-                  enabled: widget.bindings.hasAccountDefaults,
+                  enabled: widget.bindings.hasSavedAccountDefaults,
                   onTap: () => update(widget.bindings.applyAccountDefaults),
                 ),
 
@@ -732,7 +734,7 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
               ),
             );
           },
-        ),;
+        );
 
   bool _hasDuplicateThemeName(String name, {String? excludingId}) {
     final normalized = name.trim().toLowerCase();
@@ -740,6 +742,47 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
       (theme) =>
           theme.id != excludingId &&
           theme.name.trim().toLowerCase() == normalized,
+    );
+  }
+
+  Future<String?> _askThemeName({
+    String initialValue = '',
+    bool isProfile = false,
+  }) async {
+    var name = initialValue;
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          isProfile
+              ? initialValue.isEmpty
+                    ? 'Novo perfil de leitura'
+                    : 'Renomear perfil de leitura'
+              : initialValue.isEmpty
+              ? 'Novo tema'
+              : 'Renomear tema',
+        ),
+        content: TextFormField(
+          initialValue: initialValue,
+          onChanged: (value) => name = value,
+          autofocus: true,
+          maxLength: 32,
+          decoration: InputDecoration(
+            labelText: isProfile ? 'Nome do perfil' : 'Nome do tema',
+          ),
+          onFieldSubmitted: (value) => Navigator.pop(dialogContext, value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, name),
+            child: const Text('Salvar'),
+          ),
+        ],
+      ),
     );
   }
 
