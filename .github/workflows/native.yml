@@ -1,39 +1,61 @@
-name: APK Android - teste local EPUB
+name: APK Android - dev-off e exportação
 
 on:
   workflow_dispatch:
   push:
-    branches: [feature/aba-leitura-epub]
+    branches: [dev-off]
 
 permissions:
   contents: read
 
 jobs:
-  android:
+  package:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/client
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-java@v5
+
+      - name: Preparar Java
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - id: flutter
-        run: echo "version=$(cat ../../.flutter-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Ler versão do Flutter
+        id: flutter
+        run: echo "version=$(cat .flutter-version)" >> "$GITHUB_OUTPUT"
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ steps.flutter.outputs.version }}
           cache: true
+
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358'
-      - run: flutter pub get --enforce-lockfile
-      - name: Gerar APK de teste sem API e Supabase
+
+      - name: Resolver dependências
+        working-directory: apps/client
+        run: flutter pub get --enforce-lockfile
+
+      - name: Validar análise estática
+        working-directory: apps/client
+        run: flutter analyze
+
+      - name: Gerar APK offline
+        working-directory: apps/client
         run: flutter build apk --debug
-      - uses: actions/upload-artifact@v4
+
+      - name: Exportar projeto completo
+        run: |
+          mkdir -p dist
+          git archive --format=zip --output=dist/meu-acervo-dev-off-source.zip HEAD
+
+      - name: Publicar APK e código-fonte
+        uses: actions/upload-artifact@v4
         with:
-          name: meu-acervo-epub-teste-local
-          path: apps/client/build/app/outputs/flutter-apk/app-debug.apk
+          name: meu-acervo-dev-off
+          path: |
+            apps/client/build/app/outputs/flutter-apk/app-debug.apk
+            dist/meu-acervo-dev-off-source.zip
           if-no-files-found: error
+          retention-days: 30
