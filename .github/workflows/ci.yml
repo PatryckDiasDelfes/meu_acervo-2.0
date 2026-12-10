@@ -4,7 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
   push:
-    branches: [main, dev]
+    branches: [main, dev, dev-off]
 
 permissions:
   contents: read
@@ -57,8 +57,8 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
-      - name: Testes do leitor EPUB
-        run: flutter test --concurrency=1 --reporter expanded --timeout 2m test/features/epub
+      - name: Bateria completa de testes Flutter
+        run: flutter test --concurrency=1 --reporter expanded --timeout 2m test
       - name: Build Android debug
         run: flutter build apk --debug
       - name: Build Web release
