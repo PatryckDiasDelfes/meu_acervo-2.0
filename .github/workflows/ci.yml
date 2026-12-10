@@ -1,5 +1,7 @@
 name: CI
 
+# CI validation includes the Flutter EPUB reader and platform builds.
+
 on:
   pull_request:
   workflow_dispatch:
