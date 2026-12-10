@@ -109,6 +109,9 @@ A página principal está abaixo de 50% do tamanho inicial desta rodada. O shell
 
 ## Decomposição complementar da experiência de leitura
 
+- `presentation/controller/epub_reader_annotation_coordinator.dart`
+  - Orquestra criação de marcadores, gravação/restauração de anotações e exportação, conectando engine, controller de persistência e serviço de exportação.
+  - Recebe callbacks de estado/feedback; não armazena BuildContext.
 - `presentation/controller/epub_reader_display_controller.dart`
   - Assume o estado local de tipografia/layout, hidratação e persistência das preferências, atualização da engine, resolução de tema, sincronização das teclas de volume e controle de brilho.
   - Recebe funções de ciclo de vida, brilho do sistema e localização atual por injeção; não armazena BuildContext nem acessa widgets.
@@ -132,10 +135,10 @@ A página principal está abaixo de 50% do tamanho inicial desta rodada. O shell
 
 ## Estado da página após a decomposição
 
-A página principal passou de aproximadamente 2.448 linhas no início desta rodada para cerca de 798 linhas após a extração do controller de preferências (redução aproximada de 67,4%). O número de linhas é apenas um indicador: a separação de responsabilidades e a preservação do comportamento continuam sendo os critérios principais.
+A página principal passou de aproximadamente 2.448 linhas no início desta rodada para cerca de 755 linhas após a extração do controller de preferências e do coordenador de anotações (redução aproximada de 69,1%). O número de linhas é apenas um indicador: a separação de responsabilidades e a preservação do comportamento continuam sendo os critérios principais.
 
 A página ainda mantém intencionalmente a orquestração de estado, ciclo de vida Flutter, preferências em uso, integração entre controllers e callbacks de navegação. Essas responsabilidades dependem do contexto e do estado da sessão; movê-las indiscriminadamente para widgets ou serviços criaria acoplamento e duplicação de estado.
 
 ## Validação desta rodada
 
-A execução 95 concluiu a resolução de dependências e falhou na checagem global de formatação, que reportou 37 arquivos fora do padrão. A análise estática, os testes e o build foram ignorados. A execução 119 foi iniciada após a extração do controller de preferências; sua validação ainda está em andamento. Não considerar a análise, os testes ou o APK aprovados até o workflow terminar.
+A execução 95 concluiu a resolução de dependências e falhou na checagem global de formatação, que reportou 37 arquivos fora do padrão. A análise estática, os testes e o build foram ignorados. A execução 125 foi iniciada após a extração do coordenador de anotações; sua validação ainda está em andamento. Não considerar a análise, os testes ou o APK aprovados até o workflow terminar.
