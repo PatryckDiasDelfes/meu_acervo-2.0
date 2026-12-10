@@ -7,11 +7,9 @@ class AcervoNavigation extends StatelessWidget {
     super.key,
     required this.location,
     required this.child,
-    this.guest = false,
   });
 
   final String location;
-  final bool guest;
   final StatefulNavigationShell child;
 
   static const _destinations = [
