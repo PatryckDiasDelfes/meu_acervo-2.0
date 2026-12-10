@@ -20,6 +20,7 @@ import 'package:meu_acervo/features/epub/domain/epub_annotation_export.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_audio_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_annotation_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
 
 int? _parseReaderHexColor(String value) {
@@ -66,6 +67,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     library: widget.box,
     positionSync: widget.positionSync,
   );
+  late final EpubReaderAnnotationController _annotationController =
+      EpubReaderAnnotationController(
+        bookId: widget.book['id'] as String,
+        library: widget.box,
+        engine: _readerController.engine,
+      );
   bool _viewerReady = false;
   bool _active = true;
   bool _applyingDisplay = false;
@@ -1560,34 +1567,15 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   Future<void> _addBookmark() async {
     try {
       final location = await _readerController.engine.getCurrentLocation();
-      final id = widget.book['id'] as String;
-      final current = widget.box.get(id);
-      if (current is! Map) return;
-      final bookmarks = (current['bookmarks'] as List? ?? const [])
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
-      if (bookmarks.any((item) => item['cfi'] == location.startCfi)) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Esta posição já está marcada.')),
-          );
-        }
-        return;
-      }
-      bookmarks.add({
-        'cfi': location.startCfi,
-        'progress': location.progress,
-        'createdAt': DateTime.now().toIso8601String(),
-      });
-      await widget.box.put(id, {
-        ...Map<String, dynamic>.from(current),
-        'bookmarks': bookmarks,
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Marcador salvo.')));
-      }
+      final saved = await _annotationController.addBookmark(location);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            saved ? 'Marcador salvo.' : 'Esta posição já está marcada.',
+          ),
+        ),
+      );
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1598,13 +1586,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _showBookmarks() async {
-    final current = widget.box.get(widget.book['id']);
-    final bookmarks = current is Map
-        ? (current['bookmarks'] as List? ?? const [])
-              .whereType<Map>()
-              .map((item) => Map<String, dynamic>.from(item))
-              .toList()
-        : <Map<String, dynamic>>[];
+    final bookmarks = _annotationController.readBookmarks();
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -1643,21 +1625,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                               tooltip: 'Excluir marcador',
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () async {
-                                final id = widget.book['id'] as String;
-                                final value = widget.box.get(id);
-                                if (value is! Map) return;
-                                final next =
-                                    (value['bookmarks'] as List? ?? const [])
-                                        .whereType<Map>()
-                                        .where(
-                                          (entry) =>
-                                              entry['cfi'] != item['cfi'],
-                                        )
-                                        .toList();
-                                await widget.box.put(id, {
-                                  ...Map<String, dynamic>.from(value),
-                                  'bookmarks': next,
-                                });
+                                await _annotationController.deleteBookmark(
+                                  item['cfi'] as String,
+                                );
                                 if (sheetContext.mounted) {
                                   Navigator.pop(sheetContext);
                                 }
@@ -1711,24 +1681,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       return false;
     }
 
-    final bookId = widget.book['id'] as String;
     final cfi = annotation['cfi'];
-    final current = widget.box.get(bookId);
-    if (current is Map) {
-      final updated = (current['annotations'] as List? ?? const [])
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .map((item) {
-            if (item['cfi'] == cfi) {
-              item['note'] = controller.text.trim();
-            }
-            return item;
-          })
-          .toList();
-      await widget.box.put(bookId, {
-        ...Map<String, dynamic>.from(current),
-        'annotations': updated,
-      });
+    if (cfi is String && cfi.isNotEmpty) {
+      await _annotationController.updateAnnotationNote(
+        cfi: cfi,
+        note: controller.text.trim(),
+      );
       annotation['note'] = controller.text.trim();
     }
     controller.dispose();
@@ -1736,14 +1694,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _showAnnotations() async {
-    final bookId = widget.book['id'] as String;
-    final current = widget.box.get(bookId);
-    final annotations = current is Map
-        ? (current['annotations'] as List? ?? const [])
-              .whereType<Map>()
-              .map((item) => Map<String, dynamic>.from(item))
-              .toList()
-        : <Map<String, dynamic>>[];
+    final annotations = _annotationController.readAnnotations();
     final searchController = TextEditingController();
     var typeFilter = 'all';
     var sortOrder = 'recent';
@@ -1960,33 +1911,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                                       icon: const Icon(Icons.delete_outline),
                                       onPressed: () async {
                                         if (cfi.isNotEmpty) {
-                                          if (isUnderline) {
-                                            _readerController.engine.removeUnderline(
-                                              cfi: cfi,
-                                            );
-                                          } else {
-                                            _readerController.engine.removeHighlight(
-                                              cfi: cfi,
-                                            );
-                                          }
-                                        }
-                                        final latest = widget.box.get(bookId);
-                                        if (latest is Map) {
-                                          final remaining =
-                                              (latest['annotations'] as List? ??
-                                                      const [])
-                                                  .whereType<Map>()
-                                                  .where(
-                                                    (entry) =>
-                                                        entry['cfi'] != cfi,
-                                                  )
-                                                  .toList();
-                                          await widget.box.put(bookId, {
-                                            ...Map<String, dynamic>.from(
-                                              latest,
-                                            ),
-                                            'annotations': remaining,
-                                          });
+                                          await _annotationController
+                                              .deleteAnnotation(cfi);
                                         }
                                         annotations.removeWhere(
                                           (entry) => entry['cfi'] == cfi,
@@ -2237,32 +2163,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     if (selection == null || selection.selectedText.trim().isEmpty) return;
     final cfi = selection.selectionCfi;
     try {
-      if (underline) {
-        _readerController.engine.addUnderline(cfi: cfi);
-      } else {
-        _readerController.engine.addHighlight(cfi: cfi, color: Color(color));
-      }
-      final id = widget.book['id'] as String;
-      final current = widget.box.get(id);
-      if (current is Map) {
-        final annotations = (current['annotations'] as List? ?? const [])
-            .whereType<Map>()
-            .map((item) => Map<String, dynamic>.from(item))
-            .toList();
-        annotations.removeWhere((item) => item['cfi'] == cfi);
-        annotations.add({
-          'cfi': cfi,
-          'text': selection.selectedText,
-          'note': '',
-          'type': underline ? 'underline' : 'highlight',
-          'color': color,
-          'createdAt': DateTime.now().toIso8601String(),
-        });
-        await widget.box.put(id, {
-          ...Map<String, dynamic>.from(current),
-          'annotations': annotations,
-        });
-      }
+      await _annotationController.saveAnnotation(
+        cfi: cfi,
+        text: selection.selectedText,
+        underline: underline,
+        color: color,
+      );
       _readerController.engine.clearSelection();
       if (mounted) setState(() => _selectedText = null);
     } catch (_) {
@@ -2274,22 +2180,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     }
   }
 
-  Future<void> _restoreAnnotations() async {
-    final current = widget.box.get(widget.book['id']);
-    if (current is! Map) return;
-    final annotations = (current['annotations'] as List? ?? const [])
-        .whereType<Map>();
-    for (final annotation in annotations) {
-      final cfi = annotation['cfi'];
-      if (cfi is! String || cfi.isEmpty) continue;
-      if (annotation['type'] == 'underline') {
-        _readerController.engine.addUnderline(cfi: cfi);
-      } else {
-        final color = (annotation['color'] as num?)?.toInt() ?? 0xFFFFE082;
-        _readerController.engine.addHighlight(cfi: cfi, color: Color(color));
-      }
-    }
-  }
+  Future<void> _restoreAnnotations() =>
+      _annotationController.restoreAnnotations();
 
   Future<void> _copySelectedText() async {
     final text = _selectedText?.selectedText.trim();
