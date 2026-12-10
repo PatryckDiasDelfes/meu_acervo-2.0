@@ -54,7 +54,7 @@ Os testes de navegação/configuração foram atualizados para importar EpubRead
 
 ## Validação
 
-O workflow `APK Android - dev-off e exportação` foi iniciado para a rodada de refatoração. O run mais recente observado é o número 85; no momento do registro, o runner já havia concluído checkout, preparação do Java e leitura da versão Flutter, e estava instalando o SDK. Formatação, análise estática, testes EPUB e build ainda aguardam execução. Não considerar essas verificações aprovadas até a conclusão do workflow.
+O workflow `APK Android - dev-off e exportação` foi iniciado para a rodada de refatoração. O run mais recente observado é o número 88, associado à correção da estrutura da folha de configurações. Checkout, preparação do Java e instalação do Flutter foram concluídos; a configuração do Android SDK estava em andamento. Formatação, análise estática, testes EPUB e build ainda aguardam execução. Não considerar essas verificações aprovadas até a conclusão do workflow.
 
 ## Próximas etapas de decomposição
 
@@ -82,7 +82,7 @@ A página principal está abaixo de 50% do tamanho inicial desta rodada. Ainda p
 - `presentation/dialogs/epub_reader_navigation_dialogs.dart`
   - Centraliza sumário, busca no conteúdo EPUB e apresentação de notas de rodapé.
   - Recebe callbacks para navegação e mensagens, sem acoplar a página ao layout dos diálogos.
-- A página passou de 2.448 para aproximadamente 1.162 linhas nesta rodada, com responsabilidades extraídas para controllers, services, dialogs e widgets de apresentação. A redução de linhas é um indicador secundário; os contratos e a preservação de comportamento são os critérios principais.
+- A página passou de 2.448 para aproximadamente 1.159 linhas nesta rodada, com responsabilidades extraídas para controllers, services, dialogs e widgets de apresentação. A redução de linhas é um indicador secundário; os contratos e a preservação de comportamento são os critérios principais.
 
 
 - `presentation/widgets/epub_reader_settings_sheet.dart`
