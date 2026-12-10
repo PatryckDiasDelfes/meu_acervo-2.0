@@ -50,6 +50,7 @@ class EpubReaderDisplayController {
   bool get isApplyingDisplay => _applyingDisplay;
   bool _applyingDisplay = false;
   bool _displayPending = false;
+  EpubReaderPreferences? _appliedPreferences;
   int fontSize = 18;
   String fontFamily = 'Georgia';
 
@@ -138,25 +139,50 @@ class EpubReaderDisplayController {
     if (_applyingDisplay) return;
 
     _applyingDisplay = true;
-    final anchor = currentLocation()?.startCfi ?? initialCfi();
     try {
       while (_displayPending && isMounted()) {
         _displayPending = false;
-        final flow = reader.preferences.flow == EpubReaderFlow.scrolled
-            ? EpubFlow.scrolled
-            : EpubFlow.paginated;
-        final theme = buildTheme(systemBrightness());
-        await reader.engine.setFlow(flow: flow);
-        if (!isMounted()) return;
-        await reader.engine.setFontSize(fontSize: fontSize.toDouble());
-        if (!isMounted()) return;
-        await reader.engine.updateTheme(theme: theme);
-      }
-      if (isMounted() && anchor != null && anchor.isNotEmpty) {
-        reader.engine.display(cfi: anchor);
+        final next = reader.preferences;
+        final previous = _appliedPreferences;
+        final flowChanged = previous == null || previous.flow != next.flow;
+        final fontSizeChanged = previous == null || previous.fontSize != next.fontSize;
+        final themeChanged = previous == null ||
+            previous.fontFamily != next.fontFamily ||
+            previous.lineHeight != next.lineHeight ||
+            previous.paragraphSpacing != next.paragraphSpacing ||
+            previous.pageMargin != next.pageMargin ||
+            previous.verticalPageMargin != next.verticalPageMargin ||
+            previous.theme != next.theme ||
+            previous.alignment != next.alignment ||
+            previous.useSystemTheme != next.useSystemTheme ||
+            previous.respectPublisherStyles != next.respectPublisherStyles;
+
+        final anchor = currentLocation()?.startCfi ?? initialCfi();
+        if (flowChanged) {
+          await reader.engine.setFlow(
+            flow: next.flow == EpubReaderFlow.scrolled
+                ? EpubFlow.scrolled
+                : EpubFlow.paginated,
+          );
+          if (!isMounted()) return;
+        }
+        if (fontSizeChanged) {
+          await reader.engine.setFontSize(fontSize: next.fontSize.toDouble());
+          if (!isMounted()) return;
+        }
+        if (themeChanged) {
+          await reader.engine.updateTheme(theme: buildTheme(systemBrightness()));
+          if (!isMounted()) return;
+        }
+        _appliedPreferences = next;
+
+        // Only a flow transition needs an explicit position restoration.
+        if (flowChanged && anchor != null && anchor.isNotEmpty) {
+          await reader.engine.display(cfi: anchor);
+        }
       }
     } catch (error, stack) {
-      debugPrint('Falha ao aplicar ajustes do EPUB: $error\n$stack');
+      debugPrint('Falha ao aplicar ajustes do EPUB: $error\\n$stack');
     } finally {
       _applyingDisplay = false;
     }
