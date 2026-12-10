@@ -98,7 +98,9 @@ class EpubReaderFooter extends StatelessWidget {
                       style: TextStyle(color: foregroundColor, fontSize: 12),
                     ),
                   ),
-                  if (chapterPage != null && chapterTotalPages != null)
+                  if (progressDisplay != EpubReaderProgressDisplay.hidden &&
+                      chapterPage != null &&
+                      chapterTotalPages != null)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Text(
