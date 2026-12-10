@@ -19,6 +19,7 @@ import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
 import 'package:meu_acervo/features/epub/domain/epub_annotation_export.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_audio_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
 
 int? _parseReaderHexColor(String value) {
@@ -87,14 +88,16 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   double _verticalPageMargin = 12;
   double _screenBrightness = 0.5;
   bool _brightnessChanged = false;
-  bool _ttsSpeaking = false;
-  bool _ttsPaused = false;
-  bool _ttsStopRequested = false;
-  String _ttsText = '';
-  String _ttsCurrentChunk = '';
-  int _ttsNextChunkOffset = 0;
-  int _ttsCurrentChunkOffset = 0;
-  String? _spokenWord;
+  late final EpubReaderAudioController _audioController =
+      EpubReaderAudioController(
+        engine: _readerController.engine,
+        audio: _readerController.audio,
+        preferences: () => _readerController.preferences,
+        isActive: () => mounted && _active,
+        onChanged: () {
+          if (mounted) setState(() {});
+        },
+      );
   String _fontFamily = 'Georgia';
   String _readingTheme = 'light';
   String _alignment = 'left';
@@ -344,37 +347,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     }
   }
 
-  Future<void> _stopTtsSafely() async {
-    try {
-      await _readerController.audio.stop();
-    } on MissingPluginException {
-      // Widget tests and unsupported platforms may not register a TTS engine.
-    } catch (_) {
-      // Stopping speech must never prevent closing or navigating the reader.
-    }
-  }
-
   Future<void> _chooseTtsVoice() async {
     try {
-      final rawVoices = await _readerController.audio.getVoices;
-      final voices =
-          rawVoices
-              .whereType<Map>()
-              .map((voice) => Map<String, dynamic>.from(voice))
-              .where(
-                (voice) =>
-                    (voice['name'] as String?)?.isNotEmpty == true &&
-                    (voice['locale'] as String?)?.isNotEmpty == true,
-              )
-              .toList()
-            ..sort((a, b) {
-              final locale = (a['locale'] as String).compareTo(
-                b['locale'] as String,
-              );
-              return locale != 0
-                  ? locale
-                  : (a['name'] as String).compareTo(b['name'] as String);
-            });
+      final voices = await _audioController.availableVoices();
       if (!mounted) return;
       if (voices.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -420,9 +395,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       if (selected == null || !mounted) return;
       final name = selected['name'] as String;
       final locale = selected['locale'] as String;
-      await _readerController.audio.setVoice({'name': name, 'locale': locale});
+      await _audioController.setVoice(name: name, locale: locale);
       await _updatePreferences(
-        _readerController.preferences.copyWith(ttsVoiceName: name, ttsVoiceLocale: locale),
+        _readerController.preferences.copyWith(
+          ttsVoiceName: name,
+          ttsVoiceLocale: locale,
+        ),
       );
     } catch (_) {
       if (mounted) {
@@ -435,146 +413,40 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     }
   }
 
-  Future<void> _speakRemainingTts() async {
-    const maxChunkLength = 3500;
-    while (_ttsNextChunkOffset < _ttsText.length &&
-        !_ttsStopRequested &&
-        !_ttsPaused) {
-      final start = _ttsNextChunkOffset;
-      var end = (start + maxChunkLength).clamp(0, _ttsText.length).toInt();
-      if (end < _ttsText.length) {
-        final boundary = _ttsText.lastIndexOf(RegExp(r'\\s'), end);
-        if (boundary > start + 500) end = boundary;
-      }
-      _ttsCurrentChunk = _ttsText.substring(start, end);
-      _ttsCurrentChunkOffset = 0;
-      _ttsNextChunkOffset = end;
-      await _readerController.audio.speak(_ttsCurrentChunk);
-    }
-    if (!_ttsPaused && !_ttsStopRequested && mounted) {
-      setState(() {
-        _ttsSpeaking = false;
-        _spokenWord = null;
-      });
-    }
-  }
-
   Future<void> _pauseTts() async {
-    if (!_ttsSpeaking || _ttsPaused) return;
-    _ttsPaused = true;
-    try {
-      await _readerController.audio.pause();
-      if (mounted) setState(() => _spokenWord = 'Leitura pausada');
-    } catch (_) {
-      _ttsPaused = false;
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'A pausa não está disponível nesta versão do motor de voz.',
-            ),
+    final paused = await _audioController.pause();
+    if (!paused && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'A pausa não está disponível nesta versão do motor de voz.',
           ),
-        );
-      }
+        ),
+      );
     }
   }
 
   Future<void> _resumeTts() async {
-    if (!_ttsSpeaking || !_ttsPaused || _ttsStopRequested) return;
-    _ttsPaused = false;
-    try {
-      final currentChunk = _ttsCurrentChunk;
-      if (currentChunk.isNotEmpty) {
-        final offset = _ttsCurrentChunkOffset.clamp(0, currentChunk.length);
-        final resumeText =
-            !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-            ? currentChunk
-            : currentChunk.substring(offset);
-        _ttsCurrentChunk = resumeText;
-        _ttsCurrentChunkOffset = 0;
-        if (resumeText.isNotEmpty) await _readerController.audio.speak(resumeText);
-      }
-      if (_ttsPaused || _ttsStopRequested) return;
-      await _speakRemainingTts();
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _ttsSpeaking = false;
-          _ttsPaused = false;
-          _spokenWord = null;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Não foi possível retomar a leitura em voz alta.'),
-          ),
-        );
-      }
+    final resumed = await _audioController.resume();
+    if (!resumed && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível retomar a leitura em voz alta.'),
+        ),
+      );
     }
   }
 
   Future<void> _startOrStopTts() async {
-    if (_ttsSpeaking) {
-      _ttsStopRequested = true;
-      _ttsPaused = false;
-      await _stopTtsSafely();
-      if (mounted) {
-        setState(() {
-          _ttsSpeaking = false;
-          _spokenWord = null;
-        });
-      }
+    if (_audioController.isSpeaking) {
+      await _audioController.stop();
       return;
     }
-    try {
-      final extracted = await _readerController.engine.extractCurrentPageText();
-      if (!mounted || !_active) return;
-      final text = extracted.text?.trim() ?? '';
-      if (text.isEmpty) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Não foi possível extrair o texto desta página.'),
-            ),
-          );
-        }
-        return;
-      }
-      _ttsText = text;
-      _ttsCurrentChunk = '';
-      _ttsCurrentChunkOffset = 0;
-      _ttsNextChunkOffset = 0;
-      _ttsStopRequested = false;
-      _ttsPaused = false;
-      final voiceName = _readerController.preferences.ttsVoiceName;
-      final voiceLocale = _readerController.preferences.ttsVoiceLocale;
-      if (voiceName != null && voiceLocale != null) {
-        await _readerController.audio.setVoice({'name': voiceName, 'locale': voiceLocale});
-      }
-      await _readerController.audio.setSpeechRate(_readerController.preferences.speechRate);
-      await _readerController.audio.awaitSpeakCompletion(true);
-      if (!mounted || !_active || _ttsStopRequested) return;
-      if (mounted) {
-        setState(() {
-          _ttsSpeaking = true;
-          _spokenWord = 'Preparando leitura…';
-        });
-      }
-      await _speakRemainingTts();
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _ttsSpeaking = false;
-          _ttsPaused = false;
-          _spokenWord = null;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'A leitura em voz alta não está disponível neste dispositivo.',
-            ),
-          ),
-        );
-      }
+    final error = await _audioController.start();
+    if (error != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error)),
+      );
     }
   }
 
@@ -1440,27 +1312,27 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (_ttsSpeaking)
+                      if (_audioController.isSpeaking)
                         IconButton.filledTonal(
-                          tooltip: _ttsPaused
+                          tooltip: _audioController.isPaused
                               ? 'Continuar leitura'
                               : 'Pausar leitura',
                           onPressed: _failed
                               ? null
-                              : _ttsPaused
+                              : _audioController.isPaused
                               ? _resumeTts
                               : _pauseTts,
                           icon: Icon(
-                            _ttsPaused ? Icons.play_arrow : Icons.pause,
+                            _audioController.isPaused ? Icons.play_arrow : Icons.pause,
                           ),
                         ),
                       IconButton.filledTonal(
-                        tooltip: _ttsSpeaking
+                        tooltip: _audioController.isSpeaking
                             ? 'Parar leitura'
                             : 'Ler página atual',
                         onPressed: _failed ? null : _startOrStopTts,
                         icon: Icon(
-                          _ttsSpeaking ? Icons.stop : Icons.play_arrow,
+                          _audioController.isSpeaking ? Icons.stop : Icons.play_arrow,
                         ),
                       ),
                     ],
@@ -2591,12 +2463,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   void _onRelocated(EpubLocation location) {
     if (!mounted || _applyingDisplay) return;
-    if (_ttsSpeaking) {
-      _ttsStopRequested = true;
-      _ttsPaused = false;
-      unawaited(_stopTtsSafely());
-      _ttsSpeaking = false;
-      _spokenWord = null;
+    if (_audioController.isSpeaking) {
+      unawaited(_audioController.stop());
     }
     final previousProgress = _currentLocation?.progress;
     if (previousProgress != null && location.progress < previousProgress) {
@@ -2647,37 +2515,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _readerPlatformChannel.setMethodCallHandler(_handleReaderPlatformCall);
-    _readerController.audio.setStartHandler(() {
-      if (mounted) {
-        setState(() => _ttsSpeaking = true);
-      }
-    });
-    _readerController.audio.setProgressHandler((text, startOffset, endOffset, word) {
-      _ttsCurrentChunk = text;
-      _ttsCurrentChunkOffset = endOffset.clamp(0, text.length);
-      if (mounted) {
-        setState(() => _spokenWord = word);
-      }
-    });
-    _readerController.audio.setCompletionHandler(() {
-      if (mounted &&
-          !_ttsStopRequested &&
-          !_ttsPaused &&
-          _ttsNextChunkOffset >= _ttsText.length) {
-        setState(() {
-          _ttsSpeaking = false;
-          _spokenWord = null;
-        });
-      }
-    });
-    _readerController.audio.setErrorHandler((message) {
-      if (mounted) {
-        setState(() {
-          _ttsSpeaking = false;
-          _spokenWord = null;
-        });
-      }
-    });
+    _audioController.initialize();
     unawaited(_loadSettings());
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted && _readerController.preferences.showClock) {
@@ -2701,11 +2539,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   void _stopReaderAudio() {
-    _ttsStopRequested = true;
-    _ttsPaused = false;
-    _ttsSpeaking = false;
-    _spokenWord = null;
-    unawaited(_stopTtsSafely());
+    unawaited(_audioController.stop());
   }
 
   @override
@@ -2735,8 +2569,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       progress: _currentLocation?.progress ?? _progress(widget.book),
       progressDisplay: _readerController.preferences.progressDisplay,
       locationReady: _locationReady,
-      ttsSpeaking: _ttsSpeaking,
-      spokenWord: _spokenWord,
+      ttsSpeaking: _audioController.isSpeaking,
+      spokenWord: _audioController.spokenWord,
       estimatedRemainingLabel: _estimatedRemainingLabel,
       chapterPage: _currentLocation?.chapterPage,
       chapterTotalPages: _currentLocation?.chapterTotalPages,
