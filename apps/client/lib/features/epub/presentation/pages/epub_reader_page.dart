@@ -4,16 +4,11 @@ import 'dart:convert';
 import 'package:file_saver/file_saver.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/foundation.dart'
-    show
-        defaultTargetPlatform,
-        kIsWeb,
-        TargetPlatform,
-        visibleForTesting;
+    show kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:uuid/uuid.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
 import 'package:meu_acervo/features/epub/domain/epub_annotation_export.dart';
@@ -21,16 +16,13 @@ import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_audio_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_annotation_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_session_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platform_adapter.dart';
+import 'package:meu_acervo/features/epub/presentation/services/epub_reader_theme_resolver.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_font_settings_tab.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_layout_settings_tab.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_slider_control.dart';
-
-int? _parseReaderHexColor(String value) {
-  final normalized = value.trim().replaceFirst('#', '');
-  if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(normalized)) return null;
-  return int.tryParse('FF$normalized', radix: 16);
-}
 
 double _progress(Map book) =>
     ((book['progress'] as num?)?.toDouble() ?? 0).clamp(0.0, 1.0);
@@ -65,6 +57,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   static const _readerPlatformChannel = MethodChannel(
     'app.meuacervo/epub_reader',
   );
+  final EpubReaderPlatformAdapter _platformAdapter =
+      EpubReaderPlatformAdapter(channel: _readerPlatformChannel);
+  final EpubReaderSessionController _sessionController =
+      EpubReaderSessionController();
   late final EpubReaderController _readerController = EpubReaderController(
     book: widget.book,
     library: widget.box,
@@ -89,15 +85,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   EpubTextSelection? _selectedText;
   DateTime _clockNow = DateTime.now();
   Timer? _clockTimer;
-  DateTime? _readingSessionStartedAt;
-  double? _readingSessionStartProgress;
   int _fontSize = 18;
   double _lineHeight = 1.6;
   double _paragraphSpacing = 0.8;
   double _pageMargin = 8;
   double _verticalPageMargin = 12;
   double _screenBrightness = 0.5;
-  bool _brightnessChanged = false;
   late final EpubReaderAudioController _audioController =
       EpubReaderAudioController(
         engine: _readerController.engine,
@@ -113,7 +106,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   String _alignment = 'left';
 
   bool get _supportsAndroidReaderControls =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      _platformAdapter.supportsReaderControls;
 
   static const _fontFamilies = <String, String>{
     'Georgia': 'Georgia, serif',
@@ -273,87 +266,43 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     await _syncVolumePageTurning();
   }
 
-  Future<void> _syncVolumePageTurning() async {
-    if (!_supportsAndroidReaderControls) return;
-    try {
-      await _readerPlatformChannel.invokeMethod<void>(
-        'setVolumePageTurningEnabled',
-        {
-          'enabled':
-              mounted &&
-              _active &&
-              _readerController.preferences.volumePageTurning &&
-              _readerController.preferences.flow == EpubReaderFlow.paginated,
-        },
+  Future<void> _syncVolumePageTurning() =>
+      _platformAdapter.syncVolumePageTurning(
+        enabled: mounted &&
+            _active &&
+            _readerController.preferences.volumePageTurning &&
+            _readerController.preferences.flow == EpubReaderFlow.paginated,
       );
-    } on PlatformException {
-      // Older Android builds keep standard system volume behavior.
-    } on MissingPluginException {
-      // The reader remains usable on platforms without the native bridge.
-    }
-  }
 
   Future<void> _applySavedBrightness() async {
-    if (!_supportsAndroidReaderControls ||
-        !_active ||
-        !mounted ||
-        !_readerController.preferences.screenBrightnessEnabled) {
-      return;
-    }
-    try {
-      await _readerPlatformChannel.invokeMethod<void>(
-        'setApplicationBrightness',
-        {'brightness': _readerController.preferences.screenBrightness},
-      );
-      _brightnessChanged = true;
-    } on PlatformException {
-      // Keep the saved preference; the native window may reject the request.
-    } on MissingPluginException {
-      // Older builds do not expose the Android bridge.
-    }
+    if (!mounted) return;
+    await _platformAdapter.applySavedBrightness(
+      active: _active,
+      enabled: _readerController.preferences.screenBrightnessEnabled,
+      brightness: _readerController.preferences.screenBrightness,
+    );
   }
 
-  Future<void> _resetApplicationBrightness() async {
-    if (!_supportsAndroidReaderControls || !_brightnessChanged) return;
-    try {
-      await _readerPlatformChannel.invokeMethod<void>(
-        'resetApplicationBrightness',
-      );
-    } on PlatformException {
-      // The Activity also restores its original value when it is destroyed.
-    } on MissingPluginException {
-      // No native bridge is available.
-    } finally {
-      _brightnessChanged = false;
-    }
-  }
+  Future<void> _resetApplicationBrightness() =>
+      _platformAdapter.resetBrightness();
 
   Future<void> _setApplicationBrightness(double value) async {
-    if (!_supportsAndroidReaderControls) return;
-    try {
-      await _readerPlatformChannel.invokeMethod<void>(
-        'setApplicationBrightness',
-        {'brightness': value},
+    final applied = await _platformAdapter.setBrightness(value);
+    if (applied && mounted) {
+      await _updatePreferences(
+        _readerController.preferences.copyWith(
+          screenBrightness: value,
+          screenBrightnessEnabled: true,
+        ),
       );
-      _brightnessChanged = true;
-      if (mounted) {
-        await _updatePreferences(
-          _readerController.preferences.copyWith(
-            screenBrightness: value,
-            screenBrightnessEnabled: true,
-          ),
-        );
-      }
-    } on PlatformException {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Não foi possível ajustar o brilho neste aparelho.'),
-          ),
-        );
-      }
-    } on MissingPluginException {
-      // No native brightness support on this platform.
+      return;
+    }
+    if (!applied && mounted && _supportsAndroidReaderControls) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível ajustar o brilho neste aparelho.'),
+        ),
+      );
     }
   }
 
@@ -497,77 +446,24 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
-  Color get _backgroundColor {
-    if (_readerController.preferences.useSystemTheme) {
-      return Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF171717)
-          : const Color(0xFFFAF8F1);
-    }
-    return switch (_readingTheme) {
-      'dark' => const Color(0xFF171717),
-      'amoled' => const Color(0xFF000000),
-      'sepia' => const Color(0xFFF1E6CE),
-      'green' => const Color(0xFFEAF0E2),
-      _ => const Color(0xFFFAF8F1),
-    };
-  }
+  final EpubReaderThemeResolver _themeResolver =
+      const EpubReaderThemeResolver();
 
-  Color get _foregroundColor {
-    if (_readerController.preferences.useSystemTheme) {
-      return Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFFE8E5DE)
-          : const Color(0xFF292821);
-    }
-    return switch (_readingTheme) {
-      'dark' => const Color(0xFFE8E5DE),
-      'amoled' => const Color(0xFFF4F4F4),
-      'sepia' => const Color(0xFF493B2B),
-      'green' => const Color(0xFF293629),
-      _ => const Color(0xFF292821),
-    };
-  }
+  Color get _backgroundColor => _themeResolver.backgroundColor(
+        preferences: _readerController.preferences,
+        systemBrightness: Theme.of(context).brightness,
+      );
 
-  String _cssColor(Color color) =>
-      '#${(color.r * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}${(color.g * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}${(color.b * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}';
+  Color get _foregroundColor => _themeResolver.foregroundColor(
+        preferences: _readerController.preferences,
+        systemBrightness: Theme.of(context).brightness,
+      );
 
-  EpubTheme _buildTheme() {
-    final css = <String, Map<String, String>>{
-      'html, body': {
-        'background': _cssColor(_backgroundColor),
-        'color': _cssColor(_foregroundColor),
-      },
-    };
-    if (!_readerController.preferences.respectPublisherStyles) {
-      css.addAll({
-        'html, body': {
-          'background': _cssColor(_backgroundColor),
-          'color': _cssColor(_foregroundColor),
-          'font-family': '${_fontFamilies[_fontFamily]} !important',
-          'line-height': '$_lineHeight !important',
-          'padding-left': '${_pageMargin}px !important',
-          'padding-right': '${_pageMargin}px !important',
-          'padding-top': '${_verticalPageMargin}px !important',
-          'padding-bottom': '${_verticalPageMargin}px !important',
-        },
-        'p': {
-          'font-family': _fontFamilies[_fontFamily]!,
-          'line-height': _lineHeight.toString(),
-          'margin-bottom': '${_paragraphSpacing}em !important',
-          'text-align':
-              '${_alignment == 'justify' ? 'justify' : 'left'} !important',
-        },
-        'li, blockquote': {
-          'font-family': _fontFamilies[_fontFamily]!,
-          'line-height': _lineHeight.toString(),
-        },
-      });
-    }
-    return EpubTheme.custom(
-      backgroundDecoration: BoxDecoration(color: _backgroundColor),
-      foregroundColor: _foregroundColor,
-      customCss: css,
-    );
-  }
+  EpubTheme _buildTheme() => _themeResolver.build(
+        preferences: _readerController.preferences,
+        systemBrightness: Theme.of(context).brightness,
+        fontFamilies: _fontFamilies,
+      );
 
   Future<void> _applyDisplaySettings() async {
     if (!_settingsLoaded || !_viewerReady || !mounted) return;
@@ -2110,41 +2006,13 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     if (_audioController.isSpeaking) {
       unawaited(_audioController.stop());
     }
-    final previousProgress = _currentLocation?.progress;
-    if (previousProgress != null && location.progress < previousProgress) {
-      _readingSessionStartedAt = DateTime.now();
-      _readingSessionStartProgress = location.progress;
-    } else {
-      _readingSessionStartedAt ??= DateTime.now();
-      _readingSessionStartProgress ??= location.progress;
-    }
+    _sessionController.onRelocated(location);
     if (mounted) setState(() => _currentLocation = location);
     unawaited(_savePosition(location));
   }
 
-  String? get _estimatedRemainingLabel {
-    final current = _currentLocation?.progress;
-    final startedAt = _readingSessionStartedAt;
-    final startProgress = _readingSessionStartProgress;
-    if (current == null || startedAt == null || startProgress == null) {
-      return null;
-    }
-    final advanced = current - startProgress;
-    final elapsed = DateTime.now().difference(startedAt);
-    if (advanced < 0.002 || elapsed.inSeconds < 30 || current >= 1) {
-      return null;
-    }
-    final remainingSeconds = (elapsed.inSeconds * (1 - current) / advanced)
-        .round();
-    if (remainingSeconds <= 0 || remainingSeconds > 60 * 60 * 24 * 30) {
-      return null;
-    }
-    final duration = Duration(seconds: remainingSeconds);
-    final hours = duration.inHours;
-    final minutes = duration.inMinutes.remainder(60);
-    if (hours > 0) return '~${hours}h ${minutes}min restantes';
-    return '~${duration.inMinutes} min restantes';
-  }
+  String? get _estimatedRemainingLabel =>
+      _sessionController.estimatedRemainingLabel(_currentLocation?.progress);
 
   Future<void> _saveLocations(String locations) =>
       _readerController.saveLocations(locations);
