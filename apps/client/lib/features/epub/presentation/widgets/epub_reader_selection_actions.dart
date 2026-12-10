@@ -80,7 +80,7 @@ abstract final class EpubReaderSelectionFeedback {
           side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.55)),
         ),
         content: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: MainAxisSize.max,
           children: [
             for (final (value, label) in _highlightColors)
               Tooltip(
