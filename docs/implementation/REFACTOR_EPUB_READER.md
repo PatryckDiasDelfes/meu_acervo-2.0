@@ -141,4 +141,4 @@ A página ainda mantém intencionalmente a orquestração de estado, ciclo de vi
 
 ## Validação desta rodada
 
-A execução 95 concluiu a resolução de dependências e falhou na checagem global de formatação, que reportou 37 arquivos fora do padrão. A análise estática, os testes e o build foram ignorados. A execução 125 foi iniciada após a extração do coordenador de anotações; sua validação ainda está em andamento. Não considerar a análise, os testes ou o APK aprovados até o workflow terminar.
+A execução 95 concluiu a resolução de dependências e falhou na checagem global de formatação, que reportou 37 arquivos fora do padrão. A análise estática, os testes e o build foram ignorados. A execução 125, iniciada após a extração do coordenador de anotações, concluiu dependências e falhou novamente na checagem global de formatação. O formatador apontou arquivos Dart de várias features, não apenas do leitor EPUB; por causa da falha, análise estática, testes e build foram ignorados. A correção dessa formatação global permanece pendente. Não considerar a análise, os testes ou o APK aprovados até o workflow terminar.
