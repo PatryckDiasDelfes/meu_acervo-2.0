@@ -230,12 +230,15 @@ GoRouter createAppRouter({
 GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
   initialLocation: '/',
   redirect: (_, state) =>
-      const {'/', '/acervo'}.contains(state.matchedLocation) ? null : '/',
+      const {'/', '/acervo', '/leitura'}.contains(state.matchedLocation)
+      ? null
+      : '/',
   routes: [
     GoRoute(
       path: '/',
       builder: (context, _) => GuestHomePage(
         onOpenLibrary: () => context.push('/acervo'),
+        onOpenEpub: () => context.push('/leitura'),
         notice:
             'Meu Acervo precisa da configuração da API e do Supabase '
             'para acessar uma conta. O acervo local está disponível.',
@@ -244,6 +247,12 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
     GoRoute(
       path: '/acervo',
       builder: (_, _) => GuestLibraryPage(library: library),
+    ),
+    GoRoute(
+      path: '/leitura',
+      builder: (_, _) => const EpubLibraryPage(
+        accountId: 'offline-epub-preview',
+      ),
     ),
   ],
 );
