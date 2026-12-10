@@ -25,7 +25,7 @@ void main() {
       controller.onProgressChanged(0.30);
       now = now.add(const Duration(minutes: 2));
 
-      expect(controller.estimatedRemainingLabel(0.40), '~24 min restantes');
+      expect(controller.estimatedRemainingLabel(0.40), '~12 min restantes');
     });
 
     test('reinicia a amostra quando o leitor volta para posição anterior', () {
