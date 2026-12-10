@@ -71,6 +71,7 @@ jobs:
             lib/features/epub/presentation/widgets/epub_reader_footer.dart \
             lib/features/epub/presentation/services/epub_reader_display_settings_factory.dart \
             test/features/epub/epub_reader_session_controller_test.dart \
+            test/features/epub/epub_reader_controller_test.dart \
             test/features/epub/epub_reader_navigation_settings_test.dart \
             test/features/epub/epub_reader_settings_test.dart \
             test/features/epub/epub_reader_preferences_test.dart \
