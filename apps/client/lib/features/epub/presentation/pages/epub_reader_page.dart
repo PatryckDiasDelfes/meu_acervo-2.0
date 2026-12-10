@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:hive_ce/hive.dart';
@@ -88,7 +88,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         isMounted: () => mounted,
         isActive: () => _active,
         isViewerReady: () => _viewerReady,
-        currentLocation: () => _currentLocation,
+        currentLocation: () => _locationNotifier.value,
         initialCfi: () => widget.book['cfi'] as String?,
         systemBrightness: () => Theme.of(context).brightness,
         onChanged: () {
@@ -124,7 +124,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool _failed = false;
   bool _controlsVisible = true;
   bool _locationReady = false;
-  EpubLocation? _currentLocation;
+  final ValueNotifier<EpubLocation?> _locationNotifier = ValueNotifier(null);
   List<EpubChapter> _chapters = const [];
   EpubTextSelection? _selectedText;
   DateTime _clockNow = DateTime.now();
@@ -519,12 +519,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       unawaited(_audioController.stop());
     }
     _sessionController.onProgressChanged(location.progress);
-    if (mounted) setState(() => _currentLocation = location);
+    _locationNotifier.value = location;
     unawaited(_savePosition(location));
   }
 
   String? get _estimatedRemainingLabel =>
-      _sessionController.estimatedRemainingLabel(_currentLocation?.progress);
+      _sessionController.estimatedRemainingLabel(_locationNotifier.value?.progress);
 
   Future<void> _saveLocations(String locations) =>
       _readerController.saveLocations(locations);
@@ -539,6 +539,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _readerPlatformChannel.setMethodCallHandler(_handleReaderPlatformCall);
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+    }
     _audioController.initialize();
     unawaited(_loadSettings());
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
@@ -570,6 +573,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _active = false;
+    _locationNotifier.dispose();
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    }
     _clockTimer?.cancel();
     unawaited(_readerController.dispose());
     _stopReaderAudio();
@@ -591,14 +598,14 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     return EpubReaderFooter(
       backgroundColor: _backgroundColor,
       foregroundColor: _foregroundColor,
-      progress: _currentLocation?.progress ?? _progress(widget.book),
+      progress: _locationNotifier.value?.progress ?? _progress(widget.book),
       progressDisplay: _readerController.preferences.progressDisplay,
       locationReady: _locationReady,
       ttsSpeaking: _audioController.isSpeaking,
       spokenWord: _audioController.spokenWord,
       estimatedRemainingLabel: _estimatedRemainingLabel,
-      chapterPage: _currentLocation?.chapterPage,
-      chapterTotalPages: _currentLocation?.chapterTotalPages,
+      chapterPage: _locationNotifier.value?.chapterPage,
+      chapterTotalPages: _locationNotifier.value?.chapterTotalPages,
       showClock: _readerController.preferences.showClock,
       clockLabel: _clockLabel,
       failed: _failed,
@@ -628,7 +635,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             flow: _readerController.preferences.flow == EpubReaderFlow.scrolled
                 ? EpubFlow.scrolled
                 : EpubFlow.paginated,
-            snap: true,
+            snap: _readerController.preferences.flow == EpubReaderFlow.paginated,
             fontSize: _fontSize,
             theme: _buildTheme(),
             allowScriptedContent: false,
