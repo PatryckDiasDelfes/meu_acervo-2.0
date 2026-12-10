@@ -223,7 +223,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
             book: current,
             box: box,
             positionSync: sync,
-            readerViewOverride: readerViewOverride,
+            readerViewOverride: widget.readerViewOverride,
           ),
         ),
       );
