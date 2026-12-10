@@ -1,4 +1,6 @@
-import 'package:flutter/foundation.dart' show VoidCallback;
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show VoidCallback, debugPrint;
 import 'package:flutter/material.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 
@@ -45,6 +47,8 @@ class EpubReaderDisplayController {
   static const _themeResolver = EpubReaderThemeResolver();
 
   bool _settingsLoaded = false;
+
+  bool get isApplyingDisplay => _applyingDisplay;
   bool _applyingDisplay = false;
   bool _displayPending = false;
   int fontSize = 18;
@@ -77,7 +81,7 @@ class EpubReaderDisplayController {
     _settingsLoaded = true;
     onChanged();
 
-    applyDisplaySettings();
+    unawaited(applyDisplaySettings());
     await syncVolumePageTurning();
     await applySavedBrightness();
   }
