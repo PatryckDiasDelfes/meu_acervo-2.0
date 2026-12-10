@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_annotation_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_annotation_coordinator.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_audio_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_display_controller.dart';
@@ -99,6 +100,19 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         bookId: widget.book['id'] as String,
         library: widget.box,
         engine: _readerController.engine,
+      );
+  late final EpubReaderAnnotationCoordinator _annotationCoordinator =
+      EpubReaderAnnotationCoordinator(
+        annotations: _annotationController,
+        engine: _readerController.engine,
+        exportService: _annotationExportService,
+        bookId: widget.book['id'] as String,
+        bookTitle: _title(widget.book),
+        isMounted: () => mounted,
+        onSelectionCleared: () {
+          if (mounted) setState(() => _selectedText = null);
+        },
+        onMessage: _readerMessage,
       );
   late final EpubReaderAnnotationDialogs _annotationDialogs =
       EpubReaderAnnotationDialogs(
@@ -398,26 +412,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
-  Future<void> _addBookmark() async {
-    try {
-      final location = await _readerController.engine.getCurrentLocation();
-      final saved = await _annotationController.addBookmark(location);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            saved ? 'Marcador salvo.' : 'Esta posição já está marcada.',
-          ),
-        ),
-      );
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Não foi possível salvar o marcador.')),
-        );
-      }
-    }
-  }
+  Future<void> _addBookmark() => _annotationCoordinator.addBookmark();
+
 
   Future<void> _showBookmarks() =>
       _annotationDialogs.showBookmarks(context);
@@ -451,30 +447,15 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   Future<void> _saveAnnotation({
     required bool underline,
     int color = 0xFFFFE082,
-  }) async {
-    final selection = _selectedText;
-    if (selection == null || selection.selectedText.trim().isEmpty) return;
-    final cfi = selection.selectionCfi;
-    try {
-      await _annotationController.saveAnnotation(
-        cfi: cfi,
-        text: selection.selectedText,
-        underline: underline,
-        color: color,
-      );
-      _readerController.engine.clearSelection();
-      if (mounted) setState(() => _selectedText = null);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Não foi possível salvar a anotação.')),
-        );
-      }
-    }
-  }
+  }) => _annotationCoordinator.saveAnnotation(
+    selection: _selectedText,
+    underline: underline,
+    color: color,
+  );
 
   Future<void> _restoreAnnotations() =>
-      _annotationController.restoreAnnotations();
+      _annotationCoordinator.restoreAnnotations();
+
 
   Future<void> _copySelectedText() async {
     final text = _selectedText?.selectedText.trim();
@@ -528,26 +509,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     }
   }
 
-  Future<void> _exportAnnotations() async {
-    final annotations = _annotationController
-        .readAnnotations()
-        .map((item) => Map<String, dynamic>.from(item))
-        .toList();
-    if (annotations.isEmpty) {
-      _readerMessage('Este livro ainda não tem notas ou destaques.');
-      return;
-    }
-    final exported = await _annotationExportService.export(
-      bookId: widget.book['id'] as String,
-      title: _title(widget.book),
-      annotations: annotations,
-    );
-    _readerMessage(
-      exported
-          ? 'Arquivo Markdown gerado.'
-          : 'Não foi possível exportar as anotações.',
-    );
-  }
+  Future<void> _exportAnnotations() =>
+      _annotationCoordinator.exportAnnotations();
+
 
   Widget _selectionActions() => EpubReaderSelectionMenu(
     onDictionary: () => _lookupSelectedText(translate: false),
