@@ -197,6 +197,7 @@ class EpubReaderPreferences {
     alignment: appearance.alignment,
     flow: appearance.flow,
     useSystemTheme: appearance.useSystemTheme,
+    respectPublisherStyles: appearance.respectPublisherStyles,
     preset: appearance.preset,
   );
 
@@ -212,6 +213,7 @@ class EpubReaderPreferences {
       theme: selectedPreset == EpubReaderPreset.lowVision
           ? EpubReaderTheme.dark
           : theme,
+      respectPublisherStyles: false,
       preset: selectedPreset,
     );
   }
