@@ -272,7 +272,7 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
           routes: [
             GoRoute(
               path: '/leitura',
-              builder: (_) => const GuestAccessPage(
+              builder: (_, _) => const GuestAccessPage(
                 title: 'Leitura',
                 description: 'A biblioteca digital e os recursos de leitura conectados estarão disponíveis quando a API e a conta estiverem configuradas.',
                 onSignIn: null,
