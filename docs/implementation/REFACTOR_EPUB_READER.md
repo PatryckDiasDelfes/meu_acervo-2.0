@@ -52,13 +52,13 @@ Foram adicionados testes para `epub_reader_controller.dart` (preferências, perf
 
 Os testes de navegação/configuração foram atualizados para importar EpubReaderPage do arquivo próprio.
 
-## Validação pendente
+## Validação
 
-O ambiente atual não disponibilizou execução de runner nos workflows recentes do GitHub Actions: os jobs encerraram sem steps registrados e sem logs de execução. Portanto, não se deve considerar flutter analyze, dart format, testes ou build APK validados até que um runner execute o workflow.
+O workflow `APK Android - dev-off e exportação` foi iniciado para a rodada de refatoração. O run mais recente observado é o número 85; no momento do registro, o runner já havia concluído checkout, preparação do Java e leitura da versão Flutter, e estava instalando o SDK. Formatação, análise estática, testes EPUB e build ainda aguardam execução. Não considerar essas verificações aprovadas até a conclusão do workflow.
 
-## Próxima etapa de decomposição
+## Próximas etapas de decomposição
 
-A página do leitor ainda contém lógica de apresentação e orquestração que depende diretamente de BuildContext e do ciclo de vida do widget: parte das folhas de configuração, seleção de texto, menus e diálogos. As abas de tipografia e layout e o controle deslizante comum já foram extraídos; a próxima extração deve priorizar temas/perfis e opções avançadas, mantendo callbacks explícitos e evitando colocar BuildContext dentro de controllers.
+A página principal está abaixo de 50% do tamanho inicial desta rodada. Ainda podem ser extraídos o shell visual (AppBar, área do viewer, régua e rodapé), a barra de ferramentas contextual e os fluxos de seleção/compartilhamento de texto. Essas extrações devem preservar o ciclo de vida da engine e manter diálogos dependentes de contexto na camada de apresentação.
 
 
 ## Abstrações arquiteturais adicionais
@@ -82,7 +82,7 @@ A página do leitor ainda contém lógica de apresentação e orquestração que
 - `presentation/dialogs/epub_reader_navigation_dialogs.dart`
   - Centraliza sumário, busca no conteúdo EPUB e apresentação de notas de rodapé.
   - Recebe callbacks para navegação e mensagens, sem acoplar a página ao layout dos diálogos.
-- A página passou de 2.448 para aproximadamente 1.785 linhas nesta rodada, com responsabilidades extraídas para controllers, services e dialogs. A redução de linhas é um indicador secundário; os contratos e a preservação de comportamento são os critérios principais.
+- A página passou de 2.448 para aproximadamente 1.162 linhas nesta rodada, com responsabilidades extraídas para controllers, services, dialogs e widgets de apresentação. A redução de linhas é um indicador secundário; os contratos e a preservação de comportamento são os critérios principais.
 
 
 - `presentation/widgets/epub_reader_settings_sheet.dart`
