@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_saver/file_saver.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
@@ -22,6 +21,7 @@ import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_settin
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_session_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platform_adapter.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_theme_resolver.dart';
+import 'package:meu_acervo/features/epub/presentation/services/epub_reader_text_selection_service.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_app_bar.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_shell.dart';
@@ -68,6 +68,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   );
   final EpubReaderPlatformAdapter _platformAdapter =
       EpubReaderPlatformAdapter(channel: _readerPlatformChannel);
+  final EpubReaderTextSelectionService _textSelectionService =
+      EpubReaderTextSelectionService(channel: _readerPlatformChannel);
   final EpubReaderSessionController _sessionController =
       EpubReaderSessionController();
   late final EpubReaderController _readerController = EpubReaderController(
@@ -679,39 +681,23 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   Future<void> _copySelectedText() async {
     final text = _selectedText?.selectedText.trim();
     if (text == null || text.isEmpty) return;
-    await Clipboard.setData(ClipboardData(text: text));
+    await _textSelectionService.copy(text);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Trecho copiado para a área de transferência.'),
-      ),
-    );
+    _readerMessage('Trecho copiado para a área de transferência.');
   }
 
   Future<void> _shareSelectedText() async {
     final text = _selectedText?.selectedText.trim();
     if (text == null || text.isEmpty) return;
-    if (!kIsWeb) {
-      try {
-        await _readerPlatformChannel.invokeMethod<void>('shareSelectedText', {
-          'text': text,
-          'title': _title(widget.book),
-        });
-        return;
-      } on PlatformException {
-        // Fall through to copy so the selected passage is never lost.
-      } on MissingPluginException {
-        // Web/iOS currently use the clipboard fallback.
-      }
-    }
-    await Clipboard.setData(ClipboardData(text: text));
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Compartilhamento nativo indisponível; trecho copiado.',
-          ),
-        ),
+    final result = await _textSelectionService.share(
+      text: text,
+      title: _title(widget.book),
+      isWeb: kIsWeb,
+    );
+    if (!mounted) return;
+    if (result == EpubReaderTextActionResult.copiedFallback) {
+      _readerMessage(
+        'Compartilhamento nativo indisponível; trecho copiado.',
       );
     }
   }
@@ -726,32 +712,22 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   Future<void> _lookupSelectedText({required bool translate}) async {
     final text = _selectedText?.selectedText.trim();
     if (text == null || text.isEmpty) return;
-    if (!translate &&
-        !RegExp(
-          r"^[\p{L}][\p{L}\p{M}'’-]{0,79}$",
-          unicode: true,
-        ).hasMatch(text)) {
-      _readerMessage('Selecione uma palavra para consultar o dicionário.');
-      return;
+    final result = await _textSelectionService.lookup(
+      text: text,
+      translate: translate,
+    );
+    if (!mounted) return;
+    switch (result) {
+      case EpubReaderTextActionResult.invalidWord:
+        _readerMessage('Selecione uma palavra para consultar o dicionário.');
+      case EpubReaderTextActionResult.tooLong:
+        _readerMessage('Selecione até 1.500 caracteres para traduzir.');
+      case EpubReaderTextActionResult.failed:
+        _readerMessage('Não foi possível abrir a consulta no navegador.');
+      case EpubReaderTextActionResult.opened:
+      case EpubReaderTextActionResult.copiedFallback:
+        break;
     }
-    if (translate && text.length > 1500) {
-      _readerMessage('Selecione até 1.500 caracteres para traduzir.');
-      return;
-    }
-    final uri = translate
-        ? Uri.https('translate.google.com', '/', {
-            'sl': 'auto',
-            'tl': 'pt',
-            'text': text,
-            'op': 'translate',
-          })
-        : Uri.https('www.dicio.com.br', '/pesquisa.php', {'q': text});
-    try {
-      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
-    } catch (_) {
-      // Some Android devices have no handler installed.
-    }
-    _readerMessage('Não foi possível abrir a consulta no navegador.');
   }
 
   Future<void> _exportAnnotations() async {
