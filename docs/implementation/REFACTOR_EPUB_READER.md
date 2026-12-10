@@ -142,3 +142,39 @@ A página ainda mantém intencionalmente a orquestração de estado, ciclo de vi
 ## Validação desta rodada
 
 As execuções 95, 123, 125, 129 e 153 registraram falhas sucessivas de formatação/análise durante a regularização da branch. A formatação foi aplicada em 41 arquivos no commit `90923487f4d9eb4c500789579c2497412e2e07e2`; o workflow temporário usado para isso foi removido. Na execução 157, dependências, formatação e análise estática passaram. A suíte apontou quatro falhas de UI (expectativas desatualizadas na página de estatísticas e espera excessiva na rota offline); os testes foram ajustados. Na execução 162, dependências, formatação, análise estática e a suíte offline/EPUB passaram. A geração do APK estava em andamento; exportação e publicação ainda aguardavam conclusão.
+
+## Revisão de estabilidade e comportamento — dezembro de 2026
+
+### Correções aplicadas nesta revisão
+
+- A abertura do leitor passou a usar o navegador raiz. Isso cobre o shell global de navegação em vez de deixar a barra inferior/rail do aplicativo visível atrás do leitor.
+- Os controles de leitura começam ocultos. Um toque na região central do conteúdo revela AppBar e rodapé; um novo toque volta ao modo imersivo.
+- A sincronização de posição na nuvem deixou de bloquear a primeira renderização. O leitor abre com a posição local e reconcilia em segundo plano; uma posição local pendente ou alterada durante a requisição impede que a resposta remota a sobrescreva.
+- O progresso é atualizado mesmo quando o motor emite uma relocação durante a aplicação de ajustes. Esses eventos atualizam a interface, mas não são contabilizados como avanço real nem persistidos como navegação do usuário.
+- Quando o motor informa que as localizações estão prontas, a página consulta a posição corrente para recuperar o progresso caso o primeiro evento de relocação tenha sido perdido.
+- Estimativas de tempo restante deixam de contar o período em que o aplicativo está em segundo plano.
+- A seleção de uma família tipográfica ou ajuste de tipografia desativa automaticamente a opção de preservar integralmente os estilos do editor do EPUB. Perfis e padrões da conta preservam esse ajuste.
+- A busca no livro verifica se o diálogo continua montado antes de atualizar seu estado depois de uma operação assíncrona.
+
+### Causa identificada para a rolagem vertical no Android
+
+A inspeção do código-fonte da versão 2.2.1 de `flutter_epub_viewer` revelou que, no Android, o pacote ativa um manipulador de swipe personalizado sempre que `useSnapAnimationAndroid` está desativado. Esse manipulador chama `preventDefault()` durante o movimento de toque e foi projetado para a navegação paginada; no fluxo contínuo, ele também intercepta o gesto vertical que deveria rolar o conteúdo.
+
+A aplicação agora configura o motor de forma diferente por fluxo:
+- **Paginado:** mantém o swipe horizontal personalizado, sem a animação Android que pode suprimir eventos de progresso.
+- **Rolagem contínua no Android:** desativa o swipe personalizado e mantém `snap: false`, permitindo que o WebView processe a rolagem vertical nativamente.
+- **Mudança entre fluxos:** recria o visualizador com as configurações iniciais corretas e restaura o CFI corrente. Alterar somente `setFlow` não era suficiente, porque o pacote decide a estratégia de gestos na criação do visualizador.
+
+A fábrica de configurações tem testes unitários para os três cenários. Isso verifica a configuração enviada ao pacote; ainda é necessário validar o gesto em um dispositivo Android real.
+
+### Limitações conhecidas do motor EPUB
+
+- A versão 2.2.1 documenta que a navegação por capítulo pode ultrapassar a posição solicitada no fluxo contínuo. A rolagem vertical e a navegação por capítulo são problemas distintos; a correção do gesto não elimina essa limitação do pacote.
+- Não existe contagem de páginas para o livro inteiro. O motor fornece percentual global e, no modo paginado, página/total do capítulo atual. Números impressos do próprio livro também não estão disponíveis na maioria dos arquivos.
+- No Web, o EPUB é renderizado em um iframe acima da cena Flutter. A documentação do pacote alerta que diálogos, rotas e folhas modais sobre o visualizador podem não receber interação; controles web que precisem funcionar sobre o livro devem ficar ao lado do visualizador, por exemplo em uma barra ou painel lateral.
+- As opções de fonte são famílias CSS e fallbacks do sistema operacional/navegador; elas não representam arquivos de fonte incorporados ao leitor. Para garantir a mesma tipografia em todas as plataformas será necessário empacotar fontes e disponibilizá-las ao documento renderizado.
+- No Web, o pacote precisa transferir e preparar o arquivo inteiro em memória. Em dispositivos com pouca memória ou livros ilustrados grandes, a experiência pode continuar mais pesada do que no Android/iOS, onde o servidor local permite carregar capítulos e recursos sob demanda.
+
+### Validação desta revisão
+
+A revisão adicionou testes para navegação raiz, modo imersivo, aplicação de fontes, perfis, estimativa de tempo ativo e configuração de rolagem Android. A execução completa de `flutter analyze`, `flutter test` e builds Android/Web deve ser confirmada no workflow da branch `dev-off`; testes de widget não substituem um teste de integração com WebView e um EPUB real em dispositivo.
