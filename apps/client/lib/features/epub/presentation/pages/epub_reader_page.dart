@@ -17,6 +17,7 @@ import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_con
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_audio_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_annotation_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_annotation_dialogs.dart';
+import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_navigation_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_session_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platform_adapter.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_theme_resolver.dart';
@@ -1247,222 +1248,28 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   Future<void> _showAnnotations() =>
       _annotationDialogs.showAnnotations(context);
 
-  Future<void> _showFootnote(EpubFootnote note) async {
-    final content = note.text.trim();
-    if (kIsWeb) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            content.isEmpty ? 'Nota de rodapé sem texto extraído.' : content,
-          ),
-          duration: const Duration(seconds: 12),
-        ),
+  Future<void> _showFootnote(EpubFootnote note) =>
+      EpubReaderNavigationDialogs.showFootnote(
+        context: context,
+        note: note,
+        isWeb: kIsWeb,
+        onWebMessage: _readerMessage,
       );
-      return;
-    }
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Nota de rodapé',
-                  style: Theme.of(sheetContext).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 12),
-                SelectableText(
-                  content.isEmpty
-                      ? 'Esta nota não possui texto extraído.'
-                      : content,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
-  Future<void> _showContents() async {
-    if (_chapters.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('O sumário ainda não foi carregado.')),
+  Future<void> _showContents() =>
+      EpubReaderNavigationDialogs.showContents(
+        context: context,
+        chapters: _chapters,
+        onChapterSelected: (cfi) => _readerController.engine.display(cfi: cfi),
+        onMessage: _readerMessage,
       );
-      return;
-    }
-    Widget chapterTile(EpubChapter chapter, int depth) => Padding(
-      padding: EdgeInsets.only(left: depth * 16.0),
-      child: Column(
-        children: [
-          ListTile(
-            dense: true,
-            title: Text(
-              chapter.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            onTap: () {
-              Navigator.pop(context);
-              _readerController.engine.display(cfi: chapter.href);
-            },
-          ),
-          for (final child in chapter.subitems) chapterTile(child, depth + 1),
-        ],
-      ),
-    );
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.7,
-          child: ListView(
-            children: [
-              const ListTile(
-                title: Text(
-                  'Sumário',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-              for (final chapter in _chapters) chapterTile(chapter, 0),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
-  Future<void> _searchBook() async {
-    final queryController = TextEditingController();
-    List<EpubSearchResult> results = [];
-    bool searching = false;
-    String? error;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Buscar no livro'),
-          content: SizedBox(
-            width: 480,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: queryController,
-                  autofocus: true,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: 'Digite uma palavra ou frase',
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.search),
-                      onPressed: searching
-                          ? null
-                          : () async {
-                              final query = queryController.text.trim();
-                              if (query.isEmpty) return;
-                              setDialogState(() {
-                                searching = true;
-                                error = null;
-                              });
-                              try {
-                                final found = await _readerController.engine
-                                    .search(query: query)
-                                    .timeout(const Duration(seconds: 20));
-                                setDialogState(() => results = found);
-                              } catch (_) {
-                                setDialogState(
-                                  () => error = 'A busca demorou demais ou não pôde ser concluída.',
-                                );
-                              } finally {
-                                setDialogState(() => searching = false);
-                              }
-                            },
-                    ),
-                  ),
-                  onSubmitted: (_) async {
-                    final query = queryController.text.trim();
-                    if (query.isEmpty || searching) return;
-                    setDialogState(() {
-                      searching = true;
-                      error = null;
-                    });
-                    try {
-                      final found = await _readerController.engine
-                          .search(query: query)
-                          .timeout(const Duration(seconds: 20));
-                      setDialogState(() => results = found);
-                    } catch (_) {
-                      setDialogState(
-                        () => error =
-                            'A busca demorou demais ou não pôde ser concluída.',
-                      );
-                    } finally {
-                      setDialogState(() => searching = false);
-                    }
-                  },
-                ),
-                if (searching)
-                  const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: CircularProgressIndicator(),
-                  ),
-                if (error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-                if (!searching && results.isNotEmpty)
-                  SizedBox(
-                    height: 280,
-                    child: ListView.builder(
-                      itemCount: results.length,
-                      itemBuilder: (_, index) => ListTile(
-                        title: Text(
-                          results[index].excerpt,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onTap: () {
-                          Navigator.pop(dialogContext);
-                          _readerController.engine.display(cfi: results[index].cfi);
-                        },
-                      ),
-                    ),
-                  ),
-                if (!searching &&
-                    results.isEmpty &&
-                    error == null &&
-                    queryController.text.isNotEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Text('Nenhuma ocorrência encontrada.'),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Fechar'),
-            ),
-          ],
-        ),
-      ),
-    );
-    queryController.dispose();
-  }
+  Future<void> _searchBook() =>
+      EpubReaderNavigationDialogs.searchBook(
+        context: context,
+        search: (query) => _readerController.engine.search(query: query),
+        onResultSelected: (cfi) => _readerController.engine.display(cfi: cfi),
+      );
 
   Future<void> _saveAnnotation({
     required bool underline,
