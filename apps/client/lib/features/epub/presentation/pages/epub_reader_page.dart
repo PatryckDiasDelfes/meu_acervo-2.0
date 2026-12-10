@@ -1,7 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show
+        defaultTargetPlatform,
+        kIsWeb,
+        TargetPlatform,
+        visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:hive_ce/hive.dart';
@@ -226,8 +231,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       useSnapAnimationAndroid: false,
     );
     setState(() => _settingsReady = true);
-    if (
-        kIsWeb ||
+    if (kIsWeb ||
         _readerController.preferences.orientationLock !=
             EpubReaderOrientationLock.current) {
       return;
@@ -552,7 +556,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     WidgetsBinding.instance.addObserver(this);
     _readerPlatformChannel.setMethodCallHandler(_handleReaderPlatformCall);
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+      );
     }
     _audioController.initialize();
     unawaited(_loadSettings());
@@ -587,7 +593,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     _active = false;
     _locationNotifier.dispose();
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
+      );
     }
     _clockTimer?.cancel();
     unawaited(_readerController.dispose());
@@ -617,7 +625,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         locationReady: _locationReady,
         ttsSpeaking: _audioController.isSpeaking,
         spokenWord: _audioController.spokenWord,
-        estimatedRemainingLabel: _sessionController.estimatedRemainingLabel(location?.progress),
+        estimatedRemainingLabel: _sessionController.estimatedRemainingLabel(
+          location?.progress,
+        ),
         chapterPage: location?.chapterPage,
         chapterTotalPages: location?.chapterTotalPages,
         showClock: _readerController.preferences.showClock,
@@ -639,49 +649,51 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _ => null,
     };
 
-    final reader = widget.readerViewOverride ??
+    final reader =
+        widget.readerViewOverride ??
         (!_settingsReady
             ? const Center(child: CircularProgressIndicator())
             : EpubReaderViewer(
-          controller: _readerController.engine,
-          source: _readerController.source,
-          initialCfi: cfi,
-          initialLocations: initialLocations,
-          displaySettings: _initialDisplaySettings!,
-          onEpubLoaded: () {
+                controller: _readerController.engine,
+                source: _readerController.source,
+                initialCfi: cfi,
+                initialLocations: initialLocations,
+                displaySettings: _initialDisplaySettings!,
+                onEpubLoaded: () {
             if (!mounted) return;
             _viewerReady = true;
             unawaited(_restoreAnnotations());
             unawaited(_applyDisplaySettings());
           },
-          onLocationLoaded: () {
+                onLocationLoaded: () {
             if (mounted) setState(() => _locationReady = true);
           },
-          onLocationsGenerated: (locations) {
+                onLocationsGenerated: (locations) {
             unawaited(_saveLocations(locations));
           },
-          onChaptersLoaded: (chapters) {
+                onChaptersLoaded: (chapters) {
             if (mounted) setState(() => _chapters = chapters);
           },
-          onTextSelected: _onTextSelected,
-          onDeselection: () {
+                onTextSelected: _onTextSelected,
+                onDeselection: () {
             if (mounted) setState(() => _selectedText = null);
           },
-          onFootnoteTapped: _showFootnote,
-          onRelocated: _onRelocated,
-          onTouchUp: (x, y) {
+                onFootnoteTapped: _showFootnote,
+                onRelocated: _onRelocated,
+                onTouchUp: (x, y) {
             if (mounted && x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
               setState(() => _controlsVisible = !_controlsVisible);
             }
           },
-          onLoadError: (error) {
+                onLoadError: (error) {
             if (!mounted) return;
             setState(() => _failed = true);
             _readerMessage(
               'Não foi possível abrir este EPUB: ${error.message}',
             );
           },
-        ));
+              ),
+            );
 
     final page = EpubReaderShell(
       backgroundColor: _backgroundColor,
