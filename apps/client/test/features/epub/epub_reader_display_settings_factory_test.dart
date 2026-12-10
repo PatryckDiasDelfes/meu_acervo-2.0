@@ -8,9 +8,7 @@ void main() {
 
   test('Android scrolled flow keeps native vertical scrolling enabled', () {
     final settings = factory.create(
-      preferences: const EpubReaderPreferences(
-        flow: EpubReaderFlow.scrolled,
-      ),
+      preferences: const EpubReaderPreferences(flow: EpubReaderFlow.scrolled),
       theme: EpubTheme.light(),
       isAndroid: true,
     );
@@ -20,31 +18,35 @@ void main() {
     expect(settings.useSnapAnimationAndroid, isTrue);
   });
 
-  test('Android paginated flow keeps custom page swipes without snap animation', () {
-    final settings = factory.create(
-      preferences: const EpubReaderPreferences(
-        flow: EpubReaderFlow.paginated,
-      ),
-      theme: EpubTheme.light(),
-      isAndroid: true,
-    );
+  test(
+    'Android paginated flow keeps custom page swipes without snap animation',
+    () {
+      final settings = factory.create(
+        preferences: const EpubReaderPreferences(
+          flow: EpubReaderFlow.paginated,
+        ),
+        theme: EpubTheme.light(),
+        isAndroid: true,
+      );
 
-    expect(settings.flow, EpubFlow.paginated);
-    expect(settings.snap, isTrue);
-    expect(settings.useSnapAnimationAndroid, isFalse);
-  });
+      expect(settings.flow, EpubFlow.paginated);
+      expect(settings.snap, isTrue);
+      expect(settings.useSnapAnimationAndroid, isFalse);
+    },
+  );
 
-  test('non-Android scrolled flow does not enable Android-specific behavior', () {
-    final settings = factory.create(
-      preferences: const EpubReaderPreferences(
-        flow: EpubReaderFlow.scrolled,
-      ),
-      theme: EpubTheme.light(),
-      isAndroid: false,
-    );
+  test(
+    'non-Android scrolled flow does not enable Android-specific behavior',
+    () {
+      final settings = factory.create(
+        preferences: const EpubReaderPreferences(flow: EpubReaderFlow.scrolled),
+        theme: EpubTheme.light(),
+        isAndroid: false,
+      );
 
-    expect(settings.flow, EpubFlow.scrolled);
-    expect(settings.snap, isFalse);
-    expect(settings.useSnapAnimationAndroid, isFalse);
-  });
+      expect(settings.flow, EpubFlow.scrolled);
+      expect(settings.snap, isFalse);
+      expect(settings.useSnapAnimationAndroid, isFalse);
+    },
+  );
 }
