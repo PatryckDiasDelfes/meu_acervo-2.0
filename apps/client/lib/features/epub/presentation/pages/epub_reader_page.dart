@@ -14,6 +14,7 @@ import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_con
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_audio_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_annotation_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_annotation_dialogs.dart';
+import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_audio_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_navigation_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_profile_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_settings_sheet.dart';
@@ -314,45 +315,14 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       final voices = await _audioController.availableVoices();
       if (!mounted) return;
       if (voices.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Nenhuma voz TTS foi encontrada no aparelho.'),
-          ),
-        );
+        _readerMessage('Nenhuma voz TTS foi encontrada no aparelho.');
         return;
       }
-      final selected = await showDialog<Map<String, dynamic>>(
+      final selected = await EpubReaderAudioDialogs.chooseVoice(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Voz da leitura'),
-          content: SizedBox(
-            width: double.maxFinite,
-            height: 360,
-            child: ListView.builder(
-              itemCount: voices.length,
-              itemBuilder: (_, index) {
-                final voice = voices[index];
-                final name = voice['name'] as String;
-                final locale = voice['locale'] as String;
-                final active =
-                    name == _readerController.preferences.ttsVoiceName &&
-                    locale == _readerController.preferences.ttsVoiceLocale;
-                return ListTile(
-                  title: Text(name),
-                  subtitle: Text(locale),
-                  trailing: active ? const Icon(Icons.check) : null,
-                  onTap: () => Navigator.pop(dialogContext, voice),
-                );
-              },
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancelar'),
-            ),
-          ],
-        ),
+        voices: voices,
+        selectedName: _readerController.preferences.ttsVoiceName,
+        selectedLocale: _readerController.preferences.ttsVoiceLocale,
       );
       if (selected == null || !mounted) return;
       final name = selected['name'] as String;
@@ -366,11 +336,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Não foi possível carregar as vozes deste aparelho.'),
-          ),
-        );
+        _readerMessage('Não foi possível carregar as vozes deste aparelho.');
       }
     }
   }
