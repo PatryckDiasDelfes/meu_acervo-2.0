@@ -692,7 +692,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                     'Não foi possível abrir este EPUB: ${error.message}',
                   );
                 },
-              ));
+        ));
 
     final page = EpubReaderShell(
       backgroundColor: _backgroundColor,
