@@ -40,6 +40,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -59,6 +60,31 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
   }
+
+  testWidgets('abre em modo imersivo com os controles ocultos', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EpubReaderPage(
+          book: {
+            'id': 'book-immersive',
+            'title': 'Livro imersivo',
+            'bytes': Uint8List(0),
+          },
+          box: box,
+          readerViewOverride: const ColoredBox(color: Colors.white),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byTooltip('Personalizar leitura'), findsNothing);
+    expect(find.byTooltip('Adicionar marcador'), findsNothing);
+  });
 
   testWidgets('voltar do Android fecha o leitor e retorna à biblioteca', (
     tester,
