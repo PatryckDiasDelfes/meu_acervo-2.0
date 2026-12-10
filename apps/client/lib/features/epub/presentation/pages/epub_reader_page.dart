@@ -37,8 +37,10 @@ int? _parseReaderHexColor(String value) {
   return int.tryParse('FF$normalized', radix: 16);
 }
 
-double _progress(Map book) =>
-    ((book['progress'] as num?)?.toDouble() ?? 0).clamp(0.0, 1.0);
+double _progress(Map book) {
+  final value = (book['progress'] as num?)?.toDouble() ?? 0;
+  return value.isFinite ? value.clamp(0.0, 1.0) : 0;
+}
 
 String _title(Map<String, dynamic> book) =>
     (book['title'] ?? book['name'] ?? 'Livro sem título') as String;
