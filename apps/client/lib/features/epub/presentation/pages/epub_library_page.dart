@@ -519,3 +519,35 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   }
 }
 
+
+enum _ReadingStatus {
+  unread('A ler', 'A ler'),
+  reading('Lendo', 'Lendo'),
+  finished('Lido', 'Lidos');
+
+  const _ReadingStatus(this.label, this.filterLabel);
+  final String label;
+  final String filterLabel;
+}
+
+double _progress(Map book) =>
+    ((book['progress'] as num?)?.toDouble() ?? 0).clamp(0.0, 1.0);
+
+_ReadingStatus _status(Map book) {
+  final progress = _progress(book);
+  if (book['finished'] == true || (book['finished'] == null && progress == 1)) {
+    return _ReadingStatus.finished;
+  }
+  if (progress > 0 || (book['cfi'] as String?)?.isNotEmpty == true) {
+    return _ReadingStatus.reading;
+  }
+  return _ReadingStatus.unread;
+}
+
+String _title(Map<String, dynamic> book) =>
+    (book['title'] ?? book['name'] ?? 'Livro sem título') as String;
+
+Uint8List _bookBytes(List bytes) =>
+    bytes is Uint8List ? bytes : Uint8List.fromList(bytes.cast<int>());
+
+String _epubHash(Uint8List bytes) => sha256.convert(bytes).toString();
