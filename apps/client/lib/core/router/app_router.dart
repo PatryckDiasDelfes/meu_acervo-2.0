@@ -249,7 +249,7 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
   redirect: (_, state) =>
       const {'/', '/acervo', '/leitura', '/perfil', '/configuracoes'}
               .contains(state.matchedLocation)
-              ? null
+          ? null
           : '/',
   routes: [
     StatefulShellRoute.indexedStack(
