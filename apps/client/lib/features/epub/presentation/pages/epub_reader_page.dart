@@ -33,6 +33,7 @@ import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_book_cover.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
 
 
 int? _parseReaderHexColor(String value) {
@@ -2753,93 +2754,22 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       '${_clockNow.hour.toString().padLeft(2, '0')}:${_clockNow.minute.toString().padLeft(2, '0')}';
 
   Widget _readerFooter() {
-    final progress = (_currentLocation?.progress ?? _progress(widget.book))
-        .clamp(0.0, 1.0);
-    return Material(
-      color: _backgroundColor,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_ttsSpeaking && _spokenWord != null)
-                Align(
-                  alignment: Alignment.center,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      'Lendo: $_spokenWord',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: _foregroundColor,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              if (_preferences.progressDisplay !=
-                  EpubReaderProgressDisplay.hidden)
-                LinearProgressIndicator(
-                  value: _locationReady ? progress : null,
-                  minHeight: 2,
-                  color: _foregroundColor,
-                  backgroundColor: _foregroundColor.withValues(alpha: 0.12),
-                ),
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Página anterior',
-                    onPressed: _failed ? null : _controller.prev,
-                    icon: Icon(Icons.chevron_left, color: _foregroundColor),
-                  ),
-                  Expanded(
-                    child: Text(
-                      switch (_preferences.progressDisplay) {
-                        EpubReaderProgressDisplay.hidden => '',
-                        EpubReaderProgressDisplay.timeRemaining =>
-                          _estimatedRemainingLabel ?? 'Calculando ritmo…',
-                        EpubReaderProgressDisplay.location =>
-                          _locationReady
-                              ? '${(progress * 100).round()}% lido'
-                              : 'Calculando progresso…',
-                      },
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: _foregroundColor, fontSize: 12),
-                    ),
-                  ),
-                  if (_currentLocation?.chapterPage != null &&
-                      _currentLocation?.chapterTotalPages != null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
-                        '${_currentLocation!.chapterPage}/${_currentLocation!.chapterTotalPages}',
-                        semanticsLabel:
-                            'Página ${_currentLocation!.chapterPage} de ${_currentLocation!.chapterTotalPages} do capítulo',
-                        style: TextStyle(color: _foregroundColor, fontSize: 11),
-                      ),
-                    ),
-                  if (_preferences.showClock)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        _clockLabel,
-                        style: TextStyle(color: _foregroundColor, fontSize: 12),
-                      ),
-                    ),
-                  IconButton(
-                    tooltip: 'Próxima página',
-                    onPressed: _failed ? null : _controller.next,
-                    icon: Icon(Icons.chevron_right, color: _foregroundColor),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    return EpubReaderFooter(
+      backgroundColor: _backgroundColor,
+      foregroundColor: _foregroundColor,
+      progress: _currentLocation?.progress ?? _progress(widget.book),
+      progressDisplay: _preferences.progressDisplay,
+      locationReady: _locationReady,
+      ttsSpeaking: _ttsSpeaking,
+      spokenWord: _spokenWord,
+      estimatedRemainingLabel: _estimatedRemainingLabel,
+      chapterPage: _currentLocation?.chapterPage,
+      chapterTotalPages: _currentLocation?.chapterTotalPages,
+      showClock: _preferences.showClock,
+      clockLabel: _clockLabel,
+      failed: _failed,
+      onPrevious: _controller.prev,
+      onNext: _controller.next,
     );
   }
 
