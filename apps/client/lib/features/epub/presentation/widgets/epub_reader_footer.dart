@@ -41,7 +41,8 @@ class EpubReaderFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final safeProgress = progress.clamp(0.0, 1.0);
+    final safeProgress =
+        progress.isFinite ? progress.clamp(0.0, 1.0) : 0.0;
     return Material(
       color: backgroundColor,
       child: SafeArea(
