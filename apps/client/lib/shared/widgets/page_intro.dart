@@ -44,7 +44,7 @@ class PageIntro extends StatelessWidget {
                 child: Icon(icon, color: colors.onPrimaryContainer, size: 23),
               ),
               const Spacer(),
-              if (trailing != null) trailing!,
+              ?trailing,
             ],
           ),
           const SizedBox(height: 18),
