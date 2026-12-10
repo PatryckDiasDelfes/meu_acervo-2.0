@@ -1,5 +1,4 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Menu de ações disponíveis para um trecho selecionado no leitor.
 class EpubReaderSelectionMenu extends StatelessWidget {
