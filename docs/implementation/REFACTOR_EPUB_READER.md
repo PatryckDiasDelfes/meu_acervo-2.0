@@ -26,6 +26,10 @@ Separar a biblioteca local da experiência de leitura e retirar do widget de pá
   - Coordena extração do texto da página, configuração de voz e velocidade, divisão em blocos, reprodução, pausa, retomada e parada.
   - Mantém o estado de reprodução e recebe callbacks do motor TTS sem acessar BuildContext.
   - A página permanece responsável pela seleção visual da voz e por apresentar mensagens de erro.
+- apps/client/lib/features/epub/presentation/controller/epub_reader_annotation_controller.dart
+  - Centraliza a persistência e leitura de marcadores, anotações, destaques e sublinhados no Hive.
+  - Centraliza a restauração e remoção de destaques/sublinhados na engine EPUB.
+  - Preserva o formato legado dos registros e os campos `cfi`, `text`, `note`, `type`, `color`, `progress` e `createdAt`.
 
 ## Contratos preservados
 
@@ -38,7 +42,7 @@ Separar a biblioteca local da experiência de leitura e retirar do widget de pá
 
 ## Testes
 
-Foi adicionado epub_reader_controller_test.dart para cobrir preferências padrão, persistência por livro, CRUD de perfis, rejeição de nomes duplicados e padrão de aparência da conta.
+Foram adicionados testes para `epub_reader_controller.dart` (preferências, perfis e padrão de aparência) e `epub_reader_annotation_controller.dart` (leitura compatível, atualização de notas, ausência de CFI e livro removido).
 
 Os testes de navegação/configuração foram atualizados para importar EpubReaderPage do arquivo próprio.
 
@@ -48,4 +52,4 @@ O ambiente atual não disponibilizou execução de runner nos workflows recentes
 
 ## Próxima etapa de decomposição
 
-A página do leitor ainda contém lógica de apresentação e orquestração que depende diretamente de BuildContext e do ciclo de vida do widget: folhas de configuração, seleção de texto, menus, anotações, marcadores e callbacks da engine. A próxima extração deve priorizar esses domínios por responsabilidade, com contratos explícitos e testes, evitando colocar BuildContext dentro de controllers.
+A página do leitor ainda contém lógica de apresentação e orquestração que depende diretamente de BuildContext e do ciclo de vida do widget: folhas de configuração, seleção de texto, menus e diálogos. Anotações e marcadores já delegam persistência e operações da engine ao controller próprio; a próxima extração deve priorizar as folhas de configuração e os componentes visuais maiores, com contratos explícitos e testes, evitando colocar BuildContext dentro de controllers.
