@@ -28,7 +28,7 @@ class AcervoNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final branches = guest ? const [0, 2] : const [0, 1, 2, 3, 4];
+    final branches = const [0, 1, 2, 3, 4];
     final destinations = branches.map((index) => _destinations[index]).toList();
     final current = destinations.indexWhere(
       (item) =>
