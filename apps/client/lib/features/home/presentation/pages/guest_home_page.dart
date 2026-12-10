@@ -47,7 +47,10 @@ class GuestHomePage extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [colors.primaryContainer, colors.surfaceContainerLow],
+                    colors: [
+                      colors.primaryContainer,
+                      colors.surfaceContainerLow,
+                    ],
                   ),
                   borderRadius: BorderRadius.circular(26),
                   border: Border.all(color: colors.outlineVariant),
@@ -112,7 +115,11 @@ class GuestHomePage extends StatelessWidget {
                     return compact
                         ? Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [artwork, const SizedBox(height: 22), intro],
+                            children: [
+                              artwork,
+                              const SizedBox(height: 22),
+                              intro,
+                            ],
                           )
                         : Row(
                             children: [
@@ -139,7 +146,9 @@ class GuestHomePage extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 'Acesse suas áreas principais e continue de onde quiser.',
-                style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                style: text.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 16),
               LayoutBuilder(
@@ -160,7 +169,8 @@ class GuestHomePage extends StatelessWidget {
                         child: _HomeActionCard(
                           icon: LucideIcons.library,
                           title: 'Meu Acervo',
-                          description: 'Cadastre livros, organize exemplares e estantes.',
+                          description:
+                              'Cadastre livros, organize exemplares e estantes.',
                           actionLabel: 'Abrir acervo',
                           onTap: onOpenLibrary,
                         ),
@@ -170,8 +180,11 @@ class GuestHomePage extends StatelessWidget {
                         child: _HomeActionCard(
                           icon: LucideIcons.bookOpenText,
                           title: 'Leitura',
-                          description: 'Acesse sua experiência de leitura e seus arquivos.',
-                          actionLabel: onOpenEpub == null ? 'Entrar para acessar' : 'Abrir leitura',
+                          description:
+                              'Acesse sua experiência de leitura e seus arquivos.',
+                          actionLabel: onOpenEpub == null
+                              ? 'Entrar para acessar'
+                              : 'Abrir leitura',
                           onTap: onOpenEpub ?? onSignIn,
                         ),
                       ),
@@ -180,7 +193,8 @@ class GuestHomePage extends StatelessWidget {
                         child: _HomeActionCard(
                           icon: LucideIcons.users,
                           title: 'Comunidade',
-                          description: 'Compartilhe sua jornada e acompanhe leitores.',
+                          description:
+                              'Compartilhe sua jornada e acompanhe leitores.',
                           actionLabel: 'Conhecer recursos',
                           onTap: onSignIn,
                         ),
@@ -205,11 +219,16 @@ class GuestHomePage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Leve sua biblioteca com você', style: text.titleMedium),
+                          Text(
+                            'Leve sua biblioteca com você',
+                            style: text.titleMedium,
+                          ),
                           const SizedBox(height: 4),
                           Text(
                             'Entre ou crie uma conta para habilitar sincronização e os recursos conectados.',
-                            style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                            style: text.bodyMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -281,7 +300,11 @@ class _HomeActionCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Icon(LucideIcons.arrowUpRight, color: colors.primary, size: 18),
+                  Icon(
+                    LucideIcons.arrowUpRight,
+                    color: colors.primary,
+                    size: 18,
+                  ),
                 ],
               ),
             ],
