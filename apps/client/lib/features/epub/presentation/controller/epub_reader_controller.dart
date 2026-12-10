@@ -107,14 +107,19 @@ class EpubReaderController {
 
   Future<Map<String, dynamic>?> reconcilePosition() async {
     final sync = positionSync;
-    if (sync == null || !library.isOpen || _disposed) return null;
+    if (sync == null ||
+        !library.isOpen ||
+        _disposed ||
+        _pendingPosition != null) {
+      return null;
+    }
 
     final before = library.get(book['id']);
     if (before is! Map) return null;
     final original = Map<String, dynamic>.from(before);
     final resolved = await sync.reconcile(original);
 
-    if (_disposed || !library.isOpen) return null;
+    if (_disposed || !library.isOpen || _pendingPosition != null) return null;
     final latest = library.get(book['id']);
     if (latest is! Map) return null;
 
