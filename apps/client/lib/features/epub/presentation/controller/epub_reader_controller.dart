@@ -25,6 +25,8 @@ class EpubReaderController {
   final Box<dynamic> library;
   final EpubPositionSync? positionSync;
 
+  EpubReaderPreferences preferences = const EpubReaderPreferences();
+
   /// Engine EPUB e fonte binária pertencem ao controller, não à página.
   late final EpubController engine = EpubController();
   late final EpubSource source = EpubSource.fromData(
@@ -48,18 +50,19 @@ class EpubReaderController {
     final accountDefaults = library.get(accountSettingsKey);
     final raw = preferences.getString(_settingsKey) ??
         (accountDefaults is String ? accountDefaults : null);
-    if (raw == null) return const EpubReaderPreferences();
+    if (raw == null) return preferences;
     try {
-      return EpubReaderPreferences.decode(raw);
+      preferences = EpubReaderPreferences.decode(raw);
     } catch (_) {
       // Configurações inválidas/legadas não impedem a abertura do livro.
-      return const EpubReaderPreferences();
     }
+    return preferences;
   }
 
   Future<void> persistPreferences(EpubReaderPreferences value) async {
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(_settingsKey, value.encode());
+    preferences = value;
+    final storage = await SharedPreferences.getInstance();
+    await storage.setString(_settingsKey, value.encode());
   }
 
   Future<void> saveAccountDefaults(EpubReaderPreferences value) =>
