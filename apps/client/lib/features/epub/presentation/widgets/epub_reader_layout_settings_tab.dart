@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
+
 import 'epub_reader_slider_control.dart';
 
 /// Aba de layout e apresentação da página do leitor EPUB.

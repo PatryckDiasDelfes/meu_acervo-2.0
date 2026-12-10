@@ -72,7 +72,9 @@ class HomeHeader extends StatelessWidget {
                     Text(
                       'SUA JORNADA LITERÁRIA',
                       style: text.labelSmall?.copyWith(
-                        color: colors.onPrimaryContainer.withValues(alpha: 0.72),
+                        color: colors.onPrimaryContainer.withValues(
+                          alpha: 0.72,
+                        ),
                         letterSpacing: 1.1,
                         fontWeight: FontWeight.w700,
                       ),
@@ -88,7 +90,9 @@ class HomeHeader extends StatelessWidget {
                     Text(
                       'Cada página é mais um passo na sua história.',
                       style: text.bodyMedium?.copyWith(
-                        color: colors.onPrimaryContainer.withValues(alpha: 0.86),
+                        color: colors.onPrimaryContainer.withValues(
+                          alpha: 0.86,
+                        ),
                       ),
                     ),
                   ],

@@ -438,8 +438,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
                       const PageIntro(
                         eyebrow: 'Biblioteca pessoal',
                         title: 'Seu mundo de histórias',
-                        description:
-                            'Organize exemplares, explore edições e mantenha sua coleção sempre em ordem.',
+                        description: 'Organize exemplares, explore edições e mantenha sua coleção sempre em ordem.',
                         icon: LucideIcons.library,
                       ),
                       if (!desktop)

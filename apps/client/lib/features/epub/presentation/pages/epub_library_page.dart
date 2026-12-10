@@ -502,7 +502,6 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   }
 }
 
-
 enum _ReadingStatus {
   unread('A ler', 'A ler'),
   reading('Lendo', 'Lendo'),

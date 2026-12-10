@@ -128,8 +128,7 @@ class _PremiumAdminPageState extends State<PremiumAdminPage> {
               const PageIntro(
                 eyebrow: 'Gestão da plataforma',
                 title: 'Administração Premium',
-                description:
-                    'Consulte assinaturas e gerencie concessões manuais de acesso.',
+                description: 'Consulte assinaturas e gerencie concessões manuais de acesso.',
                 icon: Icons.admin_panel_settings_outlined,
               ),
               if (_busy) const LinearProgressIndicator(),

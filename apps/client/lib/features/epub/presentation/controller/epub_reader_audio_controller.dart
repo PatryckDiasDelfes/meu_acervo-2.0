@@ -66,23 +66,24 @@ class EpubReaderAudioController {
 
   Future<List<Map<String, dynamic>>> availableVoices() async {
     final rawVoices = await audio.getVoices;
-    final voices = rawVoices
-        .whereType<Map>()
-        .map((voice) => Map<String, dynamic>.from(voice))
-        .where(
-          (voice) =>
-              (voice['name'] as String?)?.isNotEmpty == true &&
-              (voice['locale'] as String?)?.isNotEmpty == true,
-        )
-        .toList()
-      ..sort((a, b) {
-        final locale = (a['locale'] as String).compareTo(
-          b['locale'] as String,
-        );
-        return locale != 0
-            ? locale
-            : (a['name'] as String).compareTo(b['name'] as String);
-      });
+    final voices =
+        rawVoices
+            .whereType<Map>()
+            .map((voice) => Map<String, dynamic>.from(voice))
+            .where(
+              (voice) =>
+                  (voice['name'] as String?)?.isNotEmpty == true &&
+                  (voice['locale'] as String?)?.isNotEmpty == true,
+            )
+            .toList()
+          ..sort((a, b) {
+            final locale = (a['locale'] as String).compareTo(
+              b['locale'] as String,
+            );
+            return locale != 0
+                ? locale
+                : (a['name'] as String).compareTo(b['name'] as String);
+          });
     return voices;
   }
 

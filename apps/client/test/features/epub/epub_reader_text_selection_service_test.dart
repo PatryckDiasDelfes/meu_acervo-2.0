@@ -18,10 +18,7 @@ void main() {
     });
 
     test('rejects dictionary queries containing punctuation', () async {
-      final result = await service.lookup(
-        text: 'palavra!',
-        translate: false,
-      );
+      final result = await service.lookup(text: 'palavra!', translate: false);
 
       expect(result, EpubReaderTextActionResult.invalidWord);
     });

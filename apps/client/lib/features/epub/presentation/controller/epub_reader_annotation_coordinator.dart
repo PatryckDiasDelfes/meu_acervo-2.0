@@ -30,9 +30,7 @@ class EpubReaderAnnotationCoordinator {
       final location = await engine.getCurrentLocation();
       final saved = await annotations.addBookmark(location);
       if (!isMounted()) return;
-      onMessage(
-        saved ? 'Marcador salvo.' : 'Esta posição já está marcada.',
-      );
+      onMessage(saved ? 'Marcador salvo.' : 'Esta posição já está marcada.');
     } catch (_) {
       if (isMounted()) {
         onMessage('Não foi possível salvar o marcador.');

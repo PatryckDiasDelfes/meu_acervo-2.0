@@ -126,8 +126,7 @@ class _AccountPageState extends State<AccountPage> {
             const PageIntro(
               eyebrow: 'Sua conta',
               title: 'Conta e privacidade',
-              description:
-                  'Gerencie sua identidade, preferências e seus dados pessoais.',
+              description: 'Gerencie sua identidade, preferências e seus dados pessoais.',
               icon: Icons.manage_accounts_outlined,
             ),
             Text(context.watch<SessionController>().account ?? ''),

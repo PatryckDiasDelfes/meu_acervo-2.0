@@ -1,7 +1,7 @@
 /// Mantém métricas temporais da sessão sem depender do ciclo de vida da página.
 class EpubReaderSessionController {
   EpubReaderSessionController({DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now;
+    : _clock = clock ?? DateTime.now;
 
   final DateTime Function() _clock;
   DateTime? _startedAt;
@@ -34,8 +34,8 @@ class EpubReaderSessionController {
       return null;
     }
 
-    final remainingSeconds =
-        (elapsed.inSeconds * (1 - current) / advanced).round();
+    final remainingSeconds = (elapsed.inSeconds * (1 - current) / advanced)
+        .round();
     if (remainingSeconds <= 0 || remainingSeconds > 60 * 60 * 24 * 30) {
       return null;
     }

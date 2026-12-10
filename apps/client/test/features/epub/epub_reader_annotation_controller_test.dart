@@ -83,15 +83,15 @@ void main() {
     expect(controller.readBookmarks(), isEmpty);
   });
 
-  test('falha explicitamente se o livro foi removido antes da gravação', () async {
-    await library.delete('book-annotations');
+  test(
+    'falha explicitamente se o livro foi removido antes da gravação',
+    () async {
+      await library.delete('book-annotations');
 
-    await expectLater(
-      controller.updateAnnotationNote(
-        cfi: 'epubcfi(/6/4)',
-        note: 'Nota',
-      ),
-      throwsA(isA<StateError>()),
-    );
-  });
+      await expectLater(
+        controller.updateAnnotationNote(cfi: 'epubcfi(/6/4)', note: 'Nota'),
+        throwsA(isA<StateError>()),
+      );
+    },
+  );
 }

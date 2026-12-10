@@ -13,7 +13,9 @@ void main() {
   late EpubReaderController controller;
 
   setUp(() async {
-    directory = await Directory.systemTemp.createTemp('epub-reader-controller-');
+    directory = await Directory.systemTemp.createTemp(
+      'epub-reader-controller-',
+    );
     Hive.init(directory.path);
     library = await Hive.openBox<dynamic>('reader-controller');
     SharedPreferences.setMockInitialValues({});
@@ -29,12 +31,15 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  test('carrega preferências padrão quando não há configuração salva', () async {
-    final preferences = await controller.loadPreferences();
+  test(
+    'carrega preferências padrão quando não há configuração salva',
+    () async {
+      final preferences = await controller.loadPreferences();
 
-    expect(preferences.fontSize, const EpubReaderPreferences().fontSize);
-    expect(preferences.theme, EpubReaderTheme.light);
-  });
+      expect(preferences.fontSize, const EpubReaderPreferences().fontSize);
+      expect(preferences.theme, EpubReaderTheme.light);
+    },
+  );
 
   test('persiste preferências específicas do livro', () async {
     final updated = const EpubReaderPreferences().copyWith(
@@ -69,10 +74,7 @@ void main() {
   });
 
   test('não permite duplicar nomes de perfis', () async {
-    await controller.saveProfile(
-      'Padrão',
-      const EpubReaderPreferences(),
-    );
+    await controller.saveProfile('Padrão', const EpubReaderPreferences());
 
     await expectLater(
       controller.saveProfile(' padrão ', const EpubReaderPreferences()),

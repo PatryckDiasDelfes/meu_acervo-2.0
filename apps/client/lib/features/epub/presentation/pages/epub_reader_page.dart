@@ -1,8 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart'
-    show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:hive_ce/hive.dart';
@@ -29,6 +28,7 @@ import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_select
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_settings_sheet.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_shell.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_viewer.dart';
+
 int? _parseReaderHexColor(String value) {
   final normalized = value.trim().replaceFirst('#', '');
   if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(normalized)) return null;
@@ -40,7 +40,6 @@ double _progress(Map book) =>
 
 String _title(Map<String, dynamic> book) =>
     (book['title'] ?? book['name'] ?? 'Livro sem título') as String;
-
 
 class EpubReaderPage extends StatefulWidget {
   const EpubReaderPage({
@@ -68,8 +67,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   static const _readerPlatformChannel = MethodChannel(
     'app.meuacervo/epub_reader',
   );
-  final EpubReaderPlatformAdapter _platformAdapter =
-      EpubReaderPlatformAdapter(channel: _readerPlatformChannel);
+  final EpubReaderPlatformAdapter _platformAdapter = EpubReaderPlatformAdapter(
+    channel: _readerPlatformChannel,
+  );
   final EpubReaderAnnotationExportService _annotationExportService =
       const EpubReaderAnnotationExportService();
   final EpubReaderTextSelectionService _textSelectionService =
@@ -146,7 +146,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   int get _fontSize => _displayController.fontSize;
   String get _fontFamily => _displayController.fontFamily;
 
-
   Future<void> _saveReadingProfile() async {
     final name = (await EpubReaderProfileDialogs.askName(
       context: context,
@@ -194,7 +193,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _applyReadingProfile(EpubReaderPreferences appearance) =>
-      _updatePreferences(_readerController.preferences.withReadingAppearance(appearance));
+      _updatePreferences(
+        _readerController.preferences.withReadingAppearance(appearance),
+      );
 
   Future<void> _saveAccountDefaults() async {
     await _readerController.saveAccountDefaults(_readerController.preferences);
@@ -215,7 +216,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   Future<void> _loadSettings() async {
     await _displayController.loadSettings();
-    if (!mounted || kIsWeb ||
+    if (!mounted ||
+        kIsWeb ||
         _readerController.preferences.orientationLock !=
             EpubReaderOrientationLock.current) {
       return;
@@ -224,10 +226,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     await SystemChrome.setPreferredOrientations(
       orientation == Orientation.portrait
           ? [DeviceOrientation.portraitUp]
-          : [
-              DeviceOrientation.landscapeLeft,
-              DeviceOrientation.landscapeRight,
-            ],
+          : [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight],
     );
   }
 
@@ -249,7 +248,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _readerMessage('Não foi possível ajustar o brilho neste aparelho.');
     }
   }
-
 
   Future<void> _chooseTtsVoice() async {
     try {
@@ -313,9 +311,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     }
     final error = await _audioController.start();
     if (error != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
     }
   }
 
@@ -337,13 +334,17 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _updatePreferences(_readerController.preferences.applyPreset(preset));
 
   Future<void> _setFlow(EpubReaderFlow flow) async {
-    await _updatePreferences(_readerController.preferences.copyWith(flow: flow));
+    await _updatePreferences(
+      _readerController.preferences.copyWith(flow: flow),
+    );
   }
 
   Future<void> _setOrientationLock(EpubReaderOrientationLock lock) async {
     if (kIsWeb) return;
     final orientation = MediaQuery.orientationOf(context);
-    await _updatePreferences(_readerController.preferences.copyWith(orientationLock: lock));
+    await _updatePreferences(
+      _readerController.preferences.copyWith(orientationLock: lock),
+    );
     if (!mounted) return;
     if (lock == EpubReaderOrientationLock.system) {
       await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
@@ -414,9 +415,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   Future<void> _addBookmark() => _annotationCoordinator.addBookmark();
 
-
-  Future<void> _showBookmarks() =>
-      _annotationDialogs.showBookmarks(context);
+  Future<void> _showBookmarks() => _annotationDialogs.showBookmarks(context);
 
   Future<void> _showAnnotations() =>
       _annotationDialogs.showAnnotations(context);
@@ -429,20 +428,18 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         onWebMessage: _readerMessage,
       );
 
-  Future<void> _showContents() =>
-      EpubReaderNavigationDialogs.showContents(
-        context: context,
-        chapters: _chapters,
-        onChapterSelected: (cfi) => _readerController.engine.display(cfi: cfi),
-        onMessage: _readerMessage,
-      );
+  Future<void> _showContents() => EpubReaderNavigationDialogs.showContents(
+    context: context,
+    chapters: _chapters,
+    onChapterSelected: (cfi) => _readerController.engine.display(cfi: cfi),
+    onMessage: _readerMessage,
+  );
 
-  Future<void> _searchBook() =>
-      EpubReaderNavigationDialogs.searchBook(
-        context: context,
-        search: (query) => _readerController.engine.search(query: query),
-        onResultSelected: (cfi) => _readerController.engine.display(cfi: cfi),
-      );
+  Future<void> _searchBook() => EpubReaderNavigationDialogs.searchBook(
+    context: context,
+    search: (query) => _readerController.engine.search(query: query),
+    onResultSelected: (cfi) => _readerController.engine.display(cfi: cfi),
+  );
 
   Future<void> _saveAnnotation({
     required bool underline,
@@ -455,7 +452,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   Future<void> _restoreAnnotations() =>
       _annotationCoordinator.restoreAnnotations();
-
 
   Future<void> _copySelectedText() async {
     final text = _selectedText?.selectedText.trim();
@@ -475,9 +471,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
     if (!mounted) return;
     if (result == EpubReaderTextActionResult.copiedFallback) {
-      _readerMessage(
-        'Compartilhamento nativo indisponível; trecho copiado.',
-      );
+      _readerMessage('Compartilhamento nativo indisponível; trecho copiado.');
     }
   }
 
@@ -512,7 +506,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   Future<void> _exportAnnotations() =>
       _annotationCoordinator.exportAnnotations();
 
-
   Widget _selectionActions() => EpubReaderSelectionMenu(
     onDictionary: () => _lookupSelectedText(translate: false),
     onTranslate: () => _lookupSelectedText(translate: true),
@@ -530,8 +523,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       context: context,
       isWeb: kIsWeb,
       selectionMenu: _selectionActions(),
-      onHighlight: (color) =>
-          _saveAnnotation(underline: false, color: color),
+      onHighlight: (color) => _saveAnnotation(underline: false, color: color),
     );
   }
 
@@ -599,7 +591,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     unawaited(_syncVolumePageTurning());
     unawaited(_resetApplicationBrightness());
     if (!kIsWeb &&
-        _readerController.preferences.orientationLock == EpubReaderOrientationLock.current) {
+        _readerController.preferences.orientationLock ==
+            EpubReaderOrientationLock.current) {
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     }
     super.dispose();

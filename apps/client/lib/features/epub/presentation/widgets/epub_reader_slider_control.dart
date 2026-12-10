@@ -26,11 +26,7 @@ class EpubReaderSliderControl extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 4,
-          children: [Text(label), Text(value)],
-        ),
+        Wrap(spacing: 12, runSpacing: 4, children: [Text(label), Text(value)]),
         Semantics(
           label: label,
           child: Slider(

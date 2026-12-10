@@ -250,9 +250,8 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
     ),
     GoRoute(
       path: '/leitura',
-      builder: (_, _) => const EpubLibraryPage(
-        accountId: 'offline-epub-preview',
-      ),
+      builder: (_, _) =>
+          const EpubLibraryPage(accountId: 'offline-epub-preview'),
     ),
   ],
 );

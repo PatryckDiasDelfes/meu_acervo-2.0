@@ -305,8 +305,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
               const PageIntro(
                 eyebrow: 'Catálogo colaborativo',
                 title: 'Solicitações do catálogo',
-                description:
-                    'Acompanhe correções e publicações ou revise contribuições pendentes.',
+                description: 'Acompanhe correções e publicações ou revise contribuições pendentes.',
                 icon: Icons.fact_check_outlined,
               ),
               if (moderator)

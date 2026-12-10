@@ -67,10 +67,7 @@ void main() {
       );
 
       expect(result.position['cfi'], 'legacy-cfi');
-      expect(
-        result.position['positionChangedAt'],
-        '1970-01-01T00:00:00Z',
-      );
+      expect(result.position['positionChangedAt'], '1970-01-01T00:00:00Z');
       expect(result.shouldUpload, isTrue);
     });
 
@@ -93,9 +90,7 @@ void main() {
     });
 
     test('não tenta sincronizar livro sem posição CFI', () {
-      final result = resolveEpubPosition(
-        local: {'progress': 0.2},
-      );
+      final result = resolveEpubPosition(local: {'progress': 0.2});
 
       expect(result.position, {'progress': 0.2});
       expect(result.shouldUpload, isFalse);

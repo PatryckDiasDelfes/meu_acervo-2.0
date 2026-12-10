@@ -151,8 +151,12 @@ class _ReadingPageState extends State<ReadingPage> {
             padding: const EdgeInsets.all(16),
             children: [
               PageIntro(
-                eyebrow: widget.meterOnly ? 'Seu ritmo de leitura' : 'Acompanhamento',
-                title: widget.meterOnly ? 'Paginômetro' : 'Sua leitura em andamento',
+                eyebrow: widget.meterOnly
+                    ? 'Seu ritmo de leitura'
+                    : 'Acompanhamento',
+                title: widget.meterOnly
+                    ? 'Paginômetro'
+                    : 'Sua leitura em andamento',
                 description: widget.meterOnly
                     ? 'Registre páginas, acompanhe seu histórico e mantenha sua meta diária.'
                     : 'Acompanhe volumes e capítulos concluídos em cada obra.',

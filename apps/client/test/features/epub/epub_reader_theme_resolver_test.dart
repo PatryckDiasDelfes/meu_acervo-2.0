@@ -67,18 +67,19 @@ void main() {
       );
     });
 
-    test('gera CSS sem sobrescrever a formatação do editor quando preservada', () {
-      const preferences = EpubReaderPreferences(
-        respectPublisherStyles: true,
-      );
+    test(
+      'gera CSS sem sobrescrever a formatação do editor quando preservada',
+      () {
+        const preferences = EpubReaderPreferences(respectPublisherStyles: true);
 
-      final theme = resolver.build(
-        preferences: preferences,
-        systemBrightness: Brightness.light,
-        fontFamilies: const {'Georgia': 'Georgia, serif'},
-      );
+        final theme = resolver.build(
+          preferences: preferences,
+          systemBrightness: Brightness.light,
+          fontFamilies: const {'Georgia': 'Georgia, serif'},
+        );
 
-      expect(theme, isA<EpubTheme>());
-    });
+        expect(theme, isA<EpubTheme>());
+      },
+    );
   });
 }

@@ -21,8 +21,7 @@ abstract final class EpubReaderAudioDialogs {
               final voice = voices[index];
               final name = voice['name'] as String;
               final locale = voice['locale'] as String;
-              final active =
-                  name == selectedName && locale == selectedLocale;
+              final active = name == selectedName && locale == selectedLocale;
               return ListTile(
                 title: Text(name),
                 subtitle: Text(locale),

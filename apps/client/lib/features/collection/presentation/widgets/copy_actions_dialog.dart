@@ -152,7 +152,8 @@ class _CopyActionsDialogState extends State<CopyActionsDialog> {
               const PageIntro(
                 eyebrow: 'Detalhes do exemplar',
                 title: 'Gerenciar exemplar',
-                description: 'Organize a localização física ou registre um empréstimo.',
+                description:
+                    'Organize a localização física ou registre um empréstimo.',
                 icon: Icons.inventory_2_outlined,
               ),
               Row(

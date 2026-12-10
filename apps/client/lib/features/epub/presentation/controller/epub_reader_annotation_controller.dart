@@ -109,10 +109,7 @@ class EpubReaderAnnotationController {
     if (found) await _writeEntries('annotations', annotations);
   }
 
-  Future<void> deleteAnnotation(
-    String cfi, {
-    required bool underline,
-  }) async {
+  Future<void> deleteAnnotation(String cfi, {required bool underline}) async {
     final annotations = readAnnotations()
       ..removeWhere((entry) => entry['cfi'] == cfi);
     await _writeEntries('annotations', annotations);

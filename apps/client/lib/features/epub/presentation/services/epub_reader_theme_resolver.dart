@@ -67,7 +67,8 @@ class EpubReaderThemeResolver {
     };
 
     if (!preferences.respectPublisherStyles) {
-      final fontFamily = fontFamilies[preferences.fontFamily] ??
+      final fontFamily =
+          fontFamilies[preferences.fontFamily] ??
           fontFamilies['Georgia'] ??
           'Georgia, serif';
       css.addAll({

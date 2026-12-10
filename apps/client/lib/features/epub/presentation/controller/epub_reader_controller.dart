@@ -50,7 +50,8 @@ class EpubReaderController {
   Future<EpubReaderPreferences> loadPreferences() async {
     final storage = await SharedPreferences.getInstance();
     final accountDefaults = library.get(accountSettingsKey);
-    final raw = storage.getString(_settingsKey) ??
+    final raw =
+        storage.getString(_settingsKey) ??
         (accountDefaults is String ? accountDefaults : null);
     if (raw == null) return preferences;
     try {
@@ -67,11 +68,10 @@ class EpubReaderController {
     await storage.setString(_settingsKey, value.encode());
   }
 
-  Future<void> saveAccountDefaults(EpubReaderPreferences value) =>
-      library.put(
-        accountSettingsKey,
-        const EpubReaderPreferences().withReadingAppearance(value).encode(),
-      );
+  Future<void> saveAccountDefaults(EpubReaderPreferences value) => library.put(
+    accountSettingsKey,
+    const EpubReaderPreferences().withReadingAppearance(value).encode(),
+  );
 
   EpubReaderPreferences? loadAccountDefaults() {
     final raw = library.get(accountSettingsKey);

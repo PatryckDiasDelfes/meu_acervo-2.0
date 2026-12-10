@@ -70,9 +70,7 @@ class EpubReaderDisplayController {
     lineHeight = preferences.lineHeight.clamp(1.0, 2.5).toDouble();
     paragraphSpacing = preferences.paragraphSpacing.clamp(0, 3).toDouble();
     pageMargin = preferences.pageMargin.clamp(0, 40).toDouble();
-    verticalPageMargin = preferences.verticalPageMargin
-        .clamp(0, 32)
-        .toDouble();
+    verticalPageMargin = preferences.verticalPageMargin.clamp(0, 32).toDouble();
     fontFamily = fontFamilies.containsKey(preferences.fontFamily)
         ? preferences.fontFamily
         : 'Georgia';
@@ -106,13 +104,13 @@ class EpubReaderDisplayController {
     await syncVolumePageTurning();
   }
 
-  Future<void> syncVolumePageTurning() =>
-      platform.syncVolumePageTurning(
-        enabled: isMounted() &&
-            isActive() &&
-            reader.preferences.volumePageTurning &&
-            reader.preferences.flow == EpubReaderFlow.paginated,
-      );
+  Future<void> syncVolumePageTurning() => platform.syncVolumePageTurning(
+    enabled:
+        isMounted() &&
+        isActive() &&
+        reader.preferences.volumePageTurning &&
+        reader.preferences.flow == EpubReaderFlow.paginated,
+  );
 
   Future<void> applySavedBrightness() => platform.applySavedBrightness(
     active: isActive(),

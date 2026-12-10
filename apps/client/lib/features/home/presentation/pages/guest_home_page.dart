@@ -136,10 +136,7 @@ class GuestHomePage extends StatelessWidget {
                 const SizedBox(height: 20),
                 Card(
                   child: ListTile(
-                    leading: Icon(
-                      LucideIcons.shield,
-                      color: colors.primary,
-                    ),
+                    leading: Icon(LucideIcons.shield, color: colors.primary),
                     title: const Text('Quer sincronizar sua coleção?'),
                     subtitle: const Text(
                       'Entre na sua conta para acessar os recursos conectados.',
