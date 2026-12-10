@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
@@ -77,7 +78,7 @@ void main() {
         fontFamilies: const {'Georgia': 'Georgia, serif'},
       );
 
-      expect(theme, isNotNull);
+      expect(theme, isA<EpubTheme>());
     });
   });
 }
