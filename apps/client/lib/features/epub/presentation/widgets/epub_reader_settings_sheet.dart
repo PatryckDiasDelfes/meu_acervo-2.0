@@ -685,34 +685,6 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                         ),
                       ),
               ),
-            if (widget.bindings.supportsAndroidReaderControls) ...[
-              const Divider(),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.brightness_6_outlined),
-                title: const Text('Brilho durante a leitura'),
-                subtitle: const Text(
-                  'Ajusta somente a janela do aplicativo. O brilho original é restaurado ao fechar o leitor.',
-                ),
-                trailing: Text(
-                  '${(widget.bindings.preferences.screenBrightness * 100).round()}%',
-                ),
-              ),
-              Slider(
-                value: widget.bindings.preferences.screenBrightness.clamp(
-                  0.0,
-                  1.0,
-                ),
-                min: 0,
-                max: 1,
-                divisions: 20,
-                label:
-                    '${(widget.bindings.preferences.screenBrightness * 100).round()}%',
-                onChanged: (value) => update(
-                  () => widget.bindings.setApplicationBrightness(value),
-                ),
-              ),
-            ],
           ],
         );
 
@@ -754,6 +726,42 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                   children: [fontTab(), layoutTab(), themesTab(), moreTab()],
                 ),
               ),
+              if (widget.bindings.supportsAndroidReaderControls)
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.brightness_6_outlined),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Text('Brilho durante a leitura'),
+                            ),
+                            Text(
+                              '${(widget.bindings.preferences.screenBrightness * 100).round()}%',
+                            ),
+                          ],
+                        ),
+                        Slider(
+                          value: widget.bindings.preferences.screenBrightness
+                              .clamp(0.0, 1.0),
+                          min: 0,
+                          max: 1,
+                          divisions: 20,
+                          label:
+                              '${(widget.bindings.preferences.screenBrightness * 100).round()}%',
+                          onChanged: (value) => update(
+                            () => widget.bindings.setApplicationBrightness(value),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
             ],
           ),
         );
