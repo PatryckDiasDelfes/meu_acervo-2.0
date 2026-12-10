@@ -1,10 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
