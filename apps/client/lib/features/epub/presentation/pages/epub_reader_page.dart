@@ -22,6 +22,8 @@ import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_con
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_audio_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_annotation_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
+import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_font_settings_tab.dart';
+import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_slider_control.dart';
 
 int? _parseReaderHexColor(String value) {
   final normalized = value.trim().replaceFirst('#', '');
@@ -624,131 +626,46 @@ class _EpubReaderPageState extends State<EpubReaderPage>
               if (sheetContext.mounted) setSheetState(() {});
             }
 
-            Widget sliderControl({
-              required String label,
-              required String value,
-              required double current,
-              required double min,
-              required double max,
-              required int divisions,
-              required ValueChanged<double> onChanged,
-            }) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
-                  children: [Text(label), Text(value)],
-                ),
-                Semantics(
-                  label: label,
-                  child: Slider(
-                    value: current.clamp(min, max).toDouble(),
-                    min: min,
-                    max: max,
-                    divisions: divisions,
-                    semanticFormatterCallback: (_) => value,
-                    onChanged: onChanged,
+            Widget fontTab() => EpubReaderFontSettingsTab(
+              fontFamilies: _fontFamilies,
+              selectedFontFamily: _fontFamily,
+              fontSize: _fontSize,
+              lineHeight: _lineHeight,
+              paragraphSpacing: _paragraphSpacing,
+              backgroundColor: _backgroundColor,
+              foregroundColor: _foregroundColor,
+              onFontFamilyChanged: (name) => update(
+                () => _updatePreferences(
+                  _readerController.preferences.copyWith(
+                    fontFamily: name,
+                    preset: EpubReaderPreset.custom,
                   ),
                 ),
-              ],
-            );
-
-            Widget fontTab() => ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                const Text('Família tipográfica'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _fontFamilies.keys
-                      .map(
-                        (name) => ChoiceChip(
-                          label: Text(
-                            'Aa  $name',
-                            style: TextStyle(fontFamily: _fontFamilies[name]),
-                          ),
-                          selected: _fontFamily == name,
-                          onSelected: (_) => update(
-                            () => _updatePreferences(
-                              _readerController.preferences.copyWith(
-                                fontFamily: name,
-                                preset: EpubReaderPreset.custom,
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
-                      .toList(),
-                ),
-                const SizedBox(height: 16),
-                sliderControl(
-                  label: 'Tamanho da fonte',
-                  value: '$_fontSize px',
-                  current: _fontSize.toDouble(),
-                  min: 14,
-                  max: 40,
-                  divisions: 26,
-                  onChanged: (v) => update(
-                    () => _updatePreferences(
-                      _readerController.preferences.copyWith(
-                        fontSize: v.round(),
-                        preset: EpubReaderPreset.custom,
-                      ),
-                    ),
+              ),
+              onFontSizeChanged: (value) => update(
+                () => _updatePreferences(
+                  _readerController.preferences.copyWith(
+                    fontSize: value,
+                    preset: EpubReaderPreset.custom,
                   ),
                 ),
-                sliderControl(
-                  label: 'Espaçamento entre linhas',
-                  value: _lineHeight.toStringAsFixed(1),
-                  current: _lineHeight,
-                  min: 1,
-                  max: 2.5,
-                  divisions: 15,
-                  onChanged: (v) => update(
-                    () => _updatePreferences(
-                      _readerController.preferences.copyWith(
-                        lineHeight: v,
-                        preset: EpubReaderPreset.custom,
-                      ),
-                    ),
+              ),
+              onLineHeightChanged: (value) => update(
+                () => _updatePreferences(
+                  _readerController.preferences.copyWith(
+                    lineHeight: value,
+                    preset: EpubReaderPreset.custom,
                   ),
                 ),
-                sliderControl(
-                  label: 'Espaçamento entre parágrafos',
-                  value: '${_paragraphSpacing.toStringAsFixed(1)} em',
-                  current: _paragraphSpacing,
-                  min: 0,
-                  max: 3,
-                  divisions: 30,
-                  onChanged: (v) => update(
-                    () => _updatePreferences(
-                      _readerController.preferences.copyWith(
-                        paragraphSpacing: v,
-                        preset: EpubReaderPreset.custom,
-                      ),
-                    ),
+              ),
+              onParagraphSpacingChanged: (value) => update(
+                () => _updatePreferences(
+                  _readerController.preferences.copyWith(
+                    paragraphSpacing: value,
+                    preset: EpubReaderPreset.custom,
                   ),
                 ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: _backgroundColor,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    'Prévia: ajuste a tipografia para encontrar uma leitura confortável.',
-                    style: TextStyle(
-                      color: _foregroundColor,
-                      fontFamily: _fontFamilies[_fontFamily],
-                      fontSize: _fontSize.toDouble(),
-                      height: _lineHeight,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             );
 
             Widget layoutTab() => ListView(
@@ -891,7 +808,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                   ),
                 ),
                 const SizedBox(height: 12),
-                sliderControl(
+                EpubReaderSliderControl(
                   label: 'Margens verticais',
                   value: '${_verticalPageMargin.round()} px',
                   current: _verticalPageMargin,
@@ -1235,7 +1152,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                         ),
                     ],
                   ),
-                  sliderControl(
+                  EpubReaderSliderControl(
                     label: 'Opacidade da régua',
                     value: '${(_readerController.preferences.rulerOpacity * 100).round()}%',
                     current: _readerController.preferences.rulerOpacity,
@@ -1248,7 +1165,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                       ),
                     ),
                   ),
-                  sliderControl(
+                  EpubReaderSliderControl(
                     label: 'Altura da régua',
                     value: '${_readerController.preferences.rulerHeight.round()} px',
                     current: _readerController.preferences.rulerHeight,
