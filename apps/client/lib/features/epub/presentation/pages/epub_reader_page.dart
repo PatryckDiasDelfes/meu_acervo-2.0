@@ -119,6 +119,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         annotations: _annotationController,
         engine: _readerController.engine,
       );
+  bool _settingsReady = false;
   bool _viewerReady = false;
   bool _active = true;
   bool _failed = false;
@@ -211,7 +212,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   Future<void> _loadSettings() async {
     await _displayController.loadSettings();
-    if (!mounted ||
+    if (!mounted) return;
+    setState(() => _settingsReady = true);
+    if (
         kIsWeb ||
         _readerController.preferences.orientationLock !=
             EpubReaderOrientationLock.current) {
@@ -523,9 +526,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     unawaited(_savePosition(location));
   }
 
-  String? get _estimatedRemainingLabel =>
-      _sessionController.estimatedRemainingLabel(_locationNotifier.value?.progress);
-
   Future<void> _saveLocations(String locations) =>
       _readerController.saveLocations(locations);
 
@@ -627,9 +627,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _ => null,
     };
 
-    final reader =
-        widget.readerViewOverride ??
-        EpubReaderViewer(
+    final reader = widget.readerViewOverride ??
+        (!_settingsReady
+            ? const Center(child: CircularProgressIndicator())
+            : EpubReaderViewer(
           controller: _readerController.engine,
           source: _readerController.source,
           initialCfi: cfi,
@@ -679,7 +680,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
               'Não foi possível abrir este EPUB: ${error.message}',
             );
           },
-        );
+        ));
 
     final page = EpubReaderShell(
       backgroundColor: _backgroundColor,
