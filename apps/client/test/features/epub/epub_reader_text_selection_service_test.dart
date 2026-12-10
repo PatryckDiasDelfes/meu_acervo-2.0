@@ -26,18 +26,14 @@ void main() {
       expect(result, EpubReaderTextActionResult.invalidWord);
     });
 
-    test('accepts a single word for dictionary lookup validation', () async {
-      final result = await service.lookup(
-        text: 'biblioteca',
-        translate: false,
-      );
-
+    test('accepts Portuguese words with diacritics', () {
       expect(
-        result,
-        anyOf(
-          EpubReaderTextActionResult.opened,
-          EpubReaderTextActionResult.failed,
-        ),
+        EpubReaderTextSelectionService.isDictionaryTerm('biblioteca'),
+        isTrue,
+      );
+      expect(
+        EpubReaderTextSelectionService.isDictionaryTerm('coração'),
+        isTrue,
       );
     });
 
