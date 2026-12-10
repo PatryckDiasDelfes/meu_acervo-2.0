@@ -32,6 +32,7 @@ import 'package:meu_acervo/features/epub/presentation/pages/epub_library_statist
 import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_book_cover.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
 
 
 int? _parseReaderHexColor(String value) {
@@ -81,6 +82,11 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   late final _source = EpubSource.fromData(
     _bookBytes(widget.book['bytes'] as List),
   );
+  late final EpubReaderController _readerController = EpubReaderController(
+    book: widget.book,
+    library: widget.box,
+    positionSync: widget.positionSync,
+  );
   bool _viewerReady = false;
   bool _active = true;
   bool _applyingDisplay = false;
@@ -117,8 +123,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   String _readingTheme = 'light';
   String _alignment = 'left';
 
-  String get _settingsKey => 'epub_reader_settings_${widget.book['id']}';
-
   bool get _supportsAndroidReaderControls =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -133,27 +137,11 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     'Monospace': 'monospace',
   };
 
-  static const _accountSettingsKey = '__reader_account_defaults';
-
-  static const _profilesKey = '__reader_named_profiles';
-  static const _profileStore = EpubReaderProfileStore();
-
-  Map<String, String> _readingProfiles() =>
-      _profileStore.decode(widget.box.get(_profilesKey));
-
-  Future<void> _writeReadingProfiles(Map<String, String> profiles) =>
-      widget.box.put(_profilesKey, _profileStore.encode(profiles));
-
   Future<void> _saveReadingProfile() async {
     final name = (await _askThemeName(isProfile: true))?.trim();
     if (!mounted || name == null || name.isEmpty) return;
     try {
-      final profiles = _profileStore.save(
-        _readingProfiles(),
-        name,
-        const EpubReaderPreferences().withReadingAppearance(_preferences),
-      );
-      await _writeReadingProfiles(profiles);
+      await _readerController.saveProfile(name, _preferences);
     } on StateError {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -170,9 +158,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     ))?.trim();
     if (!mounted || name == null || name.isEmpty || name == currentName) return;
     try {
-      await _writeReadingProfiles(
-        _profileStore.rename(_readingProfiles(), currentName, name),
-      );
+      await _readerController.renameProfile(currentName, name);
       if (mounted) setState(() {});
     } on StateError {
       if (mounted) {
@@ -202,7 +188,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       ),
     );
     if (confirmed != true || !mounted) return;
-    await _writeReadingProfiles(_profileStore.delete(_readingProfiles(), name));
+    await _readerController.deleteProfile(name);
     if (mounted) setState(() {});
   }
 
@@ -210,10 +196,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _updatePreferences(_preferences.withReadingAppearance(appearance));
 
   Future<void> _saveAccountDefaults() async {
-    final appearance = const EpubReaderPreferences().withReadingAppearance(
-      _preferences,
-    );
-    await widget.box.put(_accountSettingsKey, appearance.encode());
+    await _readerController.saveAccountDefaults(_preferences);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Padrão de leitura da conta salvo.')),
@@ -222,45 +205,32 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _applyAccountDefaults() async {
-    final raw = widget.box.get(_accountSettingsKey);
-    if (raw is! String) return;
+    final defaults = _readerController.loadAccountDefaults();
+    if (defaults == null) return;
     await _updatePreferences(
-      _preferences.withReadingAppearance(EpubReaderPreferences.decode(raw)),
+      _preferences.withReadingAppearance(defaults),
     );
   }
 
   Future<void> _loadSettings() async {
     if (_settingsLoaded) return;
-    final prefs = await SharedPreferences.getInstance();
-    final accountDefaults = widget.box.get(_accountSettingsKey);
-    final raw =
-        prefs.getString(_settingsKey) ??
-        (accountDefaults is String ? accountDefaults : null);
-    if (raw != null) {
-      try {
-        final values = Map<String, dynamic>.from(jsonDecode(raw) as Map);
-        _preferences = EpubReaderPreferences.fromJson(values);
-        _fontSize = _preferences.fontSize.clamp(14, 40).toInt();
-        _lineHeight = _preferences.lineHeight.clamp(1.0, 2.5).toDouble();
-        _paragraphSpacing = _preferences.paragraphSpacing
-            .clamp(0, 3)
-            .toDouble();
-        _pageMargin = _preferences.pageMargin.clamp(0, 40).toDouble();
-        _verticalPageMargin = _preferences.verticalPageMargin
-            .clamp(0, 32)
-            .toDouble();
-        _fontFamily = _fontFamilies.containsKey(_preferences.fontFamily)
-            ? _preferences.fontFamily
-            : 'Georgia';
-        _readingTheme = _preferences.theme.name;
-        _alignment = _preferences.alignment.name;
-      } catch (_) {
-        // Preferências antigas/inválidas não devem impedir a abertura do livro.
-      }
-    }
+    _preferences = await _readerController.loadPreferences();
+    if (!mounted) return;
+    _fontSize = _preferences.fontSize.clamp(14, 40).toInt();
+    _lineHeight = _preferences.lineHeight.clamp(1.0, 2.5).toDouble();
+    _paragraphSpacing = _preferences.paragraphSpacing.clamp(0, 3).toDouble();
+    _pageMargin = _preferences.pageMargin.clamp(0, 40).toDouble();
+    _verticalPageMargin = _preferences.verticalPageMargin
+        .clamp(0, 32)
+        .toDouble();
+    _fontFamily = _fontFamilies.containsKey(_preferences.fontFamily)
+        ? _preferences.fontFamily
+        : 'Georgia';
+    _readingTheme = _preferences.theme.name;
+    _alignment = _preferences.alignment.name;
     _settingsLoaded = true;
     _screenBrightness = _preferences.screenBrightness;
-    if (mounted) setState(() {});
+    setState(() {});
     unawaited(_applyDisplaySettings());
     await _syncVolumePageTurning();
     await _applySavedBrightness();
@@ -280,7 +250,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _persistSettings() async {
-    final prefs = await SharedPreferences.getInstance();
     _preferences = _preferences.copyWith(
       fontSize: _fontSize,
       lineHeight: _lineHeight,
@@ -291,7 +260,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       theme: EpubReaderTheme.values.byName(_readingTheme),
       alignment: EpubReaderAlignment.values.byName(_alignment),
     );
-    await prefs.setString(_settingsKey, _preferences.encode());
+    await _readerController.persistPreferences(_preferences);
   }
 
   Future<void> _updatePreferences(EpubReaderPreferences next) async {
@@ -2689,53 +2658,13 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     return '~${duration.inMinutes} min restantes';
   }
 
-  Future<void> _saveLocations(String locations) async {
-    if (locations.isEmpty) return;
-    final id = widget.book['id'] as String;
-    final current = widget.box.get(id);
-    if (current is! Map) return;
-    await widget.box.put(id, {
-      ...Map<String, dynamic>.from(current),
-      'locations': locations,
-    });
-  }
+  Future<void> _saveLocations(String locations) =>
+      _readerController.saveLocations(locations);
 
-  Timer? _positionUpload;
+  Future<void> _flushPosition() => _readerController.flushPosition();
 
-  Future<void> _flushPosition() async {
-    _positionUpload?.cancel();
-    if (widget.positionSync == null || !widget.box.isOpen) return;
-    final book = widget.box.get(widget.book['id']);
-    if (book is! Map) return;
-    try {
-      await widget.positionSync!.upload(book);
-    } catch (_) {
-      // The local timestamp allows retry the next time this book is opened.
-    }
-  }
-
-  Future<void> _savePosition(EpubLocation location) async {
-    final id = widget.book['id'] as String;
-    final current = widget.box.get(id);
-    if (current is! Map ||
-        !location.progress.isFinite ||
-        current['cfi'] == location.startCfi) {
-      return;
-    }
-    final changedAt = DateTime.now().toUtc().toIso8601String();
-    await widget.box.put(id, <String, dynamic>{
-      ...Map<String, dynamic>.from(current),
-      'cfi': location.startCfi,
-      'progress': location.progress.clamp(0.0, 1.0),
-      'positionChangedAt': changedAt,
-    });
-    if (!mounted) {
-      await _flushPosition();
-    } else if (widget.positionSync != null) {
-      _positionUpload?.cancel();
-      _positionUpload = Timer(const Duration(seconds: 2), _flushPosition);
-    }
-  }
+  Future<void> _savePosition(EpubLocation location) =>
+      _readerController.savePosition(location);
 
   @override
   void initState() {
@@ -2808,7 +2737,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     WidgetsBinding.instance.removeObserver(this);
     _active = false;
     _clockTimer?.cancel();
-    unawaited(_flushPosition());
+    unawaited(_readerController.dispose());
     _stopReaderAudio();
     _readerPlatformChannel.setMethodCallHandler(null);
     unawaited(_syncVolumePageTurning());
