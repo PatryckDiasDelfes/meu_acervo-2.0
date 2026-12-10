@@ -72,9 +72,7 @@ class EpubReaderThemeResolver {
           fontFamilies['Georgia'] ??
           'Georgia, serif';
       css.addAll({
-        'body, body *': {
-          'font-family': '$fontFamily !important',
-        },
+        'body, body *': {'font-family': '$fontFamily !important'},
         'html, body': {
           'background': _cssColor(background),
           'color': _cssColor(foreground),
