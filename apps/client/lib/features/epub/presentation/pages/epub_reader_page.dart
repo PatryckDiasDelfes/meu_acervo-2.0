@@ -642,9 +642,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     _active = false;
     _locationNotifier.dispose();
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
-      );
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
     _clockTimer?.cancel();
     unawaited(_readerController.dispose());
