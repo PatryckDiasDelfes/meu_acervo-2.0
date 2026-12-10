@@ -22,6 +22,7 @@ import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_naviga
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_profile_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_annotation_export_service.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platform_adapter.dart';
+import 'package:meu_acervo/features/epub/presentation/services/epub_reader_display_settings_factory.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_text_selection_service.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_app_bar.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
@@ -220,20 +221,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   EpubDisplaySettings _displaySettingsFor(
     EpubReaderPreferences preferences,
-  ) => EpubDisplaySettings(
-    flow: preferences.flow == EpubReaderFlow.scrolled
-        ? EpubFlow.scrolled
-        : EpubFlow.paginated,
-    snap: preferences.flow == EpubReaderFlow.paginated,
-    fontSize: preferences.fontSize.toDouble(),
+  ) => const EpubReaderDisplaySettingsFactory().create(
+    preferences: preferences,
     theme: _buildTheme(),
-    allowScriptedContent: false,
-    // The package's Android custom-swipe handler prevents native vertical
-    // scrolling. Disable it for scrolled flow; snap is false in that mode.
-    useSnapAnimationAndroid:
-        !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android &&
-        preferences.flow == EpubReaderFlow.scrolled,
+    isAndroid: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
   );
 
   void _rebuildViewerForFlowChange() {
