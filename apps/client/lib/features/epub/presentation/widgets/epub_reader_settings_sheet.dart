@@ -760,7 +760,9 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                           label:
                               '${(widget.bindings.preferences.screenBrightness * 100).round()}%',
                           onChanged: (value) => update(
-                            () => widget.bindings.setApplicationBrightness(value),
+                            () => widget.bindings.setApplicationBrightness(
+                              value,
+                            ),
                           ),
                         ),
                       ],
