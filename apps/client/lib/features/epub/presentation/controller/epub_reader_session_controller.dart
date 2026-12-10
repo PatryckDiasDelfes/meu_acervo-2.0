@@ -57,8 +57,7 @@ class EpubReaderSessionController {
     }
 
     final remainingSeconds =
-        (elapsed.inSeconds * (1 - normalizedProgress) / advanced)
-        .round();
+        (elapsed.inSeconds * (1 - normalizedProgress) / advanced).round();
     if (remainingSeconds <= 0 || remainingSeconds > 60 * 60 * 24 * 30) {
       return null;
     }
