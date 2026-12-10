@@ -68,7 +68,9 @@ class EpubReaderAnnotationCoordinator {
         .map((item) => Map<String, dynamic>.from(item))
         .toList();
     if (items.isEmpty) {
-      onMessage('Este livro ainda não tem notas ou destaques.');
+      if (isMounted()) {
+        onMessage('Este livro ainda não tem notas ou destaques.');
+      }
       return;
     }
     final exported = await exportService.export(
