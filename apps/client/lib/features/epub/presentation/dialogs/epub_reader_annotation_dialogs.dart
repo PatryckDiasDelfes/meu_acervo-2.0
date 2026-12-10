@@ -129,7 +129,7 @@ class EpubReaderAnnotationDialogs {
   }
 
   Future<void> showAnnotations(BuildContext context) async {
-    final annotationItems = this.annotations.readAnnotations();
+    final annotationItems = annotations.readAnnotations();
     final searchController = TextEditingController();
     var typeFilter = 'all';
     var sortOrder = 'recent';
@@ -354,7 +354,7 @@ class EpubReaderAnnotationDialogs {
                                             underline: isUnderline,
                                           );
                                         }
-                                        annotations.removeWhere(
+                                        annotationItems.removeWhere(
                                           (entry) => entry['cfi'] == cfi,
                                         );
                                         if (sheetContext.mounted) {
