@@ -152,22 +152,22 @@ class _SetupRequiredAppState extends State<SetupRequiredApp> {
   @override
   Widget build(BuildContext context) =>
       ChangeNotifierProvider<ThemeController>.value(
-    value: widget.appearance,
-    child: ListenableBuilder(
-      listenable: widget.appearance,
-      builder: (context, _) => MaterialApp.router(
-        title: 'Meu Acervo',
-        debugShowCheckedModeBanner: false,
-        locale: const Locale('pt', 'BR'),
-        supportedLocales: const [Locale('pt', 'BR')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        themeMode: widget.appearance.mode,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        routerConfig: _router,
-      ),
-    ),
-  );
+        value: widget.appearance,
+        child: ListenableBuilder(
+          listenable: widget.appearance,
+          builder: (context, _) => MaterialApp.router(
+            title: 'Meu Acervo',
+            debugShowCheckedModeBanner: false,
+            locale: const Locale('pt', 'BR'),
+            supportedLocales: const [Locale('pt', 'BR')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            themeMode: widget.appearance.mode,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            routerConfig: _router,
+          ),
+        ),
+      );
 
   @override
   void dispose() {
