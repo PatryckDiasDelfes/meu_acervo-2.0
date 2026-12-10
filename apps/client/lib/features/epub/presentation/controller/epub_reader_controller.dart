@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,6 +24,15 @@ class EpubReaderController {
   final Map<String, dynamic> book;
   final Box<dynamic> library;
   final EpubPositionSync? positionSync;
+
+  /// Engine EPUB e fonte binária pertencem ao controller, não à página.
+  late final EpubController engine = EpubController();
+  late final EpubSource source = EpubSource.fromData(
+    _asBytes(book['bytes'] as List),
+  );
+
+  static Uint8List _asBytes(List bytes) =>
+      bytes is Uint8List ? bytes : Uint8List.fromList(bytes.cast<int>());
 
   static const String accountSettingsKey = '__reader_account_defaults';
   static const String profilesKey = '__reader_named_profiles';
