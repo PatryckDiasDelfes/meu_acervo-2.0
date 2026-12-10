@@ -157,7 +157,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool get _supportsAndroidReaderControls =>
       _platformAdapter.supportsReaderControls;
 
-  int get _fontSize => _displayController.fontSize;
   String get _fontFamily => _displayController.fontFamily;
 
   Future<void> _saveReadingProfile() async {
