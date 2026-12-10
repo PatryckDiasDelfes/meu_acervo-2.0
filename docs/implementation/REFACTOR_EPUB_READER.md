@@ -135,10 +135,10 @@ A página principal está abaixo de 50% do tamanho inicial desta rodada. O shell
 
 ## Estado da página após a decomposição
 
-A página principal passou de aproximadamente 2.448 linhas no início desta rodada para cerca de 755 linhas após a extração do controller de preferências e do coordenador de anotações (redução aproximada de 69,1%). O número de linhas é apenas um indicador: a separação de responsabilidades e a preservação do comportamento continuam sendo os critérios principais.
+A página principal passou de aproximadamente 2.448 linhas no início desta rodada para cerca de 734 linhas após a extração do controller de preferências, do coordenador de anotações e da remoção de estado duplicado (redução aproximada de 70%). O número de linhas é apenas um indicador: a separação de responsabilidades e a preservação do comportamento continuam sendo os critérios principais.
 
 A página ainda mantém intencionalmente a orquestração de estado, ciclo de vida Flutter, preferências em uso, integração entre controllers e callbacks de navegação. Essas responsabilidades dependem do contexto e do estado da sessão; movê-las indiscriminadamente para widgets ou serviços criaria acoplamento e duplicação de estado.
 
 ## Validação desta rodada
 
-As execuções 95, 123 e 125 falharam na checagem global porque havia dezenas de arquivos Dart fora do padrão em várias features. A formatação foi aplicada em 41 arquivos por meio de uma execução temporária do Flutter/Dart e registrada no commit `90923487f4d9eb4c500789579c2497412e2e07e2`; o workflow temporário foi removido em seguida. Na execução 129, a resolução de dependências e a checagem de formatação passaram; a análise estática ainda estava em andamento na última consulta. Testes EPUB e build APK ainda não têm resultado confirmado.
+As execuções 95, 123, 125, 129 e 153 registraram falhas sucessivas de formatação/análise durante a regularização da branch. A formatação foi aplicada em 41 arquivos no commit `90923487f4d9eb4c500789579c2497412e2e07e2`; o workflow temporário usado para isso foi removido. Na execução 157, a resolução de dependências, a checagem de formatação e a análise estática passaram. Os testes offline/EPUB ainda estavam em execução na última consulta; build APK e exportação ainda não tinham resultado confirmado.
