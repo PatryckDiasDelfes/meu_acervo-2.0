@@ -1,7 +1,9 @@
-name: APK Android
+name: APK Android - teste local EPUB
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/aba-leitura-epub]
 
 permissions:
   contents: read
@@ -28,15 +30,10 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358'
       - run: flutter pub get --enforce-lockfile
-      - name: Gerar APK de homologação
-        env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-          API_BASE_URL: ${{ vars.API_BASE_URL }}
-          AUTH_RECOVERY_REDIRECT: ${{ vars.AUTH_RECOVERY_REDIRECT }}
-        run: bash tooling/build-client.sh
+      - name: Gerar APK de teste sem API e Supabase
+        run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
-          name: meu-acervo-android-homologacao
+          name: meu-acervo-epub-teste-local
           path: apps/client/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
