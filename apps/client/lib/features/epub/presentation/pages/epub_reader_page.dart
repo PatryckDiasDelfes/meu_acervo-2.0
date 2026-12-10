@@ -224,13 +224,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
-  EpubDisplaySettings _displaySettingsFor(
-    EpubReaderPreferences preferences,
-  ) => const EpubReaderDisplaySettingsFactory().create(
-    preferences: preferences,
-    theme: _buildTheme(),
-    isAndroid: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
-  );
+  EpubDisplaySettings _displaySettingsFor(EpubReaderPreferences preferences) =>
+      const EpubReaderDisplaySettingsFactory().create(
+        preferences: preferences,
+        theme: _buildTheme(),
+        isAndroid: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+      );
 
   void _rebuildViewerForFlowChange() {
     _initialDisplaySettings = _displaySettingsFor(
@@ -765,8 +764,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
               ),
               const SizedBox(height: 8),
               Text(
-                _loadErrorMessage ??
-                    'O arquivo pode estar incompleto ou em um formato não compatível.',
+                _loadErrorMessage ?? 'O arquivo pode estar incompleto ou em um formato não compatível.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: _foregroundColor),
               ),
