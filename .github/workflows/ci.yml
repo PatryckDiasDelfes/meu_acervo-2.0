@@ -55,6 +55,8 @@ jobs:
           flutter-version: ${{ steps.version.outputs.flutter }}
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: Preview Dart formatter output
+        run: dart format --output=show lib/core/router/app_router.dart lib/features/epub/presentation/pages/epub_library_page.dart lib/features/home/presentation/pages/guest_home_page.dart lib/features/settings/presentation/pages/settings_page.dart test/widget_test.dart
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - name: Bateria completa de testes Flutter
