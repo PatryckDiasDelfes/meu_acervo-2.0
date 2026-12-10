@@ -85,18 +85,31 @@ docker compose -f tooling/dev/compose.yaml down
 
 ## 2. API NestJS e cliente Flutter
 
-Use outro terminal e execute os comandos a partir da raiz.
+### Conectar a API NestJS ao Supabase CLI local
 
-```sh
+Depois de iniciar o Supabase, abra outro PowerShell na raiz do projeto.
+O PostgreSQL local da CLI usa por padrão o usuário e a senha `postgres`.
+A API valida os tokens pelo JWKS público do Auth local, portanto não é
+necessário configurar um segredo JWT HS256.
+
+```powershell
+$env:DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+$env:SUPABASE_URL = "http://127.0.0.1:54321"
+$env:CLIENT_ORIGINS = "http://127.0.0.1:8080,http://localhost:8080"
+
 npm --prefix apps/api ci
 npm --prefix apps/api run build
-node --env-file=tooling/dev/.env apps/api/dist/main.js
+node apps/api/dist/main.js
 ```
 
 A API local escuta em `http://127.0.0.1:3000`. A rota `/health`
 indica que o processo HTTP está respondendo. A rota `/health/ready`
 verifica a conexão com o banco e o papel usado pela aplicação. O contrato OpenAPI é gerado
 em `apps/api/dist/openapi.json`.
+
+O bloco antigo com `node --env-file=tooling/dev/.env` é destinado ao
+Compose legado da seção anterior; não o use junto com a Supabase CLI,
+pois ele aponta para as portas isoladas `55421/55432`.
 
 ```sh
 curl -fsS http://127.0.0.1:3000/health
