@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 
 const file = new URL('./.env', import.meta.url);
@@ -7,6 +7,12 @@ const postgres = secret();
 const auth = secret();
 const backend = secret();
 const jwt = secret();
+const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+const unsignedAnonKey = [
+  encode({ alg: 'HS256', typ: 'JWT' }),
+  encode({ iss: 'supabase', role: 'anon', iat: 1765324800, exp: 2080886400 }),
+].join('.');
+const anonKey = `${unsignedAnonKey}.${createHmac('sha256', jwt).update(unsignedAnonKey).digest('base64url')}`;
 
 try {
   await writeFile(file, [
@@ -16,7 +22,7 @@ try {
     `SUPABASE_JWT_SECRET=${jwt}`,
     'SUPABASE_URL=http://127.0.0.1:55421',
     'SUPABASE_JWT_ISSUER=http://127.0.0.1:55421/auth/v1',
-    'SUPABASE_PUBLISHABLE_KEY=local-dev-anon-key',
+    `SUPABASE_PUBLISHABLE_KEY=${anonKey}`,
     `DATABASE_URL=postgres://meu_acervo_backend:${backend}@127.0.0.1:55432/postgres`,
     'HOST=127.0.0.1',
     'PORT=3000',
