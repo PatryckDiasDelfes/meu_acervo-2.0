@@ -24,6 +24,10 @@ class EpubReaderAudioController {
   bool _speaking = false;
   bool _paused = false;
   bool _stopRequested = false;
+  int _generation = 0;
+
+  bool _isCurrentOperation(int generation) =>
+      generation == _generation && !_stopRequested && isActive();
   String _text = '';
   String _currentChunk = '';
   int _nextChunkOffset = 0;
@@ -90,8 +94,10 @@ class EpubReaderAudioController {
   Future<void> setVoice({required String name, required String locale}) =>
       audio.setVoice({'name': name, 'locale': locale});
 
-  Future<void> _speakRemaining() async {
-    while (_nextChunkOffset < _text.length && !_stopRequested && !_paused) {
+  Future<void> _speakRemaining(int generation) async {
+    while (_nextChunkOffset < _text.length &&
+        _isCurrentOperation(generation) &&
+        !_paused) {
       final start = _nextChunkOffset;
       var end = (start + _maxChunkLength).clamp(0, _text.length).toInt();
       if (end < _text.length) {
@@ -102,8 +108,9 @@ class EpubReaderAudioController {
       _currentChunkOffset = 0;
       _nextChunkOffset = end;
       await audio.speak(_currentChunk);
+      if (!_isCurrentOperation(generation)) return;
     }
-    if (!_paused && !_stopRequested) {
+    if (_isCurrentOperation(generation) && !_paused) {
       _speaking = false;
       _spokenWord = null;
       _notify();
@@ -112,10 +119,19 @@ class EpubReaderAudioController {
 
   /// Retorna uma mensagem localizada se o texto não puder ser lido.
   Future<String?> start() async {
-    _stopRequested = false;
+    final generation = ++_generation;
+    // Encerra qualquer execução anterior antes de preparar uma nova página.
+    // O token impede que a conclusão tardia da fala anterior altere o novo estado.
+    _stopRequested = true;
+    _paused = false;
+    _speaking = false;
+    _spokenWord = null;
     try {
+      await audio.stop();
+      if (generation != _generation || !isActive()) return null;
+      _stopRequested = false;
       final extracted = await engine.extractCurrentPageText();
-      if (!isActive() || _stopRequested) return null;
+      if (!_isCurrentOperation(generation)) return null;
       final text = extracted.text?.trim() ?? '';
       if (text.isEmpty) {
         return 'Não foi possível extrair o texto desta página.';
@@ -135,23 +151,26 @@ class EpubReaderAudioController {
       }
       await audio.setSpeechRate(currentPreferences.speechRate);
       await audio.awaitSpeakCompletion(true);
-      if (!isActive() || _stopRequested) return null;
+      if (!_isCurrentOperation(generation)) return null;
 
       _speaking = true;
       _spokenWord = 'Preparando leitura…';
       _notify();
-      await _speakRemaining();
+      await _speakRemaining(generation);
       return null;
     } catch (_) {
-      _speaking = false;
-      _paused = false;
-      _spokenWord = null;
-      _notify();
+      if (generation == _generation) {
+        _speaking = false;
+        _paused = false;
+        _spokenWord = null;
+        _notify();
+      }
       return 'A leitura em voz alta não está disponível neste dispositivo.';
     }
   }
 
   Future<void> stop() async {
+    ++_generation;
     _stopRequested = true;
     _paused = false;
     _speaking = false;
@@ -180,6 +199,7 @@ class EpubReaderAudioController {
 
   Future<bool> resume() async {
     if (!_speaking || !_paused || _stopRequested) return false;
+    final generation = ++_generation;
     _paused = false;
     try {
       final currentChunk = _currentChunk;
@@ -193,14 +213,16 @@ class EpubReaderAudioController {
         _currentChunkOffset = 0;
         if (resumeText.isNotEmpty) await audio.speak(resumeText);
       }
-      if (_paused || _stopRequested) return true;
-      await _speakRemaining();
+      if (!_isCurrentOperation(generation) || _paused) return true;
+      await _speakRemaining(generation);
       return true;
     } catch (_) {
-      _speaking = false;
-      _paused = false;
-      _spokenWord = null;
-      _notify();
+      if (generation == _generation) {
+        _speaking = false;
+        _paused = false;
+        _spokenWord = null;
+        _notify();
+      }
       return false;
     }
   }
