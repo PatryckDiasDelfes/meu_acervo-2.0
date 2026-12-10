@@ -49,6 +49,7 @@ class EpubReaderPage extends StatefulWidget {
     required this.box,
     this.positionSync,
     @visibleForTesting this.readerViewOverride,
+    @visibleForTesting this.showControlsInitially = false,
   });
 
   final Map<String, dynamic> book;
@@ -58,6 +59,8 @@ class EpubReaderPage extends StatefulWidget {
   /// Permite testar os controles sem inicializar o WebView nativo.
   @visibleForTesting
   final Widget? readerViewOverride;
+  @visibleForTesting
+  final bool showControlsInitially;
 
   @override
   State<EpubReaderPage> createState() => _EpubReaderPageState();
@@ -125,7 +128,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool _viewerReady = false;
   bool _active = true;
   bool _failed = false;
-  bool _controlsVisible = true;
+  bool _controlsVisible = false;
   bool _locationReady = false;
   bool _hasInitialLocation = false;
   int _locationRevision = 0;
@@ -597,6 +600,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _controlsVisible = widget.showControlsInitially;
     _readerPlatformChannel.setMethodCallHandler(_handleReaderPlatformCall);
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       unawaited(
