@@ -65,6 +65,7 @@ class EpubReaderDisplayController {
         ? preferences.fontFamily
         : 'Georgia';
     _settingsLoaded = true;
+    _appliedPreferences = preferences;
     onChanged();
 
     unawaited(applyDisplaySettings());
