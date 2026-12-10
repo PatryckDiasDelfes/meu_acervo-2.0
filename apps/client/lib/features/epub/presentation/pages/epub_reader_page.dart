@@ -101,7 +101,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   double _paragraphSpacing = 0.8;
   double _pageMargin = 8;
   double _verticalPageMargin = 12;
-  double _screenBrightness = 0.5;
   late final EpubReaderAudioController _audioController =
       EpubReaderAudioController(
         engine: _readerController.engine,
@@ -222,7 +221,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     _readingTheme = _readerController.preferences.theme.name;
     _alignment = _readerController.preferences.alignment.name;
     _settingsLoaded = true;
-    _screenBrightness = _readerController.preferences.screenBrightness;
     setState(() {});
     unawaited(_applyDisplaySettings());
     await _syncVolumePageTurning();
@@ -260,7 +258,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     if (!mounted) return;
     setState(() {
       _readerController.preferences = next;
-      _screenBrightness = next.screenBrightness;
       _fontSize = next.fontSize.clamp(14, 40).toInt();
       _lineHeight = next.lineHeight;
       _paragraphSpacing = next.paragraphSpacing;
