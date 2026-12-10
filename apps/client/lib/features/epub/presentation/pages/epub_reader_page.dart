@@ -92,9 +92,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         isMounted: () => mounted,
         isActive: () => _active,
         isViewerReady: () => _viewerReady,
-        currentLocation: () => _locationNotifier.value,
-        initialCfi: () => widget.book['cfi'] as String?,
         systemBrightness: () => Theme.of(context).brightness,
+        onFlowChanged: _rebuildViewerForFlowChange,
         onChanged: () {
           if (mounted) setState(() {});
         },
@@ -126,6 +125,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool _settingsReady = false;
   EpubDisplaySettings? _initialDisplaySettings;
   bool _viewerReady = false;
+  bool _remoteReconciliationStarted = false;
+  int _viewerGeneration = 0;
   bool _active = true;
   bool _failed = false;
   bool _controlsVisible = false;
@@ -217,19 +218,40 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
+  EpubDisplaySettings _displaySettingsFor(
+    EpubReaderPreferences preferences,
+  ) => EpubDisplaySettings(
+    flow: preferences.flow == EpubReaderFlow.scrolled
+        ? EpubFlow.scrolled
+        : EpubFlow.paginated,
+    snap: preferences.flow == EpubReaderFlow.paginated,
+    fontSize: preferences.fontSize.toDouble(),
+    theme: _buildTheme(),
+    allowScriptedContent: false,
+    // The package's Android custom-swipe handler prevents native vertical
+    // scrolling. Disable it for scrolled flow; snap is false in that mode.
+    useSnapAnimationAndroid:
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        preferences.flow == EpubReaderFlow.scrolled,
+  );
+
+  void _rebuildViewerForFlowChange() {
+    _initialDisplaySettings = _displaySettingsFor(
+      _readerController.preferences,
+    );
+    if (!mounted) return;
+    setState(() {
+      _viewerReady = false;
+      _viewerGeneration++;
+    });
+  }
+
   Future<void> _loadSettings() async {
     await _displayController.loadSettings();
     if (!mounted) return;
-    final preferences = _readerController.preferences;
-    _initialDisplaySettings = EpubDisplaySettings(
-      flow: preferences.flow == EpubReaderFlow.scrolled
-          ? EpubFlow.scrolled
-          : EpubFlow.paginated,
-      snap: preferences.flow == EpubReaderFlow.paginated,
-      fontSize: _fontSize,
-      theme: _buildTheme(),
-      allowScriptedContent: false,
-      useSnapAnimationAndroid: false,
+    _initialDisplaySettings = _displaySettingsFor(
+      _readerController.preferences,
     );
     setState(() => _settingsReady = true);
     if (kIsWeb ||
@@ -700,49 +722,64 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       return const Center(child: CircularProgressIndicator());
     }
 
-    return EpubReaderViewer(
-      controller: _readerController.engine,
-      source: _readerController.source,
-      initialCfi: cfi,
-      initialLocations: initialLocations,
-      displaySettings: _initialDisplaySettings!,
-      onEpubLoaded: () {
-        if (!mounted) return;
-        _viewerReady = true;
-        unawaited(_restoreAnnotations());
-        unawaited(_applyDisplaySettings());
-        unawaited(_reconcileRemotePosition());
-      },
-      onLocationLoaded: _handleLocationsLoaded,
-      onLocationsGenerated: (locations) {
-        unawaited(_saveLocations(locations));
-      },
-      onChaptersLoaded: (chapters) {
-        if (mounted) setState(() => _chapters = chapters);
-      },
-      onTextSelected: _onTextSelected,
-      onDeselection: () {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        setState(() => _selectedText = null);
-      },
-      onFootnoteTapped: _showFootnote,
-      onRelocated: _onRelocated,
-      onTouchUp: (x, y) {
-        if (mounted &&
-            _selectedText == null &&
-            x > 0.35 &&
-            x < 0.65 &&
-            y > 0.2 &&
-            y < 0.8) {
-          setState(() => _controlsVisible = !_controlsVisible);
-        }
-      },
-      onLoadError: (error) {
-        if (!mounted) return;
-        setState(() => _failed = true);
-        _readerMessage('Não foi possível abrir este EPUB: ${error.message}');
-      },
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        EpubReaderViewer(
+          key: ValueKey(_viewerGeneration),
+          controller: _readerController.engine,
+          source: _readerController.source,
+          initialCfi: _locationNotifier.value?.startCfi ?? cfi,
+          initialLocations: initialLocations,
+          displaySettings: _initialDisplaySettings!,
+          onEpubLoaded: () {
+            if (!mounted) return;
+            setState(() => _viewerReady = true);
+            unawaited(_restoreAnnotations());
+            unawaited(_applyDisplaySettings());
+            if (!_remoteReconciliationStarted) {
+              _remoteReconciliationStarted = true;
+              unawaited(_reconcileRemotePosition());
+            }
+          },
+          onLocationLoaded: _handleLocationsLoaded,
+          onLocationsGenerated: (locations) {
+            unawaited(_saveLocations(locations));
+          },
+          onChaptersLoaded: (chapters) {
+            if (mounted) setState(() => _chapters = chapters);
+          },
+          onTextSelected: _onTextSelected,
+          onDeselection: () {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+            setState(() => _selectedText = null);
+          },
+          onFootnoteTapped: _showFootnote,
+          onRelocated: _onRelocated,
+          onTouchUp: (x, y) {
+            if (mounted &&
+                _selectedText == null &&
+                x > 0.35 &&
+                x < 0.65 &&
+                y > 0.2 &&
+                y < 0.8) {
+              setState(() => _controlsVisible = !_controlsVisible);
+            }
+          },
+          onLoadError: (error) {
+            if (!mounted) return;
+            setState(() => _failed = true);
+            _readerMessage(
+              'Não foi possível abrir este EPUB: ${error.message}',
+            );
+          },
+        ),
+        if (!_viewerReady)
+          const IgnorePointer(
+            child: Center(child: CircularProgressIndicator()),
+          ),
+      ],
     );
   }
 
