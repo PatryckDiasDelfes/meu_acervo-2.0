@@ -42,15 +42,18 @@ class EpubReaderTextSelectionService {
     return EpubReaderTextActionResult.copiedFallback;
   }
 
+  static bool isDictionaryTerm(String text) {
+    return RegExp(
+      r"^[\p{L}][\p{L}\p{M}'’-]{0,79}$",
+      unicode: true,
+    ).hasMatch(text);
+  }
+
   Future<EpubReaderTextActionResult> lookup({
     required String text,
     required bool translate,
   }) async {
-    if (!translate &&
-        !RegExp(
-          r"^[\p{L}][\p{L}\p{M}'’-]{0,79}$",
-          unicode: true,
-        ).hasMatch(text)) {
+    if (!translate && !isDictionaryTerm(text)) {
       return EpubReaderTextActionResult.invalidWord;
     }
     if (translate && text.length > 1500) {
