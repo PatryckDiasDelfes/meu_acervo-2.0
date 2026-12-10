@@ -22,6 +22,10 @@ Separar a biblioteca local da experiência de leitura e retirar do widget de pá
   - Widget reutilizável de capa, incluindo placeholder e fallback de erro.
 - apps/client/lib/features/epub/presentation/widgets/epub_reader_footer.dart
   - Rodapé reutilizável do leitor, isolando progresso, navegação de página, capítulo, relógio e estado de leitura em voz alta.
+- apps/client/lib/features/epub/presentation/widgets/epub_reader_slider_control.dart
+  - Controle deslizante reutilizável com semântica acessível e limites explícitos para os ajustes do leitor.
+- apps/client/lib/features/epub/presentation/widgets/epub_reader_font_settings_tab.dart
+  - Aba de tipografia isolada da página, recebendo valores e callbacks para família, tamanho, espaçamentos e prévia.
 - apps/client/lib/features/epub/presentation/controller/epub_reader_audio_controller.dart
   - Coordena extração do texto da página, configuração de voz e velocidade, divisão em blocos, reprodução, pausa, retomada e parada.
   - Mantém o estado de reprodução e recebe callbacks do motor TTS sem acessar BuildContext.
@@ -38,7 +42,7 @@ Separar a biblioteca local da experiência de leitura e retirar do widget de pá
 - Os padrões da conta e perfis nomeados mantêm as chaves legadas.
 - O EpubPositionSync continua opcional; a leitura local não depende de sessão ou conectividade.
 - O estado de progresso é gravado localmente antes de qualquer tentativa de sincronização.
-- A página continua sendo responsável por interações que exigem contexto visual, como diálogos, snackbars, navegação e folhas modais.
+- A página continua sendo responsável por interações que exigem contexto visual, como diálogos, snackbars, navegação e folhas modais. A aba de tipografia e os controles deslizantes são widgets de apresentação independentes, sem acesso ao controller ou ao Hive.
 
 ## Testes
 
@@ -52,4 +56,4 @@ O ambiente atual não disponibilizou execução de runner nos workflows recentes
 
 ## Próxima etapa de decomposição
 
-A página do leitor ainda contém lógica de apresentação e orquestração que depende diretamente de BuildContext e do ciclo de vida do widget: folhas de configuração, seleção de texto, menus e diálogos. Anotações e marcadores já delegam persistência e operações da engine ao controller próprio; a próxima extração deve priorizar as folhas de configuração e os componentes visuais maiores, com contratos explícitos e testes, evitando colocar BuildContext dentro de controllers.
+A página do leitor ainda contém lógica de apresentação e orquestração que depende diretamente de BuildContext e do ciclo de vida do widget: parte das folhas de configuração, seleção de texto, menus e diálogos. A aba de tipografia e o controle deslizante comum já foram extraídos; a próxima extração deve priorizar as abas de layout e opções avançadas, mantendo callbacks explícitos e evitando colocar BuildContext dentro de controllers.
