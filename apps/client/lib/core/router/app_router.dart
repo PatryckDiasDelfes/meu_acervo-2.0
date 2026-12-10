@@ -295,7 +295,7 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
           routes: [
             GoRoute(
               path: '/perfil',
-              builder: (_) => const GuestAccessPage(
+              builder: (_, _) => const GuestAccessPage(
                 title: 'Perfil',
                 description: 'O perfil e a identidade literária estarão disponíveis quando a conta estiver configurada.',
                 onSignIn: null,
