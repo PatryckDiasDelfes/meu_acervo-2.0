@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
 
 class RecoveryPage extends StatefulWidget {
@@ -55,6 +56,13 @@ class _RecoveryPageState extends State<RecoveryPage> {
           shrinkWrap: true,
           padding: const EdgeInsets.all(24),
           children: [
+            const PageIntro(
+              eyebrow: 'Segurança da conta',
+              title: 'Redefinir senha',
+              description:
+                  'Escolha uma nova senha para voltar a acessar sua biblioteca.',
+              icon: Icons.lock_reset_outlined,
+            ),
             TextField(
               controller: _password,
               obscureText: true,

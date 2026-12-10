@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_thumbnail.dart';
 import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
 import 'package:meu_acervo/features/loans/domain/repositories/organization_repository.dart';
@@ -148,6 +149,12 @@ class _CopyActionsDialogState extends State<CopyActionsDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const PageIntro(
+                eyebrow: 'Detalhes do exemplar',
+                title: 'Gerenciar exemplar',
+                description: 'Organize a localização física ou registre um empréstimo.',
+                icon: Icons.inventory_2_outlined,
+              ),
               Row(
                 children: [
                   SizedBox(

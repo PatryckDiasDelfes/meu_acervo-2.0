@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
+
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
@@ -121,6 +123,13 @@ class _AccountPageState extends State<AccountPage> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            const PageIntro(
+              eyebrow: 'Sua conta',
+              title: 'Conta e privacidade',
+              description:
+                  'Gerencie sua identidade, preferências e seus dados pessoais.',
+              icon: Icons.manage_accounts_outlined,
+            ),
             Text(context.watch<SessionController>().account ?? ''),
             const SizedBox(height: 16),
             if (_loaded) ...[

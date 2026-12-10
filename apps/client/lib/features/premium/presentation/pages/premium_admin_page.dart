@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 
@@ -124,6 +125,13 @@ class _PremiumAdminPageState extends State<PremiumAdminPage> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              const PageIntro(
+                eyebrow: 'Gestão da plataforma',
+                title: 'Administração Premium',
+                description:
+                    'Consulte assinaturas e gerencie concessões manuais de acesso.',
+                icon: Icons.admin_panel_settings_outlined,
+              ),
               if (_busy) const LinearProgressIndicator(),
               if (_message != null)
                 Semantics(liveRegion: true, child: Text(_message!)),

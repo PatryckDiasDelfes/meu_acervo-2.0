@@ -29,6 +29,7 @@ import 'package:meu_acervo/features/epub/domain/epub_annotation_export.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_profile_store.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_library_statistics_page.dart';
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 /// Biblioteca local de arquivos EPUB.
 ///
@@ -383,6 +384,12 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const PageIntro(
+                        eyebrow: 'Biblioteca digital',
+                        title: 'Continue de onde parou',
+                        description: 'Seus arquivos EPUB, progresso e preferências de leitura reunidos em um só lugar.',
+                        icon: Icons.auto_stories_outlined,
+                      ),
                       Wrap(
                         spacing: 8,
                         runSpacing: 4,

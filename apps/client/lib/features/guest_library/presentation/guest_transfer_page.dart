@@ -12,6 +12,7 @@ import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_transfer.dart';
 import 'package:provider/provider.dart';
 
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 class GuestTransferPage extends StatefulWidget {
   const GuestTransferPage({
     super.key,
@@ -158,6 +159,13 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        const PageIntro(
+          eyebrow: 'Migração de biblioteca',
+          title: 'Incorporar acervo local',
+          description:
+              'Revise seus exemplares neste dispositivo e associe cada um a uma edição da sua conta.',
+          icon: Icons.library_add_outlined,
+        ),
         Text('Conta: ${widget.account}'),
         if (_busy) const LinearProgressIndicator(),
         if (_message case final message?) Text(message),

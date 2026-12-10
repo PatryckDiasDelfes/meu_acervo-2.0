@@ -9,6 +9,7 @@ import 'package:meu_acervo/features/social/domain/repositories/social_repository
 import 'package:meu_acervo/features/social/presentation/controllers/social_controller.dart';
 
 import 'package:meu_acervo/features/home/presentation/widgets/home_header.dart';
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 class SocialPage extends StatefulWidget {
   const SocialPage({super.key, this.home = false});
@@ -138,6 +139,13 @@ class _SocialPageState extends State<SocialPage> {
             padding: const EdgeInsets.all(16),
             children: [
               if (widget.home) HomeHeader(greeting: _greeting),
+              if (!widget.home)
+                const PageIntro(
+                  eyebrow: 'Comunidade literária',
+                  title: 'Encontre sua próxima conversa',
+                  description: 'Compartilhe leituras, descubra recomendações e acompanhe quem lê com você.',
+                  icon: LucideIcons.users,
+                ),
               if (isModerator)
                 SegmentedButton<bool>(
                   selected: {c.review},
