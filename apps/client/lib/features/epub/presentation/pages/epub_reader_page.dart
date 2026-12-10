@@ -130,13 +130,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _platformAdapter.supportsReaderControls;
 
   int get _fontSize => _displayController.fontSize;
-  double get _lineHeight => _displayController.lineHeight;
-  double get _paragraphSpacing => _displayController.paragraphSpacing;
-  double get _pageMargin => _displayController.pageMargin;
-  double get _verticalPageMargin => _displayController.verticalPageMargin;
   String get _fontFamily => _displayController.fontFamily;
-  String get _readingTheme => _displayController.readingTheme;
-  String get _alignment => _displayController.alignment;
 
 
   Future<void> _saveReadingProfile() async {
