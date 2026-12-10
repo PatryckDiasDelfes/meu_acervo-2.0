@@ -178,3 +178,7 @@ A fábrica de configurações tem testes unitários para os três cenários. Iss
 ### Validação desta revisão
 
 A revisão adicionou testes para navegação raiz, modo imersivo, aplicação de fontes, perfis, estimativa de tempo ativo e configuração de rolagem Android. A execução completa de `flutter analyze`, `flutter test` e builds Android/Web deve ser confirmada no workflow da branch `dev-off`; testes de widget não substituem um teste de integração com WebView e um EPUB real em dispositivo.
+
+- O toque que revela/oculta os controles agora é distinguido de arrastos: o leitor compara posição e duração entre `onTouchDown` e `onTouchUp`. Rolagem, swipe horizontal e seleção por toque prolongado não devem alternar a interface.
+- A troca de fluxo recria o visualizador com o CFI atual e exibe um indicador de carregamento durante a reabertura. A página não envia comandos de tema/tamanho à instância antiga do WebView depois de iniciar a substituição.
+- Falhas de abertura deixam de manter um indicador infinito: o leitor mostra um estado persistente com mensagem, tentativa de reabertura e retorno à biblioteca.
