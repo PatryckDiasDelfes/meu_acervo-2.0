@@ -79,6 +79,7 @@ class EpubReaderPreferences {
     this.ttsVoiceName,
     this.ttsVoiceLocale,
     this.annotationSelectionMenu = true,
+    this.highlightColor = 0xFFFFD54F,
     this.customThemes = const [],
   });
 
@@ -112,6 +113,7 @@ class EpubReaderPreferences {
   final String? ttsVoiceName;
   final String? ttsVoiceLocale;
   final bool annotationSelectionMenu;
+  final int highlightColor;
   final List<EpubReaderCustomTheme> customThemes;
 
   EpubReaderPreferences copyWith({
@@ -144,6 +146,7 @@ class EpubReaderPreferences {
     String? ttsVoiceLocale,
     bool clearTtsVoice = false,
     bool? annotationSelectionMenu,
+    int? highlightColor,
     List<EpubReaderCustomTheme>? customThemes,
   }) => EpubReaderPreferences(
     schemaVersion: schemaVersion ?? this.schemaVersion,
@@ -179,6 +182,7 @@ class EpubReaderPreferences {
         : (ttsVoiceLocale ?? this.ttsVoiceLocale),
     annotationSelectionMenu:
         annotationSelectionMenu ?? this.annotationSelectionMenu,
+    highlightColor: highlightColor ?? this.highlightColor,
     customThemes: customThemes ?? this.customThemes,
   );
 
@@ -281,6 +285,7 @@ class EpubReaderPreferences {
     'ttsVoiceName': ttsVoiceName,
     'ttsVoiceLocale': ttsVoiceLocale,
     'annotationSelectionMenu': annotationSelectionMenu,
+    'highlightColor': highlightColor,
     'customThemes': customThemes.map((theme) => theme.toJson()).toList(),
   };
 
@@ -406,6 +411,10 @@ class EpubReaderPreferences {
           ? json['ttsVoiceLocale'] as String
           : null,
       annotationSelectionMenu: boolValue('annotationSelectionMenu', true),
+      highlightColor: numberValue(
+        'highlightColor',
+        0xFFFFD54F,
+      ).round().clamp(0, 0xFFFFFFFF).toInt(),
       customThemes: customThemes,
     );
   }
