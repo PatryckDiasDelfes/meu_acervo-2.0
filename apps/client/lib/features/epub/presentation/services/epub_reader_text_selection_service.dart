@@ -11,10 +11,9 @@ enum EpubReaderTextActionResult {
 
 /// Executa ações externas sobre o trecho selecionado sem depender da UI.
 class EpubReaderTextSelectionService {
-  const EpubReaderTextSelectionService({required MethodChannel channel})
-    : _channel = channel;
+  const EpubReaderTextSelectionService({required this.channel});
 
-  final MethodChannel _channel;
+  final MethodChannel channel;
 
   Future<void> copy(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
@@ -27,7 +26,7 @@ class EpubReaderTextSelectionService {
   }) async {
     if (!isWeb) {
       try {
-        await _channel.invokeMethod<void>('shareSelectedText', {
+        await channel.invokeMethod<void>('shareSelectedText', {
           'text': text,
           'title': title,
         });
