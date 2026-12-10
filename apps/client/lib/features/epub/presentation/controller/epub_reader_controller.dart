@@ -43,6 +43,8 @@ class EpubReaderController {
   static const EpubReaderProfileStore _profileStore = EpubReaderProfileStore();
 
   Timer? _positionUpload;
+  Timer? _positionSave;
+  Map<String, dynamic>? _pendingPosition;
   bool _disposed = false;
 
   String get _settingsKey => 'epub_reader_settings_${book['id']}';
@@ -115,23 +117,28 @@ class EpubReaderController {
   }
 
   Future<void> savePosition(EpubLocation location) async {
-    if (!library.isOpen) return;
+    if (!library.isOpen || !location.progress.isFinite || _disposed) return;
     final id = book['id'];
-    final current = library.get(id);
-    if (current is! Map ||
-        !location.progress.isFinite ||
-        current['cfi'] == location.startCfi) {
-      return;
-    }
+    final current = _pendingPosition ?? library.get(id);
+    if (current is! Map || current['cfi'] == location.startCfi) return;
 
-    final changedAt = DateTime.now().toUtc().toIso8601String();
-    await library.put(id, <String, dynamic>{
+    _pendingPosition = {
       ...Map<String, dynamic>.from(current),
       'cfi': location.startCfi,
       'progress': location.progress.clamp(0.0, 1.0),
-      'positionChangedAt': changedAt,
-    });
+      'positionChangedAt': DateTime.now().toUtc().toIso8601String(),
+    };
+    _positionSave?.cancel();
+    _positionSave = Timer(const Duration(milliseconds: 700), _persistPendingPosition);
+  }
 
+  Future<void> _persistPendingPosition() async {
+    _positionSave?.cancel();
+    _positionSave = null;
+    final pending = _pendingPosition;
+    if (pending == null || !library.isOpen) return;
+    _pendingPosition = null;
+    await library.put(book['id'], pending);
     if (positionSync != null) {
       _positionUpload?.cancel();
       _positionUpload = Timer(const Duration(seconds: 2), flushPosition);
@@ -140,6 +147,8 @@ class EpubReaderController {
 
   Future<void> flushPosition() async {
     _positionUpload?.cancel();
+    _positionSave?.cancel();
+    await _persistPendingPosition();
     _positionUpload = null;
     if (positionSync == null || !library.isOpen) return;
     final savedBook = library.get(book['id']);
@@ -155,6 +164,7 @@ class EpubReaderController {
     if (_disposed) return;
     _disposed = true;
     _positionUpload?.cancel();
+    _positionSave?.cancel();
     _positionUpload = null;
     await flushPosition();
   }
