@@ -220,11 +220,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           ? EpubFlow.scrolled
           : EpubFlow.paginated,
       snap: preferences.flow == EpubReaderFlow.paginated,
-      fontSize: preferences.fontSize.toDouble(),
+      fontSize: _fontSize,
       theme: _buildTheme(),
       allowScriptedContent: false,
-      useSnapAnimationAndroid:
-          preferences.pageAnimation && _supportsAndroidReaderControls,
+      useSnapAnimationAndroid: false,
     );
     setState(() => _settingsReady = true);
     if (
