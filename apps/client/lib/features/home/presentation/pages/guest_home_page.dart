@@ -156,8 +156,8 @@ class GuestHomePage extends StatelessWidget {
                   final columns = constraints.maxWidth >= 820
                       ? 3
                       : constraints.maxWidth >= 540
-                          ? 2
-                          : 1;
+                      ? 2
+                      : 1;
                   final itemWidth =
                       (constraints.maxWidth - (columns - 1) * 14) / columns;
                   return Wrap(
@@ -169,8 +169,7 @@ class GuestHomePage extends StatelessWidget {
                         child: _HomeActionCard(
                           icon: LucideIcons.library,
                           title: 'Meu Acervo',
-                          description:
-                              'Cadastre livros, organize exemplares e estantes.',
+                          description: 'Cadastre livros, organize exemplares e estantes.',
                           actionLabel: 'Abrir acervo',
                           onTap: onOpenLibrary,
                         ),
@@ -180,8 +179,7 @@ class GuestHomePage extends StatelessWidget {
                         child: _HomeActionCard(
                           icon: LucideIcons.bookOpenText,
                           title: 'Leitura',
-                          description:
-                              'Acesse sua experiência de leitura e seus arquivos.',
+                          description: 'Acesse sua experiência de leitura e seus arquivos.',
                           actionLabel: onOpenEpub == null
                               ? 'Entrar para acessar'
                               : 'Abrir leitura',
@@ -284,9 +282,8 @@ class _HomeActionCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 description,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: colors.onSurfaceVariant),
               ),
               const SizedBox(height: 18),
               Row(
