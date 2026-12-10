@@ -153,7 +153,12 @@ void main() {
     expect(find.byType(Slider), findsOneWidget);
   });
 
-  testWidgets('disponibiliza fontes Roboto e Monospace', (tester) async {
+  testWidgets('disponibiliza fontes e aplica a família escolhida', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'epub_reader_settings_book-navigation': const EpubReaderPreferences(
+        respectPublisherStyles: true,
+      ).encode(),
+    });
     await openSettings(tester);
     await selectTab(tester, 0);
 
@@ -168,6 +173,7 @@ void main() {
       preferences.getString('epub_reader_settings_book-navigation')!,
     );
     expect(saved.fontFamily, 'Roboto');
+    expect(saved.respectPublisherStyles, isFalse);
   });
 
   test('persiste e recupera margens verticais com compatibilidade legada', () {
