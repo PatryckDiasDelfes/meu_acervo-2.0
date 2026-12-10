@@ -103,7 +103,9 @@ class EpubReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
                 decoration: BoxDecoration(
                   color: Color(color),
                   shape: BoxShape.circle,
-                  border: Border.all(color: foregroundColor.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: foregroundColor.withValues(alpha: 0.3),
+                  ),
                 ),
               ),
             ),
