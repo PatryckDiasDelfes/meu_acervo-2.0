@@ -105,6 +105,36 @@ class EpubReaderController {
   Future<void> deleteProfile(String name) =>
       writeProfiles(_profileStore.delete(readProfiles(), name));
 
+  Future<Map<String, dynamic>?> reconcilePosition() async {
+    final sync = positionSync;
+    if (sync == null || !library.isOpen || _disposed) return null;
+
+    final before = library.get(book['id']);
+    if (before is! Map) return null;
+    final original = Map<String, dynamic>.from(before);
+    final resolved = await sync.reconcile(original);
+
+    if (_disposed || !library.isOpen) return null;
+    final latest = library.get(book['id']);
+    if (latest is! Map) return null;
+
+    // A local page change wins if it happened while the cloud request was
+    // running; never replace a newer in-session position with a stale result.
+    if (latest['cfi'] != original['cfi'] ||
+        latest['positionChangedAt'] != original['positionChangedAt']) {
+      return null;
+    }
+
+    final merged = {
+      ...Map<String, dynamic>.from(latest),
+      'cfi': resolved['cfi'],
+      'progress': resolved['progress'],
+      'positionChangedAt': resolved['positionChangedAt'],
+    };
+    await library.put(book['id'], merged);
+    return merged;
+  }
+
   Future<void> saveLocations(String locations) async {
     if (locations.isEmpty || !library.isOpen) return;
     final id = book['id'];
