@@ -17,8 +17,8 @@ import 'package:uuid/uuid.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
 import 'package:meu_acervo/features/epub/domain/epub_annotation_export.dart';
-import 'package:meu_acervo/features/epub/domain/epub_reader_readerController.preferences.dart';
-import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_readerController.engine.dart';
+import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
 
 int? _parseReaderHexColor(String value) {
