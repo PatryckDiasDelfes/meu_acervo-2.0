@@ -36,96 +36,100 @@ void main() {
   testWidgets(
     'abre na Home e mantém as cinco áreas de navegação para visitante',
     (tester) async {
-    final auth = GoTrueClient(autoRefreshToken: false);
-    await tester.pumpWidget(
-      MeuAcervoApp(
-        auth: auth,
-        apiUrl: 'https://api.example.test',
-        appearance: _testAppearance(),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.byType(GuestHomePage), findsOneWidget);
-    var navigation = tester.widget<NavigationBar>(
-      find.byType(NavigationBar),
-    );
-    expect(
-      navigation.destinations.map((item) => item.label),
-      ['Acervo', 'Leitura', 'Home', 'Perfil', 'Configurações'],
-    );
-    expect(navigation.selectedIndex, 2);
-
-    await tester.tap(find.text('Abrir meu acervo'));
-    await tester.pumpAndSettle();
-    expect(find.text('Seu acervo está vazio.'), findsOneWidget);
-    navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(navigation.selectedIndex, 0);
-
-    final router = GoRouter.of(tester.element(find.byType(GuestLibraryPage)));
-    for (final route in [
-      '/conta',
-      '/leitura/capitulos',
-      '/social',
-      '/paginometro',
-      '/emprestimos',
-      '/mascote',
-      '/solicitacoes',
-      '/premium',
-      '/admin/premium',
-      '/incorporar-acervo',
-    ]) {
-      router.go(route);
+      final auth = GoTrueClient(autoRefreshToken: false);
+      await tester.pumpWidget(
+        MeuAcervoApp(
+          auth: auth,
+          apiUrl: 'https://api.example.test',
+          appearance: _testAppearance(),
+        ),
+      );
       await tester.pumpAndSettle();
-      final signInUri = router.routeInformationProvider.value.uri;
-      expect(
-        signInUri.path,
-        '/entrar',
-        reason: 'A rota $route deve exigir autenticação.',
+
+      expect(find.byType(GuestHomePage), findsOneWidget);
+      var navigation = tester.widget<NavigationBar>(
+        find.byType(NavigationBar),
       );
       expect(
-        signInUri.queryParameters['redirect'],
-        route,
-        reason: 'A rota original deve ser preservada: $route.',
+        navigation.destinations.map((item) => item.label),
+        ['Acervo', 'Leitura', 'Home', 'Perfil', 'Configurações'],
       );
-    }
+      expect(navigation.selectedIndex, 2);
 
-    router.go('/leitura?obra=teste');
-    await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/entrar');
+      await tester.tap(find.text('Abrir meu acervo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Seu acervo está vazio.'), findsOneWidget);
+      navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      expect(navigation.selectedIndex, 0);
 
-    router.go('/leitura');
-    await tester.pumpAndSettle();
-    expect(find.byType(EpubLibraryPage), findsOneWidget);
+      final router = GoRouter.of(
+        tester.element(find.byType(GuestLibraryPage)),
+      );
+      for (final route in [
+        '/conta',
+        '/leitura/capitulos',
+        '/social',
+        '/paginometro',
+        '/emprestimos',
+        '/mascote',
+        '/solicitacoes',
+        '/premium',
+        '/admin/premium',
+        '/incorporar-acervo',
+      ]) {
+        router.go(route);
+        await tester.pumpAndSettle();
+        final signInUri = router.routeInformationProvider.value.uri;
+        expect(
+          signInUri.path,
+          '/entrar',
+          reason: 'A rota $route deve exigir autenticação.',
+        );
+        expect(
+          signInUri.queryParameters['redirect'],
+          route,
+          reason: 'A rota original deve ser preservada: $route.',
+        );
+      }
 
-    router.go('/perfil');
-    await tester.pumpAndSettle();
-    expect(find.byType(GuestAccessPage), findsOneWidget);
+      router.go('/leitura?obra=teste');
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/entrar');
 
-    router.go('/configuracoes');
-    await tester.pumpAndSettle();
-    expect(find.byType(SettingsPage), findsOneWidget);
+      router.go('/leitura');
+      await tester.pumpAndSettle();
+      expect(find.byType(EpubLibraryPage), findsOneWidget);
 
-    await tester.pumpWidget(const SizedBox.shrink());
-    auth.dispose();
-  });
+      router.go('/perfil');
+      await tester.pumpAndSettle();
+      expect(find.byType(GuestAccessPage), findsOneWidget);
 
-  testWidgets('abre o modo local quando falta configuração do ambiente', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      SetupRequiredApp(appearance: _testAppearance()),
-    );
+      router.go('/configuracoes');
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsPage), findsOneWidget);
 
-    await tester.pumpAndSettle();
-    expect(find.byType(GuestHomePage), findsOneWidget);
-    expect(
-      find.textContaining('Meu Acervo precisa da configuração'),
-      findsOneWidget,
-    );
+      await tester.pumpWidget(const SizedBox.shrink());
+      auth.dispose();
+    },
+  );
 
-    await tester.tap(find.text('Abrir meu acervo'));
-    await tester.pumpAndSettle();
-    expect(find.byType(GuestLibraryPage), findsOneWidget);
-  });
+  testWidgets(
+    'abre o modo local quando falta configuração do ambiente',
+    (tester) async {
+      await tester.pumpWidget(
+        SetupRequiredApp(appearance: _testAppearance()),
+      );
+
+      await tester.pumpAndSettle();
+      expect(find.byType(GuestHomePage), findsOneWidget);
+      expect(
+        find.textContaining('Meu Acervo precisa da configuração'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Abrir meu acervo'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GuestLibraryPage), findsOneWidget);
+    },
+  );
 }
