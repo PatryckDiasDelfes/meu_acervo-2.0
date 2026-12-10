@@ -8,6 +8,7 @@ import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/home/presentation/pages/guest_home_page.dart';
+import 'package:meu_acervo/features/home/presentation/pages/guest_access_page.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_transfer_page.dart';
 import 'package:meu_acervo/features/account/presentation/pages/account_page.dart';
@@ -50,6 +51,9 @@ GoRouter createAppRouter({
         !const {
           '/',
           '/acervo',
+          '/leitura',
+          '/perfil',
+          '/configuracoes',
           '/acervo-local',
           '/entrar',
         }.contains(state.matchedLocation)) {
@@ -77,15 +81,7 @@ GoRouter createAppRouter({
   routes: [
     GoRoute(
       path: '/acervo-local',
-      redirect: (_, _) => session.session == null ? '/acervo' : null,
-      builder: (context, _) {
-        final authenticated = session.session != null;
-        return GuestLibraryPage(
-          library: guestLibrary,
-          onSignIn: () => context.go(authenticated ? '/acervo' : '/entrar'),
-          exitLabel: authenticated ? 'Voltar à conta' : 'Entrar',
-        );
-      },
+      redirect: (_, _) => '/acervo',
     ),
     GoRoute(
       path: '/incorporar-acervo',
@@ -183,8 +179,15 @@ GoRouter createAppRouter({
                   state.uri.queryParameters.containsKey('obra')
                   ? state.uri.replace(path: '/leitura/capitulos').toString()
                   : null,
-              builder: (_, _) {
-                final accountId = session.session!.user.id;
+              builder: (context, _) {
+                final accountId = context.watch<SessionController>().session?.user.id;
+                if (accountId == null) {
+                  return GuestAccessPage(
+                    title: 'Leitura',
+                    description: 'Entre na sua conta para acessar a biblioteca digital, os arquivos EPUB e os recursos de acompanhamento de leitura.',
+                    onSignIn: () => context.push('/entrar'),
+                  );
+                }
                 return EpubLibraryPage(
                   key: ValueKey(accountId),
                   accountId: accountId,
@@ -209,14 +212,29 @@ GoRouter createAppRouter({
         ),
         StatefulShellBranch(
           routes: [
-            GoRoute(path: '/perfil', builder: (_, _) => const ProfilePage()),
+            GoRoute(
+              path: '/perfil',
+              builder: (context, _) => context.watch<SessionController>().session == null
+                  ? GuestAccessPage(
+                      title: 'Perfil',
+                      description: 'Crie sua identidade literária, destaque livros da sua coleção e acompanhe suas atividades.',
+                      onSignIn: () => context.push('/entrar'),
+                    )
+                  : const ProfilePage(),
+            ),
           ],
         ),
         StatefulShellBranch(
           routes: [
             GoRoute(
               path: '/configuracoes',
-              builder: (_, _) => const SettingsPage(),
+              builder: (context, _) => context.watch<SessionController>().session == null
+                  ? GuestAccessPage(
+                      title: 'Configurações',
+                      description: 'Entre na sua conta para configurar notificações, privacidade, comunidade e recursos conectados.',
+                      onSignIn: () => context.push('/entrar'),
+                    )
+                  : const SettingsPage(),
             ),
           ],
         ),
@@ -230,28 +248,74 @@ GoRouter createAppRouter({
 GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
   initialLocation: '/',
   redirect: (_, state) =>
-      const {'/', '/acervo', '/leitura'}.contains(state.matchedLocation)
-      ? null
-      : '/',
+      const {'/', '/acervo', '/leitura', '/perfil', '/configuracoes'}
+              .contains(state.matchedLocation)
+          ? null
+          : '/',
   routes: [
-    GoRoute(
-      path: '/',
-      builder: (context, _) => GuestHomePage(
-        onOpenLibrary: () => context.push('/acervo'),
-        onOpenEpub: () => context.push('/leitura'),
-        notice:
-            'Meu Acervo precisa da configuração da API e do Supabase '
-            'para acessar uma conta. O acervo local está disponível.',
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) => AcervoNavigation(
+        location: state.uri.path,
+        guest: true,
+        child: navigationShell,
       ),
-    ),
-    GoRoute(
-      path: '/acervo',
-      builder: (_, _) => GuestLibraryPage(library: library),
-    ),
-    GoRoute(
-      path: '/leitura',
-      builder: (_, _) =>
-          const EpubLibraryPage(accountId: 'offline-epub-preview'),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/acervo',
+              builder: (_, _) => GuestLibraryPage(library: library),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/leitura',
+              builder: (_) => const GuestAccessPage(
+                title: 'Leitura',
+                description: 'A biblioteca digital e os recursos de leitura conectados estarão disponíveis quando a API e a conta estiverem configuradas.',
+                onSignIn: null,
+              ),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, _) => GuestHomePage(
+                onOpenLibrary: () => context.go('/acervo'),
+                notice: 'Modo local: seus exemplares ficam neste dispositivo. A configuração da API e do Supabase habilita os recursos conectados.',
+              ),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/perfil',
+              builder: (_) => const GuestAccessPage(
+                title: 'Perfil',
+                description: 'O perfil e a identidade literária estarão disponíveis quando a conta estiver configurada.',
+                onSignIn: null,
+              ),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/configuracoes',
+              builder: (_) => const GuestAccessPage(
+                title: 'Configurações',
+                description: 'As configurações da conta e os recursos conectados estarão disponíveis quando a API e o Supabase estiverem configurados.',
+                onSignIn: null,
+              ),
+            ),
+          ],
+        ),
+      ],
     ),
   ],
 );
