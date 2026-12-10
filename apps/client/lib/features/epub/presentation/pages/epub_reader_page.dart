@@ -595,22 +595,25 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       '${_clockNow.hour.toString().padLeft(2, '0')}:${_clockNow.minute.toString().padLeft(2, '0')}';
 
   Widget _readerFooter() {
-    return EpubReaderFooter(
-      backgroundColor: _backgroundColor,
-      foregroundColor: _foregroundColor,
-      progress: _locationNotifier.value?.progress ?? _progress(widget.book),
-      progressDisplay: _readerController.preferences.progressDisplay,
-      locationReady: _locationReady,
-      ttsSpeaking: _audioController.isSpeaking,
-      spokenWord: _audioController.spokenWord,
-      estimatedRemainingLabel: _estimatedRemainingLabel,
-      chapterPage: _locationNotifier.value?.chapterPage,
-      chapterTotalPages: _locationNotifier.value?.chapterTotalPages,
-      showClock: _readerController.preferences.showClock,
-      clockLabel: _clockLabel,
-      failed: _failed,
-      onPrevious: _readerController.engine.prev,
-      onNext: _readerController.engine.next,
+    return ValueListenableBuilder<EpubLocation?>(
+      valueListenable: _locationNotifier,
+      builder: (context, location, _) => EpubReaderFooter(
+        backgroundColor: _backgroundColor,
+        foregroundColor: _foregroundColor,
+        progress: location?.progress ?? _progress(widget.book),
+        progressDisplay: _readerController.preferences.progressDisplay,
+        locationReady: _locationReady,
+        ttsSpeaking: _audioController.isSpeaking,
+        spokenWord: _audioController.spokenWord,
+        estimatedRemainingLabel: _sessionController.estimatedRemainingLabel(location?.progress),
+        chapterPage: location?.chapterPage,
+        chapterTotalPages: location?.chapterTotalPages,
+        showClock: _readerController.preferences.showClock,
+        clockLabel: _clockLabel,
+        failed: _failed,
+        onPrevious: _readerController.engine.prev,
+        onNext: _readerController.engine.next,
+      ),
     );
   }
 
