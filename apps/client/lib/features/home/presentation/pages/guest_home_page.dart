@@ -106,7 +106,7 @@ class GuestHomePage extends StatelessWidget {
                           const SizedBox(height: 10),
                           OutlinedButton.icon(
                             onPressed: onOpenEpub,
-                            icon: const Icon(LucideIcons.bookOpenCheck),
+                            icon: const Icon(LucideIcons.bookOpen),
                             label: const Text('Testar leitor EPUB'),
                           ),
                         ],
