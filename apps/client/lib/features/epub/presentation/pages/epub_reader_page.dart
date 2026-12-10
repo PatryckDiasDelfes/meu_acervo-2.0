@@ -13,6 +13,7 @@ import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_annotation_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_audio_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_display_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_session_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_annotation_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_audio_dialogs.dart';
@@ -80,6 +81,20 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     library: widget.box,
     positionSync: widget.positionSync,
   );
+  late final EpubReaderDisplayController _displayController =
+      EpubReaderDisplayController(
+        reader: _readerController,
+        platform: _platformAdapter,
+        isMounted: () => mounted,
+        isActive: () => _active,
+        isViewerReady: () => _viewerReady,
+        currentLocation: () => _currentLocation,
+        initialCfi: () => widget.book['cfi'] as String?,
+        systemBrightness: () => Theme.of(context).brightness,
+        onChanged: () {
+          if (mounted) setState(() {});
+        },
+      );
   late final EpubReaderAnnotationController _annotationController =
       EpubReaderAnnotationController(
         bookId: widget.book['id'] as String,
@@ -93,22 +108,14 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       );
   bool _viewerReady = false;
   bool _active = true;
-  bool _applyingDisplay = false;
-  bool _displayPending = false;
   bool _failed = false;
   bool _controlsVisible = true;
-  bool _settingsLoaded = false;
   bool _locationReady = false;
   EpubLocation? _currentLocation;
   List<EpubChapter> _chapters = const [];
   EpubTextSelection? _selectedText;
   DateTime _clockNow = DateTime.now();
   Timer? _clockTimer;
-  int _fontSize = 18;
-  double _lineHeight = 1.6;
-  double _paragraphSpacing = 0.8;
-  double _pageMargin = 8;
-  double _verticalPageMargin = 12;
   late final EpubReaderAudioController _audioController =
       EpubReaderAudioController(
         engine: _readerController.engine,
@@ -119,23 +126,19 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           if (mounted) setState(() {});
         },
       );
-  String _fontFamily = 'Georgia';
-  String _readingTheme = 'light';
-  String _alignment = 'left';
 
   bool get _supportsAndroidReaderControls =>
       _platformAdapter.supportsReaderControls;
 
-  static const _fontFamilies = <String, String>{
-    'Georgia': 'Georgia, serif',
-    'Literata': 'Literata, Georgia, serif',
-    'Palatino': 'Palatino, "Palatino Linotype", serif',
-    'Times New Roman': '"Times New Roman", serif',
-    'Arial': 'Arial, sans-serif',
-    'Verdana': 'Verdana, sans-serif',
-    'Roboto': 'Roboto, Arial, sans-serif',
-    'Monospace': 'monospace',
-  };
+  int get _fontSize => _displayController.fontSize;
+  double get _lineHeight => _displayController.lineHeight;
+  double get _paragraphSpacing => _displayController.paragraphSpacing;
+  double get _pageMargin => _displayController.pageMargin;
+  double get _verticalPageMargin => _displayController.verticalPageMargin;
+  String get _fontFamily => _displayController.fontFamily;
+  String get _readingTheme => _displayController.readingTheme;
+  String get _alignment => _displayController.alignment;
+
 
   Future<void> _saveReadingProfile() async {
     final name = (await EpubReaderProfileDialogs.askName(
@@ -204,114 +207,42 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _loadSettings() async {
-    if (_settingsLoaded) return;
-    _readerController.preferences = await _readerController.loadPreferences();
-    if (!mounted) return;
-    _fontSize = _readerController.preferences.fontSize.clamp(14, 40).toInt();
-    _lineHeight = _readerController.preferences.lineHeight.clamp(1.0, 2.5).toDouble();
-    _paragraphSpacing = _readerController.preferences.paragraphSpacing.clamp(0, 3).toDouble();
-    _pageMargin = _readerController.preferences.pageMargin.clamp(0, 40).toDouble();
-    _verticalPageMargin = _readerController.preferences.verticalPageMargin
-        .clamp(0, 32)
-        .toDouble();
-    _fontFamily = _fontFamilies.containsKey(_readerController.preferences.fontFamily)
-        ? _readerController.preferences.fontFamily
-        : 'Georgia';
-    _readingTheme = _readerController.preferences.theme.name;
-    _alignment = _readerController.preferences.alignment.name;
-    _settingsLoaded = true;
-    setState(() {});
-    unawaited(_applyDisplaySettings());
-    await _syncVolumePageTurning();
-    await _applySavedBrightness();
-    if (!kIsWeb &&
-        _readerController.preferences.orientationLock == EpubReaderOrientationLock.current &&
-        mounted) {
-      final orientation = MediaQuery.orientationOf(context);
-      await SystemChrome.setPreferredOrientations(
-        orientation == Orientation.portrait
-            ? [DeviceOrientation.portraitUp]
-            : [
-                DeviceOrientation.landscapeLeft,
-                DeviceOrientation.landscapeRight,
-              ],
-      );
-    }
-  }
-
-  Future<void> _persistSettings() async {
-    _readerController.preferences = _readerController.preferences.copyWith(
-      fontSize: _fontSize,
-      lineHeight: _lineHeight,
-      paragraphSpacing: _paragraphSpacing,
-      pageMargin: _pageMargin,
-      verticalPageMargin: _verticalPageMargin,
-      fontFamily: _fontFamily,
-      theme: EpubReaderTheme.values.byName(_readingTheme),
-      alignment: EpubReaderAlignment.values.byName(_alignment),
-    );
-    await _readerController.persistPreferences(_readerController.preferences);
-  }
-
-  Future<void> _updatePreferences(EpubReaderPreferences next) async {
-    if (!mounted) return;
-    setState(() {
-      _readerController.preferences = next;
-      _fontSize = next.fontSize.clamp(14, 40).toInt();
-      _lineHeight = next.lineHeight;
-      _paragraphSpacing = next.paragraphSpacing;
-      _pageMargin = next.pageMargin;
-      _verticalPageMargin = next.verticalPageMargin;
-      _fontFamily = _fontFamilies.containsKey(next.fontFamily)
-          ? next.fontFamily
-          : 'Georgia';
-      _readingTheme = next.theme.name;
-      _alignment = next.alignment.name;
-    });
-    unawaited(_applyDisplaySettings());
-    await _persistSettings();
-    await _syncVolumePageTurning();
-  }
-
-  Future<void> _syncVolumePageTurning() =>
-      _platformAdapter.syncVolumePageTurning(
-        enabled: mounted &&
-            _active &&
-            _readerController.preferences.volumePageTurning &&
-            _readerController.preferences.flow == EpubReaderFlow.paginated,
-      );
-
-  Future<void> _applySavedBrightness() async {
-    if (!mounted) return;
-    await _platformAdapter.applySavedBrightness(
-      active: _active,
-      enabled: _readerController.preferences.screenBrightnessEnabled,
-      brightness: _readerController.preferences.screenBrightness,
-    );
-  }
-
-  Future<void> _resetApplicationBrightness() =>
-      _platformAdapter.resetBrightness();
-
-  Future<void> _setApplicationBrightness(double value) async {
-    final applied = await _platformAdapter.setBrightness(value);
-    if (applied && mounted) {
-      await _updatePreferences(
-        _readerController.preferences.copyWith(
-          screenBrightness: value,
-          screenBrightnessEnabled: true,
-        ),
-      );
+    await _displayController.loadSettings();
+    if (!mounted || kIsWeb ||
+        _readerController.preferences.orientationLock !=
+            EpubReaderOrientationLock.current) {
       return;
     }
+    final orientation = MediaQuery.orientationOf(context);
+    await SystemChrome.setPreferredOrientations(
+      orientation == Orientation.portrait
+          ? [DeviceOrientation.portraitUp]
+          : [
+              DeviceOrientation.landscapeLeft,
+              DeviceOrientation.landscapeRight,
+            ],
+    );
+  }
+
+  Future<void> _updatePreferences(EpubReaderPreferences next) =>
+      _displayController.updatePreferences(next);
+
+  Future<void> _syncVolumePageTurning() =>
+      _displayController.syncVolumePageTurning();
+
+  Future<void> _applySavedBrightness() =>
+      _displayController.applySavedBrightness();
+
+  Future<void> _resetApplicationBrightness() =>
+      _displayController.resetApplicationBrightness();
+
+  Future<void> _setApplicationBrightness(double value) async {
+    final applied = await _displayController.setApplicationBrightness(value);
     if (!applied && mounted && _supportsAndroidReaderControls) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível ajustar o brilho neste aparelho.'),
-        ),
-      );
+      _readerMessage('Não foi possível ajustar o brilho neste aparelho.');
     }
   }
+
 
   Future<void> _chooseTtsVoice() async {
     try {
@@ -418,63 +349,20 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
-  final EpubReaderThemeResolver _themeResolver =
-      const EpubReaderThemeResolver();
+  Color get _backgroundColor =>
+      _displayController.backgroundColor(Theme.of(context).brightness);
 
-  Color get _backgroundColor => _themeResolver.backgroundColor(
-        preferences: _readerController.preferences,
-        systemBrightness: Theme.of(context).brightness,
-      );
+  Color get _foregroundColor =>
+      _displayController.foregroundColor(Theme.of(context).brightness);
 
-  Color get _foregroundColor => _themeResolver.foregroundColor(
-        preferences: _readerController.preferences,
-        systemBrightness: Theme.of(context).brightness,
-      );
+  EpubTheme _buildTheme() =>
+      _displayController.buildTheme(Theme.of(context).brightness);
 
-  EpubTheme _buildTheme() => _themeResolver.build(
-        preferences: _readerController.preferences,
-        systemBrightness: Theme.of(context).brightness,
-        fontFamilies: _fontFamilies,
-      );
-
-  Future<void> _applyDisplaySettings() async {
-    if (!_settingsLoaded || !_viewerReady || !mounted) return;
-    _displayPending = true;
-    if (_applyingDisplay) return;
-
-    _applyingDisplay = true;
-    final anchor = _currentLocation?.startCfi ?? widget.book['cfi'] as String?;
-    try {
-      while (_displayPending && mounted) {
-        _displayPending = false;
-        final flow = _readerController.preferences.flow == EpubReaderFlow.scrolled
-            ? EpubFlow.scrolled
-            : EpubFlow.paginated;
-        final size = _fontSize.toDouble();
-        final theme = _buildTheme();
-        await _readerController.engine.setFlow(flow: flow);
-        if (!mounted) return;
-        await _readerController.engine.setFontSize(fontSize: size);
-        if (!mounted) return;
-        await _readerController.engine.updateTheme(theme: theme);
-      }
-      if (mounted && anchor != null && anchor.isNotEmpty) {
-        _readerController.engine.display(cfi: anchor);
-      }
-    } catch (error, stack) {
-      debugPrint('Falha ao aplicar ajustes do EPUB: $error\n$stack');
-    } finally {
-      _applyingDisplay = false;
-    }
-  }
+  Future<void> _applyDisplaySettings() =>
+      _displayController.applyDisplaySettings();
 
   Future<void> _resetSettings() async {
-    await _resetApplicationBrightness();
-    await _updatePreferences(
-      const EpubReaderPreferences().copyWith(
-        customThemes: _readerController.preferences.customThemes,
-      ),
-    );
+    await _displayController.resetSettings();
     if (!kIsWeb) {
       await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     }
@@ -492,7 +380,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           readProfiles: _readerController.readProfiles,
           hasAccountDefaults: () =>
               widget.box.get(EpubReaderController.accountSettingsKey) is String,
-          fontFamilies: _fontFamilies,
+          fontFamilies: EpubReaderDisplayController.fontFamilies,
           readFontFamily: () => _fontFamily,
           supportsAndroidReaderControls: _supportsAndroidReaderControls,
           isWeb: kIsWeb,
