@@ -58,12 +58,23 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - name: Diagnóstico temporário de formatação EPUB
-        if: always()
+        if: success()
         run: |
           for file in \
             lib/features/epub/presentation/controller/epub_reader_session_controller.dart \
+            lib/features/epub/presentation/controller/epub_reader_display_controller.dart \
+            lib/features/epub/presentation/controller/epub_reader_controller.dart \
             lib/features/epub/presentation/pages/epub_reader_page.dart \
-            test/features/epub/epub_reader_navigation_settings_test.dart; do
+            lib/features/epub/presentation/pages/epub_library_page.dart \
+            lib/features/epub/presentation/dialogs/epub_reader_navigation_dialogs.dart \
+            lib/features/epub/presentation/widgets/epub_reader_viewer.dart \
+            lib/features/epub/presentation/services/epub_reader_display_settings_factory.dart \
+            test/features/epub/epub_reader_session_controller_test.dart \
+            test/features/epub/epub_reader_navigation_settings_test.dart \
+            test/features/epub/epub_reader_settings_test.dart \
+            test/features/epub/epub_reader_preferences_test.dart \
+            test/features/epub/epub_library_page_test.dart \
+            test/features/epub/epub_reader_display_settings_factory_test.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             echo "FORMAT DIFF: $file"
             diff -u "$file" /tmp/formatted.dart || true
