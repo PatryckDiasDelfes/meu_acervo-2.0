@@ -594,6 +594,41 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            const Text('Cor padrão dos destaques'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                for (final option in const [
+                  (0xFFFFD54F, 'Amarelo'),
+                  (0xFF81C784, 'Verde'),
+                  (0xFF64B5F6, 'Azul'),
+                  (0xFFF06292, 'Rosa'),
+                  (0xFFFFAB91, 'Coral'),
+                  (0xFFB39DDB, 'Lilás'),
+                  (0xFF80CBC4, 'Turquesa'),
+                  (0xFFB0BEC5, 'Cinza'),
+                ])
+                  ChoiceChip(
+                    avatar: CircleAvatar(
+                      backgroundColor: Color(option.$1),
+                      radius: 8,
+                    ),
+                    label: Text(option.$2),
+                    selected:
+                        widget.bindings.preferences.highlightColor == option.$1,
+                    onSelected: (_) => update(
+                      () => widget.bindings.updatePreferences(
+                        widget.bindings.preferences.copyWith(
+                          highlightColor: option.$1,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             const Divider(),
             ListTile(
               contentPadding: EdgeInsets.zero,
