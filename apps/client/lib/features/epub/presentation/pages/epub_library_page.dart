@@ -378,7 +378,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                       const PageIntro(
                         eyebrow: 'Biblioteca digital',
                         title: 'Continue de onde parou',
-                        description: 'Seus arquivos EPUB, progresso e preferências de leitura reunidos em um só lugar.',
+                        description:
+                            'Seus arquivos EPUB, progresso e preferências de leitura reunidos em um só lugar.',
                         icon: Icons.auto_stories_outlined,
                       ),
                       Wrap(
@@ -408,7 +409,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                           ),
                           if (!widget.offlineMode)
                             OutlinedButton.icon(
-                              onPressed: () => context.push('/leitura/capitulos'),
+                              onPressed: () =>
+                                  context.push('/leitura/capitulos'),
                               icon: const Icon(Icons.format_list_numbered),
                               label: const Text('Capítulos e volumes'),
                             ),
