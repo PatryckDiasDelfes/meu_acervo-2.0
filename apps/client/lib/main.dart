@@ -29,7 +29,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
   if (!AppConfig.isConfigured) {
-    runApp(const SetupRequiredApp());
+    runApp(SetupRequiredApp(appearance: await ThemeController.load()));
     return;
   }
 
@@ -138,7 +138,9 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
 }
 
 class SetupRequiredApp extends StatefulWidget {
-  const SetupRequiredApp({super.key});
+  const SetupRequiredApp({super.key, required this.appearance});
+
+  final ThemeController appearance;
 
   @override
   State<SetupRequiredApp> createState() => _SetupRequiredAppState();
@@ -148,20 +150,28 @@ class _SetupRequiredAppState extends State<SetupRequiredApp> {
   late final _router = createOfflineRouter(GuestLibrary.local());
 
   @override
-  Widget build(BuildContext context) => MaterialApp.router(
-    title: 'Meu Acervo',
-    debugShowCheckedModeBanner: false,
-    locale: const Locale('pt', 'BR'),
-    supportedLocales: const [Locale('pt', 'BR')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: AppTheme.light(),
-    darkTheme: AppTheme.dark(),
-    routerConfig: _router,
+  Widget build(BuildContext context) => ChangeNotifierProvider<ThemeController>.value(
+    value: widget.appearance,
+    child: ListenableBuilder(
+      listenable: widget.appearance,
+      builder: (context, _) => MaterialApp.router(
+        title: 'Meu Acervo',
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        themeMode: widget.appearance.mode,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        routerConfig: _router,
+      ),
+    ),
   );
 
   @override
   void dispose() {
     _router.dispose();
+    widget.appearance.dispose();
     super.dispose();
   }
 }
