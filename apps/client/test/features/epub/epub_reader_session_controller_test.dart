@@ -38,6 +38,19 @@ void main() {
       expect(controller.estimatedRemainingLabel(0.25), isNull);
     });
 
+    test('não conta o tempo em segundo plano na estimativa', () {
+      controller.onProgressChanged(0.20);
+      now = now.add(const Duration(minutes: 2));
+      controller.onProgressChanged(0.30);
+      controller.setActive(false);
+
+      now = now.add(const Duration(hours: 1));
+      controller.setActive(true);
+      now = now.add(const Duration(minutes: 2));
+
+      expect(controller.estimatedRemainingLabel(0.40), '~12 min restantes');
+    });
+
     test('descarta os dados temporais ao reiniciar a sessão', () {
       controller.onProgressChanged(0.20);
       now = now.add(const Duration(minutes: 2));
