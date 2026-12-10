@@ -134,6 +134,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool _failed = false;
   String? _loadErrorMessage;
   bool _controlsVisible = false;
+  bool _controlsVisibleBeforeSelection = false;
   bool _locationReady = false;
   bool _hasInitialLocation = false;
   int _locationRevision = 0;
