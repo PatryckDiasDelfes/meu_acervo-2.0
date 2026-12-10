@@ -30,7 +30,7 @@ docker compose -f tooling/dev/compose.yaml up -d
 ```
 
 O gerador cria `tooling/dev/.env` uma única vez, com senhas aleatórias
-para PostgreSQL, Auth, API e um segredo JWT local. O arquivo é ignorado pelo
+para PostgreSQL, Auth, API e um segredo JWT local e uma chave anon JWT assinada para autenticar no GoTrue local. O arquivo é ignorado pelo
 Git. Não o envie em commits, prints ou mensagens. Se ele já existir, o
 gerador não sobrescreve as credenciais.
 
@@ -138,7 +138,7 @@ deploy.
 | Variável | Destino | Observação |
 |---|---|---|
 | `SUPABASE_URL` | Flutter e API | URL do Auth do mesmo ambiente. |
-| `SUPABASE_PUBLISHABLE_KEY` | Flutter | Chave pública; nunca use `service_role`. |
+| `SUPABASE_PUBLISHABLE_KEY` | Flutter | No Compose local, chave anon JWT assinada pelo segredo local; no Supabase hospedado, chave publishable do projeto. Nunca use `service_role`. |
 | `API_BASE_URL` | Flutter | URL base da API NestJS. |
 | `SUPABASE_JWT_SECRET` | API/Auth local | Segredo HS256 local; nunca vai ao Flutter. |
 | `DATABASE_URL` | API | URI PostgreSQL do login restrito `meu_acervo_backend`. |
