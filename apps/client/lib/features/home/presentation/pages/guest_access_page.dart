@@ -40,7 +40,11 @@ class GuestAccessPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(LucideIcons.lockKeyhole, size: 34, color: colors.primary),
+                    Icon(
+                      LucideIcons.lockKeyhole,
+                      size: 34,
+                      color: colors.primary,
+                    ),
                     const SizedBox(height: 20),
                     Text(title, style: text.headlineMedium),
                     const SizedBox(height: 10),
