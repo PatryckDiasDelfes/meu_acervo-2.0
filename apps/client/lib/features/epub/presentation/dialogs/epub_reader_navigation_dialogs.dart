@@ -163,7 +163,8 @@ class EpubReaderNavigationDialogs {
                             : () => runSearch(dialogContext, setDialogState),
                       ),
                     ),
-                    onSubmitted: (_) => runSearch(dialogContext, setDialogState),
+                    onSubmitted: (_) =>
+                        runSearch(dialogContext, setDialogState),
                   ),
                   if (searching)
                     const Padding(
