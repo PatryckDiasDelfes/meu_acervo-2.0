@@ -734,7 +734,8 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
               ),
             );
           },
-        );
+        ),
+      );
 
   bool _hasDuplicateThemeName(String name, {String? excludingId}) {
     final normalized = name.trim().toLowerCase();
