@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Diálogos reutilizáveis para nomear e remover perfis/temas de leitura.
 abstract final class EpubReaderProfileDialogs {
