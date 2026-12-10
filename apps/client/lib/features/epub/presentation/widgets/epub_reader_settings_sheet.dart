@@ -117,6 +117,7 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
             () => widget.bindings.updatePreferences(
               widget.bindings.preferences.copyWith(
                 fontFamily: name,
+                respectPublisherStyles: false,
                 preset: EpubReaderPreset.custom,
               ),
             ),
@@ -125,6 +126,7 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
             () => widget.bindings.updatePreferences(
               widget.bindings.preferences.copyWith(
                 fontSize: value,
+                respectPublisherStyles: false,
                 preset: EpubReaderPreset.custom,
               ),
             ),
@@ -133,6 +135,7 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
             () => widget.bindings.updatePreferences(
               widget.bindings.preferences.copyWith(
                 lineHeight: value,
+                respectPublisherStyles: false,
                 preset: EpubReaderPreset.custom,
               ),
             ),
@@ -141,6 +144,7 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
             () => widget.bindings.updatePreferences(
               widget.bindings.preferences.copyWith(
                 paragraphSpacing: value,
+                respectPublisherStyles: false,
                 preset: EpubReaderPreset.custom,
               ),
             ),
