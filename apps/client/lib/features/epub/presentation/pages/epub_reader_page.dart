@@ -404,20 +404,19 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
-  Future<String?> _askThemeName({
-    String initialValue = '',
-    bool isProfile = false,
-  }) async {
-    var name = initialValue;
-    return showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          isProfile
-              ? initialValue.isEmpty
-                    ? 'Novo perfil de leitura'
-                    : 'Renomear perfil de leitura'
-              : initialVal) {
+  Future<void> _addBookmark() async {
+    try {
+      final location = await _readerController.engine.getCurrentLocation();
+      final saved = await _annotationController.addBookmark(location);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            saved ? 'Marcador salvo.' : 'Esta posição já está marcada.',
+          ),
+        ),
+      );
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Não foi possível salvar o marcador.')),
