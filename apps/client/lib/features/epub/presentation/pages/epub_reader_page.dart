@@ -19,7 +19,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
 import 'package:meu_acervo/features/epub/domain/epub_annotation_export.dart';
-import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
+import 'package:meu_acervo/features/epub/domain/epub_reader_readerController.preferences.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_readerController.engine.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
 
@@ -79,7 +79,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool _controlsVisible = true;
   bool _settingsLoaded = false;
   bool _locationReady = false;
-  EpubReaderPreferences _preferences = const EpubReaderPreferences();
   EpubLocation? _currentLocation;
   List<EpubChapter> _chapters = const [];
   EpubTextSelection? _selectedText;
@@ -124,7 +123,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     final name = (await _askThemeName(isProfile: true))?.trim();
     if (!mounted || name == null || name.isEmpty) return;
     try {
-      await _readerController.saveProfile(name, _preferences);
+      await _readerController.saveProfile(name, _readerController.preferences);
     } on StateError {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -176,10 +175,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _applyReadingProfile(EpubReaderPreferences appearance) =>
-      _updatePreferences(_preferences.withReadingAppearance(appearance));
+      _updatePreferences(_readerController.preferences.withReadingAppearance(appearance));
 
   Future<void> _saveAccountDefaults() async {
-    await _readerController.saveAccountDefaults(_preferences);
+    await _readerController.saveAccountDefaults(_readerController.preferences);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Padrão de leitura da conta salvo.')),
@@ -191,34 +190,34 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     final defaults = _readerController.loadAccountDefaults();
     if (defaults == null) return;
     await _updatePreferences(
-      _preferences.withReadingAppearance(defaults),
+      _readerController.preferences.withReadingAppearance(defaults),
     );
   }
 
   Future<void> _loadSettings() async {
     if (_settingsLoaded) return;
-    _preferences = await _readerController.loadPreferences();
+    _readerController.preferences = await _readerController.loadPreferences();
     if (!mounted) return;
-    _fontSize = _preferences.fontSize.clamp(14, 40).toInt();
-    _lineHeight = _preferences.lineHeight.clamp(1.0, 2.5).toDouble();
-    _paragraphSpacing = _preferences.paragraphSpacing.clamp(0, 3).toDouble();
-    _pageMargin = _preferences.pageMargin.clamp(0, 40).toDouble();
-    _verticalPageMargin = _preferences.verticalPageMargin
+    _fontSize = _readerController.preferences.fontSize.clamp(14, 40).toInt();
+    _lineHeight = _readerController.preferences.lineHeight.clamp(1.0, 2.5).toDouble();
+    _paragraphSpacing = _readerController.preferences.paragraphSpacing.clamp(0, 3).toDouble();
+    _pageMargin = _readerController.preferences.pageMargin.clamp(0, 40).toDouble();
+    _verticalPageMargin = _readerController.preferences.verticalPageMargin
         .clamp(0, 32)
         .toDouble();
-    _fontFamily = _fontFamilies.containsKey(_preferences.fontFamily)
-        ? _preferences.fontFamily
+    _fontFamily = _fontFamilies.containsKey(_readerController.preferences.fontFamily)
+        ? _readerController.preferences.fontFamily
         : 'Georgia';
-    _readingTheme = _preferences.theme.name;
-    _alignment = _preferences.alignment.name;
+    _readingTheme = _readerController.preferences.theme.name;
+    _alignment = _readerController.preferences.alignment.name;
     _settingsLoaded = true;
-    _screenBrightness = _preferences.screenBrightness;
+    _screenBrightness = _readerController.preferences.screenBrightness;
     setState(() {});
     unawaited(_applyDisplaySettings());
     await _syncVolumePageTurning();
     await _applySavedBrightness();
     if (!kIsWeb &&
-        _preferences.orientationLock == EpubReaderOrientationLock.current &&
+        _readerController.preferences.orientationLock == EpubReaderOrientationLock.current &&
         mounted) {
       final orientation = MediaQuery.orientationOf(context);
       await SystemChrome.setPreferredOrientations(
@@ -233,7 +232,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _persistSettings() async {
-    _preferences = _preferences.copyWith(
+    _readerController.preferences = _readerController.preferences.copyWith(
       fontSize: _fontSize,
       lineHeight: _lineHeight,
       paragraphSpacing: _paragraphSpacing,
@@ -243,13 +242,13 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       theme: EpubReaderTheme.values.byName(_readingTheme),
       alignment: EpubReaderAlignment.values.byName(_alignment),
     );
-    await _readerController.persistPreferences(_preferences);
+    await _readerController.persistPreferences(_readerController.preferences);
   }
 
   Future<void> _updatePreferences(EpubReaderPreferences next) async {
     if (!mounted) return;
     setState(() {
-      _preferences = next;
+      _readerController.preferences = next;
       _screenBrightness = next.screenBrightness;
       _fontSize = next.fontSize.clamp(14, 40).toInt();
       _lineHeight = next.lineHeight;
@@ -276,8 +275,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           'enabled':
               mounted &&
               _active &&
-              _preferences.volumePageTurning &&
-              _preferences.flow == EpubReaderFlow.paginated,
+              _readerController.preferences.volumePageTurning &&
+              _readerController.preferences.flow == EpubReaderFlow.paginated,
         },
       );
     } on PlatformException {
@@ -291,13 +290,13 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     if (!_supportsAndroidReaderControls ||
         !_active ||
         !mounted ||
-        !_preferences.screenBrightnessEnabled) {
+        !_readerController.preferences.screenBrightnessEnabled) {
       return;
     }
     try {
       await _readerPlatformChannel.invokeMethod<void>(
         'setApplicationBrightness',
-        {'brightness': _preferences.screenBrightness},
+        {'brightness': _readerController.preferences.screenBrightness},
       );
       _brightnessChanged = true;
     } on PlatformException {
@@ -332,7 +331,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _brightnessChanged = true;
       if (mounted) {
         await _updatePreferences(
-          _preferences.copyWith(
+          _readerController.preferences.copyWith(
             screenBrightness: value,
             screenBrightnessEnabled: true,
           ),
@@ -405,8 +404,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                 final name = voice['name'] as String;
                 final locale = voice['locale'] as String;
                 final active =
-                    name == _preferences.ttsVoiceName &&
-                    locale == _preferences.ttsVoiceLocale;
+                    name == _readerController.preferences.ttsVoiceName &&
+                    locale == _readerController.preferences.ttsVoiceLocale;
                 return ListTile(
                   title: Text(name),
                   subtitle: Text(locale),
@@ -429,7 +428,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       final locale = selected['locale'] as String;
       await _tts.setVoice({'name': name, 'locale': locale});
       await _updatePreferences(
-        _preferences.copyWith(ttsVoiceName: name, ttsVoiceLocale: locale),
+        _readerController.preferences.copyWith(ttsVoiceName: name, ttsVoiceLocale: locale),
       );
     } catch (_) {
       if (mounted) {
@@ -552,12 +551,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _ttsNextChunkOffset = 0;
       _ttsStopRequested = false;
       _ttsPaused = false;
-      final voiceName = _preferences.ttsVoiceName;
-      final voiceLocale = _preferences.ttsVoiceLocale;
+      final voiceName = _readerController.preferences.ttsVoiceName;
+      final voiceLocale = _readerController.preferences.ttsVoiceLocale;
       if (voiceName != null && voiceLocale != null) {
         await _tts.setVoice({'name': voiceName, 'locale': voiceLocale});
       }
-      await _tts.setSpeechRate(_preferences.speechRate);
+      await _tts.setSpeechRate(_readerController.preferences.speechRate);
       await _tts.awaitSpeakCompletion(true);
       if (!mounted || !_active || _ttsStopRequested) return;
       if (mounted) {
@@ -587,8 +586,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   Future<void> _handleReaderPlatformCall(MethodCall call) async {
     if (call.method != 'volumeKey' ||
-        !_preferences.volumePageTurning ||
-        _preferences.flow != EpubReaderFlow.paginated ||
+        !_readerController.preferences.volumePageTurning ||
+        _readerController.preferences.flow != EpubReaderFlow.paginated ||
         _failed) {
       return;
     }
@@ -600,16 +599,16 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _applyPreset(EpubReaderPreset preset) =>
-      _updatePreferences(_preferences.applyPreset(preset));
+      _updatePreferences(_readerController.preferences.applyPreset(preset));
 
   Future<void> _setFlow(EpubReaderFlow flow) async {
-    await _updatePreferences(_preferences.copyWith(flow: flow));
+    await _updatePreferences(_readerController.preferences.copyWith(flow: flow));
   }
 
   Future<void> _setOrientationLock(EpubReaderOrientationLock lock) async {
     if (kIsWeb) return;
     final orientation = MediaQuery.orientationOf(context);
-    await _updatePreferences(_preferences.copyWith(orientationLock: lock));
+    await _updatePreferences(_readerController.preferences.copyWith(orientationLock: lock));
     if (!mounted) return;
     if (lock == EpubReaderOrientationLock.system) {
       await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
@@ -623,7 +622,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Color get _backgroundColor {
-    if (_preferences.useSystemTheme) {
+    if (_readerController.preferences.useSystemTheme) {
       return Theme.of(context).brightness == Brightness.dark
           ? const Color(0xFF171717)
           : const Color(0xFFFAF8F1);
@@ -638,7 +637,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Color get _foregroundColor {
-    if (_preferences.useSystemTheme) {
+    if (_readerController.preferences.useSystemTheme) {
       return Theme.of(context).brightness == Brightness.dark
           ? const Color(0xFFE8E5DE)
           : const Color(0xFF292821);
@@ -662,7 +661,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         'color': _cssColor(_foregroundColor),
       },
     };
-    if (!_preferences.respectPublisherStyles) {
+    if (!_readerController.preferences.respectPublisherStyles) {
       css.addAll({
         'html, body': {
           'background': _cssColor(_backgroundColor),
@@ -704,7 +703,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     try {
       while (_displayPending && mounted) {
         _displayPending = false;
-        final flow = _preferences.flow == EpubReaderFlow.scrolled
+        final flow = _readerController.preferences.flow == EpubReaderFlow.scrolled
             ? EpubFlow.scrolled
             : EpubFlow.paginated;
         final size = _fontSize.toDouble();
@@ -729,7 +728,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     await _resetApplicationBrightness();
     await _updatePreferences(
       const EpubReaderPreferences().copyWith(
-        customThemes: _preferences.customThemes,
+        customThemes: _readerController.preferences.customThemes,
       ),
     );
     if (!kIsWeb) {
@@ -800,7 +799,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                           selected: _fontFamily == name,
                           onSelected: (_) => update(
                             () => _updatePreferences(
-                              _preferences.copyWith(
+                              _readerController.preferences.copyWith(
                                 fontFamily: name,
                                 preset: EpubReaderPreset.custom,
                               ),
@@ -820,7 +819,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                   divisions: 26,
                   onChanged: (v) => update(
                     () => _updatePreferences(
-                      _preferences.copyWith(
+                      _readerController.preferences.copyWith(
                         fontSize: v.round(),
                         preset: EpubReaderPreset.custom,
                       ),
@@ -836,7 +835,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                   divisions: 15,
                   onChanged: (v) => update(
                     () => _updatePreferences(
-                      _preferences.copyWith(
+                      _readerController.preferences.copyWith(
                         lineHeight: v,
                         preset: EpubReaderPreset.custom,
                       ),
@@ -852,7 +851,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                   divisions: 30,
                   onChanged: (v) => update(
                     () => _updatePreferences(
-                      _preferences.copyWith(
+                      _readerController.preferences.copyWith(
                         paragraphSpacing: v,
                         preset: EpubReaderPreset.custom,
                       ),
@@ -952,10 +951,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Acompanhar tema do sistema'),
-                  value: _preferences.useSystemTheme,
+                  value: _readerController.preferences.useSystemTheme,
                   onChanged: (v) => update(
                     () => _updatePreferences(
-                      _preferences.copyWith(useSystemTheme: v),
+                      _readerController.preferences.copyWith(useSystemTheme: v),
                     ),
                   ),
                 ),
@@ -965,10 +964,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                   subtitle: const Text(
                     'Mantém as fontes, margens e alinhamento definidos pelo editor do livro.',
                   ),
-                  value: _preferences.respectPublisherStyles,
+                  value: _readerController.preferences.respectPublisherStyles,
                   onChanged: (v) => update(
                     () => _updatePreferences(
-                      _preferences.copyWith(respectPublisherStyles: v),
+                      _readerController.preferences.copyWith(respectPublisherStyles: v),
                     ),
                   ),
                 ),
@@ -987,10 +986,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                       label: Text('Rolagem'),
                     ),
                   ],
-                  selected: {_preferences.flow},
+                  selected: {_readerController.preferences.flow},
                   onSelectionChanged: (v) => update(() => _setFlow(v.first)),
                 ),
-                if (_preferences.flow == EpubReaderFlow.scrolled)
+                if (_readerController.preferences.flow == EpubReaderFlow.scrolled)
                   const Text(
                     'A navegação por capítulos pode apresentar limitações nesta engine durante a rolagem contínua.',
                   ),
@@ -1011,7 +1010,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                   },
                   onSelectionChanged: (v) => update(
                     () => _updatePreferences(
-                      _preferences.copyWith(
+                      _readerController.preferences.copyWith(
                         pageMargin: v.first,
                         preset: EpubReaderPreset.custom,
                       ),
@@ -1028,7 +1027,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                   divisions: 16,
                   onChanged: (v) => update(
                     () => _updatePreferences(
-                      _preferences.copyWith(
+                      _readerController.preferences.copyWith(
                         verticalPageMargin: v,
                         preset: EpubReaderPreset.custom,
                       ),
@@ -1050,10 +1049,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                       label: Text('Justificado'),
                     ),
                   ],
-                  selected: {_preferences.alignment},
+                  selected: {_readerController.preferences.alignment},
                   onSelectionChanged: (v) => update(
                     () => _updatePreferences(
-                      _preferences.copyWith(
+                      _readerController.preferences.copyWith(
                         alignment: v.first,
                         preset: EpubReaderPreset.custom,
                       ),
@@ -1073,7 +1072,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                       label: Text('Travar atual'),
                     ),
                   ],
-                  selected: {_preferences.orientationLock},
+                  selected: {_readerController.preferences.orientationLock},
                   onSelectionChanged: kIsWeb
                       ? null
                       : (v) => update(() => _setOrientationLock(v.first)),
@@ -1114,7 +1113,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                   Card(
                     child: ListTile(
                       leading: Icon(
-                        _preferences.preset == item.$1
+                        _readerController.preferences.preset == item.$1
                             ? Icons.radio_button_checked
                             : Icons.radio_button_off,
                       ),
@@ -1135,14 +1134,14 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                     final theme = EpubReaderCustomTheme(
                       id: DateTime.now().microsecondsSinceEpoch.toString(),
                       name: name.trim(),
-                      preferences: _preferences.copyWith(
+                      preferences: _readerController.preferences.copyWith(
                         customThemes: const [],
                       ),
                     );
                     await update(
                       () => _updatePreferences(
-                        _preferences.copyWith(
-                          customThemes: [..._preferences.customThemes, theme],
+                        _readerController.preferences.copyWith(
+                          customThemes: [..._readerController.preferences.customThemes, theme],
                         ),
                       ),
                     );
@@ -1150,10 +1149,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                   icon: const Icon(Icons.bookmark_add_outlined),
                   label: const Text('Salvar configuração como tema'),
                 ),
-                if (_preferences.customThemes.isNotEmpty) ...[
+                if (_readerController.preferences.customThemes.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   const Text('Meus temas'),
-                  for (final theme in _preferences.customThemes)
+                  for (final theme in _readerController.preferences.customThemes)
                     Card(
                       child: ListTile(
                         title: Text(theme.name),
@@ -1163,7 +1162,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                         onTap: () => update(
                           () => _updatePreferences(
                             theme.preferences.copyWith(
-                              customThemes: _preferences.customThemes,
+                              customThemes: _readerController.preferences.customThemes,
                             ),
                           ),
                         ),
@@ -1181,7 +1180,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                                 _showThemeNameConflict();
                                 return;
                               }
-                              final items = _preferences.customThemes
+                              final items = _readerController.preferences.customThemes
                                   .map(
                                     (t) => t.id == theme.id
                                         ? EpubReaderCustomTheme(
@@ -1194,7 +1193,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                                   .toList();
                               await update(
                                 () => _updatePreferences(
-                                  _preferences.copyWith(customThemes: items),
+                                  _readerController.preferences.copyWith(customThemes: items),
                                 ),
                               );
                             } else if (action == 'delete') {
@@ -1222,8 +1221,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                               if (confirmed != true || !mounted) return;
                               await update(
                                 () => _updatePreferences(
-                                  _preferences.copyWith(
-                                    customThemes: _preferences.customThemes
+                                  _readerController.preferences.copyWith(
+                                    customThemes: _readerController.preferences.customThemes
                                         .where((t) => t.id != theme.id)
                                         .toList(),
                                   ),
@@ -1329,18 +1328,18 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                     'Sobreposição visual disponível apenas no Android nesta versão.',
                   ),
                   value:
-                      _preferences.rulerEnabled &&
+                      _readerController.preferences.rulerEnabled &&
                       _supportsAndroidReaderControls,
                   onChanged: !_supportsAndroidReaderControls
                       ? null
                       : (v) => update(
                           () => _updatePreferences(
-                            _preferences.copyWith(rulerEnabled: v),
+                            _readerController.preferences.copyWith(rulerEnabled: v),
                           ),
                         ),
                 ),
                 if (_supportsAndroidReaderControls &&
-                    _preferences.rulerEnabled) ...[
+                    _readerController.preferences.rulerEnabled) ...[
                   const SizedBox(height: 8),
                   const Text('Cor da régua'),
                   Wrap(
@@ -1354,10 +1353,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                       ])
                         ChoiceChip(
                           label: Text(option.$1),
-                          selected: _preferences.rulerColor == option.$2,
+                          selected: _readerController.preferences.rulerColor == option.$2,
                           onSelected: (_) => update(
                             () => _updatePreferences(
-                              _preferences.copyWith(rulerColor: option.$2),
+                              _readerController.preferences.copyWith(rulerColor: option.$2),
                             ),
                           ),
                         ),
@@ -1365,27 +1364,27 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                   ),
                   sliderControl(
                     label: 'Opacidade da régua',
-                    value: '${(_preferences.rulerOpacity * 100).round()}%',
-                    current: _preferences.rulerOpacity,
+                    value: '${(_readerController.preferences.rulerOpacity * 100).round()}%',
+                    current: _readerController.preferences.rulerOpacity,
                     min: 0.05,
                     max: 0.8,
                     divisions: 15,
                     onChanged: (v) => update(
                       () => _updatePreferences(
-                        _preferences.copyWith(rulerOpacity: v),
+                        _readerController.preferences.copyWith(rulerOpacity: v),
                       ),
                     ),
                   ),
                   sliderControl(
                     label: 'Altura da régua',
-                    value: '${_preferences.rulerHeight.round()} px',
-                    current: _preferences.rulerHeight,
+                    value: '${_readerController.preferences.rulerHeight.round()} px',
+                    current: _readerController.preferences.rulerHeight,
                     min: 20,
                     max: 100,
                     divisions: 16,
                     onChanged: (v) => update(
                       () => _updatePreferences(
-                        _preferences.copyWith(rulerHeight: v),
+                        _readerController.preferences.copyWith(rulerHeight: v),
                       ),
                     ),
                   ),
@@ -1410,29 +1409,29 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                       label: Text('Ocultar'),
                     ),
                   ],
-                  selected: {_preferences.progressDisplay},
+                  selected: {_readerController.preferences.progressDisplay},
                   onSelectionChanged: (v) => update(
                     () => _updatePreferences(
-                      _preferences.copyWith(progressDisplay: v.first),
+                      _readerController.preferences.copyWith(progressDisplay: v.first),
                     ),
                   ),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Mostrar relógio'),
-                  value: _preferences.showClock,
+                  value: _readerController.preferences.showClock,
                   onChanged: (v) => update(
                     () =>
-                        _updatePreferences(_preferences.copyWith(showClock: v)),
+                        _updatePreferences(_readerController.preferences.copyWith(showClock: v)),
                   ),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Ações ao selecionar texto'),
-                  value: _preferences.annotationSelectionMenu,
+                  value: _readerController.preferences.annotationSelectionMenu,
                   onChanged: (v) => update(
                     () => _updatePreferences(
-                      _preferences.copyWith(annotationSelectionMenu: v),
+                      _readerController.preferences.copyWith(annotationSelectionMenu: v),
                     ),
                   ),
                 ),
@@ -1477,29 +1476,29 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Velocidade da leitura em voz alta'),
                   subtitle: Text(
-                    '${(_preferences.speechRate * 100).round()}% da escala do motor de voz',
+                    '${(_readerController.preferences.speechRate * 100).round()}% da escala do motor de voz',
                   ),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Voz utilizada'),
                   subtitle: Text(
-                    _preferences.ttsVoiceName == null
+                    _readerController.preferences.ttsVoiceName == null
                         ? 'Voz padrão do aparelho'
-                        : '${_preferences.ttsVoiceName} · ${_preferences.ttsVoiceLocale ?? ''}',
+                        : '${_readerController.preferences.ttsVoiceName} · ${_readerController.preferences.ttsVoiceLocale ?? ''}',
                   ),
                   trailing: const Icon(Icons.record_voice_over_outlined),
                   onTap: _chooseTtsVoice,
                 ),
                 Slider(
-                  value: _preferences.speechRate.clamp(0.25, 1.0),
+                  value: _readerController.preferences.speechRate.clamp(0.25, 1.0),
                   min: 0.25,
                   max: 1.0,
                   divisions: 15,
-                  label: '${(_preferences.speechRate * 100).round()}%',
+                  label: '${(_readerController.preferences.speechRate * 100).round()}%',
                   onChanged: (value) => update(
                     () => _updatePreferences(
-                      _preferences.copyWith(speechRate: value),
+                      _readerController.preferences.copyWith(speechRate: value),
                     ),
                   ),
                 ),
@@ -1509,16 +1508,16 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                     secondary: const Icon(Icons.volume_up_outlined),
                     title: const Text('Botões de volume viram páginas'),
                     subtitle: Text(
-                      _preferences.flow == EpubReaderFlow.paginated
+                      _readerController.preferences.flow == EpubReaderFlow.paginated
                           ? 'Volume +: próxima página. Volume −: página anterior. Quando ativado, os botões deixam de alterar o volume de mídia durante a leitura.'
                           : 'Disponível no modo paginado. Mude o layout para páginas para ativar.',
                     ),
-                    value: _preferences.volumePageTurning,
-                    onChanged: _preferences.flow != EpubReaderFlow.paginated
+                    value: _readerController.preferences.volumePageTurning,
+                    onChanged: _readerController.preferences.flow != EpubReaderFlow.paginated
                         ? null
                         : (enabled) => update(
                             () => _updatePreferences(
-                              _preferences.copyWith(volumePageTurning: enabled),
+                              _readerController.preferences.copyWith(volumePageTurning: enabled),
                             ),
                           ),
                   ),
@@ -1551,10 +1550,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                     subtitle: const Text(
                       'Usa a animação nativa de snap da engine. Experimental: a engine documenta possível falha no callback de progresso enquanto a animação está ativa.',
                     ),
-                    value: _preferences.pageAnimation,
+                    value: _readerController.preferences.pageAnimation,
                     onChanged: (enabled) => update(
                       () => _updatePreferences(
-                        _preferences.copyWith(pageAnimation: enabled),
+                        _readerController.preferences.copyWith(pageAnimation: enabled),
                       ),
                     ),
                   ),
@@ -1615,7 +1614,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   bool _hasDuplicateThemeName(String name, {String? excludingId}) {
     final normalized = name.trim().toLowerCase();
-    return _preferences.customThemes.any(
+    return _readerController.preferences.customThemes.any(
       (theme) =>
           theme.id != excludingId &&
           theme.name.trim().toLowerCase() == normalized,
@@ -2559,7 +2558,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   );
 
   void _onTextSelected(EpubTextSelection selection) {
-    if (!mounted || !_preferences.annotationSelectionMenu) return;
+    if (!mounted || !_readerController.preferences.annotationSelectionMenu) return;
     setState(() => _selectedText = selection);
     if (kIsWeb) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -2687,7 +2686,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     });
     unawaited(_loadSettings());
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted && _preferences.showClock) {
+      if (mounted && _readerController.preferences.showClock) {
         setState(() => _clockNow = DateTime.now());
       }
     });
@@ -2726,7 +2725,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     unawaited(_syncVolumePageTurning());
     unawaited(_resetApplicationBrightness());
     if (!kIsWeb &&
-        _preferences.orientationLock == EpubReaderOrientationLock.current) {
+        _readerController.preferences.orientationLock == EpubReaderOrientationLock.current) {
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     }
     super.dispose();
@@ -2740,14 +2739,14 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       backgroundColor: _backgroundColor,
       foregroundColor: _foregroundColor,
       progress: _currentLocation?.progress ?? _progress(widget.book),
-      progressDisplay: _preferences.progressDisplay,
+      progressDisplay: _readerController.preferences.progressDisplay,
       locationReady: _locationReady,
       ttsSpeaking: _ttsSpeaking,
       spokenWord: _spokenWord,
       estimatedRemainingLabel: _estimatedRemainingLabel,
       chapterPage: _currentLocation?.chapterPage,
       chapterTotalPages: _currentLocation?.chapterTotalPages,
-      showClock: _preferences.showClock,
+      showClock: _readerController.preferences.showClock,
       clockLabel: _clockLabel,
       failed: _failed,
       onPrevious: _readerController.engine.prev,
@@ -2773,7 +2772,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           initialCfi: cfi,
           initialLocations: initialLocations,
           displaySettings: EpubDisplaySettings(
-            flow: _preferences.flow == EpubReaderFlow.scrolled
+            flow: _readerController.preferences.flow == EpubReaderFlow.scrolled
                 ? EpubFlow.scrolled
                 : EpubFlow.paginated,
             snap: true,
@@ -2781,7 +2780,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             theme: _buildTheme(),
             allowScriptedContent: false,
             useSnapAnimationAndroid:
-                _preferences.pageAnimation && _supportsAndroidReaderControls,
+                _readerController.preferences.pageAnimation && _supportsAndroidReaderControls,
           ),
           onEpubLoaded: () {
             if (!mounted) return;
@@ -2932,17 +2931,17 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           fit: StackFit.expand,
           children: [
             reader,
-            if (_preferences.rulerEnabled && _supportsAndroidReaderControls)
+            if (_readerController.preferences.rulerEnabled && _supportsAndroidReaderControls)
               Center(
                 child: IgnorePointer(
                   child: Container(
-                    height: _preferences.rulerHeight,
+                    height: _readerController.preferences.rulerHeight,
                     width: double.infinity,
                     decoration: BoxDecoration(
                       color: Color(
-                        _parseReaderHexColor(_preferences.rulerColor) ??
+                        _parseReaderHexColor(_readerController.preferences.rulerColor) ??
                             0xFFF5D76E,
-                      ).withValues(alpha: _preferences.rulerOpacity),
+                      ).withValues(alpha: _readerController.preferences.rulerOpacity),
                       border: Border.symmetric(
                         horizontal: BorderSide(
                           color: const Color(0x99D6A600),
