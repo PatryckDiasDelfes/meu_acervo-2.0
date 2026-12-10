@@ -2012,7 +2012,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     if (_audioController.isSpeaking) {
       unawaited(_audioController.stop());
     }
-    _sessionController.onRelocated(location);
+    _sessionController.onProgressChanged(location.progress);
     if (mounted) setState(() => _currentLocation = location);
     unawaited(_savePosition(location));
   }
