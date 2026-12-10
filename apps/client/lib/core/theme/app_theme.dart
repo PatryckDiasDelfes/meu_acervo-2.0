@@ -40,7 +40,9 @@ abstract final class AppTheme {
           ? const Color(0xFF100F00)
           : AppColors.surfaceLowest,
       surfaceContainerLow: panel,
-      surfaceContainer: dark ? const Color(0xFF222101) : AppColors.surfaceContainer,
+      surfaceContainer: dark
+          ? const Color(0xFF222101)
+          : AppColors.surfaceContainer,
       surfaceContainerHigh: control,
       surfaceContainerHighest: dark
           ? const Color(0xFF373612)
@@ -84,13 +86,11 @@ abstract final class AppTheme {
         headlineMedium: heading(text.headlineMedium),
         headlineSmall: heading(text.headlineSmall),
         titleLarge: heading(text.titleLarge),
-        titleMedium: text.titleMedium?.copyWith(
+        titleMedium: heading(text.titleMedium)?.copyWith(
           fontWeight: FontWeight.w600,
-          color: ink,
         ),
-        titleSmall: text.titleSmall?.copyWith(
+        titleSmall: heading(text.titleSmall)?.copyWith(
           fontWeight: FontWeight.w600,
-          color: ink,
         ),
         bodyLarge: text.bodyLarge?.copyWith(color: ink, height: 1.45),
         bodyMedium: text.bodyMedium?.copyWith(color: ink, height: 1.4),
@@ -114,6 +114,57 @@ abstract final class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: shape,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: shape,
+          textStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: shape,
+          side: BorderSide(color: colors.outlineVariant),
+          textStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          shape: shape,
+          textStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: colors.primary,
+        foregroundColor: colors.onPrimary,
+        elevation: 0,
+        shape: shape,
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: colors.onSurfaceVariant,
+        textColor: ink,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        shape: shape,
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: colors.primary,
+        linearTrackColor: colors.surfaceContainerHigh,
+        circularTrackColor: colors.surfaceContainerHigh,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: panel,
