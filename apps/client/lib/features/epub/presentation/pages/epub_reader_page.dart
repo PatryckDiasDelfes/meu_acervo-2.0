@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_saver/file_saver.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -34,9 +33,6 @@ double _progress(Map book) =>
 
 String _title(Map<String, dynamic> book) =>
     (book['title'] ?? book['name'] ?? 'Livro sem título') as String;
-
-Uint8List _bookBytes(List bytes) =>
-    bytes is Uint8List ? bytes : Uint8List.fromList(bytes.cast<int>());
 
 
 class EpubReaderPage extends StatefulWidget {
