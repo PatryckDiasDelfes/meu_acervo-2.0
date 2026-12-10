@@ -23,6 +23,7 @@ import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_aud
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_annotation_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_font_settings_tab.dart';
+import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_layout_settings_tab.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_slider_control.dart';
 
 int? _parseReaderHexColor(String value) {
@@ -668,210 +669,62 @@ class _EpubReaderPageState extends State<EpubReaderPage>
               ),
             );
 
-            Widget layoutTab() => ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                const Text('Cor da página'),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    _themeChoice(
-                      'Branco',
-                      'light',
-                      const Color(0xFFFAF8F1),
-                      const Color(0xFF292821),
-                      (fn) => update(() async {
-                        fn();
-                        unawaited(_applyDisplaySettings());
-                        await _persistSettings();
-                        setState(() {});
-                      }),
-                      setSheetState,
-                    ),
-                    _themeChoice(
-                      'Creme / Sépia',
-                      'sepia',
-                      const Color(0xFFF1E6CE),
-                      const Color(0xFF493B2B),
-                      (fn) => update(() async {
-                        fn();
-                        await _persistSettings();
-                        setState(() {});
-                      }),
-                      setSheetState,
-                    ),
-                    _themeChoice(
-                      'Verde-claro',
-                      'green',
-                      const Color(0xFFEAF0E2),
-                      const Color(0xFF293629),
-                      (fn) => update(() async {
-                        fn();
-                        await _persistSettings();
-                        setState(() {});
-                      }),
-                      setSheetState,
-                    ),
-                    _themeChoice(
-                      'Preto',
-                      'dark',
-                      const Color(0xFF171717),
-                      const Color(0xFFE8E5DE),
-                      (fn) => update(() async {
-                        fn();
-                        await _persistSettings();
-                        setState(() {});
-                      }),
-                      setSheetState,
-                    ),
-                    _themeChoice(
-                      'AMOLED',
-                      'amoled',
-                      const Color(0xFF000000),
-                      const Color(0xFFF4F4F4),
-                      (fn) => update(() async {
-                        fn();
-                        await _persistSettings();
-                        setState(() {});
-                      }),
-                      setSheetState,
-                    ),
-                  ],
+            Widget layoutTab() => EpubReaderLayoutSettingsTab(
+              readingTheme: _readingTheme,
+              useSystemTheme: _readerController.preferences.useSystemTheme,
+              respectPublisherStyles:
+                  _readerController.preferences.respectPublisherStyles,
+              flow: _readerController.preferences.flow,
+              pageMargin: _pageMargin,
+              verticalPageMargin: _verticalPageMargin,
+              alignment: _readerController.preferences.alignment,
+              orientationLock: _readerController.preferences.orientationLock,
+              isWeb: kIsWeb,
+              onThemeChanged: (value) => update(() async {
+                setState(() => _readingTheme = value);
+                if (value == 'light') unawaited(_applyDisplaySettings());
+                await _persistSettings();
+                if (mounted) setState(() {});
+              }),
+              onUseSystemThemeChanged: (value) => update(
+                () => _updatePreferences(
+                  _readerController.preferences.copyWith(useSystemTheme: value),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Acompanhar tema do sistema'),
-                  value: _readerController.preferences.useSystemTheme,
-                  onChanged: (v) => update(
-                    () => _updatePreferences(
-                      _readerController.preferences.copyWith(useSystemTheme: v),
-                    ),
+              ),
+              onRespectPublisherStylesChanged: (value) => update(
+                () => _updatePreferences(
+                  _readerController.preferences.copyWith(
+                    respectPublisherStyles: value,
                   ),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Respeitar a formatação original do EPUB'),
-                  subtitle: const Text(
-                    'Mantém as fontes, margens e alinhamento definidos pelo editor do livro.',
-                  ),
-                  value: _readerController.preferences.respectPublisherStyles,
-                  onChanged: (v) => update(
-                    () => _updatePreferences(
-                      _readerController.preferences.copyWith(respectPublisherStyles: v),
-                    ),
+              ),
+              onFlowChanged: (value) => update(() => _setFlow(value)),
+              onPageMarginChanged: (value) => update(
+                () => _updatePreferences(
+                  _readerController.preferences.copyWith(
+                    pageMargin: value,
+                    preset: EpubReaderPreset.custom,
                   ),
                 ),
-                const Divider(),
-                const Text('Modo de leitura'),
-                SegmentedButton<EpubReaderFlow>(
-                  segments: const [
-                    ButtonSegment(
-                      value: EpubReaderFlow.paginated,
-                      icon: Icon(Icons.menu_book),
-                      label: Text('Páginas'),
-                    ),
-                    ButtonSegment(
-                      value: EpubReaderFlow.scrolled,
-                      icon: Icon(Icons.swap_vert),
-                      label: Text('Rolagem'),
-                    ),
-                  ],
-                  selected: {_readerController.preferences.flow},
-                  onSelectionChanged: (v) => update(() => _setFlow(v.first)),
-                ),
-                if (_readerController.preferences.flow == EpubReaderFlow.scrolled)
-                  const Text(
-                    'A navegação por capítulos pode apresentar limitações nesta engine durante a rolagem contínua.',
-                  ),
-                const SizedBox(height: 12),
-                const Text('Margens'),
-                SegmentedButton<double>(
-                  segments: const [
-                    ButtonSegment(value: 4, label: Text('Pequenas')),
-                    ButtonSegment(value: 12, label: Text('Médias')),
-                    ButtonSegment(value: 24, label: Text('Grandes')),
-                  ],
-                  selected: {
-                    _pageMargin < 8
-                        ? 4.0
-                        : _pageMargin < 18
-                        ? 12.0
-                        : 24.0,
-                  },
-                  onSelectionChanged: (v) => update(
-                    () => _updatePreferences(
-                      _readerController.preferences.copyWith(
-                        pageMargin: v.first,
-                        preset: EpubReaderPreset.custom,
-                      ),
-                    ),
+              ),
+              onVerticalPageMarginChanged: (value) => update(
+                () => _updatePreferences(
+                  _readerController.preferences.copyWith(
+                    verticalPageMargin: value,
+                    preset: EpubReaderPreset.custom,
                   ),
                 ),
-                const SizedBox(height: 12),
-                EpubReaderSliderControl(
-                  label: 'Margens verticais',
-                  value: '${_verticalPageMargin.round()} px',
-                  current: _verticalPageMargin,
-                  min: 0,
-                  max: 32,
-                  divisions: 16,
-                  onChanged: (v) => update(
-                    () => _updatePreferences(
-                      _readerController.preferences.copyWith(
-                        verticalPageMargin: v,
-                        preset: EpubReaderPreset.custom,
-                      ),
-                    ),
+              ),
+              onAlignmentChanged: (value) => update(
+                () => _updatePreferences(
+                  _readerController.preferences.copyWith(
+                    alignment: value,
+                    preset: EpubReaderPreset.custom,
                   ),
                 ),
-                const SizedBox(height: 12),
-                const Text('Alinhamento'),
-                SegmentedButton<EpubReaderAlignment>(
-                  segments: const [
-                    ButtonSegment(
-                      value: EpubReaderAlignment.left,
-                      icon: Icon(Icons.format_align_left),
-                      label: Text('Esquerda'),
-                    ),
-                    ButtonSegment(
-                      value: EpubReaderAlignment.justify,
-                      icon: Icon(Icons.format_align_justify),
-                      label: Text('Justificado'),
-                    ),
-                  ],
-                  selected: {_readerController.preferences.alignment},
-                  onSelectionChanged: (v) => update(
-                    () => _updatePreferences(
-                      _readerController.preferences.copyWith(
-                        alignment: v.first,
-                        preset: EpubReaderPreset.custom,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text('Orientação da tela'),
-                SegmentedButton<EpubReaderOrientationLock>(
-                  segments: const [
-                    ButtonSegment(
-                      value: EpubReaderOrientationLock.system,
-                      label: Text('Sistema'),
-                    ),
-                    ButtonSegment(
-                      value: EpubReaderOrientationLock.current,
-                      label: Text('Travar atual'),
-                    ),
-                  ],
-                  selected: {_readerController.preferences.orientationLock},
-                  onSelectionChanged: kIsWeb
-                      ? null
-                      : (v) => update(() => _setOrientationLock(v.first)),
-                ),
-                if (kIsWeb)
-                  const Text(
-                    'O bloqueio de orientação depende do suporte do navegador e não está disponível nesta versão Web.',
-                  ),
-              ],
+              ),
+              onOrientationLockChanged: (value) =>
+                  update(() => _setOrientationLock(value)),
             );
 
             Widget themesTab() => ListView(
@@ -1458,28 +1311,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
-  Widget _themeChoice(
-    String label,
-    String value,
-    Color background,
-    Color foreground,
-    Future<void> Function(VoidCallback) change,
-    StateSetter setSheetState,
-  ) {
-    final selected = _readingTheme == value;
-    return ChoiceChip(
-      selected: selected,
-      avatar: CircleAvatar(
-        backgroundColor: background,
-        child: Icon(Icons.text_fields, size: 14, color: foreground),
-      ),
-      label: Text(label),
-      onSelected: (_) async {
-        await change(() => _readingTheme = value);
-        setSheetState(() {});
-      },
-    );
-  }
 
   Future<void> _addBookmark() async {
     try {
