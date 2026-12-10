@@ -8,12 +8,14 @@ import 'package:meu_acervo/features/auth/presentation/controllers/session_contro
 import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.offlineMode = false});
+
+  final bool offlineMode;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeController>();
-    final session = context.watch<SessionController>();
+    final session = offlineMode ? null : context.watch<SessionController>();
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Configurações')),
@@ -74,21 +76,34 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              Text('Leitura', style: text.titleLarge),
-              const SizedBox(height: 8),
-              Card(
-                child: ListTile(
-                  leading: const Icon(LucideIcons.target),
-                  title: const Text('Meta diária'),
-                  subtitle: const Text('Abrir o Paginômetro'),
-                  onTap: () => context.push('/paginometro'),
-                  trailing: const Icon(LucideIcons.chevronRight),
+              if (!offlineMode) Text('Leitura', style: text.titleLarge),
+              if (!offlineMode) ...[
+                const SizedBox(height: 8),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(LucideIcons.target),
+                    title: const Text('Meta diária'),
+                    subtitle: const Text('Abrir o Paginômetro'),
+                    onTap: () => context.push('/paginometro'),
+                    trailing: const Icon(LucideIcons.chevronRight),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 24),
-              Text('Conta e comunidade', style: text.titleLarge),
+                const SizedBox(height: 24),
+                Text('Conta e comunidade', style: text.titleLarge),
+              ] else ...[
+                const SizedBox(height: 24),
+                Text('Modo local', style: text.titleLarge),
+                const SizedBox(height: 8),
+                const Card(
+                  child: ListTile(
+                    leading: Icon(LucideIcons.wifiOff),
+                    title: Text('Configurações disponíveis neste dispositivo'),
+                    subtitle: Text('Suas preferências de aparência são salvas localmente. Recursos de conta e sincronização ficam disponíveis após entrar.'),
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
-              Card(
+              if (!offlineMode) Card(
                 child: Column(
                   children: [
                     for (final link in [
@@ -122,7 +137,7 @@ class SettingsPage extends StatelessWidget {
                         label: 'Meu Acervo Premium',
                         path: '/premium',
                       ),
-                      if (session.isPremiumAdmin)
+                      if (session?.isPremiumAdmin == true)
                         (
                           icon: LucideIcons.settings,
                           label: 'Administração Premium',
