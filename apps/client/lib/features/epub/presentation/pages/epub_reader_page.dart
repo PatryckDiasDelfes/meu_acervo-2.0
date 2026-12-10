@@ -541,7 +541,13 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     if (!mounted || !_readerController.preferences.annotationSelectionMenu) {
       return;
     }
-    setState(() => _selectedText = selection);
+    if (_selectedText == null) {
+      _controlsVisibleBeforeSelection = _controlsVisible;
+    }
+    setState(() {
+      _selectedText = selection;
+      if (kIsWeb) _controlsVisible = true;
+    });
     EpubReaderSelectionFeedback.show(
       context: context,
       isWeb: kIsWeb,
@@ -834,7 +840,13 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           onDeselection: () {
             if (!mounted) return;
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
-            setState(() => _selectedText = null);
+            setState(() {
+              _selectedText = null;
+              if (kIsWeb && !_controlsVisibleBeforeSelection) {
+                _controlsVisible = false;
+              }
+              _controlsVisibleBeforeSelection = false;
+            });
           },
           onFootnoteTapped: _showFootnote,
           onRelocated: _onRelocated,
