@@ -21,6 +21,7 @@ class EpubReaderViewer extends StatelessWidget {
     required this.onDeselection,
     required this.onFootnoteTapped,
     required this.onRelocated,
+    required this.onTouchDown,
     required this.onTouchUp,
     required this.onLoadError,
   });
@@ -38,6 +39,7 @@ class EpubReaderViewer extends StatelessWidget {
   final VoidCallback onDeselection;
   final ValueChanged<EpubFootnote> onFootnoteTapped;
   final ValueChanged<EpubLocation> onRelocated;
+  final void Function(double x, double y) onTouchDown;
   final void Function(double x, double y) onTouchUp;
   final ValueChanged<dynamic> onLoadError;
 
@@ -57,6 +59,7 @@ class EpubReaderViewer extends StatelessWidget {
       onDeselection: onDeselection,
       onFootnoteTapped: onFootnoteTapped,
       onRelocated: onRelocated,
+      onTouchDown: onTouchDown,
       onTouchUp: onTouchUp,
       onLoadError: onLoadError,
     );
