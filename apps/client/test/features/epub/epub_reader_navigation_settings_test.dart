@@ -153,7 +153,9 @@ void main() {
     expect(find.byType(Slider), findsOneWidget);
   });
 
-  testWidgets('disponibiliza fontes e aplica a família escolhida', (tester) async {
+  testWidgets('disponibiliza fontes e aplica a família escolhida', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({
       'epub_reader_settings_book-navigation': const EpubReaderPreferences(
         respectPublisherStyles: true,
