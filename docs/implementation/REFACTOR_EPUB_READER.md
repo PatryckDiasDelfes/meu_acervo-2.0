@@ -83,3 +83,10 @@ A página do leitor ainda contém lógica de apresentação e orquestração que
   - Centraliza sumário, busca no conteúdo EPUB e apresentação de notas de rodapé.
   - Recebe callbacks para navegação e mensagens, sem acoplar a página ao layout dos diálogos.
 - A página passou de 2.448 para aproximadamente 1.785 linhas nesta rodada, com responsabilidades extraídas para controllers, services e dialogs. A redução de linhas é um indicador secundário; os contratos e a preservação de comportamento são os critérios principais.
+
+
+- `presentation/widgets/epub_reader_settings_sheet.dart`
+  - Extrai a folha completa de personalização (Fonte, Layout, Temas e Mais).
+  - Define `EpubReaderSettingsBindings` como contrato explícito de leitura de estado e callbacks; a folha não acessa controller, Hive ou armazenamento.
+  - Os getters consultam o estado corrente da página, evitando manter uma cópia independente das preferências.
+- A extração da folha de configurações reduziu a página de 1.785 para aproximadamente 1.162 linhas. Considerando o início desta rodada (2.448 linhas), a redução acumulada é superior a 50%.
