@@ -262,8 +262,14 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
-  Future<void> _updatePreferences(EpubReaderPreferences next) =>
-      _displayController.updatePreferences(next);
+  Future<void> _updatePreferences(EpubReaderPreferences next) async {
+    final speechRateChanged =
+        next.speechRate != _readerController.preferences.speechRate;
+    if (speechRateChanged && _audioController.isSpeaking) {
+      unawaited(_audioController.updateSpeechRate(next.speechRate));
+    }
+    await _displayController.updatePreferences(next);
+  }
 
   Future<void> _syncVolumePageTurning() =>
       _displayController.syncVolumePageTurning();
