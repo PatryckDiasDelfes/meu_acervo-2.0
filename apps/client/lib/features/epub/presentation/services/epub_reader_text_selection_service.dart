@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:url_launcher/url_launcher.dart';
 
 enum EpubReaderTextActionResult {
@@ -49,7 +48,7 @@ class EpubReaderTextSelectionService {
   }) async {
     if (!translate &&
         !RegExp(
-          r"^[\\p{L}][\\p{L}\\p{M}'’-]{0,79}$",
+          r"^[\p{L}][\p{L}\p{M}'’-]{0,79}$",
           unicode: true,
         ).hasMatch(text)) {
       return EpubReaderTextActionResult.invalidWord;
