@@ -51,7 +51,9 @@ void main() {
         find.byType(NavigationBar),
       );
       expect(
-        navigation.destinations.map((item) => item.label),
+        navigation.destinations.cast<NavigationDestination>().map(
+          (item) => item.label,
+        ),
         ['Acervo', 'Leitura', 'Home', 'Perfil', 'Configurações'],
       );
       expect(navigation.selectedIndex, 2);
