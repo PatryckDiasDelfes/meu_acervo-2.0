@@ -34,7 +34,7 @@ class EpubReaderDisplayController {
 
   static const fontFamilies = <String, String>{
     'Georgia': 'Georgia, serif',
-    'Literata': 'Literata, Georgia, serif',
+    'Serif do sistema': 'serif',
     'Palatino': 'Palatino, "Palatino Linotype", serif',
     'Times New Roman': '"Times New Roman", serif',
     'Arial': 'Arial, sans-serif',
