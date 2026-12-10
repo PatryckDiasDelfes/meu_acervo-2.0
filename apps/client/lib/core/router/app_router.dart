@@ -135,7 +135,6 @@ GoRouter createAppRouter({
         return AcervoNavigation(
           key: ValueKey(accountId),
           location: state.uri.path,
-          guest: accountId == null,
           child: navigationShell,
         );
       },
@@ -256,7 +255,6 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) => AcervoNavigation(
         location: state.uri.path,
-        guest: true,
         child: navigationShell,
       ),
       branches: [
