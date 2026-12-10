@@ -95,6 +95,9 @@ class EpubReaderAnnotationController {
     required String cfi,
     required String note,
   }) async {
+    if (_book == null) {
+      throw StateError('O livro não está mais disponível na biblioteca.');
+    }
     final annotations = readAnnotations();
     var found = false;
     for (final annotation in annotations) {
