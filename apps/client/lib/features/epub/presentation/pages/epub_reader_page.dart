@@ -23,6 +23,7 @@ import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_ses
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platform_adapter.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_theme_resolver.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
+import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_shell.dart';
 
 int? _parseReaderHexColor(String value) {
   final normalized = value.trim().replaceFirst('#', '');
@@ -1004,7 +1005,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           },
         );
 
-    final page = Scaffold(
+    final page = EpubReaderShell(
       backgroundColor: _backgroundColor,
       appBar: _controlsVisible
           ? AppBar(
@@ -1109,36 +1110,17 @@ class _EpubReaderPageState extends State<EpubReaderPage>
               ],
             )
           : null,
-      body: SafeArea(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            reader,
-            if (_readerController.preferences.rulerEnabled && _supportsAndroidReaderControls)
-              Center(
-                child: IgnorePointer(
-                  child: Container(
-                    height: _readerController.preferences.rulerHeight,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: Color(
-                        _parseReaderHexColor(_readerController.preferences.rulerColor) ??
-                            0xFFF5D76E,
-                      ).withValues(alpha: _readerController.preferences.rulerOpacity),
-                      border: Border.symmetric(
-                        horizontal: BorderSide(
-                          color: const Color(0x99D6A600),
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: _controlsVisible ? _readerFooter() : null,
+      reader: reader,
+      showRuler:
+          _readerController.preferences.rulerEnabled &&
+          _supportsAndroidReaderControls,
+      rulerHeight: _readerController.preferences.rulerHeight,
+      rulerColor: Color(
+        _parseReaderHexColor(_readerController.preferences.rulerColor) ??
+            0xFFF5D76E,
+      ).withValues(alpha: _readerController.preferences.rulerOpacity),
+      showFooter: _controlsVisible,
+      footer: _readerFooter(),
     );
     if (Router.maybeOf(context) == null) return page;
     return BackButtonListener(
