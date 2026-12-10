@@ -21,8 +21,8 @@ import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_audio_
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_navigation_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_profile_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_annotation_export_service.dart';
-import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platform_adapter.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_display_settings_factory.dart';
+import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platform_adapter.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_text_selection_service.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_app_bar.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
@@ -39,7 +39,7 @@ int? _parseReaderHexColor(String value) {
 
 double _progress(Map book) {
   final value = (book['progress'] as num?)?.toDouble() ?? 0;
-  return value.isFinite ? value.clamp(0.0, 1.0) : 0;
+  return value.isFinite ? value.clamp(0.0, 1.0).toDouble() : 0.0;
 }
 
 String _title(Map<String, dynamic> book) =>
