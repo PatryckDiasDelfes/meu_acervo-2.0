@@ -177,7 +177,6 @@ class EpubReaderDisplayController {
           if (!isMounted()) return;
         }
         _appliedPreferences = next;
-
       }
     } catch (error, stack) {
       debugPrint('Falha ao aplicar ajustes do EPUB: $error\n$stack');
