@@ -89,7 +89,7 @@ class EpubReaderFooter extends StatelessWidget {
                           estimatedRemainingLabel ?? 'Calculando ritmo…',
                         EpubReaderProgressDisplay.location =>
                           locationReady
-                              ? '\${(safeProgress * 100).round()}% lido'
+                              ? '${(safeProgress * 100).round()}% lido'
                               : 'Calculando progresso…',
                       },
                       textAlign: TextAlign.center,
