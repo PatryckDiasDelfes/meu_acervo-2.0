@@ -10,25 +10,24 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
-import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
-import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_audio_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_annotation_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_audio_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_session_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_annotation_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_audio_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_navigation_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_profile_dialogs.dart';
-import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_settings_sheet.dart';
-import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_session_controller.dart';
-import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platform_adapter.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_annotation_export_service.dart';
-import 'package:meu_acervo/features/epub/presentation/services/epub_reader_theme_resolver.dart';
+import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platform_adapter.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_text_selection_service.dart';
+import 'package:meu_acervo/features/epub/presentation/services/epub_reader_theme_resolver.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_app_bar.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_footer.dart';
+import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_selection_actions.dart';
+import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_settings_sheet.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_shell.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_viewer.dart';
-import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_selection_actions.dart';
-
 int? _parseReaderHexColor(String value) {
   final normalized = value.trim().replaceFirst('#', '');
   if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(normalized)) return null;
@@ -139,7 +138,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   };
 
   Future<void> _saveReadingProfile() async {
-    final name = (await EpubReaderProfileDialogs.askName(context: context, isProfile: true))?.trim();
+    final name = (await EpubReaderProfileDialogs.askName(
+      context: context,
+      isProfile: true,
+    ))?.trim();
     if (!mounted || name == null || name.isEmpty) return;
     try {
       await _readerController.saveProfile(name, _readerController.preferences);
@@ -850,33 +852,33 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       backgroundColor: _backgroundColor,
       appBar: _controlsVisible
           ? EpubReaderAppBar(
-        backgroundColor: _backgroundColor,
-        foregroundColor: _foregroundColor,
-        title: _title(widget.book),
-        selectedTextVisible: kIsWeb && _selectedText != null,
-        failed: _failed,
-        selectionActions: _selectionActions(),
-        onToolSelected: (tool) {
-          switch (tool) {
-            case 'contents':
-              _showContents();
-            case 'search':
-              _searchBook();
-            case 'bookmarks':
-              _showBookmarks();
-            case 'annotations':
-              _showAnnotations();
-            case 'export-annotations':
-              _exportAnnotations();
-          }
-        },
-        onHighlight: (color) =>
-            _saveAnnotation(underline: false, color: color),
-        onUnderline: () => _saveAnnotation(underline: true),
-        onCopySelection: _copySelectedText,
-        onAddBookmark: _addBookmark,
-        onOpenSettings: _showReadingSettings,
-      )
+              backgroundColor: _backgroundColor,
+              foregroundColor: _foregroundColor,
+              title: _title(widget.book),
+              selectedTextVisible: kIsWeb && _selectedText != null,
+              failed: _failed,
+              selectionActions: _selectionActions(),
+              onToolSelected: (tool) {
+                switch (tool) {
+                  case 'contents':
+                    _showContents();
+                  case 'search':
+                    _searchBook();
+                  case 'bookmarks':
+                    _showBookmarks();
+                  case 'annotations':
+                    _showAnnotations();
+                  case 'export-annotations':
+                    _exportAnnotations();
+                }
+              },
+              onHighlight: (color) =>
+                  _saveAnnotation(underline: false, color: color),
+              onUnderline: () => _saveAnnotation(underline: true),
+              onCopySelection: _copySelectedText,
+              onAddBookmark: _addBookmark,
+              onOpenSettings: _showReadingSettings,
+            )
           : null,
       reader: reader,
       showRuler:
