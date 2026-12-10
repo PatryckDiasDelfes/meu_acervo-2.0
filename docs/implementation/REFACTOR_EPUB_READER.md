@@ -59,3 +59,18 @@ O ambiente atual não disponibilizou execução de runner nos workflows recentes
 ## Próxima etapa de decomposição
 
 A página do leitor ainda contém lógica de apresentação e orquestração que depende diretamente de BuildContext e do ciclo de vida do widget: parte das folhas de configuração, seleção de texto, menus e diálogos. As abas de tipografia e layout e o controle deslizante comum já foram extraídos; a próxima extração deve priorizar temas/perfis e opções avançadas, mantendo callbacks explícitos e evitando colocar BuildContext dentro de controllers.
+
+
+## Abstrações arquiteturais adicionais
+
+- `presentation/services/epub_reader_theme_resolver.dart`
+  - Resolve cores de fundo/frente e CSS da engine a partir de preferências explícitas e do brilho do tema do aplicativo.
+  - Não depende de BuildContext, Hive ou estado de widget.
+- `presentation/services/epub_reader_platform_adapter.dart`
+  - Isola a ponte MethodChannel para controles de volume e brilho no Android.
+  - Trata ausência de plugin/canal como recurso opcional, sem interromper a leitura.
+- `presentation/controller/epub_reader_session_controller.dart`
+  - Mantém a estimativa de tempo restante e detecta reinício de sessão quando o usuário retorna a uma posição anterior.
+  - Recebe o relógio por injeção para permitir testes determinísticos.
+- `EpubReaderPage`
+  - Delega resolução visual, recursos nativos e métricas temporais às abstrações acima; continua responsável pelo ciclo de vida Flutter e pela apresentação de diálogos/snackbars.
