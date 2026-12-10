@@ -146,8 +146,10 @@ class EpubReaderDisplayController {
         final next = reader.preferences;
         final previous = _appliedPreferences;
         final flowChanged = previous == null || previous.flow != next.flow;
-        final fontSizeChanged = previous == null || previous.fontSize != next.fontSize;
-        final themeChanged = previous == null ||
+        final fontSizeChanged =
+            previous == null || previous.fontSize != next.fontSize;
+        final themeChanged =
+            previous == null ||
             previous.fontFamily != next.fontFamily ||
             previous.lineHeight != next.lineHeight ||
             previous.paragraphSpacing != next.paragraphSpacing ||
@@ -172,7 +174,9 @@ class EpubReaderDisplayController {
           if (!isMounted()) return;
         }
         if (themeChanged) {
-          await reader.engine.updateTheme(theme: buildTheme(systemBrightness()));
+          await reader.engine.updateTheme(
+            theme: buildTheme(systemBrightness()),
+          );
           if (!isMounted()) return;
         }
         _appliedPreferences = next;
@@ -183,7 +187,7 @@ class EpubReaderDisplayController {
         }
       }
     } catch (error, stack) {
-      debugPrint('Falha ao aplicar ajustes do EPUB: $error\\n$stack');
+      debugPrint('Falha ao aplicar ajustes do EPUB: $error\n$stack');
     } finally {
       _applyingDisplay = false;
     }
