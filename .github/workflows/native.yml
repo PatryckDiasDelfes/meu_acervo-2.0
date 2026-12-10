@@ -37,9 +37,17 @@ jobs:
         working-directory: apps/client
         run: flutter pub get --enforce-lockfile
 
+      - name: Verificar formatação
+        working-directory: apps/client
+        run: dart format --output=none --set-exit-if-changed lib test
+
       - name: Validar análise estática
         working-directory: apps/client
         run: flutter analyze
+
+      - name: Testar recursos offline e leitor EPUB
+        working-directory: apps/client
+        run: flutter test --concurrency=1 --reporter expanded --timeout 2m test/features/epub test/features/guest_library test/features/offline
 
       - name: Gerar APK offline
         working-directory: apps/client
