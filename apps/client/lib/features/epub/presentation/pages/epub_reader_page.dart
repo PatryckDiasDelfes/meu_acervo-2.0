@@ -619,7 +619,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       if (remoteCfi is String &&
           remoteCfi.isNotEmpty &&
           remoteCfi != initialCfi) {
-        await _readerController.engine.display(cfi: remoteCfi);
+        _readerController.engine.display(cfi: remoteCfi);
       }
     } catch (error) {
       debugPrint('Não foi possível reconciliar a posição EPUB: $error');
