@@ -43,7 +43,7 @@ void main() {
 
     test('rejects translations longer than 1500 characters', () async {
       final result = await service.lookup(
-        text: 'a' * 1501,
+        text: List.filled(1501, 'a').join(),
         translate: true,
       );
 
