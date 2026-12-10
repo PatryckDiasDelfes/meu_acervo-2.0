@@ -2262,9 +2262,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _exportAnnotations() async {
-    final current = widget.box.get(widget.book['id']);
-    final raw = current is Map ? current['annotations'] : null;
-    final annotations = raw is List ? raw.whereType<Map>().toList() : <Map>[];
+    final annotations = _annotationController
+        .readAnnotations()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
     if (annotations.isEmpty) {
       _readerMessage('Este livro ainda não tem notas ou destaques.');
       return;
