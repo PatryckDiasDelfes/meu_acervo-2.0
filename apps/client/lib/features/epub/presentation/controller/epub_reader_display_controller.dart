@@ -159,9 +159,12 @@ class EpubReaderDisplayController {
         if (flowChanged) {
           // The EPUB engine decides its touch/swipe strategy at widget creation.
           // Rebuild with a new displaySettings object instead of mutating flow
-          // underneath the existing WebView.
+          // underneath the existing WebView. The new viewer receives every
+          // current setting, so do not call the old WebView after disposing it.
           onFlowChanged();
           if (!isMounted()) return;
+          _appliedPreferences = next;
+          return;
         }
         if (fontSizeChanged) {
           await reader.engine.setFontSize(fontSize: next.fontSize.toDouble());
