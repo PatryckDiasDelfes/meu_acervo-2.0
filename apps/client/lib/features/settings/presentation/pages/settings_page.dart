@@ -108,8 +108,8 @@ class SettingsPage extends StatelessWidget {
               const SizedBox(height: 8),
               if (!offlineMode)
                 Card(
-                child: Column(
-                  children: [
+                  child: Column(
+                    children: [
                     for (final link in [
                       (
                         icon: LucideIcons.shield,
@@ -175,9 +175,9 @@ class SettingsPage extends StatelessWidget {
                         }
                       },
                     ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
               const SizedBox(height: 24),
               Text('Sobre o Meu Acervo', style: text.titleLarge),
               const SizedBox(height: 8),
