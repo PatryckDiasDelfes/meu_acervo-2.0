@@ -127,6 +127,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool _failed = false;
   bool _controlsVisible = true;
   bool _locationReady = false;
+  bool _hasInitialLocation = false;
   int _locationRevision = 0;
   final ValueNotifier<EpubLocation?> _locationNotifier = ValueNotifier(null);
   List<EpubChapter> _chapters = const [];
@@ -531,7 +532,11 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   void _onRelocated(EpubLocation location) {
     if (!mounted) return;
-    _locationRevision++;
+    if (_hasInitialLocation) {
+      _locationRevision++;
+    } else {
+      _hasInitialLocation = true;
+    }
     _locationNotifier.value = location;
 
     // A reflow/flow switch can emit relocation events too. Keep the footer
@@ -543,6 +548,25 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     }
     _sessionController.onProgressChanged(location.progress);
     unawaited(_savePosition(location));
+  }
+
+  Future<void> _reconcileRemotePosition() async {
+    final revision = _locationRevision;
+    final initialCfi = widget.book['cfi'] as String?;
+    try {
+      final resolved = await _readerController.reconcilePosition();
+      if (!mounted || resolved == null || revision != _locationRevision) {
+        return;
+      }
+      final remoteCfi = resolved['cfi'];
+      if (remoteCfi is String &&
+          remoteCfi.isNotEmpty &&
+          remoteCfi != initialCfi) {
+        _readerController.engine.display(cfi: remoteCfi);
+      }
+    } catch (error) {
+      debugPrint('Não foi possível reconciliar a posição EPUB: $error');
+    }
   }
 
   Future<void> _handleLocationsLoaded() async {
@@ -685,6 +709,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         _viewerReady = true;
         unawaited(_restoreAnnotations());
         unawaited(_applyDisplaySettings());
+        unawaited(_reconcileRemotePosition());
       },
       onLocationLoaded: _handleLocationsLoaded,
       onLocationsGenerated: (locations) {
