@@ -6,11 +6,13 @@ class GuestHomePage extends StatelessWidget {
     super.key,
     required this.onOpenLibrary,
     this.onSignIn,
+    this.onOpenEpub,
     this.notice,
   });
 
   final VoidCallback onOpenLibrary;
   final VoidCallback? onSignIn;
+  final VoidCallback? onOpenEpub;
   final String? notice;
 
   @override
@@ -100,6 +102,14 @@ class GuestHomePage extends StatelessWidget {
                           icon: const Icon(LucideIcons.bookOpen),
                           label: const Text('Abrir meu acervo'),
                         ),
+                        if (onOpenEpub != null) ...[
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: onOpenEpub,
+                            icon: const Icon(LucideIcons.bookOpenCheck),
+                            label: const Text('Testar leitor EPUB'),
+                          ),
+                        ],
                       ],
                     ),
                   ),
