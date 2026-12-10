@@ -307,7 +307,7 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
           routes: [
             GoRoute(
               path: '/configuracoes',
-              builder: (_) => const GuestAccessPage(
+              builder: (_, _) => const GuestAccessPage(
                 title: 'Configurações',
                 description: 'As configurações da conta e os recursos conectados estarão disponíveis quando a API e o Supabase estiverem configurados.',
                 onSignIn: null,
