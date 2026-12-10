@@ -94,6 +94,9 @@ class EpubReaderAudioController {
   Future<void> setVoice({required String name, required String locale}) =>
       audio.setVoice({'name': name, 'locale': locale});
 
+  /// Atualiza a taxa usada nos próximos segmentos da fala em andamento.
+  Future<void> updateSpeechRate(double value) => audio.setSpeechRate(value);
+
   Future<void> _speakRemaining(int generation) async {
     while (_nextChunkOffset < _text.length &&
         _isCurrentOperation(generation) &&
