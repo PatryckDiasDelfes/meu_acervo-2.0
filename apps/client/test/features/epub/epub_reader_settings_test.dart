@@ -52,6 +52,7 @@ void main() {
           book: {'id': 'novo', 'title': 'EPUB', 'bytes': Uint8List(0)},
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -78,6 +79,7 @@ void main() {
           book: {'id': 'perfil', 'title': 'EPUB', 'bytes': Uint8List(0)},
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -122,6 +124,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -194,6 +197,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -241,6 +245,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -291,6 +296,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -330,6 +336,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -392,6 +399,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -460,6 +468,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -501,6 +510,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
