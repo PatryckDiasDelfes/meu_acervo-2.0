@@ -17,6 +17,7 @@ import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_aud
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_annotation_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_annotation_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_navigation_dialogs.dart';
+import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_profile_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_settings_sheet.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_session_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platform_adapter.dart';
@@ -135,7 +136,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   };
 
   Future<void> _saveReadingProfile() async {
-    final name = (await _askThemeName(isProfile: true))?.trim();
+    final name = (await EpubReaderProfileDialogs.askName(context: context, isProfile: true))?.trim();
     if (!mounted || name == null || name.isEmpty) return;
     try {
       await _readerController.saveProfile(name, _readerController.preferences);
@@ -149,7 +150,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _renameReadingProfile(String currentName) async {
-    final name = (await _askThemeName(
+    final name = (await EpubReaderProfileDialogs.askName(
+      context: context,
       initialValue: currentName,
       isProfile: true,
     ))?.trim();
@@ -167,22 +169,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _deleteReadingProfile(String name) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await EpubReaderProfileDialogs.confirmDelete(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Excluir perfil?'),
-        content: Text('O perfil "$name" será removido.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Excluir'),
-          ),
-        ],
-      ),
+      name: name,
     );
     if (confirmed != true || !mounted) return;
     await _readerController.deleteProfile(name);
@@ -571,48 +560,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
               ? initialValue.isEmpty
                     ? 'Novo perfil de leitura'
                     : 'Renomear perfil de leitura'
-              : initialValue.isEmpty
-              ? 'Novo tema'
-              : 'Renomear tema',
-        ),
-        content: TextFormField(
-          initialValue: initialValue,
-          onChanged: (value) => name = value,
-          autofocus: true,
-          maxLength: 32,
-          decoration: InputDecoration(
-            labelText: isProfile ? 'Nome do perfil' : 'Nome do tema',
-          ),
-          onFieldSubmitted: (value) => Navigator.pop(dialogContext, value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, name),
-            child: const Text('Salvar'),
-          ),
-        ],
-      ),
-    );
-  }
-
-
-  Future<void> _addBookmark() async {
-    try {
-      final location = await _readerController.engine.getCurrentLocation();
-      final saved = await _annotationController.addBookmark(location);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            saved ? 'Marcador salvo.' : 'Esta posição já está marcada.',
-          ),
-        ),
-      );
-    } catch (_) {
+              : initialVal) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Não foi possível salvar o marcador.')),
