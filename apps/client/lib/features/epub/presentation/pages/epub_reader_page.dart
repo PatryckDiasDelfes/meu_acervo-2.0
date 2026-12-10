@@ -1912,7 +1912,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                                       onPressed: () async {
                                         if (cfi.isNotEmpty) {
                                           await _annotationController
-                                              .deleteAnnotation(cfi);
+                                              .deleteAnnotation(
+                                                cfi,
+                                                underline: isUnderline,
+                                              );
                                         }
                                         annotations.removeWhere(
                                           (entry) => entry['cfi'] == cfi,
