@@ -1,5 +1,3 @@
-import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
-
 /// Mantém métricas temporais da sessão sem depender do ciclo de vida da página.
 class EpubReaderSessionController {
   EpubReaderSessionController({DateTime Function()? clock})
@@ -10,8 +8,7 @@ class EpubReaderSessionController {
   double? _startProgress;
   double? _lastProgress;
 
-  void onRelocated(EpubLocation location) {
-    final progress = location.progress;
+  void onProgressChanged(double progress) {
     final previous = _lastProgress;
     if (previous != null && progress < previous) {
       _startedAt = _clock();
