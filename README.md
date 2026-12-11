@@ -7,6 +7,7 @@ categoria. Cada exemplar recebe uma identidade própria e fica associado
 à conta que o registrou.
 
 - [APK e configuração de homologação](docs/architecture/nova-base.md)
+- [Inicialização local da API e Supabase](docs/architecture/ambiente-local.md)
 - [Especificação Mestra](docs/product/MEU_ACERVO_ESPECIFICACAO_MESTRA_v0.1.md)
 - [API e banco de dados](READ.ME.Banco)
 - [Contrato e critérios do fluxo Catálogo → Acervo](docs/catalogo-acervo.md)
@@ -20,10 +21,6 @@ categoria. Cada exemplar recebe uma identidade própria e fica associado
 
 O aplicativo inclui leitura não linear, Paginômetro, estantes,
 empréstimos entre contas, mascote e importação e exportação por acervo.
-A versão 0.4 acrescenta cadastro manual com moderação, Social privado
-por padrão e automação de leitura por intervalo para contas habilitadas.
-A v0.5 inclui capas privadas, correções moderadas, interações sociais,
-níveis por XP e a integração Web de assinatura com o Mercado Pago.
 
 ## Testar no Android
 
