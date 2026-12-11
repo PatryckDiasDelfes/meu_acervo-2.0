@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:hive_ce/hive.dart';
@@ -31,9 +33,31 @@ class EpubReaderController {
   /// Engine EPUB e fonte binária pertencem ao controller, não à página.
   late final EpubController engine = EpubController();
   late final FlutterTts audio = FlutterTts();
-  late final EpubSource source = EpubSource.fromData(
-    _asBytes(book['bytes'] as List),
-  );
+  /// The imported EPUB remains one immutable binary document for the whole session.
+  late final Uint8List documentBytes = _asBytes(book['bytes'] as List);
+  late final String contentHash = sha256.convert(documentBytes).toString();
+  late final EpubSource source = EpubSource.fromData(documentBytes);
+
+  /// CFI positions are portable only while the underlying EPUB bytes stay the same.
+  String? get resumableCfi {
+    final cfi = book['cfi'];
+    final savedHash = book['positionContentHash'];
+    if (cfi is! String || cfi.isEmpty) return null;
+    if (savedHash is String && savedHash != contentHash) return null;
+    return cfi;
+  }
+
+  /// Location maps are generated from a particular EPUB rendition and must not
+  /// be reused after the imported file changes.
+  String? get cachedLocations {
+    if (book['locationsContentHash'] != contentHash) return null;
+    final value = book['locations'];
+    if (value is String && value.isNotEmpty) return value;
+    if (value is List) return value.whereType<String>().isEmpty
+        ? null
+        : value.whereType<String>().toList().join('');
+    return null;
+  }
 
   static Uint8List _asBytes(List bytes) =>
       bytes is Uint8List ? bytes : Uint8List.fromList(bytes.cast<int>());
@@ -135,6 +159,7 @@ class EpubReaderController {
       'cfi': resolved['cfi'],
       'progress': resolved['progress'],
       'positionChangedAt': resolved['positionChangedAt'],
+      'positionContentHash': contentHash,
     };
     await library.put(book['id'], merged);
     return merged;
@@ -148,6 +173,7 @@ class EpubReaderController {
     await library.put(id, {
       ...Map<String, dynamic>.from(current),
       'locations': locations,
+      'locationsContentHash': contentHash,
     });
   }
 
@@ -162,6 +188,7 @@ class EpubReaderController {
       'cfi': location.startCfi,
       'progress': location.progress.clamp(0.0, 1.0),
       'positionChangedAt': DateTime.now().toUtc().toIso8601String(),
+      'positionContentHash': contentHash,
     };
     _positionSave?.cancel();
     _positionSave = Timer(
