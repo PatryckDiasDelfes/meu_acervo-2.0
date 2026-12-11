@@ -19,6 +19,8 @@ class EpubReaderSettingsBindings {
     required this.readFontFamily,
     required this.supportsAndroidReaderControls,
     required this.isWeb,
+Warning: Package resolution error when reading "analysis_options.yaml" file for "test/features/epub/epub_reader_preferences_test.dart":
+Failed to resolve package URI "package:flutter_lints/flutter.yaml" in include at "/home/runner/work/meu_acervo-2.0/meu_acervo-2.0/apps/client/analysis_options.yaml".
     required this.readFailed,
     required this.readIsSpeaking,
     required this.readIsPaused,
@@ -788,19 +790,15 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                         ),
                         Slider(
                           value: widget.bindings.preferences.screenBrightness
-                              .clamp(
-                                0.0,
-                                1.0,
-                              ),
+                              .clamp(0.0, 1.0),
                           min: 0,
                           max: 1,
                           divisions: 20,
                           label:
                               '${(widget.bindings.preferences.screenBrightness * 100).round()}%',
                           onChanged: (value) => update(
-                            () => widget.bindings.setApplicationBrightness(
-                              value,
-                            ),
+                            () =>
+                                widget.bindings.setApplicationBrightness(value),
                           ),
                         ),
                       ],
