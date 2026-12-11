@@ -39,12 +39,6 @@ jobs:
         working-directory: apps/client
         run: flutter pub get --enforce-lockfile
 
-      - name: Inspecionar formatação (temporário)
-        working-directory: apps/client
-        run: |
-          dart format lib/features/epub/presentation/widgets/epub_reader_settings_sheet.dart test/features/epub/epub_reader_preferences_test.dart
-          git diff -- lib/features/epub/presentation/widgets/epub_reader_settings_sheet.dart test/features/epub/epub_reader_preferences_test.dart
-
       - name: Verificar formatação
         working-directory: apps/client
         run: dart format --output=none --set-exit-if-changed lib test
