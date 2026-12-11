@@ -14,8 +14,6 @@ class EpubReaderFooter extends StatelessWidget {
     required this.ttsSpeaking,
     required this.spokenWord,
     required this.estimatedRemainingLabel,
-    required this.chapterPage,
-    required this.chapterTotalPages,
     required this.showClock,
     required this.clockLabel,
     required this.failed,
@@ -31,8 +29,6 @@ class EpubReaderFooter extends StatelessWidget {
   final bool ttsSpeaking;
   final String? spokenWord;
   final String? estimatedRemainingLabel;
-  final int? chapterPage;
-  final int? chapterTotalPages;
   final bool showClock;
   final String clockLabel;
   final bool failed;
@@ -98,18 +94,6 @@ class EpubReaderFooter extends StatelessWidget {
                       style: TextStyle(color: foregroundColor, fontSize: 12),
                     ),
                   ),
-                  if (progressDisplay != EpubReaderProgressDisplay.hidden &&
-                      chapterPage != null &&
-                      chapterTotalPages != null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
-                        '$chapterPage/$chapterTotalPages',
-                        semanticsLabel:
-                            'Página $chapterPage de $chapterTotalPages do capítulo',
-                        style: TextStyle(color: foregroundColor, fontSize: 11),
-                      ),
-                    ),
                   if (showClock)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
