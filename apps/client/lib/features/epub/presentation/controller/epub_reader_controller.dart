@@ -149,7 +149,19 @@ class EpubReaderController {
 
     final before = library.get(book['id']);
     if (before is! Map) return null;
-    final original = Map<String, dynamic>.from(before);
+    final storedOriginal = Map<String, dynamic>.from(before);
+    final original = Map<String, dynamic>.from(storedOriginal);
+    final savedContentHash = original['positionContentHash'];
+    final stalePosition = savedContentHash is String &&
+        savedContentHash != contentHash;
+    if (stalePosition) {
+      // Never upload a CFI from a previous edition under the current hash.
+      original
+        ..remove('cfi')
+        ..remove('positionChangedAt')
+        ..remove('positionContentHash')
+        ..['progress'] = 0.0;
+    }
     final resolved = await sync.reconcile(original);
 
     if (_disposed || !library.isOpen || _pendingPosition != null) return null;
@@ -158,8 +170,8 @@ class EpubReaderController {
 
     // A local page change wins if it happened while the cloud request was
     // running; never replace a newer in-session position with a stale result.
-    if (latest['cfi'] != original['cfi'] ||
-        latest['positionChangedAt'] != original['positionChangedAt']) {
+    if (latest['cfi'] != storedOriginal['cfi'] ||
+        latest['positionChangedAt'] != storedOriginal['positionChangedAt']) {
       return null;
     }
 
