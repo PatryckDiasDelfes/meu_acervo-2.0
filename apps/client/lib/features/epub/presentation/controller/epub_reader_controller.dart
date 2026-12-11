@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -53,9 +54,10 @@ class EpubReaderController {
     if (book['locationsContentHash'] != contentHash) return null;
     final value = book['locations'];
     if (value is String && value.isNotEmpty) return value;
-    if (value is List) return value.whereType<String>().isEmpty
-        ? null
-        : value.whereType<String>().toList().join('');
+    if (value is List) {
+      final entries = value.whereType<String>().toList();
+      return entries.isEmpty ? null : jsonEncode(entries);
+    }
     return null;
   }
 
