@@ -21,7 +21,10 @@ void main() {
     library = await Hive.openBox<dynamic>('reader-controller');
     SharedPreferences.setMockInitialValues({});
     controller = EpubReaderController(
-      book: {'id': 'book-controller', 'bytes': [1, 2, 3, 4]},
+      book: {
+        'id': 'book-controller',
+        'bytes': [1, 2, 3, 4],
+      },
       library: library,
     );
   });
