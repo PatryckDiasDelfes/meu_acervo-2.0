@@ -14,9 +14,7 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeController? theme = offlineMode
-        ? context.watch<ThemeController?>()
-        : context.watch<ThemeController>();
+    final theme = context.watch<ThemeController>();
     final session = offlineMode ? null : context.watch<SessionController>();
     final text = Theme.of(context).textTheme;
     return Scaffold(
@@ -54,10 +52,8 @@ class SettingsPage extends StatelessWidget {
                           ])
                             ChoiceChip(
                               label: Text(choice.label),
-                              selected: (theme?.mode ?? ThemeMode.system) == choice.mode,
-                              onSelected: theme == null
-                                  ? null
-                                  : (_) async {
+                              selected: theme.mode == choice.mode,
+                              onSelected: (_) async {
                                 try {
                                   await theme.select(choice.mode);
                                 } catch (_) {
@@ -67,6 +63,12 @@ class SettingsPage extends StatelessWidget {
                                         content: Text(
                                           'Não foi possível salvar o tema neste dispositivo.',
                                         ),
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                            ),
                                       ),
                                     );
                                   }

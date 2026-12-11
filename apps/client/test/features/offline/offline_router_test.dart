@@ -55,7 +55,7 @@ void main() {
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.pumpAndSettle();
 
-    router.go('/configuracoes');
+    router.go('/social');
     await tester.pumpAndSettle();
 
     expect(find.byType(GuestHomePage), findsOneWidget);
