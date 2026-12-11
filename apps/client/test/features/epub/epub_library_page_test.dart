@@ -59,9 +59,9 @@ void main() {
     expect(find.text('Livro antigo'), findsNothing);
   });
 
-  testWidgets(
-    'abre o leitor em tela integral e permite retornar à navegação',
-    (tester) async {
+  testWidgets('abre o leitor em tela integral e permite retornar à navegação', (
+    tester,
+  ) async {
       final library = await Hive.openBox<dynamic>('epub_library_rootnav');
       await library.put('__layout', 'list');
       await library.put('book-rootnav', {
@@ -117,9 +117,7 @@ void main() {
       expect(bookTile, findsOneWidget);
       expect(
         tester.getRect(bookTile).bottom,
-        lessThan(
-          tester.view.physicalSize.height / tester.view.devicePixelRatio,
-        ),
+        lessThan(tester.view.physicalSize.height / tester.view.devicePixelRatio),
         reason: 'O item deve estar visível sem rolagem animada no teste.',
       );
 
