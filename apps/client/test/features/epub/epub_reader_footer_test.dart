@@ -33,13 +33,12 @@ void main() {
     expect(find.text('42% lido'), findsNothing);
   });
 
-  testWidgets(
-    'modo de localização mostra progresso global do livro',
-    (tester) async {
-      await tester.pumpWidget(buildFooter(EpubReaderProgressDisplay.location));
+  testWidgets('modo de localização mostra progresso global do livro', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildFooter(EpubReaderProgressDisplay.location));
 
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
-      expect(find.text('42% lido'), findsOneWidget);
-    },
-  );
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('42% lido'), findsOneWidget);
+  });
 }
