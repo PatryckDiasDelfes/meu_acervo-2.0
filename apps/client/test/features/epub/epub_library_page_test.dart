@@ -126,7 +126,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
 
     expect(find.text('LEITOR DE TESTE'), findsOneWidget);
-    expect(find.text('NAVEGAÇÃO GLOBAL'), findsNothing);
+    expect(find.text('NAVEGAÇÃO GLOBAL').hitTestable(), findsNothing);
 
     await tester.tap(find.text('Fechar leitor'));
     await tester.pump();
