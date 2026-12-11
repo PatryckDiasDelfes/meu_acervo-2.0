@@ -190,8 +190,11 @@ class EpubReaderController {
     if (!library.isOpen || !location.progress.isFinite || _disposed) return;
     final current = library.get(book['id']);
     if (current is! Map) return;
-    final pendingCfi = _pendingPosition?['cfi'] ?? current['cfi'];
-    if (pendingCfi == location.startCfi) return;
+    final pending = _pendingPosition;
+    final pendingCfi = pending?['cfi'] ?? current['cfi'];
+    final pendingHash = pending?['positionContentHash'] ??
+        current['positionContentHash'];
+    if (pendingCfi == location.startCfi && pendingHash == contentHash) return;
 
     _pendingPosition = {
       'cfi': location.startCfi,
