@@ -70,6 +70,7 @@ void main() {
       expect(restored.flow, EpubReaderFlow.scrolled);
       expect(restored.rulerEnabled, isTrue);
       expect(restored.showClock, isTrue);
+      expect(restored.highlightColor, 0xFFFFD54F);
       expect(restored.volumePageTurning, isFalse);
       expect(restored.screenBrightness, 0.5);
       expect(restored.customThemes, hasLength(1));
@@ -107,6 +108,21 @@ void main() {
         EpubReaderPreferences.decode(saved.encode()).speechRate,
         closeTo(0.72, 0.001),
       );
+    });
+
+    test('persists the selected highlight color', () {
+      const original = EpubReaderPreferences(highlightColor: 0xFF80CBC4);
+      final restored = EpubReaderPreferences.decode(original.encode());
+
+      expect(restored.highlightColor, 0xFF80CBC4);
+    });
+
+    test('clamps malformed highlight colors to a valid ARGB value', () {
+      final restored = EpubReaderPreferences.fromJson({
+        'highlightColor': -10,
+      });
+
+      expect(restored.highlightColor, 0);
     });
 
     test('persists the selected text-to-speech voice', () {
