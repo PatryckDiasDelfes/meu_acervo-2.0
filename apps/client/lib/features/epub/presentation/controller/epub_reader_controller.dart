@@ -48,7 +48,8 @@ class EpubReaderController {
   String? get resumableCfi {
     final stored = _storedBook;
     final cfi = stored['cfi'];
-    final savedHash = stored['positionContentHash'];
+    final savedHash =
+        stored['positionContentHash'] ?? stored['sha256'];
     if (cfi is! String || cfi.isEmpty) return null;
     if (savedHash is String && savedHash != contentHash) return null;
     return cfi;
@@ -58,7 +59,9 @@ class EpubReaderController {
   /// be reused after the imported file changes.
   String? get cachedLocations {
     final stored = _storedBook;
-    if (stored['locationsContentHash'] != contentHash) return null;
+    final locationsHash =
+        stored['locationsContentHash'] ?? stored['sha256'];
+    if (locationsHash != contentHash) return null;
     final value = stored['locations'];
     if (value is String && value.isNotEmpty) return value;
     if (value is List) {
@@ -151,7 +154,8 @@ class EpubReaderController {
     if (before is! Map) return null;
     final storedOriginal = Map<String, dynamic>.from(before);
     final original = Map<String, dynamic>.from(storedOriginal);
-    final savedContentHash = original['positionContentHash'];
+    final savedContentHash =
+        original['positionContentHash'] ?? original['sha256'];
     final stalePosition =
         savedContentHash is String && savedContentHash != contentHash;
     if (stalePosition) {
