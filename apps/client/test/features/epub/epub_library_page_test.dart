@@ -44,7 +44,8 @@ void main() {
           home: EpubLibraryPage(key: ValueKey(accountId), accountId: accountId),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
     }
 
     await showLibrary('conta_a');
@@ -57,10 +58,12 @@ void main() {
     expect(find.text('Livro da conta B'), findsOneWidget);
     expect(find.text('Livro antigo'), findsNothing);
   });
-  testWidgets('abre o leitor acima da navegação global do aplicativo', (
+
+  testWidgets('abre o leitor em tela integral e permite retornar à navegação', (
     tester,
   ) async {
     final library = await Hive.openBox<dynamic>('epub_library_rootnav');
+    await library.put('__layout', 'list');
     await library.put('book-rootnav', {
       'id': 'book-rootnav',
       'title': 'Livro em tela integral',
@@ -70,7 +73,7 @@ void main() {
       'progress': 0.0,
     });
 
-    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    await tester.binding.setSurfaceSize(const Size(800, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
@@ -81,8 +84,21 @@ void main() {
           ),
           body: EpubLibraryPage(
             accountId: 'rootnav',
-            readerPageOverride: const Scaffold(
-              body: Center(child: Text('LEITOR DE TESTE')),
+            readerPageOverride: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('LEITOR DE TESTE'),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Fechar leitor'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -92,20 +108,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
-    final bookTitle = find.text('Livro em tela integral');
-    await tester.ensureVisible(bookTitle);
+    final bookTile = find.ancestor(
+      of: find.text('Livro em tela integral'),
+      matching: find.byType(ListTile),
+    );
+    expect(bookTile, findsOneWidget);
+    await tester.ensureVisible(bookTile);
     await tester.pump();
-    await tester.tap(bookTitle);
+    await tester.tap(bookTile);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 350));
 
     expect(find.text('LEITOR DE TESTE'), findsOneWidget);
     expect(find.text('NAVEGAÇÃO GLOBAL'), findsNothing);
 
-    final readerContext = tester.element(find.text('LEITOR DE TESTE'));
-    Navigator.of(readerContext).pop();
+    await tester.tap(find.text('Fechar leitor'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
   });
 
@@ -116,7 +135,8 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: EpubLibraryPage(accountId: 'filtros')),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(SliverGrid), findsOneWidget);
     expect(find.text('Em andamento'), findsOneWidget);
     expect(find.text('Importar EPUB'), findsOneWidget);
@@ -126,11 +146,13 @@ void main() {
       await tester.tap(find.text('Lista'));
       await box.flush();
     });
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(box.get('__layout'), 'list');
     expect(find.byType(SliverList), findsOneWidget);
     await tester.tap(find.text('Lendo'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('Livro para ler'), findsNothing);
     expect(find.text('Em andamento'), findsOneWidget);
   });
