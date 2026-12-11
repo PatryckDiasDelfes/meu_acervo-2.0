@@ -188,14 +188,22 @@ class EpubReaderAudioController {
 
   Future<bool> pause() async {
     if (!_speaking || _paused) return true;
+    if (_stopRequested || !isActive()) return false;
+
+    final generation = _generation;
     _paused = true;
     try {
       await audio.pause();
+      // Uma pausa pode concluir depois de Stop, de uma nova leitura ou de
+      // uma retomada. Nesse caso, não sobrescreve o estado mais recente.
+      if (!_isCurrentOperation(generation) || !_paused) return false;
       _spokenWord = 'Leitura pausada';
       _notify();
       return true;
     } catch (_) {
-      _paused = false;
+      if (generation == _generation && !_stopRequested) {
+        _paused = false;
+      }
       return false;
     }
   }
