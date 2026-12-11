@@ -69,12 +69,6 @@ class SettingsPage extends StatelessWidget {
                                 }
                               },
                             ),
-                                      ),
-                                    );
-                                  }
-                                }
-                              },
-                            ),
                         ],
                       ),
                     ],
