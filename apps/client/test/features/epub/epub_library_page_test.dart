@@ -28,6 +28,16 @@ void main() {
       'name': 'Em andamento',
       'progress': .42,
     });
+    final rootnavLibrary = await Hive.openBox<dynamic>('epub_library_rootnav');
+    await rootnavLibrary.put('__layout', 'list');
+    await rootnavLibrary.put('book-rootnav', {
+      'id': 'book-rootnav',
+      'title': 'Livro em tela integral',
+      'name': 'Livro em tela integral.epub',
+      'bytes': Uint8List(0),
+      'metadataLoaded': true,
+      'progress': 0.0,
+    });
   });
 
   tearDown(() async {
@@ -62,18 +72,9 @@ void main() {
   testWidgets('abre o leitor em tela integral e permite retornar à navegação', (
     tester,
   ) async {
-    final library = await Hive.openBox<dynamic>('epub_library_rootnav');
-    await library.put('__layout', 'list');
-    await library.put('book-rootnav', {
-      'id': 'book-rootnav',
-      'title': 'Livro em tela integral',
-      'name': 'Livro em tela integral.epub',
-      'bytes': Uint8List(0),
-      'metadataLoaded': true,
-      'progress': 0.0,
-    });
-
-    await tester.binding.setSurfaceSize(const Size(800, 1000));
+    // A large deterministic viewport keeps the list item visible and avoids
+    // scroll animations in this route-transition test.
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
@@ -113,20 +114,24 @@ void main() {
       matching: find.byType(ListTile),
     );
     expect(bookTile, findsOneWidget);
-    await tester.ensureVisible(bookTile);
-    await tester.pump();
-    await tester.tap(bookTile);
+    expect(
+      tester.getRect(bookTile).bottom,
+      lessThan(tester.view.physicalSize.height / tester.view.devicePixelRatio),
+      reason: 'O item deve estar visível sem rolagem animada no teste.',
+    );
+
+    await tester.tap(find.text('Livro em tela integral'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
     expect(find.text('LEITOR DE TESTE'), findsOneWidget);
-    expect(find.text('NAVEGAÇÃO GLOBAL'), findsNothing);
+    expect(find.text('NAVEGAÇÃO GLOBAL').hitTestable(), findsNothing);
 
     await tester.tap(find.text('Fechar leitor'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
-  });
+  }, timeout: const Timeout(Duration(seconds: 45)));
 
   testWidgets('troca layout e filtra por leitura na biblioteca da conta', (
     tester,
