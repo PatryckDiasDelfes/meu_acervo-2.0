@@ -118,9 +118,7 @@ void main() {
     });
 
     test('clamps malformed highlight colors to a valid ARGB value', () {
-      final restored = EpubReaderPreferences.fromJson({
-        'highlightColor': -10,
-      });
+      final restored = EpubReaderPreferences.fromJson({'highlightColor': -10});
 
       expect(restored.highlightColor, 0);
     });
