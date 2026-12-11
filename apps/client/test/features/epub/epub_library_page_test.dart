@@ -134,9 +134,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
-    },
-    timeout: const Timeout(Duration(seconds: 45)),
-  );
+  }, timeout: const Timeout(Duration(seconds: 45)));
 
   testWidgets('troca layout e filtra por leitura na biblioteca da conta', (
     tester,
