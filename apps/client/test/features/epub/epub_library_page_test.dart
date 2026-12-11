@@ -59,9 +59,9 @@ void main() {
     expect(find.text('Livro antigo'), findsNothing);
   });
 
-  testWidgets('abre o leitor em tela integral e permite retornar à navegação', (
-    tester,
-  ) async {
+  testWidgets(
+    'abre o leitor em tela integral e permite retornar à navegação',
+    (tester) async {
     final library = await Hive.openBox<dynamic>('epub_library_rootnav');
     await library.put('__layout', 'list');
     await library.put('book-rootnav', {
@@ -73,7 +73,7 @@ void main() {
       'progress': 0.0,
     });
 
-    await tester.binding.setSurfaceSize(const Size(800, 1000));
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
@@ -113,9 +113,12 @@ void main() {
       matching: find.byType(ListTile),
     );
     expect(bookTile, findsOneWidget);
-    await tester.ensureVisible(bookTile);
-    await tester.pump();
-    await tester.tap(bookTile);
+    expect(
+      tester.getRect(bookTile).bottom,
+      lessThan(tester.view.physicalSize.height / tester.view.devicePixelRatio),
+      reason: 'O item deve estar visível sem rolagem animada no teste.',
+    );
+    await tester.tap(find.text('Livro em tela integral'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
@@ -126,7 +129,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
-  });
+    },
+    timeout: const Timeout(Duration(seconds: 45)),
+  );
 
   testWidgets('troca layout e filtra por leitura na biblioteca da conta', (
     tester,
