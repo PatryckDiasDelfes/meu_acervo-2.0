@@ -62,73 +62,78 @@ void main() {
   testWidgets(
     'abre o leitor em tela integral e permite retornar à navegação',
     (tester) async {
-    final library = await Hive.openBox<dynamic>('epub_library_rootnav');
-    await library.put('__layout', 'list');
-    await library.put('book-rootnav', {
-      'id': 'book-rootnav',
-      'title': 'Livro em tela integral',
-      'name': 'Livro em tela integral.epub',
-      'bytes': Uint8List(0),
-      'metadataLoaded': true,
-      'progress': 0.0,
-    });
+      final library = await Hive.openBox<dynamic>('epub_library_rootnav');
+      await library.put('__layout', 'list');
+      await library.put('book-rootnav', {
+        'id': 'book-rootnav',
+        'title': 'Livro em tela integral',
+        'name': 'Livro em tela integral.epub',
+        'bytes': Uint8List(0),
+        'metadataLoaded': true,
+        'progress': 0.0,
+      });
 
-    await tester.binding.setSurfaceSize(const Size(800, 1600));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          bottomNavigationBar: const SizedBox(
-            height: 60,
-            child: Center(child: Text('NAVEGAÇÃO GLOBAL')),
-          ),
-          body: EpubLibraryPage(
-            accountId: 'rootnav',
-            readerPageOverride: Scaffold(
-              body: Builder(
-                builder: (context) => Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('LEITOR DE TESTE'),
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Fechar leitor'),
-                      ),
-                    ],
+      // A large deterministic viewport keeps the list item visible and avoids
+      // scroll animations in this route-transition test.
+      await tester.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            bottomNavigationBar: const SizedBox(
+              height: 60,
+              child: Center(child: Text('NAVEGAÇÃO GLOBAL')),
+            ),
+            body: EpubLibraryPage(
+              accountId: 'rootnav',
+              readerPageOverride: Scaffold(
+                body: Builder(
+                  builder: (context) => Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('LEITOR DE TESTE'),
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: const Text('Fechar leitor'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
-    final bookTile = find.ancestor(
-      of: find.text('Livro em tela integral'),
-      matching: find.byType(ListTile),
-    );
-    expect(bookTile, findsOneWidget);
-    expect(
-      tester.getRect(bookTile).bottom,
-      lessThan(tester.view.physicalSize.height / tester.view.devicePixelRatio),
-      reason: 'O item deve estar visível sem rolagem animada no teste.',
-    );
-    await tester.tap(find.text('Livro em tela integral'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
+      final bookTile = find.ancestor(
+        of: find.text('Livro em tela integral'),
+        matching: find.byType(ListTile),
+      );
+      expect(bookTile, findsOneWidget);
+      expect(
+        tester.getRect(bookTile).bottom,
+        lessThan(
+          tester.view.physicalSize.height / tester.view.devicePixelRatio,
+        ),
+        reason: 'O item deve estar visível sem rolagem animada no teste.',
+      );
 
-    expect(find.text('LEITOR DE TESTE'), findsOneWidget);
-    expect(find.text('NAVEGAÇÃO GLOBAL'), findsNothing);
+      await tester.tap(find.text('Livro em tela integral'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
 
-    await tester.tap(find.text('Fechar leitor'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
+      expect(find.text('LEITOR DE TESTE'), findsOneWidget);
+      expect(find.text('NAVEGAÇÃO GLOBAL'), findsNothing);
+
+      await tester.tap(find.text('Fechar leitor'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
     },
     timeout: const Timeout(Duration(seconds: 45)),
   );
