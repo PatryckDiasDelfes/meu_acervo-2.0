@@ -24,7 +24,6 @@ const epubEntries = {
 };
 
 void main() {
-
   test('mantém o livro como um EPUB único com vários itens no spine', () {
     final bytes = zip({
       ...epubEntries,
