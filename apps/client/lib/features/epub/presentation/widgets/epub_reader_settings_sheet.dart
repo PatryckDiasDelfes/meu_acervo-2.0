@@ -19,8 +19,6 @@ class EpubReaderSettingsBindings {
     required this.readFontFamily,
     required this.supportsAndroidReaderControls,
     required this.isWeb,
-Warning: Package resolution error when reading "analysis_options.yaml" file for "test/features/epub/epub_reader_preferences_test.dart":
-Failed to resolve package URI "package:flutter_lints/flutter.yaml" in include at "/home/runner/work/meu_acervo-2.0/meu_acervo-2.0/apps/client/analysis_options.yaml".
     required this.readFailed,
     required this.readIsSpeaking,
     required this.readIsPaused,
