@@ -24,6 +24,42 @@ const epubEntries = {
 };
 
 void main() {
+
+  test('mantém o livro como um EPUB único com vários itens no spine', () {
+    final bytes = zip({
+      ...epubEntries,
+      'OPS/book.opf':
+          '<package><manifest>'
+          '<item id="one" href="chapter-1.xhtml"/>'
+          '<item id="two" href="chapter-2.xhtml"/>'
+          '<item id="three" href="appendix.xhtml"/>'
+          '</manifest><spine>'
+          '<itemref idref="one"/><itemref idref="two"/>'
+          '<itemref idref="three"/>'
+          '</spine></package>',
+      'OPS/chapter-1.xhtml': '<html><body>Parte um</body></html>',
+      'OPS/chapter-2.xhtml': '<html><body>Parte dois</body></html>',
+      'OPS/appendix.xhtml': '<html><body>Apêndice</body></html>',
+    });
+
+    expect(() => validateEpub(bytes), returnsNormally);
+    expect(inspectEpub(bytes), isNotEmpty);
+    expect(
+      findImportedEpub(
+        [
+          {
+            'id': 'documento-unico',
+            'bytes': bytes,
+            'sha256': inspectEpub(bytes),
+          },
+        ],
+        bytes,
+        inspectEpub(bytes),
+      )?['id'],
+      'documento-unico',
+    );
+  });
+
   test('aceita um EPUB com contêiner e pacote', () {
     expect(() => validateEpub(zip(epubEntries)), returnsNormally);
   });
