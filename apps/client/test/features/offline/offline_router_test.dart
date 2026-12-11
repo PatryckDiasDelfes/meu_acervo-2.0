@@ -24,24 +24,25 @@ void main() {
   testWidgets('permite abrir o leitor EPUB sem inicializar backend', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
     final router = createOfflineRouter(GuestLibrary.local());
     addTearDown(router.dispose);
 
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
 
     expect(find.byType(GuestHomePage), findsOneWidget);
     final openReading = find.text('Abrir leitura');
-    await tester.scrollUntilVisible(
-      openReading,
-      180,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.ensureVisible(openReading);
+    await tester.pump();
     expect(openReading, findsOneWidget);
 
     await tester.tap(openReading);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 350));
 
     expect(find.byType(EpubLibraryPage), findsOneWidget);
   });
@@ -53,10 +54,12 @@ void main() {
     addTearDown(router.dispose);
 
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
 
     router.go('/social');
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
 
     expect(find.byType(GuestHomePage), findsOneWidget);
     expect(find.byType(EpubLibraryPage), findsNothing);
