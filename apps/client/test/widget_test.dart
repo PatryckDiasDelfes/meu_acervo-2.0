@@ -19,6 +19,11 @@ class _TestPreferences extends Fake implements SharedPreferencesAsync {}
 ThemeController _testAppearance() =>
     ThemeController(_TestPreferences(), ThemeMode.system);
 
+Future<void> _pumpRoute(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 void main() {
   late Directory directory;
 
@@ -44,7 +49,7 @@ void main() {
           appearance: _testAppearance(),
         ),
       );
-      await tester.pumpAndSettle();
+      await _pumpRoute(tester);
 
       expect(find.byType(GuestHomePage), findsOneWidget);
       var navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
@@ -57,7 +62,7 @@ void main() {
       expect(navigation.selectedIndex, 2);
 
       await tester.tap(find.text('Explorar meu acervo'));
-      await tester.pumpAndSettle();
+      await _pumpRoute(tester);
       expect(find.text('Seu acervo está vazio.'), findsOneWidget);
       navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
       expect(navigation.selectedIndex, 0);
@@ -76,7 +81,7 @@ void main() {
         '/incorporar-acervo',
       ]) {
         router.go(route);
-        await tester.pumpAndSettle();
+        await _pumpRoute(tester);
         final signInUri = router.routeInformationProvider.value.uri;
         expect(
           signInUri.path,
@@ -91,19 +96,19 @@ void main() {
       }
 
       router.go('/leitura?obra=teste');
-      await tester.pumpAndSettle();
+      await _pumpRoute(tester);
       expect(router.routeInformationProvider.value.uri.path, '/entrar');
 
       router.go('/leitura');
-      await tester.pumpAndSettle();
+      await _pumpRoute(tester);
       expect(find.byType(EpubLibraryPage), findsOneWidget);
 
       router.go('/perfil');
-      await tester.pumpAndSettle();
+      await _pumpRoute(tester);
       expect(find.byType(GuestAccessPage), findsOneWidget);
 
       router.go('/configuracoes');
-      await tester.pumpAndSettle();
+      await _pumpRoute(tester);
       expect(find.byType(SettingsPage), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -116,12 +121,12 @@ void main() {
   ) async {
     await tester.pumpWidget(SetupRequiredApp(appearance: _testAppearance()));
 
-    await tester.pumpAndSettle();
+    await _pumpRoute(tester);
     expect(find.byType(GuestHomePage), findsOneWidget);
     expect(find.text('Modo local disponível'), findsOneWidget);
 
     await tester.tap(find.text('Explorar meu acervo'));
-    await tester.pumpAndSettle();
+    await _pumpRoute(tester);
     expect(find.byType(GuestLibraryPage), findsOneWidget);
   });
 }
