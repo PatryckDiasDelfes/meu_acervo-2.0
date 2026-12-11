@@ -16,8 +16,6 @@ void main() {
           ttsSpeaking: false,
           spokenWord: null,
           estimatedRemainingLabel: null,
-          chapterPage: 4,
-          chapterTotalPages: 10,
           showClock: false,
           clockLabel: '',
           failed: false,
@@ -28,23 +26,21 @@ void main() {
     );
   }
 
-  testWidgets('modo oculto remove barra, percentual e contador de capítulo', (
+  testWidgets('modo oculto remove barra e percentual global', (
     tester,
   ) async {
     await tester.pumpWidget(buildFooter(EpubReaderProgressDisplay.hidden));
 
     expect(find.byType(LinearProgressIndicator), findsNothing);
-    expect(find.text('4/10'), findsNothing);
     expect(find.text('42% lido'), findsNothing);
   });
 
-  testWidgets('modo de localização mostra percentual e páginas do capítulo', (
+  testWidgets('modo de localização mostra progresso global do livro', (
     tester,
   ) async {
     await tester.pumpWidget(buildFooter(EpubReaderProgressDisplay.location));
 
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(find.text('42% lido'), findsOneWidget);
-    expect(find.text('4/10'), findsOneWidget);
   });
 }
