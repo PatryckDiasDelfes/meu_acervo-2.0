@@ -161,7 +161,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       );
 
   bool get _supportsAndroidReaderControls =>
-      _platformAdapter.supportsReaderControls;
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   String get _fontFamily => _displayController.fontFamily;
 
