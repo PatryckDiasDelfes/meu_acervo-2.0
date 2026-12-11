@@ -28,11 +28,15 @@ class EpubLibraryPage extends StatefulWidget {
     required this.accountId,
     this.offlineMode = false,
     this.readerViewOverride,
+    this.readerPageOverride,
   });
 
   final String accountId;
   final bool offlineMode;
   final Widget? readerViewOverride;
+
+  /// Substitui a página de leitura em testes de navegação da biblioteca.
+  final Widget? readerPageOverride;
 
   @override
   State<EpubLibraryPage> createState() => _EpubLibraryPageState();
@@ -221,12 +225,14 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       if (!mounted) return;
       await Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => EpubReaderPage(
-            book: current,
-            box: box,
-            positionSync: sync,
-            readerViewOverride: widget.readerViewOverride,
-          ),
+          builder: (_) =>
+              widget.readerPageOverride ??
+              EpubReaderPage(
+                book: current,
+                box: box,
+                positionSync: sync,
+                readerViewOverride: widget.readerViewOverride,
+              ),
         ),
       );
     } finally {

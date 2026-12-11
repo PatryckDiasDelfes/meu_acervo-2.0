@@ -80,9 +80,11 @@ void main() {
             height: 60,
             child: Center(child: Text('NAVEGAÇÃO GLOBAL')),
           ),
-          body: const EpubLibraryPage(
+          body: EpubLibraryPage(
             accountId: 'rootnav',
-            readerViewOverride: ColoredBox(color: Colors.white),
+            readerPageOverride: const Scaffold(
+              body: Center(child: Text('LEITOR DE TESTE')),
+            ),
           ),
         ),
       ),
@@ -98,7 +100,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
-    expect(find.byType(EpubReaderPage), findsOneWidget);
+    expect(find.text('LEITOR DE TESTE'), findsOneWidget);
     expect(find.text('NAVEGAÇÃO GLOBAL'), findsNothing);
 
     final readerContext = tester.element(find.byType(EpubReaderPage));
