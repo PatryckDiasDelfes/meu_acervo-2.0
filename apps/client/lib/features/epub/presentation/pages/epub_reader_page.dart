@@ -707,6 +707,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   void _stopReaderAudio() {
+    if (widget.readerViewOverride != null) return;
     unawaited(_audioController.stop());
   }
 
