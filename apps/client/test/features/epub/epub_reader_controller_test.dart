@@ -32,7 +32,9 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  test('vincula posições e cache ao conteúdo exato do EPUB', () async {
+  test(
+    'vincula posições e cache ao conteúdo exato do EPUB',
+    () async {
     await library.put('book-controller', {
       'id': 'book-controller',
       'bytes': [1, 2, 3, 4],
@@ -60,9 +62,12 @@ void main() {
     expect(staleController.resumableCfi, isNull);
     expect(staleController.cachedLocations, isNull);
     await staleController.dispose();
-  });
+    },
+  );
 
-  test('salva hash do documento junto da posição e das locations', () async {
+  test(
+    'salva hash do documento junto da posição e das locations',
+    () async {
     await library.put('book-controller', {
       'id': 'book-controller',
       'bytes': [1, 2, 3, 4],
@@ -83,7 +88,8 @@ void main() {
     expect(saved['positionContentHash'], controller.contentHash);
     expect(controller.cachedLocations, '["location-a","location-b"]');
     expect(controller.resumableCfi, 'epubcfi(/6/8)');
-  });
+    },
+  );
 
   test(
     'carrega preferências padrão quando não há configuração salva',
