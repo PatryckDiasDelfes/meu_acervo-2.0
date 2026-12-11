@@ -168,6 +168,16 @@ void main() {
 
     await selectSettingsTab(tester, 1);
     expect(find.text('Cor da página'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Modo de leitura'),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(TabBarView),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
     expect(find.text('Modo de leitura'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Margens'),

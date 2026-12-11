@@ -14,7 +14,9 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.watch<ThemeController>();
+    final ThemeController? theme = offlineMode
+        ? context.watch<ThemeController?>()
+        : context.watch<ThemeController>();
     final session = offlineMode ? null : context.watch<SessionController>();
     final text = Theme.of(context).textTheme;
     return Scaffold(
@@ -52,8 +54,10 @@ class SettingsPage extends StatelessWidget {
                           ])
                             ChoiceChip(
                               label: Text(choice.label),
-                              selected: theme.mode == choice.mode,
-                              onSelected: (_) async {
+                              selected: (theme?.mode ?? ThemeMode.system) == choice.mode,
+                              onSelected: theme == null
+                                  ? null
+                                  : (_) async {
                                 try {
                                   await theme.select(choice.mode);
                                 } catch (_) {

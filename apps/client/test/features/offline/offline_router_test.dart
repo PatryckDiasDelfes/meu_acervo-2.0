@@ -3,10 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:meu_acervo/core/router/app_router.dart';
-import 'package:meu_acervo/core/theme/theme_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/home/presentation/pages/guest_home_page.dart';
@@ -30,19 +27,19 @@ void main() {
     final router = createOfflineRouter(GuestLibrary.local());
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(
-      ChangeNotifierProvider<ThemeController>(
-        create: (_) =>
-            ThemeController(SharedPreferencesAsync(), ThemeMode.system),
-        child: MaterialApp.router(routerConfig: router),
-      ),
-    );
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.pumpAndSettle();
 
     expect(find.byType(GuestHomePage), findsOneWidget);
-    expect(find.text('Abrir leitura'), findsOneWidget);
+    final openReading = find.text('Abrir leitura');
+    await tester.scrollUntilVisible(
+      openReading,
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(openReading, findsOneWidget);
 
-    await tester.tap(find.text('Abrir leitura'));
+    await tester.tap(openReading);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -55,13 +52,7 @@ void main() {
     final router = createOfflineRouter(GuestLibrary.local());
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(
-      ChangeNotifierProvider<ThemeController>(
-        create: (_) =>
-            ThemeController(SharedPreferencesAsync(), ThemeMode.system),
-        child: MaterialApp.router(routerConfig: router),
-      ),
-    );
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.pumpAndSettle();
 
     router.go('/configuracoes');

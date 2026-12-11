@@ -50,6 +50,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   }
 
   Future<void> _loadOlderBookCovers(Box<dynamic> box) async {
+    var updated = false;
     for (final key in box.keys.toList()) {
       if (!mounted || !box.isOpen) return;
       final book = box.get(key);
@@ -83,8 +84,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       } catch (_) {
         continue;
       }
-      if (mounted) setState(() {});
+      updated = true;
     }
+    if (updated && mounted) setState(() {});
   }
 
   bool _importing = false;
