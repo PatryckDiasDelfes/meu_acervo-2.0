@@ -248,7 +248,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _readerController.preferences,
     );
     setState(() => _settingsReady = true);
-    if (kIsWeb ||
+    if (widget.readerViewOverride != null ||
+        kIsWeb ||
         _readerController.preferences.orientationLock !=
             EpubReaderOrientationLock.current) {
       return;
@@ -662,7 +663,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     WidgetsBinding.instance.addObserver(this);
     _controlsVisible = widget.showControlsInitially;
     _readerPlatformChannel.setMethodCallHandler(_handleReaderPlatformCall);
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    if (widget.readerViewOverride == null &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android) {
       unawaited(
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
       );
@@ -705,7 +708,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     WidgetsBinding.instance.removeObserver(this);
     _active = false;
     _locationNotifier.dispose();
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    if (widget.readerViewOverride == null &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android) {
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
     _clockTimer?.cancel();
@@ -714,7 +719,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     _readerPlatformChannel.setMethodCallHandler(null);
     unawaited(_syncVolumePageTurning());
     unawaited(_resetApplicationBrightness());
-    if (!kIsWeb &&
+    if (widget.readerViewOverride == null &&
+        !kIsWeb &&
         _readerController.preferences.orientationLock ==
             EpubReaderOrientationLock.current) {
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);

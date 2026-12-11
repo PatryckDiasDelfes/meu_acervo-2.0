@@ -141,6 +141,17 @@ void main() {
     expect(find.text('Layout'), findsOneWidget);
     expect(find.text('Temas'), findsOneWidget);
     expect(find.text('Mais'), findsOneWidget);
+    await selectSettingsTab(tester, 0);
+    await tester.scrollUntilVisible(
+      find.text('Tamanho da fonte'),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(TabBarView),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
     expect(find.text('Tamanho da fonte'), findsOneWidget);
     expect(find.text('Espaçamento entre linhas'), findsOneWidget);
     await tester.scrollUntilVisible(

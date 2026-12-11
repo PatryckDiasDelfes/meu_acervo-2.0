@@ -174,7 +174,9 @@ void main() {
           .last,
     );
     expect(find.text('Margens verticais'), findsOneWidget);
-    expect(find.byType(Slider), findsOneWidget);
+    final sliders = tester.widgetList<Slider>(find.byType(Slider)).toList();
+    expect(sliders, hasLength(2));
+    expect(sliders.any((slider) => slider.max == 32), isTrue);
   });
 
   testWidgets('disponibiliza fontes e aplica a família escolhida', (
