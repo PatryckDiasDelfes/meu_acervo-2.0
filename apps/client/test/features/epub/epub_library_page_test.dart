@@ -101,7 +101,8 @@ void main() {
     expect(find.byType(EpubReaderPage), findsOneWidget);
     expect(find.text('NAVEGAÇÃO GLOBAL'), findsNothing);
 
-    await tester.binding.handlePopRoute();
+    final readerContext = tester.element(find.byType(EpubReaderPage));
+    Navigator.of(readerContext).pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
