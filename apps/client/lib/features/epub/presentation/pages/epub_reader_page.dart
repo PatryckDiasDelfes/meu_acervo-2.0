@@ -72,9 +72,14 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   static const _readerPlatformChannel = MethodChannel(
     'app.meuacervo/epub_reader',
   );
-  final EpubReaderPlatformAdapter _platformAdapter = EpubReaderPlatformAdapter(
-    channel: _readerPlatformChannel,
-  );
+  late final EpubReaderPlatformAdapter _platformAdapter =
+      EpubReaderPlatformAdapter(
+        channel: _readerPlatformChannel,
+        supported:
+            widget.readerViewOverride == null &&
+            !kIsWeb &&
+            defaultTargetPlatform == TargetPlatform.android,
+      );
   final EpubReaderAnnotationExportService _annotationExportService =
       const EpubReaderAnnotationExportService();
   final EpubReaderTextSelectionService _textSelectionService =
@@ -670,7 +675,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
       );
     }
-    _audioController.initialize();
+    if (widget.readerViewOverride == null) {
+      _audioController.initialize();
+    }
     unawaited(_loadSettings());
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted && _readerController.preferences.showClock) {

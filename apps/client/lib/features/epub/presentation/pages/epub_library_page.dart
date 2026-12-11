@@ -273,7 +273,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       clipBehavior: Clip.antiAlias,
       child: grid
           ? InkWell(
-              onTap: () => _openBook(box, book),
+              onTap: () => unawaited(_openBook(box, book)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -326,7 +326,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
               ),
               title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle: Text(description),
-              onTap: () => _openBook(box, book),
+              onTap: () => unawaited(_openBook(box, book)),
               trailing: menu,
             ),
     );

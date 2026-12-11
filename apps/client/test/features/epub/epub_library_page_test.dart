@@ -91,12 +91,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
-    await tester.tap(find.text('Livro em tela integral'));
+    final bookTitle = find.text('Livro em tela integral');
+    await tester.ensureVisible(bookTitle);
+    await tester.pump();
+    await tester.tap(bookTitle);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
     expect(find.byType(EpubReaderPage), findsOneWidget);
     expect(find.text('NAVEGAÇÃO GLOBAL'), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
   });
 
   testWidgets('troca layout e filtra por leitura na biblioteca da conta', (
