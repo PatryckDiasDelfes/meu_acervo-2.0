@@ -36,7 +36,7 @@ void main() {
   testWidgets(
     'modo de localização mostra progresso global do livro',
     (tester) async {
-    await tester.pumpWidget(buildFooter(EpubReaderProgressDisplay.location));
+      await tester.pumpWidget(buildFooter(EpubReaderProgressDisplay.location));
 
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       expect(find.text('42% lido'), findsOneWidget);
