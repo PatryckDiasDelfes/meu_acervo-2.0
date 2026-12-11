@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform, visibleForTesting;
@@ -740,8 +739,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         estimatedRemainingLabel: _sessionController.estimatedRemainingLabel(
           location?.progress,
         ),
-        chapterPage: location?.chapterPage,
-        chapterTotalPages: location?.chapterTotalPages,
         showClock: _readerController.preferences.showClock,
         clockLabel: _clockLabel,
         failed: _failed,
@@ -879,13 +876,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   @override
   Widget build(BuildContext context) {
-    final cfi = widget.book['cfi'] as String?;
-    final rawLocations = widget.book['locations'];
-    final initialLocations = switch (rawLocations) {
-      String value => value,
-      List values => jsonEncode(values.whereType<String>().toList()),
-      _ => null,
-    };
+    // CFI and generated locations are tied to the exact EPUB bytes.
+    // A replaced edition must never reopen with stale offsets or locations.
+    final cfi = _readerController.resumableCfi;
+    final initialLocations = _readerController.cachedLocations;
     final reader = _buildReader(cfi: cfi, initialLocations: initialLocations);
 
     final page = EpubReaderShell(
