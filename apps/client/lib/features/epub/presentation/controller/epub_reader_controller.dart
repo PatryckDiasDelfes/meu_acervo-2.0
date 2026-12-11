@@ -39,10 +39,16 @@ class EpubReaderController {
   late final String contentHash = sha256.convert(documentBytes).toString();
   late final EpubSource source = EpubSource.fromData(documentBytes);
 
+  Map<String, dynamic> get _storedBook {
+    final stored = library.get(book['id']);
+    return stored is Map ? Map<String, dynamic>.from(stored) : book;
+  }
+
   /// CFI positions are portable only while the underlying EPUB bytes stay the same.
   String? get resumableCfi {
-    final cfi = book['cfi'];
-    final savedHash = book['positionContentHash'];
+    final stored = _storedBook;
+    final cfi = stored['cfi'];
+    final savedHash = stored['positionContentHash'];
     if (cfi is! String || cfi.isEmpty) return null;
     if (savedHash is String && savedHash != contentHash) return null;
     return cfi;
@@ -51,8 +57,9 @@ class EpubReaderController {
   /// Location maps are generated from a particular EPUB rendition and must not
   /// be reused after the imported file changes.
   String? get cachedLocations {
-    if (book['locationsContentHash'] != contentHash) return null;
-    final value = book['locations'];
+    final stored = _storedBook;
+    if (stored['locationsContentHash'] != contentHash) return null;
+    final value = stored['locations'];
     if (value is String && value.isNotEmpty) return value;
     if (value is List) {
       final entries = value.whereType<String>().toList();
