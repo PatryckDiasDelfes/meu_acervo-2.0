@@ -33,56 +33,56 @@ void main() {
   });
 
   test('vincula posições e cache ao conteúdo exato do EPUB', () async {
-      await library.put('book-controller', {
+    await library.put('book-controller', {
+      'id': 'book-controller',
+      'bytes': [1, 2, 3, 4],
+      'cfi': 'epubcfi(/6/4)',
+      'locations': '["loc-1","loc-2"]',
+      'positionContentHash': controller.contentHash,
+      'locationsContentHash': controller.contentHash,
+    });
+
+    expect(controller.resumableCfi, 'epubcfi(/6/4)');
+    expect(controller.cachedLocations, '["loc-1","loc-2"]');
+
+    final staleController = EpubReaderController(
+      book: {
         'id': 'book-controller',
-        'bytes': [1, 2, 3, 4],
+        'bytes': [9, 8, 7],
         'cfi': 'epubcfi(/6/4)',
         'locations': '["loc-1","loc-2"]',
         'positionContentHash': controller.contentHash,
         'locationsContentHash': controller.contentHash,
-      });
+      },
+      library: library,
+    );
 
-      expect(controller.resumableCfi, 'epubcfi(/6/4)');
-      expect(controller.cachedLocations, '["loc-1","loc-2"]');
-
-      final staleController = EpubReaderController(
-        book: {
-          'id': 'book-controller',
-          'bytes': [9, 8, 7],
-          'cfi': 'epubcfi(/6/4)',
-          'locations': '["loc-1","loc-2"]',
-          'positionContentHash': controller.contentHash,
-          'locationsContentHash': controller.contentHash,
-        },
-        library: library,
-      );
-
-      expect(staleController.resumableCfi, isNull);
-      expect(staleController.cachedLocations, isNull);
-      await staleController.dispose();
+    expect(staleController.resumableCfi, isNull);
+    expect(staleController.cachedLocations, isNull);
+    await staleController.dispose();
   });
 
   test('salva hash do documento junto da posição e das locations', () async {
-      await library.put('book-controller', {
-        'id': 'book-controller',
-        'bytes': [1, 2, 3, 4],
-      });
+    await library.put('book-controller', {
+      'id': 'book-controller',
+      'bytes': [1, 2, 3, 4],
+    });
 
-      await controller.saveLocations('["location-a","location-b"]');
-      await controller.savePosition(
-        EpubLocation(
-          startCfi: 'epubcfi(/6/8)',
-          endCfi: 'epubcfi(/6/10)',
-          progress: 0.6,
-        ),
-      );
-      await controller.flushPosition();
+    await controller.saveLocations('["location-a","location-b"]');
+    await controller.savePosition(
+      EpubLocation(
+        startCfi: 'epubcfi(/6/8)',
+        endCfi: 'epubcfi(/6/10)',
+        progress: 0.6,
+      ),
+    );
+    await controller.flushPosition();
 
-      final saved = library.get('book-controller') as Map;
-      expect(saved['locationsContentHash'], controller.contentHash);
-      expect(saved['positionContentHash'], controller.contentHash);
-      expect(controller.cachedLocations, '["location-a","location-b"]');
-      expect(controller.resumableCfi, 'epubcfi(/6/8)');
+    final saved = library.get('book-controller') as Map;
+    expect(saved['locationsContentHash'], controller.contentHash);
+    expect(saved['positionContentHash'], controller.contentHash);
+    expect(controller.cachedLocations, '["location-a","location-b"]');
+    expect(controller.resumableCfi, 'epubcfi(/6/8)');
   });
 
   test(
