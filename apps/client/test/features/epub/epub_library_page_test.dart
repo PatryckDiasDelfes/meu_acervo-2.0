@@ -62,6 +62,7 @@ void main() {
   testWidgets('abre o leitor em tela integral e permite retornar à navegação', (
     tester,
   ) async {
+    print('EPUB_NAV: before-hive-open');
     final library = await Hive.openBox<dynamic>('epub_library_rootnav');
     await library.put('__layout', 'list');
     await library.put('book-rootnav', {
@@ -76,7 +77,9 @@ void main() {
     // A large deterministic viewport keeps the list item visible and avoids
     // scroll animations in this route-transition test.
     await tester.binding.setSurfaceSize(const Size(800, 1600));
+    print('EPUB_NAV: surface-size');
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    print('EPUB_NAV: before-pumpWidget');
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -106,8 +109,10 @@ void main() {
         ),
       ),
     );
+    print('EPUB_NAV: after-pumpWidget');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    print('EPUB_NAV: after-initial-pumps');
 
     expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
     final bookTile = find.ancestor(
@@ -121,16 +126,22 @@ void main() {
       reason: 'O item deve estar visível sem rolagem animada no teste.',
     );
 
+    print('EPUB_NAV: before-book-tap');
     await tester.tap(find.text('Livro em tela integral'));
+    print('EPUB_NAV: after-book-tap');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
+    print('EPUB_NAV: after-reader-transition');
 
     expect(find.text('LEITOR DE TESTE'), findsOneWidget);
     expect(find.text('NAVEGAÇÃO GLOBAL'), findsNothing);
 
+    print('EPUB_NAV: before-close-tap');
     await tester.tap(find.text('Fechar leitor'));
+    print('EPUB_NAV: after-close-tap');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
+    print('EPUB_NAV: after-close-transition');
     expect(find.text('NAVEGAÇÃO GLOBAL'), findsOneWidget);
   }, timeout: const Timeout(Duration(seconds: 45)));
 
