@@ -788,7 +788,10 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                         ),
                         Slider(
                           value: widget.bindings.preferences.screenBrightness
-                              .clamp(0.0, 1.0),
+                              .clamp(
+                                0.0,
+                                1.0,
+                              ),
                           min: 0,
                           max: 1,
                           divisions: 20,
