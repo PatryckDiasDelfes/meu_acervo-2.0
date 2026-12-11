@@ -26,18 +26,14 @@ void main() {
     );
   }
 
-  testWidgets('modo oculto remove barra e percentual global', (
-    tester,
-  ) async {
+  testWidgets('modo oculto remove barra e percentual global', (tester) async {
     await tester.pumpWidget(buildFooter(EpubReaderProgressDisplay.hidden));
 
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.text('42% lido'), findsNothing);
   });
 
-  testWidgets('modo de localização mostra progresso global do livro', (
-    tester,
-  ) async {
+  testWidgets('modo de localização mostra progresso global do livro', (tester) async {
     await tester.pumpWidget(buildFooter(EpubReaderProgressDisplay.location));
 
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
