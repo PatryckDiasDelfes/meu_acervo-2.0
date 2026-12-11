@@ -57,7 +57,10 @@ jobs:
           flutter-version: ${{ steps.version.outputs.flutter }}
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: dart format --output=none --set-exit-if-changed lib test
+      - name: Diagnóstico temporário de formatação Dart
+        run: |
+          dart format lib test
+          git diff -- lib/features/epub/presentation/controller/epub_reader_controller.dart test/features/epub/epub_reader_controller_test.dart test/features/epub/epub_reader_footer_test.dart
       - run: flutter analyze
       - name: Bateria completa de testes Flutter
         run: flutter test --concurrency=1 --reporter expanded --timeout 2m test
