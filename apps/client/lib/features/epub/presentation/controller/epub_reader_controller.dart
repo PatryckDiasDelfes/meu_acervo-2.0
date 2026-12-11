@@ -34,6 +34,7 @@ class EpubReaderController {
   /// Engine EPUB e fonte binária pertencem ao controller, não à página.
   late final EpubController engine = EpubController();
   late final FlutterTts audio = FlutterTts();
+
   /// Mantém o EPUB importado como um único documento binário durante a sessão.
   late final Uint8List documentBytes = _asBytes(book['bytes'] as List);
   late final String contentHash = sha256.convert(documentBytes).toString();
@@ -48,8 +49,7 @@ class EpubReaderController {
   String? get resumableCfi {
     final stored = _storedBook;
     final cfi = stored['cfi'];
-    final savedHash =
-        stored['positionContentHash'] ?? stored['sha256'];
+    final savedHash = stored['positionContentHash'] ?? stored['sha256'];
     if (cfi is! String || cfi.isEmpty) return null;
     if (savedHash is String && savedHash != contentHash) return null;
     return cfi;
@@ -59,8 +59,7 @@ class EpubReaderController {
   /// be reused after the imported file changes.
   String? get cachedLocations {
     final stored = _storedBook;
-    final locationsHash =
-        stored['locationsContentHash'] ?? stored['sha256'];
+    final locationsHash = stored['locationsContentHash'] ?? stored['sha256'];
     if (locationsHash != contentHash) return null;
     final value = stored['locations'];
     if (value is String && value.isNotEmpty) return value;
