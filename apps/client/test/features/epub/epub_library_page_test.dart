@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
-import 'package:meu_acervo/features/epub/presentation/pages/epub_reader_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -103,7 +102,7 @@ void main() {
     expect(find.text('LEITOR DE TESTE'), findsOneWidget);
     expect(find.text('NAVEGAÇÃO GLOBAL'), findsNothing);
 
-    final readerContext = tester.element(find.byType(EpubReaderPage));
+    final readerContext = tester.element(find.text('LEITOR DE TESTE'));
     Navigator.of(readerContext).pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
