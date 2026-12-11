@@ -34,7 +34,7 @@ class EpubReaderController {
   /// Engine EPUB e fonte binária pertencem ao controller, não à página.
   late final EpubController engine = EpubController();
   late final FlutterTts audio = FlutterTts();
-  /// The imported EPUB remains one immutable binary document for the whole session.
+  /// Mantém o EPUB importado como um único documento binário durante a sessão.
   late final Uint8List documentBytes = _asBytes(book['bytes'] as List);
   late final String contentHash = sha256.convert(documentBytes).toString();
   late final EpubSource source = EpubSource.fromData(documentBytes);
@@ -44,7 +44,7 @@ class EpubReaderController {
     return stored is Map ? Map<String, dynamic>.from(stored) : book;
   }
 
-  /// CFI positions are portable only while the underlying EPUB bytes stay the same.
+  /// O CFI só é válido enquanto os bytes do EPUB permanecerem iguais.
   String? get resumableCfi {
     final stored = _storedBook;
     final cfi = stored['cfi'];
@@ -152,8 +152,8 @@ class EpubReaderController {
     final storedOriginal = Map<String, dynamic>.from(before);
     final original = Map<String, dynamic>.from(storedOriginal);
     final savedContentHash = original['positionContentHash'];
-    final stalePosition = savedContentHash is String &&
-        savedContentHash != contentHash;
+    final stalePosition =
+        savedContentHash is String && savedContentHash != contentHash;
     if (stalePosition) {
       // Never upload a CFI from a previous edition under the current hash.
       original
@@ -204,8 +204,8 @@ class EpubReaderController {
     if (current is! Map) return;
     final pending = _pendingPosition;
     final pendingCfi = pending?['cfi'] ?? current['cfi'];
-    final pendingHash = pending?['positionContentHash'] ??
-        current['positionContentHash'];
+    final pendingHash =
+        pending?['positionContentHash'] ?? current['positionContentHash'];
     if (pendingCfi == location.startCfi && pendingHash == contentHash) return;
 
     _pendingPosition = {
