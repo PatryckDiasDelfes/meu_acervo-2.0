@@ -13,7 +13,7 @@ const editorialFields = "jsonb_build_object('title',w.title,'category',w.categor
 
 const correctionFields = 'id,edition_id "editionId",previous,proposed,status';
 
-const editionsView = `e.id,w.id "workId",w.title,w.category,e.label,e.publisher,e.isbn,w.publication='private' "isPrivate"`;
+const editionsView = `e.id,w.id "workId",w.title,w.category,e.label,e.publisher,e.isbn,e.author,e.external_cover "externalCover",w.publication='private' "isPrivate"`;
 
 @Injectable()
 export class Contributions {
@@ -34,11 +34,11 @@ export class Contributions {
         join catalog.works w on w.id=e.work_id where e.id=$1 and w.id=$2`;
       let { rows: [edition] } = await db.query<Edition>(select,[id, work]);
       if (!edition) {
-        await db.query(`insert into catalog.editions(id,work_id,label,publisher,isbn)
-          values($1,$2,$3,$4,$5) on conflict do nothing`, [id, work, input.label, publisher, isbn]);
+        await db.query(`insert into catalog.editions(id,work_id,label,publisher,isbn,author,external_cover)
+          values($1,$2,$3,$4,$5,$6,$7) on conflict do nothing`, [id, work, input.label, publisher, isbn,input.author?.trim()||null,input.externalCover??false]);
         ({ rows: [edition] } = await db.query<Edition>(select,[id, work]));
       }
-      if (!edition || edition.label !== input.label || edition.publisher !== publisher || edition.isbn !== isbn) {
+      if (!edition || edition.label !== input.label || edition.publisher !== publisher || edition.isbn !== isbn || edition.author!==(input.author?.trim()||null) || edition.externalCover!==(input.externalCover??false)) {
         throw new ConflictException('Já existe outra edição com este identificador.');
       }
       return edition;

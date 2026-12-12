@@ -37,6 +37,9 @@ services:
       - ../../supabase/migrations/20261130002200_transactional_functions.sql:/docker-entrypoint-initdb.d/041-transactional-functions.sql:ro
       - ../../supabase/migrations/20261207002300_account_cover_cleanup.sql:/docker-entrypoint-initdb.d/042-account-cover-cleanup.sql:ro
       - ../../supabase/migrations/20261212002500_copy_destination.sql:/docker-entrypoint-initdb.d/043-copy-destination.sql:ro
+      - ../../supabase/migrations/20261212002600_copy_series.sql:/docker-entrypoint-initdb.d/044-copy-series.sql:ro
+      - ../../supabase/migrations/20261212002700_edition_author.sql:/docker-entrypoint-initdb.d/045-edition-author.sql:ro
+      - ../../supabase/migrations/20261212002800_rename_shelves.sql:/docker-entrypoint-initdb.d/046-rename-shelves.sql:ro
       - ./init-roles.sh:/docker-entrypoint-initdb.d/040-roles.sh:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]

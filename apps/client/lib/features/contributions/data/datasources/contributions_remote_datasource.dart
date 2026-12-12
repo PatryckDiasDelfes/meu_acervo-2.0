@@ -8,6 +8,8 @@ class ContributionsRemoteDataSource {
     required String workId,
     required String editionId,
     required String title,
+    String author = "",
+    bool externalCover = false,
     required String category,
     required String label,
     required String publisher,
@@ -18,6 +20,8 @@ class ContributionsRemoteDataSource {
       body: {
         'editionId': editionId,
         'title': title,
+        'author': author,
+        'externalCover': externalCover,
         'category': category,
         'label': label,
         'publisher': publisher,

@@ -3,7 +3,7 @@ import 'package:meu_acervo/features/catalog/presentation/widgets/cover_thumbnail
 
 import '../../domain/entities/copy.dart';
 
-enum EditionAction { add, cover, edit }
+enum EditionAction { add, cover, edit, history }
 
 typedef EditionChoice = ({EditionAction action, Copy copy});
 
@@ -28,6 +28,9 @@ class EditionDetailsPage extends StatelessWidget {
                 height: 140,
                 child: CoverThumbnail(
                   editionId: edition.id,
+                  coverIsbn: edition.isPrivate && edition.externalCover
+                      ? edition.isbn
+                      : null,
                   title: edition.title,
                 ),
               ),
@@ -37,6 +40,7 @@ class EditionDetailsPage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(edition.title, style: text.headlineSmall),
+                    if (edition.author != null) Text(edition.author!),
                     Text(edition.label),
                     if (edition.publisher != null) Text(edition.publisher!),
                     if (edition.isbn != null) Text('ISBN ${edition.isbn}'),
@@ -56,7 +60,21 @@ class EditionDetailsPage extends StatelessWidget {
               child: ListTile(
                 title: Text('Exemplar ${i + 1}'),
                 subtitle: Text(copy.shelf ?? 'Sem estante'),
-                trailing: const Icon(Icons.edit_outlined),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Histórico e valores',
+                      icon: const Icon(Icons.history),
+                      onPressed: () => choose(EditionAction.history, copy),
+                    ),
+                    IconButton(
+                      tooltip: 'Organizar exemplar',
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () => choose(EditionAction.edit, copy),
+                    ),
+                  ],
+                ),
                 onTap: () => choose(EditionAction.edit, copy),
               ),
             ),

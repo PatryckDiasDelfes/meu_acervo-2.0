@@ -6,7 +6,8 @@ type Provider = (isbn: string, signal: AbortSignal) => Promise<ExternalEdition |
 async function request(url: URL, signal: AbortSignal) {
   const response = await fetch(url, {
     headers: { Accept: 'application/json', 'User-Agent': 'MeuAcervo/2.0' },
-    redirect: 'error', signal,
+    redirect: 'error',
+    signal,
   });
   if (response.status === 404 && url.hostname === 'brasilapi.com.br') return null;
   if (!response.ok) throw new Error('Provider unavailable');
@@ -15,10 +16,22 @@ async function request(url: URL, signal: AbortSignal) {
   return data as Record<string, unknown>;
 }
 
-function edition(isbn: string, title: unknown, publisher: unknown): ExternalEdition {
+function edition(isbn: string, title: unknown, publisher: unknown, authors: unknown): ExternalEdition {
   if (typeof title !== 'string' || !title.trim()) throw new Error('Invalid title');
-  return { isbn, title: title.trim().slice(0, 250),
-    publisher: typeof publisher === 'string' ? publisher.trim().slice(0, 160) || null : null };
+  const author = Array.isArray(authors)
+    ? authors
+        .map((a) => (typeof a === 'string' ? a : a?.name))
+        .filter((name) => typeof name === 'string')
+        .join(', ')
+        .trim()
+        .slice(0, 200)
+    : '';
+  return {
+    isbn,
+    ...(author ? { author } : {}),
+    title: title.trim().slice(0, 250),
+    publisher: typeof publisher === 'string' ? publisher.trim().slice(0, 160) || null : null,
+  };
 }
 
 const openLibrary: Provider = async (isbn, signal) => {
@@ -27,9 +40,9 @@ const openLibrary: Provider = async (isbn, signal) => {
   url.search = new URLSearchParams({ bibkeys: key, jscmd: 'data', format: 'json' }).toString();
   const data = await request(url, signal);
   if (!data) return null;
-  const book = data[key] as {title?: unknown; publishers?: {name?: unknown}[]} | undefined;
+  const book = data[key] as { title?: unknown; authors?: unknown; publishers?: { name?: unknown }[] } | undefined;
   if (book === undefined) return null;
-  return edition(isbn, book.title, book.publishers?.[0]?.name);
+  return edition(isbn, book.title, book.publishers?.[0]?.name, book.authors);
 };
 
 const brasilApi: Provider = async (isbn, signal) => {
@@ -37,7 +50,7 @@ const brasilApi: Provider = async (isbn, signal) => {
   const data = await request(new URL('https://brasilapi.com.br/api/isbn/v1/' + isbn), signal);
   if (!data) return null;
   if (typeof data.isbn !== 'string' || normalizeIsbn(data.isbn) !== isbn) return null;
-  return edition(isbn, data.title, data.publisher);
+  return edition(isbn, data.title, data.publisher, data.authors);
 };
 
 const googleBooks: Provider = async (isbn, signal) => {
@@ -51,9 +64,11 @@ const googleBooks: Provider = async (isbn, signal) => {
   for (const item of data.items) {
     const info = item?.volumeInfo;
     const ids: unknown = info?.industryIdentifiers;
-    if (Array.isArray(ids) && ids.some(id => typeof id?.identifier === 'string' &&
-      normalizeIsbn(id.identifier) === isbn)) {
-      return edition(isbn, info.title, info.publisher);
+    if (
+      Array.isArray(ids) &&
+      ids.some((id) => typeof id?.identifier === 'string' && normalizeIsbn(id.identifier) === isbn)
+    ) {
+      return edition(isbn, info.title, info.publisher, info.authors);
     }
   }
   return null;

@@ -1,6 +1,7 @@
+import { InventoryInput, BatchInput } from './dto/inventory.dto.js';
 import { Acervo } from './dto/acervo.dto.js';
 import { AcervoInput } from './dto/acervo-input.dto.js';
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CopiesPage } from './dto/copies-page.dto.js';
 import { Copy } from './dto/copy.dto.js';
 import { Database } from '../database/database.module.js';
@@ -15,22 +16,20 @@ export class CollectionService {
 
   list(accountId: string): Promise<Acervo[]> {
     return this.database.asUser(accountId, async (client) => {
-      const { rows } = await client.query<Acervo>(
-        'select id, name from collection.acervos order by name, id',
-      );
+      const { rows } = await client.query<Acervo>('select id, name from collection.acervos order by name, id');
       return rows;
     });
   }
 
   create(accountId: string, id: string, input: AcervoInput): Promise<Acervo> {
     return this.database.asUser(accountId, async (client) => {
-      await client.query(
-        'insert into collection.acervos(id, name) values ($1, $2) on conflict (id) do nothing',
-        [id, input.name],
-      );
-      const { rows: [acervo] } = await client.query<Acervo>(
-        'select id, name from collection.acervos where id = $1', [id],
-      );
+      await client.query('insert into collection.acervos(id, name) values ($1, $2) on conflict (id) do nothing', [
+        id,
+        input.name,
+      ]);
+      const {
+        rows: [acervo],
+      } = await client.query<Acervo>('select id, name from collection.acervos where id = $1', [id]);
       if (!acervo || acervo.name !== input.name) {
         throw new ConflictException('Identificador de acervo em uso.');
       }
@@ -53,13 +52,19 @@ export class CollectionService {
          values ($1, $2, $3, $4) on conflict (id) do nothing`,
         [id, acervoId, input.editionId, input.quantity],
       );
-      const { rows: [registration] } = await client.query<Registration>(
+      const {
+        rows: [registration],
+      } = await client.query<Registration>(
         `select id, acervo_id as "acervoId", edition_id as "editionId", quantity
-           from collection.registrations where id = $1`, [id],
+           from collection.registrations where id = $1`,
+        [id],
       );
-      if (!registration || registration.acervoId !== acervoId.toLowerCase() ||
-          registration.editionId !== input.editionId.toLowerCase() ||
-          registration.quantity !== input.quantity) {
+      if (
+        !registration ||
+        registration.acervoId !== acervoId.toLowerCase() ||
+        registration.editionId !== input.editionId.toLowerCase() ||
+        registration.quantity !== input.quantity
+      ) {
         throw new ConflictException('Identificador de cadastro em uso.');
       }
 
@@ -74,15 +79,126 @@ export class CollectionService {
     });
   }
 
+  renameShelf(owner: string, acervo: string, id: string, name: string) {
+    return this.database.asUser(owner, async (db) => {
+      const result = await db.query('update collection.shelves set name=$3 where id=$1 and acervo_id=$2', [
+        id,
+        acervo,
+        name,
+      ]);
+      if (!result.rowCount) throw new NotFoundException('Estante não encontrada.');
+      return { id, name };
+    });
+  }
+
+  inventory(owner: string, acervo: string, copy?: string, offset = 0) {
+    return this.database.asUser(owner, async (db) => {
+      const { rows } = await db.query(
+        `select c.id,w.title,e.author,s.name as location,
+          coalesce(a.series,'') series,coalesce(a.volume,0) volume,coalesce(a.total,0) total,
+          coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
+          coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,
+          coalesce(h.condition,'') condition
+          from collection.copies c join collection.registrations r on r.id=c.registration_id
+          join catalog.editions e on e.id=r.edition_id join catalog.works w on w.id=e.work_id
+          left join collection.copy_locations l on l.copy_id=c.id
+          left join collection.shelves s on s.id=l.shelf_id
+          left join lateral (select * from collection.acquisition_history where copy_id=c.id order by recorded_at desc limit 1) a on true
+          left join lateral (select * from collection.item_condition_history where copy_id=c.id order by recorded_at desc limit 1) h on true
+          left join lateral (select * from collection.item_valuations where copy_id=c.id and status='ok' order by queried_at desc limit 1) v on true
+          where coalesce(c.destination_id,r.acervo_id)=$1 and ($2::uuid is null or c.id=$2)
+          order by w.title,c.id limit 200 offset $3`,
+        [acervo, copy ?? null, offset],
+      );
+      if (!copy) return rows;
+      if (!rows.length) throw new NotFoundException('Exemplar não encontrado.');
+      const history = await db.query(
+        `select recorded_at::date as day,origin,acquired_at::text as date,paid_value,h.condition,avg_value
+         from collection.acquisition_history a
+         left join collection.item_condition_history h using(id,copy_id,owner_id,recorded_at)
+         left join collection.item_valuations v using(id,copy_id,owner_id)
+         where copy_id=$1 order by recorded_at desc limit 100`,
+        [copy],
+      );
+      return { ...rows[0], events: history.rows };
+    });
+  }
+
+  saveInventory(owner: string, acervo: string, copy: string, id: string, input: InventoryInput) {
+    const { volume, total, paid, value, date, condition, source } = input;
+    const series = input.series.trim();
+    if (series ? !volume || (total && total < volume) : volume || total)
+      throw new BadRequestException('Confira a série e o volume.');
+    return this.database.asUser(owner, async (db) => {
+      await db.query('select pg_advisory_xact_lock(hashtextextended($1,1879))', [copy.toLowerCase()]);
+      const found = await db.query(
+        'select 1 from collection.copies c join collection.registrations r on r.id=c.registration_id where c.id=$1 and coalesce(c.destination_id,r.acervo_id)=$2',
+        [copy, acervo],
+      );
+      if (!found.rowCount) throw new NotFoundException('Exemplar não encontrado.');
+      const prior = await db.query('select copy_id from collection.acquisition_history where id=$1', [id]);
+      if (prior.rowCount) {
+        if (prior.rows[0].copy_id !== copy.toLowerCase()) throw new ConflictException('Registro em uso.');
+        return { id };
+      }
+      await db.query(
+        `insert into collection.acquisition_history(id,owner_id,copy_id,series,volume,total,paid_value,origin,acquired_at)
+        values($1,$2,$3,$4,$5,$6,$7::numeric/100,$8,$9)`,
+        [id, owner, copy, series, volume, total, paid, source, date || null],
+      );
+      await db.query(
+        'insert into collection.item_condition_history(id,owner_id,copy_id,condition) values($1,$2,$3,$4)',
+        [id, owner, copy, condition],
+      );
+      await db.query(
+        "insert into collection.item_valuations(id,owner_id,copy_id,avg_value,source) values($1,$2,$3,$4::numeric/100,'manual')",
+        [id, owner, copy, value],
+      );
+      return { id };
+    });
+  }
+
+  batch(owner: string, source: string, input: BatchInput) {
+    return this.database.asUser(owner, async (db) => {
+      const ids = input.ids.map((id) => id.toLowerCase()).sort();
+      for (const id of ids) await db.query('select pg_advisory_xact_lock(hashtextextended($1,1879))', [id]);
+      const available = await db.query(
+        `select c.id from collection.copies c join collection.registrations r on r.id=c.registration_id
+        join collection.acervos dest on dest.id=$3
+        where c.id=any($1::uuid[]) and coalesce(c.destination_id,r.acervo_id)=$2
+        and ($4::uuid is null or exists(select 1 from collection.shelves where id=$4 and acervo_id=$3))
+        and not exists(select 1 from loans.loans where copy_id=c.id and state not in ('returned','cancelled'))`,
+        [ids, source, input.destination, input.shelf],
+      );
+      if (available.rowCount !== ids.length)
+        throw new ConflictException('Confira o destino, os empréstimos e a seleção. Nenhum exemplar foi movido.');
+      await db.query('delete from collection.copy_locations where copy_id=any($1::uuid[])', [ids]);
+      await db.query('update collection.copies set destination_id=$2 where id=any($1::uuid[])', [
+        ids,
+        input.destination,
+      ]);
+      if (input.shelf)
+        await db.query('insert into collection.copy_locations(copy_id,shelf_id) select unnest($1::uuid[]),$2', [
+          ids,
+          input.shelf,
+        ]);
+      return { moved: ids.length };
+    });
+  }
+
   move(accountId: string, source: string, copy: string, destination: string) {
     return this.database.asUser(accountId, async (db) => {
       // Same transaction lock as shelf changes and loans.
       await db.query('select pg_advisory_xact_lock(hashtextextended($1, 1879))', [copy.toLowerCase()]);
-      const { rows: [item] } = await db.query<{ current_id: string; loaned: boolean }>(
+      const {
+        rows: [item],
+      } = await db.query<{ current_id: string; loaned: boolean }>(
         `select coalesce(c.destination_id,r.acervo_id) current_id,
           exists(select 1 from loans.loans where copy_id=c.id and state not in ('returned','cancelled')) loaned
          from collection.copies c join collection.registrations r on r.id=c.registration_id
-         join collection.acervos a on a.id=$2 where c.id=$1`, [copy, destination]);
+         join collection.acervos a on a.id=$2 where c.id=$1`,
+        [copy, destination],
+      );
       if (!item) throw new NotFoundException('Exemplar ou acervo não encontrado.');
       if (item.current_id !== destination.toLowerCase()) {
         if (item.current_id !== source.toLowerCase()) throw new ConflictException('Atualize o acervo.');
@@ -105,7 +221,7 @@ export class CollectionService {
         `select c.id, c.registration_id as "registrationId", c.ordinal, r.quantity, s.name as shelf,
                 json_build_object('id', e.id, 'workId', w.id, 'title', w.title,
                   'category', w.category, 'label', e.label, 'publisher', e.publisher,
-                  'isbn', e.isbn, 'isPrivate', w.publication='private') as edition
+                  'isbn', e.isbn, 'author',e.author,'externalCover',e.external_cover,'isPrivate', w.publication='private') as edition
            from collection.copies c
            join collection.registrations r on r.id = c.registration_id
            join catalog.editions e on e.id = r.edition_id
@@ -114,10 +230,17 @@ export class CollectionService {
            left join collection.shelves s on s.id=l.shelf_id
           where coalesce(c.destination_id,r.acervo_id) = $1 and ($2::text is null or w.category = $2)
             and ($5::uuid is null or e.id=$5)
-            and strpos(lower(concat_ws(' ',w.title,e.label,e.publisher,e.isbn,s.name)), lower($6)) > 0
+            and strpos(lower(concat_ws(' ',w.title,e.author,e.label,e.publisher,e.isbn,s.name)), lower($6)) > 0
           order by w.title, e.label, e.id, r.id, c.ordinal
           limit $3 offset $4`,
-        [acervoId, query.category ?? null, PAGE_SIZE + 1, query.offset, query.editionId ?? null, query.q?.trim() ?? ''],
+        [
+          acervoId,
+          query.category ?? null,
+          PAGE_SIZE + 1,
+          query.offset,
+          query.editionId ?? null,
+          query.q?.trim() ?? '',
+        ],
       );
       return {
         items: rows.slice(0, PAGE_SIZE),

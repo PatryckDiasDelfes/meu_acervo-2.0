@@ -316,6 +316,230 @@
         ]
       }
     },
+    "/collection/acervos/{acervoId}/shelves/{shelfId}/name": {
+      "put": {
+        "operationId": "CollectionController_renameShelf",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "shelfId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcervoInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
+    "/collection/acervos/{acervoId}/batch": {
+      "put": {
+        "operationId": "CollectionController_batch",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
+    "/collection/acervos/{acervoId}/copies/{copy}/inventory/{id}": {
+      "put": {
+        "operationId": "CollectionController_saveInventory",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "copy",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
+    "/collection/acervos/{acervoId}/copies/{copy}/inventory": {
+      "get": {
+        "operationId": "CollectionController_copyInventory",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "copy",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
+    "/collection/acervos/{acervoId}/inventory": {
+      "get": {
+        "operationId": "CollectionController_inventory",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "book",
+                "manga",
+                "comic"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
     "/collection/acervos/{acervoId}/copies/{copyId}/destination/{destinationId}": {
       "put": {
         "operationId": "CollectionController_move",
@@ -2519,6 +2743,9 @@
           "isbn": {
             "type": "string"
           },
+          "author": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
           },
@@ -2543,6 +2770,13 @@
           "workId": {
             "type": "string",
             "format": "uuid"
+          },
+          "author": {
+            "type": "string",
+            "nullable": true
+          },
+          "externalCover": {
+            "type": "boolean"
           },
           "title": {
             "type": "string"
@@ -2680,6 +2914,68 @@
         "required": [
           "items",
           "nextOffset"
+        ]
+      },
+      "BatchInput": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "destination": {
+            "type": "string"
+          },
+          "shelf": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "ids",
+          "destination",
+          "shelf"
+        ]
+      },
+      "InventoryInput": {
+        "type": "object",
+        "properties": {
+          "series": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "value": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "series",
+          "volume",
+          "total",
+          "paid",
+          "value",
+          "source",
+          "condition",
+          "date"
         ]
       },
       "RegistrationInput": {
@@ -3522,6 +3818,12 @@
           },
           "isbn": {
             "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "externalCover": {
+            "type": "boolean"
           },
           "editionId": {
             "type": "string",

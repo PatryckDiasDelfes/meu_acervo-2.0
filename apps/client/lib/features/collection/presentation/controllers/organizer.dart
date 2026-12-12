@@ -1,0 +1,13 @@
+import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+
+abstract interface class Organizer {
+  GuestCollection get selected;
+  List<GuestCollection> get collections;
+  List<GuestCopy>? get copies;
+  List<String> get locations;
+  bool get canRename;
+  int? get limit;
+  Future<List<String>> shelves(String target);
+  Future<void> customize(String target, String? old, String name);
+  Future<void> moveSelected(String target, Set<String> ids, String shelf);
+}

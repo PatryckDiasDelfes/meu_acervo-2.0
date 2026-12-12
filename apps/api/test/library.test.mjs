@@ -168,6 +168,25 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     const destination = randomUUID();
     const target = `/collection/acervos/${destination}`;
     assert.equal((await request(target, one, { name: 'Outro acervo' })).status, 200);
+    assert.equal((await request(`${acervo}/shelves/${secondShelf}/name`,two,{name:'Outra'})).status,404);
+    assert.equal((await request(`${acervo}/shelves/${secondShelf}/name`,one,{name:'Estante B'})).status,200);
+    const inventory = `${acervo}/copies/${copy}/inventory`;
+    const record = { series:'Teste',volume:1,total:4,condition:'Bom',paid:2999,value:4500,source:'Loja',date:'2025-02-02' };
+    const recordPath = `${inventory}/${randomUUID()}`;
+    assert.equal((await request(recordPath,two,record)).status,404);
+    assert.equal((await request(recordPath,one,record)).status,200);
+    assert.equal((await request(recordPath,one,record)).status,200);
+    const saved = await request(inventory,one);
+    assert.equal(saved.body.events.length,1);
+    assert.equal(saved.body.paid,2999);
+    assert.equal(saved.body.value,4500);
+    assert.equal((await request(inventory,two)).status,404);
+    const batch = {ids:copies.body.items.slice(1).map(item=>item.id),destination,shelf:null};
+    assert.equal((await request(`${acervo}/batch`,two,batch)).status,409);
+    assert.equal((await request(`${acervo}/batch`,one,{...batch,ids:[...batch.ids,randomUUID()]})).status,409);
+    assert.equal((await request(`${acervo}/batch`,one,batch)).body.moved,2);
+    assert.equal((await request(`${target}/inventory`,one)).body.length,2);
+    assert.equal((await request(`${target}/batch`,one,{...batch,destination:acervoId})).body.moved,2);
     const move = `${acervo}/copies/${copy}/destination/${destination}`;
     assert.equal((await request(move, two, {})).status, 404);
     assert.equal((await request(`${acervo}/copies?q=Estante`, one)).body.items.length, 1);
@@ -294,11 +313,12 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     const submissions = '/catalog/contributions';
     const workId = randomUUID();
     const manual = {
-      editionId: randomUUID(), title: `Manual ${workId}`, category: 'book', label: '1ª edição',
+      editionId: randomUUID(), title: `Manual ${workId}`, author:'Autora de teste', category: 'book', label: '1ª edição',
     };
     const createManual = await request(`${submissions}/${workId}`, one, manual);
     assert.equal(createManual.status, 200);
     assert.equal(createManual.body.isPrivate, true);
+    assert.equal(createManual.body.author,'Autora de teste');
     assert.deepEqual(await request(`${submissions}/${workId}`, one, manual), createManual);
     const manualSearch = '/catalog/editions?q=' + encodeURIComponent(manual.title);
     assert.equal((await request(manualSearch, two)).body.items.length, 0);
@@ -393,8 +413,8 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
 
     const correction = `${submissions}/corrections/${randomUUID()}`;
     const staleCorrection = `${submissions}/corrections/${randomUUID()}`;
-    assert.equal((await request(correction, two, {...manual, label: 'Edição corrigida'})).status, 200);
-    assert.equal((await request(staleCorrection, two, {...manual, label: 'Edição concorrente'})).status, 200);
+    assert.equal((await request(correction, two, {editionId: manual.editionId, title: manual.title, category: manual.category, label: 'Edição corrigida'})).status, 200);
+    assert.equal((await request(staleCorrection, two, {editionId: manual.editionId, title: manual.title, category: manual.category, label: 'Edição concorrente'})).status, 200);
     assert.equal((await request(manualSearch, one)).body.items[0].label, manual.label);
     assert.equal((await request(correction + '/review', two, { status: 'approved' })).status, 403);
     assert.equal((await request(correction + '/review', moderator, { status: 'approved' })).status, 200);

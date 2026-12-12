@@ -5,6 +5,7 @@ import { normalizeIsbn } from './isbn.js';
 
 export class ExternalEdition {
   @ApiProperty() declare isbn: string;
+  @ApiProperty({required:false,type:String}) declare author?: string;
   @ApiProperty() declare title: string;
   @ApiProperty({ type: String, nullable: true }) declare publisher: string | null;
 }

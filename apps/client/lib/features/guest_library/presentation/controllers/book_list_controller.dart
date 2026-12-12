@@ -1,12 +1,40 @@
+import '../../../collection/presentation/controllers/organizer.dart';
+
 import 'dart:typed_data';
 
 import '../../data/guest_library.dart';
 
-class BookListController {
+class BookListController implements Organizer {
+  @override
+  bool get canRename => true;
+  @override
+  int? get limit => null;
+  @override
+  Future<List<String>> shelves(String target) => library.shelves(target);
+  @override
+  Future<void> customize(String target, String? old, String name) async {
+    await library.customizeShelf(target, old, name);
+    await load();
+  }
+
+  @override
+  Future<void> moveSelected(
+    String target,
+    Set<String> ids,
+    String destination,
+  ) async {
+    await library.moveMany(selected.id, target, ids, destination);
+    shelf = null;
+    await load();
+  }
+
   BookListController(this.library);
   final GuestLibrary library;
+  @override
   List<GuestCopy>? copies;
+  @override
   List<GuestCollection> collections = [];
+  @override
   GuestCollection selected = defaultGuestCollection;
   String filter = '';
   String? shelf;
@@ -16,6 +44,7 @@ class BookListController {
   String? error;
   bool get canEdit => !busy && copies != null;
 
+  @override
   List<String> locations = [];
   Map<String, List<GuestCopy>> get groups {
     final groups = <String, List<GuestCopy>>{};

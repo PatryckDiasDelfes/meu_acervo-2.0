@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/guest_library.dart';
 import '../../data/inventory.dart';
 import '../controllers/inventory_controller.dart';
-import '../controllers/book_list_controller.dart';
+import '../../../collection/presentation/controllers/organizer.dart';
+
+import 'package:meu_acervo/core/errors/library_failure.dart';
 
 class SummaryPage extends StatelessWidget {
   const SummaryPage(this.copies, {super.key});
@@ -48,13 +50,13 @@ class SummaryPage extends StatelessWidget {
 
 class OrganizePage extends StatefulWidget {
   const OrganizePage(this.controller, {super.key});
-  final BookListController controller;
+  final Organizer controller;
   @override
   State<OrganizePage> createState() => _OrganizePageState();
 }
 
 class _OrganizePageState extends State<OrganizePage> {
-  BookListController get c => widget.controller;
+  Organizer get c => widget.controller;
   final selected = <String>{};
   late String target = c.selected.id;
   String shelf = '';
@@ -66,11 +68,15 @@ class _OrganizePageState extends State<OrganizePage> {
     setState(() => busy = true);
     try {
       await task();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Confira o destino e o nome da estante.'),
+          SnackBar(
+            content: Text(
+              error is LibraryFailure
+                  ? error.message
+                  : 'Confira o destino e o nome da estante.',
+            ),
           ),
         );
       }
@@ -104,10 +110,9 @@ class _OrganizePageState extends State<OrganizePage> {
     );
     if (!mounted || saved == null) return;
     await run(() async {
-      await c.library.customizeShelf(target, old, saved);
-      names = await c.library.shelves(target);
+      await c.customize(target, old, saved);
+      names = await c.shelves(target);
       shelf = saved;
-      await c.load();
     });
   }
 
@@ -149,7 +154,7 @@ class _OrganizePageState extends State<OrganizePage> {
                       onChanged: (v) {
                         if (v != null) {
                           run(() async {
-                            names = await c.library.shelves(v);
+                            names = await c.shelves(v);
                             target = v;
                             shelf = '';
                           });
@@ -180,13 +185,15 @@ class _OrganizePageState extends State<OrganizePage> {
                           onPressed: () => editShelf(null),
                           child: const Text('+ Criar estante'),
                         ),
-                        if (shelf != '')
+                        if (c.canRename && shelf != '')
                           TextButton(
                             onPressed: () => editShelf(shelf),
                             child: const Text('Renomear'),
                           ),
                       ],
                     ),
+                    if (c.limit != null)
+                      Text('Até ${c.limit} exemplares por operação.'),
                     TextField(
                       decoration: const InputDecoration(
                         labelText: 'Buscar na origem',
@@ -197,7 +204,11 @@ class _OrganizePageState extends State<OrganizePage> {
                     TextButton(
                       onPressed: () => setState(() {
                         if (selected.isEmpty) {
-                          selected.addAll(items.map((e) => e.id));
+                          selected.addAll(
+                            items
+                                .take(c.limit ?? items.length)
+                                .map((e) => e.id),
+                          );
                         } else {
                           selected.clear();
                         }
@@ -218,13 +229,16 @@ class _OrganizePageState extends State<OrganizePage> {
                   '${copy.location.isEmpty ? "Sem estante" : copy.location} · ${copy.id.substring(0, 6)}',
                 ),
                 value: selected.contains(copy.id),
-                onChanged: (v) => setState(() {
-                  if (v == true) {
-                    selected.add(copy.id);
-                  } else {
-                    selected.remove(copy.id);
-                  }
-                }),
+                onChanged:
+                    !selected.contains(copy.id) && selected.length == c.limit
+                    ? null
+                    : (v) => setState(() {
+                        if (v == true) {
+                          selected.add(copy.id);
+                        } else {
+                          selected.remove(copy.id);
+                        }
+                      }),
               );
             },
           ),
@@ -256,15 +270,8 @@ class _OrganizePageState extends State<OrganizePage> {
                         ),
                       );
                       if (yes != true) return;
-                      await c.library.moveMany(
-                        c.selected.id,
-                        target,
-                        selected,
-                        shelf,
-                      );
+                      await c.moveSelected(target, selected, shelf);
                       selected.clear();
-                      c.shelf = null;
-                      await c.load();
                       if (context.mounted) Navigator.pop(context);
                     }),
               child: Text('Mover selecionados (${selected.length})'),

@@ -1,3 +1,5 @@
+import { PageQuery } from '../catalog/dto/page-query.dto.js';
+import { InventoryInput, BatchInput } from './dto/inventory.dto.js';
 import { Acervo } from './dto/acervo.dto.js';
 import { AcervoInput } from './dto/acervo-input.dto.js';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
@@ -24,14 +26,70 @@ export class CollectionController {
 
   @Put(':acervoId')
   @ApiOkResponse({ type: Acervo })
-  create(@Req() request: AccountRequest, @Param('acervoId', ParseUUIDPipe) id: string, @Body() input: AcervoInput) {
+  create(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) id: string,
+    @Body() input: AcervoInput,
+  ) {
     return this.collection.create(request.accountId, id, input);
   }
 
   @Get(':acervoId/copies')
   @ApiOkResponse({ type: CopiesPage })
-  copies(@Req() request: AccountRequest, @Param('acervoId', ParseUUIDPipe) id: string, @Query() query: CopiesQuery) {
+  copies(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) id: string,
+    @Query() query: CopiesQuery,
+  ) {
     return this.collection.copies(request.accountId, id, query);
+  }
+
+  @Put(':acervoId/shelves/:shelfId/name')
+  renameShelf(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) acervoId: string,
+    @Param('shelfId', ParseUUIDPipe) shelfId: string,
+    @Body() input: AcervoInput,
+  ) {
+    return this.collection.renameShelf(request.accountId, acervoId, shelfId, input.name);
+  }
+
+  @Put(':acervoId/batch')
+  batch(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) acervoId: string,
+    @Body() input: BatchInput,
+  ) {
+    return this.collection.batch(request.accountId, acervoId, input);
+  }
+
+  @Put(':acervoId/copies/:copy/inventory/:id')
+  saveInventory(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) acervoId: string,
+    @Param('copy', ParseUUIDPipe) copy: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: InventoryInput,
+  ) {
+    return this.collection.saveInventory(request.accountId, acervoId, copy, id, input);
+  }
+
+  @Get(':acervoId/copies/:copy/inventory')
+  copyInventory(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) acervoId: string,
+    @Param('copy', ParseUUIDPipe) copy: string,
+  ) {
+    return this.collection.inventory(request.accountId, acervoId, copy);
+  }
+
+  @Get(':acervoId/inventory')
+  inventory(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) acervoId: string,
+    @Query() query: PageQuery,
+  ) {
+    return this.collection.inventory(request.accountId, acervoId, undefined, query.offset);
   }
 
   @Put(':acervoId/copies/:copyId/destination/:destinationId')

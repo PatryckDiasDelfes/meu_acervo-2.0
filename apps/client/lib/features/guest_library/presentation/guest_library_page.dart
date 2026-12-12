@@ -92,12 +92,14 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
     await _perform(() => c.create(saved));
   }
 
+  bool _stopBatch = false;
   Future<void> _batch() async {
+    _stopBatch = false;
     final codes = await scanBooks(context, batch: true);
     if (!mounted || codes == null) return;
     for (final (i, isbn) in codes.indexed) {
       await _edit(null, null, isbn, 'Livro ${i + 1} de ${codes.length}');
-      if (!mounted || c.error != null) return;
+      if (!mounted || c.error != null || _stopBatch) return;
     }
   }
 
@@ -125,7 +127,31 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
         ),
       ),
     );
-    if (!mounted || details == null) return;
+    if (!mounted) return;
+    if (details == null) {
+      if (position != null) {
+        _stopBatch =
+            await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('Encerrar o lote?'),
+                content: const Text('Livros já salvos serão mantidos.'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Pular livro'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Encerrar'),
+                  ),
+                ],
+              ),
+            ) ??
+            true;
+      }
+      return;
+    }
     final book = details.book;
     var duplicate = false;
     if (copy == null && seed == null) {

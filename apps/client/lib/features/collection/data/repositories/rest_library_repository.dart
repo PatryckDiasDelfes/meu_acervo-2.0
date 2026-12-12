@@ -110,6 +110,8 @@ class RestLibraryRepository implements LibraryRepository {
     workId: data['workId'] as String,
     category: Category.values.byName(data['category'] as String),
     label: data['label'] as String,
+    author: data['author'] as String?,
+    externalCover: data['externalCover'] == true,
     publisher: data['publisher'] as String?,
     isbn: data['isbn'] as String?,
     isPrivate: data['isPrivate'] == true,
