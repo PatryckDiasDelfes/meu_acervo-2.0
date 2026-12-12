@@ -1,3 +1,4 @@
+import 'package:meu_acervo/shared/widgets/form_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
@@ -140,13 +141,13 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
     final c = _controller;
     return PopScope(
       canPop: !c.busy,
-      child: AlertDialog(
+      child: FormScreen(
+        busy: c.busy,
         title: Text(
           widget.correction == null
               ? 'Cadastrar título manualmente'
               : 'Sugerir correção',
         ),
-        scrollable: true,
         content: SizedBox(
           width: 460,
           child: Form(
@@ -172,7 +173,7 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
                 ),
                 if (widget.suggestion != null)
                   const Text(
-                    'Sugestão da Open Library. Confira os dados da edição antes de salvar.',
+                    'Sugestão externa. Confira os dados da edição antes de salvar.',
                   ),
                 const SizedBox(height: 14),
                 _field(_title, 'Título', 250, required: true),

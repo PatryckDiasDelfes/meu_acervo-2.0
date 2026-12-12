@@ -139,6 +139,40 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
+  Map<String, List<Copy>> get groups {
+    final grouped = <String, List<Copy>>{};
+    for (final copy in collection?.items ?? const <Copy>[]) {
+      (grouped[copy.edition.id] ??= []).add(copy);
+    }
+    return grouped;
+  }
+
+  Future<List<Copy>> editionCopies(
+    Acervo acervo,
+    Edition edition, {
+    bool firstOnly = false,
+  }) async {
+    final result = <Copy>[];
+    int? offset = 0;
+    while (offset != null && !_disposed) {
+      final page = await repository.copies(
+        acervo.id,
+        null,
+        offset,
+        editionId: edition.id,
+      );
+      result.addAll(page.items.where((copy) => copy.edition.id == edition.id));
+      if (firstOnly || page.nextOffset == null || page.nextOffset! <= offset) {
+        break;
+      }
+      offset = page.nextOffset;
+    }
+    return result;
+  }
+
+  Future<void> move(Acervo from, Copy copy, Acervo to) =>
+      repository.move(from.id, copy.id, to.id);
+
   Future<void> createAcervo(String id, String name) async {
     await repository.createAcervo(id, name);
     final newAcervo = Acervo(id: id, name: name);

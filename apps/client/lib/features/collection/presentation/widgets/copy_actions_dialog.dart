@@ -1,3 +1,4 @@
+import 'package:meu_acervo/shared/widgets/form_screen.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -142,9 +143,9 @@ class _CopyActionsDialogState extends State<CopyActionsDialog> {
 
     return PopScope(
       canPop: !c.busy,
-      child: AlertDialog(
+      child: FormScreen(
+        busy: c.busy,
         title: Text(widget.copy.edition.title),
-        scrollable: true,
         content: SizedBox(
           width: 400,
           child: Column(

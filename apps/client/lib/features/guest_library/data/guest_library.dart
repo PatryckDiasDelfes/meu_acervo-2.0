@@ -1,3 +1,6 @@
+import 'package:crypto/crypto.dart';
+
+import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:hive_ce/hive.dart';
@@ -48,6 +51,11 @@ typedef GuestCollection = ({String id, String name});
 
 class GuestLibrary {
   GuestLibrary(this._open);
+  String _coverId(String key) => 'cover-${sha256.convert(utf8.encode(key))}';
+  Future<Uint8List?> cover(String key) async {
+    final encoded = (await _open()).get(_coverId(key));
+    return encoded == null ? null : base64Decode(encoded);
+  }
 
   factory GuestLibrary.local() =>
       GuestLibrary(() => Hive.openBox<String>('guest_library'));
@@ -108,6 +116,7 @@ class GuestLibrary {
     String? id,
     String? destination,
     int quantity = 1,
+    Uint8List? coverBytes,
     String isbn = '',
     String condition = '',
     required String title,
@@ -146,6 +155,8 @@ class GuestLibrary {
       }
     }
     await box.putAll({
+      if (coverBytes != null)
+        _coverId(build().editionKey): base64Encode(coverBytes),
       collectionId: export(source),
       if (target != collectionId) target: export(copies),
     });

@@ -43,17 +43,13 @@ class SettingsPage extends StatelessWidget {
                         spacing: 8,
                         runSpacing: 4,
                         children: [
-                          for (final choice in const [
-                            (mode: ThemeMode.light, label: 'Claro'),
-                            (mode: ThemeMode.dark, label: 'Escuro'),
-                            (mode: ThemeMode.system, label: 'Automático'),
-                          ])
+                          for (final choice in Appearance.values)
                             ChoiceChip(
                               label: Text(choice.label),
-                              selected: theme.mode == choice.mode,
+                              selected: theme.choice == choice,
                               onSelected: (_) async {
                                 try {
-                                  await theme.select(choice.mode);
+                                  await theme.select(choice);
                                 } catch (_) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(

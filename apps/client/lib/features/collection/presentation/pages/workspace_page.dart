@@ -1,3 +1,5 @@
+import 'edition_details_page.dart';
+
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -202,7 +204,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'ISBN não encontrado na Open Library. Você pode cadastrar manualmente.',
+              'ISBN não encontrado nas fontes externas. Você pode cadastrar manualmente.',
             ),
           ),
         );
@@ -212,7 +214,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
     } on LibraryFailure catch (error) {
       if (mounted) {
         final message = error.statusCode == 503
-            ? 'Open Library indisponível. Tente novamente ou cadastre manualmente.'
+            ? 'Busca externa indisponível. Tente novamente ou cadastre manualmente.'
             : error.message;
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(message)));
@@ -291,12 +293,11 @@ class _WorkspacePageState extends State<WorkspacePage> {
     final id = const Uuid().v4();
     final bool duplicate;
     try {
-      duplicate = (await library.repository.copies(
-        acervo.id,
-        null,
-        0,
-        editionId: edition.id,
-      )).items.any((copy) => copy.edition.id == edition.id);
+      duplicate = (await library.editionCopies(
+        acervo,
+        edition,
+        firstOnly: true,
+      )).isNotEmpty;
     } on LibraryFailure catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -505,10 +506,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
 
   Widget _acervoPanel(LibraryController library) {
     final items = library.collection?.items ?? const <Copy>[];
-    final groups = <String, List<Copy>>{};
-    for (final copy in items) {
-      (groups[copy.edition.id] ??= []).add(copy);
-    }
+    final groups = library.groups;
     final colors = Theme.of(context).colorScheme;
     return _Panel(
       title: 'Livros',
@@ -685,11 +683,12 @@ class _WorkspacePageState extends State<WorkspacePage> {
             )
           else
             for (final group in groups.values)
-              ExpansionTile(
-                key: ValueKey((library.selected?.id, group.first.edition.id)),
+              ListTile(
+                key: ValueKey(group.first.edition.id),
+                contentPadding: const EdgeInsets.symmetric(vertical: 6),
                 leading: SizedBox(
-                  width: 38,
-                  height: 54,
+                  width: 40,
+                  height: 56,
                   child: CoverThumbnail(
                     editionId: group.first.edition.id,
                     title: group.first.edition.title,
@@ -700,33 +699,14 @@ class _WorkspacePageState extends State<WorkspacePage> {
                   [
                     group.first.edition.label,
                     ?group.first.edition.isbn,
-                    group.length == 1
-                        ? '1 exemplar'
-                        : '${group.length} exemplares',
+                    if (group.length == 1)
+                      group.first.shelf ?? 'Sem estante'
+                    else
+                      '${group.length} exemplares',
                   ].join(' · '),
                 ),
-                children: [
-                  for (final (index, copy) in group.indexed)
-                    ListTile(
-                      key: ValueKey(copy.id),
-                      title: Text('Exemplar ${index + 1}'),
-                      subtitle: Text(copy.shelf ?? 'Sem estante'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _openCopy(library, copy),
-                    ),
-                  Wrap(
-                    children: [
-                      TextButton(
-                        onPressed: () => _register(group.first.edition),
-                        child: const Text('Adicionar exemplar'),
-                      ),
-                      TextButton(
-                        onPressed: () => _cover(group.first.edition),
-                        child: const Text('Capa privada'),
-                      ),
-                    ],
-                  ),
-                ],
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _details(library, group.first.edition),
               ),
           if (library.isLoadingCollection) const LinearProgressIndicator(),
           if (library.collectionError case final message?)
@@ -740,6 +720,43 @@ class _WorkspacePageState extends State<WorkspacePage> {
         ],
       ],
     );
+  }
+
+  Future<void> _details(LibraryController library, Edition edition) async {
+    final acervo = library.selected;
+    if (acervo == null) return;
+    try {
+      final copies = await library.editionCopies(acervo, edition);
+      if (!mounted || acervo != library.selected) return;
+      if (copies.isEmpty) {
+        await library.loadCopies();
+        return;
+      }
+      final previews = context.read<CoverPreviewsController>();
+      final choice = await Navigator.push<EditionChoice>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider.value(
+            value: previews,
+            child: EditionDetailsPage(copies),
+          ),
+        ),
+      );
+      if (!mounted || choice == null) return;
+      switch (choice.action) {
+        case EditionAction.add:
+          await _register(edition);
+        case EditionAction.cover:
+          await _cover(edition);
+        case EditionAction.edit:
+          await _openCopy(library, choice.copy);
+      }
+    } on LibraryFailure catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
   }
 
   void _searchCopies(LibraryController library) {
@@ -767,7 +784,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
     if (!mounted) return;
     if (destination != null) {
       try {
-        await library.repository.move(acervo.id, copy.id, destination.id);
+        await library.move(acervo, copy, destination);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -844,8 +861,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
                 : () => _lookupExternal(library, isbn),
             child: Text(
               _externalBusy
-                  ? 'Consultando Open Library…'
-                  : 'Buscar ISBN na Open Library',
+                  ? 'Consultando fontes externas…'
+                  : 'Buscar ISBN nas fontes externas',
             ),
           ),
         for (final edition in library.catalog?.items ?? const <Edition>[])

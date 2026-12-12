@@ -3,15 +3,25 @@ import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 
 abstract final class AppTheme {
-  static ThemeData light() => _build(Brightness.light);
-  static ThemeData dark() => _build(Brightness.dark);
+  static ThemeData light({bool instagram = false}) =>
+      _build(Brightness.light, instagram);
+  static ThemeData dark({bool snapchat = false}) =>
+      _build(Brightness.dark, snapchat);
 
-  static ThemeData _build(Brightness brightness) {
+  static ThemeData _build(Brightness brightness, bool legacy) {
     final dark = brightness == Brightness.dark;
-    final canvas = dark ? AppColors.darkCanvas : AppColors.canvas;
-    final panel = dark ? AppColors.darkPanel : AppColors.surfaceLow;
-    final control = dark ? AppColors.darkControl : AppColors.surfaceHigh;
-    final ink = dark ? AppColors.darkInk : AppColors.onCanvas;
+    final canvas = legacy
+        ? (dark ? AppColors.darkCanvas : AppColors.canvas)
+        : (dark ? const Color(0xff121212) : Colors.white);
+    final panel = legacy
+        ? (dark ? AppColors.darkPanel : AppColors.surfaceLow)
+        : (dark ? const Color(0xff1e1e1e) : const Color(0xfffafafa));
+    final control = legacy
+        ? (dark ? AppColors.darkControl : AppColors.surfaceHigh)
+        : (dark ? const Color(0xff303030) : const Color(0xffeeeeee));
+    final ink = dark
+        ? (legacy ? AppColors.darkInk : Colors.white)
+        : AppColors.onCanvas;
 
     final colors =
         ColorScheme.fromSeed(
@@ -37,22 +47,36 @@ abstract final class AppTheme {
           error: dark ? const Color(0xFFFFB4AB) : AppColors.error,
           surface: canvas,
           onSurface: ink,
-          surfaceContainerLowest: dark
+          surfaceContainerLowest: !legacy
+              ? (dark ? const Color(0xff080808) : const Color(0xffffffff))
+              : dark
               ? const Color(0xFF100F00)
               : AppColors.surfaceLowest,
           surfaceContainerLow: panel,
-          surfaceContainer: dark
+          surfaceContainer: !legacy
+              ? (dark ? const Color(0xff242424) : const Color(0xfff5f5f5))
+              : dark
               ? const Color(0xFF222101)
               : AppColors.surfaceContainer,
           surfaceContainerHigh: control,
-          surfaceContainerHighest: dark
+          surfaceContainerHighest: !legacy
+              ? (dark ? const Color(0xff383838) : const Color(0xffe6e6e6))
+              : dark
               ? const Color(0xFF373612)
               : AppColors.surfaceHighest,
-          onSurfaceVariant: dark
+          onSurfaceVariant: !legacy
+              ? (dark ? const Color(0xffcccccc) : const Color(0xff555555))
+              : dark
               ? const Color(0xFFC6C8B0)
               : AppColors.onSurfaceVariant,
-          outline: dark ? const Color(0xFF90937C) : AppColors.outline,
-          outlineVariant: dark
+          outline: !legacy
+              ? (dark ? const Color(0xff999999) : const Color(0xff767676))
+              : dark
+              ? const Color(0xFF90937C)
+              : AppColors.outline,
+          outlineVariant: !legacy
+              ? (dark ? const Color(0xff474747) : const Color(0xffdddddd))
+              : dark
               ? const Color(0xFF464836)
               : AppColors.outlineVariant,
         );
@@ -192,11 +216,18 @@ abstract final class AppTheme {
       chipTheme: base.chipTheme.copyWith(
         backgroundColor: control,
         selectedColor: colors.primaryContainer,
-        labelStyle: TextStyle(color: ink, fontWeight: FontWeight.w600),
-        secondaryLabelStyle: TextStyle(color: colors.onPrimaryContainer),
+        labelStyle: TextStyle(
+          fontFamily: 'Inter',
+          color: ink,
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: TextStyle(
+          fontFamily: 'Inter',
+          color: colors.onPrimaryContainer,
+        ),
         side: BorderSide.none,
         shape: const StadiumBorder(),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: canvas,
@@ -245,7 +276,7 @@ abstract final class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: dark ? AppColors.darkControl : AppColors.onCanvas,
+        backgroundColor: dark ? control : AppColors.onCanvas,
         contentTextStyle: const TextStyle(color: Colors.white),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),

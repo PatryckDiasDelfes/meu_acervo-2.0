@@ -35,7 +35,7 @@ void main() {
       MeuAcervoApp(
         auth: auth,
         apiUrl: 'https://api.example.test',
-        appearance: ThemeController(_TestPreferences(), ThemeMode.system),
+        appearance: ThemeController(_TestPreferences(), Appearance.system),
       ),
     );
     await tester.pumpAndSettle();

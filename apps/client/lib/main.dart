@@ -119,8 +119,12 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
           supportedLocales: const [Locale('pt', 'BR')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           themeMode: widget.appearance.mode,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
+          theme: AppTheme.light(
+            instagram: widget.appearance.choice == Appearance.instagram,
+          ),
+          darkTheme: AppTheme.dark(
+            snapchat: widget.appearance.choice == Appearance.snapchat,
+          ),
           routerConfig: _router,
         ),
       ),

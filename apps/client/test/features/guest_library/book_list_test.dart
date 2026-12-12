@@ -24,12 +24,14 @@ void main() {
       await tester.tap(find.text('Adicionar primeiro livro'));
       await tester.pumpAndSettle();
       final fields = find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(Form),
         matching: find.byType(TextFormField),
       );
       await tester.enterText(fields.first, 'Aurora');
       await tester.enterText(fields.at(3), '2');
-      await tester.tap(find.text('Salvar'));
+      await tester.ensureVisible(find.text('Salvar livro'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salvar livro'));
       await tester.pumpAndSettle();
 
       await tester.pumpAndSettle();

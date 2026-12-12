@@ -1,0 +1,72 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:meu_acervo/features/catalog/presentation/widgets/cover_thumbnail.dart';
+
+import '../../domain/entities/copy.dart';
+
+enum EditionAction { add, cover, edit }
+
+typedef EditionChoice = ({EditionAction action, Copy copy});
+
+class EditionDetailsPage extends StatelessWidget {
+  const EditionDetailsPage(this.copies, {super.key});
+  final List<Copy> copies;
+  @override
+  Widget build(BuildContext context) {
+    final edition = copies.first.edition;
+    final text = Theme.of(context).textTheme;
+    void choose(EditionAction action, [Copy? copy]) =>
+        Navigator.pop(context, (action: action, copy: copy ?? copies.first));
+    return Scaffold(
+      appBar: AppBar(title: const Text('Detalhes do livro')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 96,
+                height: 140,
+                child: CoverThumbnail(
+                  editionId: edition.id,
+                  title: edition.title,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(edition.title, style: text.headlineSmall),
+                    Text(edition.label),
+                    if (edition.publisher != null) Text(edition.publisher!),
+                    if (edition.isbn != null) Text('ISBN ${edition.isbn}'),
+                    TextButton(
+                      onPressed: () => choose(EditionAction.cover),
+                      child: const Text('Alterar capa'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Text('Exemplares (${copies.length})', style: text.titleLarge),
+          for (final (i, copy) in copies.indexed)
+            Card(
+              child: ListTile(
+                title: Text('Exemplar ${i + 1}'),
+                subtitle: Text(copy.shelf ?? 'Sem estante'),
+                trailing: const Icon(Icons.edit_outlined),
+                onTap: () => choose(EditionAction.edit, copy),
+              ),
+            ),
+          OutlinedButton.icon(
+            onPressed: () => choose(EditionAction.add),
+            icon: const Icon(Icons.add),
+            label: const Text('Adicionar exemplar'),
+          ),
+        ],
+      ),
+    );
+  }
+}

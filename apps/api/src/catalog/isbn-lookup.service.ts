@@ -1,3 +1,4 @@
+import { isbnProviders } from './isbn-providers.js';
 import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ApiProperty } from '@nestjs/swagger';
 import { normalizeIsbn } from './isbn.js';
@@ -9,10 +10,10 @@ export class ExternalEdition {
 }
 
 type CacheEntry = { edition: ExternalEdition | null; expiresAt: number };
-const unavailable = 'A Open Library está indisponível. Tente novamente ou cadastre o livro manualmente.';
+const unavailable = 'A busca externa está indisponível. Tente novamente ou cadastre o livro manualmente.';
 
 @Injectable()
-export class OpenLibraryService {
+export class IsbnLookupService {
   private readonly cache = new Map<string, CacheEntry>();
   private readonly pending = new Map<string, Promise<CacheEntry>>();
 
@@ -22,7 +23,7 @@ export class OpenLibraryService {
     const entry = this.cache.get(isbn);
     const result = entry && entry.expiresAt > Date.now() ? entry : await this.load(isbn);
     if (!result.edition) {
-      throw new NotFoundException('ISBN não encontrado na Open Library.');
+      throw new NotFoundException('ISBN não encontrado nas fontes externas.');
     }
     return result.edition;
   }
@@ -42,29 +43,16 @@ export class OpenLibraryService {
   }
 
   private async fetchEdition(isbn: string): Promise<ExternalEdition | null> {
-    const key = 'ISBN:' + isbn;
-    const url = new URL('https://openlibrary.org/api/books');
-    url.search = new URLSearchParams({ bibkeys: key, jscmd: 'data', format: 'json' }).toString();
-    try {
-      const response = await fetch(url, {
-        headers: { Accept: 'application/json', 'User-Agent': 'MeuAcervo/2.0' },
-        redirect: 'error',
-        signal: AbortSignal.timeout(4500),
-      });
-      if (!response.ok) throw new Error('Open Library response failed');
-      const data = await response.json() as Record<string, { title?: unknown; publishers?: Array<{ name?: unknown }> }>;
-      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid response');
-      const book = data[key];
-      if (book === undefined) return null;
-      if (typeof book?.title !== 'string' || !book.title.trim()) throw new Error('Invalid title');
-      const publisher = Array.isArray(book.publishers) ? book.publishers[0]?.name : undefined;
-      return {
-        isbn,
-        title: book.title.trim().slice(0, 250),
-        publisher: typeof publisher === 'string' ? publisher.trim().slice(0, 160) || null : null,
-      };
-    } catch {
-      throw new ServiceUnavailableException(unavailable);
+    let failed = false;
+    for (const provider of isbnProviders) {
+      try {
+        const edition = await provider(isbn, AbortSignal.timeout(4500));
+        if (edition) return edition;
+      } catch {
+        failed = true;
+      }
     }
+    if (failed) throw new ServiceUnavailableException(unavailable);
+    return null;
   }
 }
