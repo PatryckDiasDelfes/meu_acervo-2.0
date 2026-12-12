@@ -4,7 +4,7 @@ import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { CollectionService } from './collection.service.js';
 import { CopiesPage } from './dto/copies-page.dto.js';
-import { PageQuery } from '../catalog/dto/page-query.dto.js';
+import { CopiesQuery } from './dto/copies-query.dto.js';
 import { Registration } from './dto/registration.dto.js';
 import { RegistrationInput } from './dto/registration-input.dto.js';
 import { SupabaseAuthGuard, type AccountRequest } from '../auth/auth.module.js';
@@ -30,8 +30,18 @@ export class CollectionController {
 
   @Get(':acervoId/copies')
   @ApiOkResponse({ type: CopiesPage })
-  copies(@Req() request: AccountRequest, @Param('acervoId', ParseUUIDPipe) id: string, @Query() query: PageQuery) {
+  copies(@Req() request: AccountRequest, @Param('acervoId', ParseUUIDPipe) id: string, @Query() query: CopiesQuery) {
     return this.collection.copies(request.accountId, id, query);
+  }
+
+  @Put(':acervoId/copies/:copyId/destination/:destinationId')
+  move(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) source: string,
+    @Param('copyId', ParseUUIDPipe) copy: string,
+    @Param('destinationId', ParseUUIDPipe) destination: string,
+  ) {
+    return this.collection.move(request.accountId, source, copy, destination);
   }
 
   @Put(':acervoId/registrations/:registrationId')

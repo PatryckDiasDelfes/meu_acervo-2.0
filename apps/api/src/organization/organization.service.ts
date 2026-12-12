@@ -73,7 +73,7 @@ export class Organization {
        from collection.copies c join collection.registrations r on r.id=c.registration_id
        left join collection.copy_locations m on m.copy_id=c.id
        left join collection.shelves s on s.id=m.shelf_id
-       where c.id=$1 and r.acervo_id=$2`, [copy, acervo]);
+       where c.id=$1 and coalesce(c.destination_id,r.acervo_id)=$2`, [copy, acervo]);
     if (!location) throw new NotFoundException('Exemplar não encontrado neste acervo.');
     return location;
   }

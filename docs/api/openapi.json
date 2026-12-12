@@ -274,6 +274,24 @@
                 "comic"
               ]
             }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "editionId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -286,6 +304,50 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
+    "/collection/acervos/{acervoId}/copies/{copyId}/destination/{destinationId}": {
+      "put": {
+        "operationId": "CollectionController_move",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "copyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "destinationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
           }
         },
         "security": [
@@ -2584,6 +2646,10 @@
           "quantity": {
             "type": "number"
           },
+          "shelf": {
+            "type": "string",
+            "nullable": true
+          },
           "edition": {
             "$ref": "#/components/schemas/Edition"
           }
@@ -2593,6 +2659,7 @@
           "registrationId",
           "ordinal",
           "quantity",
+          "shelf",
           "edition"
         ]
       },

@@ -1,0 +1,42 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
+
+void main() {
+  testWidgets(
+    'começa no acervo padrão e agrupa exemplares sem exigir estante',
+    (tester) async {
+      final box = await Hive.openBox<String>(
+        'guest_library',
+        bytes: Uint8List(0),
+      );
+      final library = GuestLibrary(() async => box);
+      addTearDown(box.close);
+      await tester.pumpWidget(
+        MaterialApp(home: GuestLibraryPage(library: library)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Meu Acervo'), findsOneWidget);
+      await tester.tap(find.text('Adicionar primeiro livro'));
+      await tester.pumpAndSettle();
+      final fields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextFormField),
+      );
+      await tester.enterText(fields.first, 'Aurora');
+      await tester.enterText(fields.at(3), '2');
+      await tester.tap(find.text('Salvar'));
+      await tester.pumpAndSettle();
+
+      await tester.pumpAndSettle();
+      expect(find.text('Aurora'), findsOneWidget);
+      await tester.tap(find.text('Aurora'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sem estante'), findsNWidgets(2));
+    },
+  );
+}

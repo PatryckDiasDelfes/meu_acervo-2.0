@@ -1,3 +1,4 @@
+import 'package:uuid/uuid.dart';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
@@ -9,7 +10,9 @@ import 'package:meu_acervo/features/collection/domain/repositories/library_repos
 import 'package:meu_acervo/shared/domain/library_page.dart';
 
 class LibraryController extends ChangeNotifier {
-  LibraryController(this.repository);
+  LibraryController(this.repository, {required this.accountId});
+  final String accountId;
+  String filter = '';
 
   final LibraryRepository repository;
 
@@ -43,8 +46,20 @@ class LibraryController extends ChangeNotifier {
     _notify();
     try {
       acervos = await repository.acervos();
-      if (selected == null && acervos.isNotEmpty) {
-        await select(acervos.first);
+      if (_disposed) return;
+      if (acervos.isEmpty) {
+        // Deterministic across devices and safe to retry after a lost response.
+        await createAcervo(
+          const Uuid().v5(Namespace.url.value, 'meu-acervo/default/$accountId'),
+          'Meu Acervo',
+        );
+      } else if (selected == null) {
+        await select(
+          acervos.firstWhere(
+            (item) => item.name == 'Meu Acervo',
+            orElse: () => acervos.first,
+          ),
+        );
       }
     } on LibraryFailure catch (error) {
       acervoError = error.message;
@@ -55,6 +70,8 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> select(Acervo acervo) async {
+    collectionCategory = null;
+    filter = '';
     selected = acervo;
     collection = null;
     await loadCopies();
@@ -105,6 +122,7 @@ class LibraryController extends ChangeNotifier {
         acervo.id,
         collectionCategory,
         offset,
+        query: filter,
       );
       if (version != _collectionVersion) return;
       collection = LibraryPage(
@@ -137,7 +155,11 @@ class LibraryController extends ChangeNotifier {
     int quantity,
   ) async {
     await repository.registerCopies(acervo.id, id, edition.id, quantity);
-    if (selected?.id == acervo.id) await loadCopies();
+    if (selected?.id == acervo.id) {
+      collectionCategory = null;
+      filter = '';
+      await loadCopies();
+    }
   }
 
   void _notify() {

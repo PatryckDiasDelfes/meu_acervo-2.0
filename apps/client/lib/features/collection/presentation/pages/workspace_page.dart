@@ -31,6 +31,7 @@ class WorkspacePage extends StatefulWidget {
 }
 
 class _WorkspacePageState extends State<WorkspacePage> {
+  final _filter = TextEditingController();
   final _query = TextEditingController();
   bool _showCatalog = false;
   bool _externalBusy = false;
@@ -98,7 +99,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
     _loadDisplayMode();
   }
 
-  bool _grid = true;
+  bool _grid = false;
   int _preferredColumns = 6;
 
   String get _viewKey =>
@@ -140,6 +141,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
 
   @override
   void dispose() {
+    _filter.dispose();
     _query.dispose();
     super.dispose();
   }
@@ -147,7 +149,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
   Future<void> _createAcervo() async {
     final library = context.read<LibraryController>();
     final id = const Uuid().v4();
-    await showDialog<bool>(
+    final created = await showDialog<bool>(
       context: context,
       builder: (_) => _EditDialog(
         title: 'Novo acervo',
@@ -158,6 +160,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
         submit: (name) => library.createAcervo(id, name),
       ),
     );
+    if (mounted && created == true) _filter.clear();
   }
 
   Future<void> _addManual({ExternalEdition? suggestion}) async {
@@ -286,16 +289,32 @@ class _WorkspacePageState extends State<WorkspacePage> {
     final acervo = library.selected;
     if (acervo == null) return;
     final id = const Uuid().v4();
+    final bool duplicate;
+    try {
+      duplicate = (await library.repository.copies(
+        acervo.id,
+        null,
+        0,
+        editionId: edition.id,
+      )).items.any((copy) => copy.edition.id == edition.id);
+    } on LibraryFailure catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+      return;
+    }
+    if (!mounted || library.selected?.id != acervo.id) return;
     final added = await showDialog<bool>(
       context: context,
       builder: (_) => _EditDialog(
-        title: 'Adicionar ao acervo',
+        title: duplicate ? 'Edição já cadastrada' : 'Adicionar ao acervo',
         subtitle: '${edition.title} · ${edition.label} · ${acervo.name}',
         label: 'Quantidade',
         initialValue: '1',
         maximumLength: 4,
         keyboard: TextInputType.number,
-        button: 'Adicionar exemplares',
+        button: duplicate ? 'Adicionar exemplar' : 'Salvar no acervo',
         validate: (value) {
           final quantity = int.tryParse(value);
           return quantity == null || quantity < 1 || quantity > 1000
@@ -307,8 +326,18 @@ class _WorkspacePageState extends State<WorkspacePage> {
       ),
     );
     if (mounted && added == true) {
+      _filter.clear();
+      setState(() => _showCatalog = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Exemplares adicionados ao acervo.')),
+        SnackBar(
+          content: Text('${edition.title} salvo em ${acervo.name}.'),
+          action: SnackBarAction(
+            label: 'Adicionar outro',
+            onPressed: () {
+              if (mounted) setState(() => _showCatalog = true);
+            },
+          ),
+        ),
       );
     }
   }
@@ -435,19 +464,15 @@ class _WorkspacePageState extends State<WorkspacePage> {
                   ),
                   child: Column(
                     children: [
-                      const PageIntro(
-                        eyebrow: 'Biblioteca pessoal',
-                        title: 'Seu mundo de histórias',
-                        description:
-                            'Organize exemplares, explore edições e mantenha sua coleção sempre em ordem.',
-                        icon: LucideIcons.library,
-                      ),
                       if (!desktop)
                         SegmentedButton<bool>(
                           selected: {_showCatalog},
                           segments: const [
                             ButtonSegment(value: false, label: Text('Acervo')),
-                            ButtonSegment(value: true, label: Text('Catálogo')),
+                            ButtonSegment(
+                              value: true,
+                              label: Text('Adicionar livro'),
+                            ),
                           ],
                           onSelectionChanged: (values) =>
                               setState(() => _showCatalog = values.single),
@@ -480,9 +505,13 @@ class _WorkspacePageState extends State<WorkspacePage> {
 
   Widget _acervoPanel(LibraryController library) {
     final items = library.collection?.items ?? const <Copy>[];
+    final groups = <String, List<Copy>>{};
+    for (final copy in items) {
+      (groups[copy.edition.id] ??= []).add(copy);
+    }
     final colors = Theme.of(context).colorScheme;
     return _Panel(
-      title: 'Seu acervo',
+      title: 'Livros',
       action: OutlinedButton(
         onPressed: _createAcervo,
         child: const Text('Novo acervo'),
@@ -512,6 +541,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
             ],
             onChanged: (id) {
               if (id != null) {
+                _filter.clear();
                 library.select(
                   library.acervos.firstWhere((item) => item.id == id),
                 );
@@ -519,6 +549,21 @@ class _WorkspacePageState extends State<WorkspacePage> {
             },
           ),
           const SizedBox(height: 12),
+          TextField(
+            controller: _filter,
+            maxLength: 200,
+            decoration: InputDecoration(
+              labelText: 'Título, editora, ISBN ou estante',
+              counterText: '',
+              suffixIcon: IconButton(
+                tooltip: 'Buscar no acervo',
+                icon: const Icon(Icons.search),
+                onPressed: () => _searchCopies(library),
+              ),
+            ),
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _searchCopies(library),
+          ),
           _Categories(
             selected: library.collectionCategory,
             change: (category) {
@@ -545,9 +590,14 @@ class _WorkspacePageState extends State<WorkspacePage> {
           )
         else ...[
           if (library.collection?.items.isEmpty ?? false)
-            const _Notice(
-              message: 'Nenhum exemplar nesta seleção. Adicione uma edição pelo catálogo.',
-            ),
+            if (library.filter.isEmpty && library.collectionCategory == null)
+              FilledButton.icon(
+                onPressed: _addManual,
+                icon: const Icon(Icons.add),
+                label: const Text('Adicionar primeiro livro'),
+              )
+            else
+              const _Notice(message: 'Nenhum livro encontrado nessa seleção.'),
           if (items.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
@@ -634,13 +684,49 @@ class _WorkspacePageState extends State<WorkspacePage> {
               },
             )
           else
-            for (final copy in items)
-              _EditionTile(
-                key: ValueKey(copy.id),
-                edition: copy.edition,
-                cover: () => _cover(copy.edition),
-                details: 'Exemplar ${copy.ordinal} de ${copy.quantity}',
-                open: () => _openCopy(library, copy),
+            for (final group in groups.values)
+              ExpansionTile(
+                key: ValueKey((library.selected?.id, group.first.edition.id)),
+                leading: SizedBox(
+                  width: 38,
+                  height: 54,
+                  child: CoverThumbnail(
+                    editionId: group.first.edition.id,
+                    title: group.first.edition.title,
+                  ),
+                ),
+                title: Text(group.first.edition.title),
+                subtitle: Text(
+                  [
+                    group.first.edition.label,
+                    ?group.first.edition.isbn,
+                    group.length == 1
+                        ? '1 exemplar'
+                        : '${group.length} exemplares',
+                  ].join(' · '),
+                ),
+                children: [
+                  for (final (index, copy) in group.indexed)
+                    ListTile(
+                      key: ValueKey(copy.id),
+                      title: Text('Exemplar ${index + 1}'),
+                      subtitle: Text(copy.shelf ?? 'Sem estante'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _openCopy(library, copy),
+                    ),
+                  Wrap(
+                    children: [
+                      TextButton(
+                        onPressed: () => _register(group.first.edition),
+                        child: const Text('Adicionar exemplar'),
+                      ),
+                      TextButton(
+                        onPressed: () => _cover(group.first.edition),
+                        child: const Text('Capa privada'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
           if (library.isLoadingCollection) const LinearProgressIndicator(),
           if (library.collectionError case final message?)
@@ -656,17 +742,47 @@ class _WorkspacePageState extends State<WorkspacePage> {
     );
   }
 
-  void _openCopy(LibraryController library, Copy copy) {
+  void _searchCopies(LibraryController library) {
+    library.filter = _filter.text.trim();
+    library.loadCopies();
+  }
+
+  Future<void> _openCopy(LibraryController library, Copy copy) async {
     final acervo = library.selected;
     if (acervo == null) return;
     final previews = context.read<CoverPreviewsController>();
-    showDialog<void>(
+    final destination = await showDialog<Acervo>(
       context: context,
       builder: (_) => ChangeNotifierProvider.value(
         value: previews,
-        child: CopyActionsDialog(acervo: acervo, copy: copy),
+        child: CopyActionsDialog(
+          acervo: acervo,
+          copy: copy,
+          destinations: library.acervos
+              .where((a) => a.id != acervo.id)
+              .toList(),
+        ),
       ),
     );
+    if (!mounted) return;
+    if (destination != null) {
+      try {
+        await library.repository.move(acervo.id, copy.id, destination.id);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Exemplar movido para ${destination.name}.'),
+            ),
+          );
+        }
+      } on LibraryFailure catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(error.message)));
+        }
+      }
+    }
+    if (mounted) await library.loadCopies();
   }
 
   Widget _catalogPanel(LibraryController library) {
@@ -904,7 +1020,6 @@ class _EditionTile extends StatelessWidget {
     super.key,
     required this.edition,
     this.open,
-    this.details,
     this.add,
     this.publication,
     this.cover,
@@ -913,7 +1028,6 @@ class _EditionTile extends StatelessWidget {
 
   final Edition edition;
   final VoidCallback? open;
-  final String? details;
   final VoidCallback? add;
   final VoidCallback? publication;
   final VoidCallback? cover;
@@ -938,19 +1052,9 @@ class _EditionTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
         ),
         child: ListTile(
-          onTap: open,
-          leading: details == null
-              ? null
-              : SizedBox(
-                  width: 38,
-                  height: 54,
-                  child: CoverThumbnail(
-                    editionId: edition.id,
-                    title: edition.title,
-                  ),
-                ),
+          onTap: add ?? open,
           title: Text(edition.title),
-          subtitle: Text(details == null ? metadata : '$metadata\n$details'),
+          subtitle: Text(metadata),
           trailing:
               add == null &&
                   publication == null &&
@@ -966,6 +1070,11 @@ class _EditionTile extends StatelessWidget {
                         tooltip: 'Opções de ${edition.title}',
                         onSelected: (action) => action(),
                         itemBuilder: (_) => [
+                          if (open case final callback?)
+                            PopupMenuItem(
+                              value: callback,
+                              child: const Text('Ver capítulos'),
+                            ),
                           if (cover case final callback?)
                             PopupMenuItem(
                               value: callback,

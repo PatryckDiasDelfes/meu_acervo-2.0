@@ -10,9 +10,29 @@ import 'library_controller_test.mocks.dart';
 
 @GenerateMocks([LibraryRepository])
 void main() {
+  test(
+    'cria Meu Acervo com a mesma chave em duas instalações da conta',
+    () async {
+      final repository = MockLibraryRepository();
+      when(repository.acervos()).thenAnswer((_) async => []);
+      when(repository.copies(any, null, 0))
+          .thenAnswer((_) async => const LibraryPage(items: []));
+      final ids = <String>{};
+      for (var i = 0; i < 2; i++) {
+        final controller = LibraryController(repository, accountId: 'account');
+        await controller.loadAcervos();
+        expect(controller.selected?.name, 'Meu Acervo');
+        ids.add(controller.selected!.id);
+        controller.dispose();
+      }
+      expect(ids, hasLength(1));
+      verify(repository.createAcervo(ids.single, 'Meu Acervo')).called(2);
+    },
+  );
+
   test('seleciona o primeiro acervo e carrega os exemplares', () async {
     final repository = MockLibraryRepository();
-    final controller = LibraryController(repository);
+    final controller = LibraryController(repository, accountId: 'account');
     addTearDown(controller.dispose);
     const acervo = Acervo(id: 'acervo', name: 'Estante');
     when(repository.acervos()).thenAnswer((_) async => [acervo]);

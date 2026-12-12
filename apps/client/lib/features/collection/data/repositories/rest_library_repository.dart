@@ -45,11 +45,15 @@ class RestLibraryRepository implements LibraryRepository {
   Future<LibraryPage<Copy>> copies(
     String acervoId,
     Category? category,
-    int offset,
-  ) async {
+    int offset, {
+    String query = "",
+    String? editionId,
+  }) async {
     final response = await api.request(
       'collection/acervos/$acervoId/copies',
       query: {
+        if (query.isNotEmpty) 'q': query,
+        'editionId': ?editionId,
         'offset': '$offset',
         if (category != null) 'category': category.name,
       },
@@ -58,10 +62,19 @@ class RestLibraryRepository implements LibraryRepository {
       response,
       (data) => Copy(
         id: data['id'] as String,
+        shelf: data['shelf'] as String?,
         ordinal: data['ordinal'] as int,
         quantity: data['quantity'] as int,
         edition: decodeEdition(data['edition'] as Map<String, dynamic>),
       ),
+    );
+  }
+
+  @override
+  Future<void> move(String source, String copy, String destination) async {
+    await api.request(
+      'collection/acervos/$source/copies/$copy/destination/$destination',
+      body: {},
     );
   }
 

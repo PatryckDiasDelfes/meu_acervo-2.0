@@ -9,17 +9,27 @@ class GuestCopy {
     required this.title,
     required this.author,
     required this.location,
+    this.isbn = '',
+    this.condition = '',
   });
 
   final String id;
   final String title;
   final String author;
   final String location;
+  final String isbn;
+  final String condition;
+
+  String get editionKey => isbn.isNotEmpty
+      ? 'isbn:${isbn.replaceAll(RegExp(r'[\s-]'), '').toUpperCase()}'
+      : jsonEncode([title.toLowerCase(), author.toLowerCase()]);
 
   factory GuestCopy.fromJson(Map<String, dynamic> row) => GuestCopy(
     id: row['id'] as String,
     title: row['title'] as String,
     author: row['author'] as String,
+    isbn: row['isbn'] as String? ?? '',
+    condition: row['condition'] as String? ?? '',
     location: row['location'] as String,
   );
 
@@ -28,10 +38,12 @@ class GuestCopy {
     'title': title,
     'author': author,
     'location': location,
+    'isbn': isbn,
+    'condition': condition,
   };
 }
 
-const defaultGuestCollection = (id: 'snapshot', name: 'Meu acervo local');
+const defaultGuestCollection = (id: 'snapshot', name: 'Meu Acervo');
 typedef GuestCollection = ({String id, String name});
 
 class GuestLibrary {
@@ -54,6 +66,7 @@ class GuestLibrary {
     if (stored == null) return [defaultGuestCollection];
     return (jsonDecode(stored) as List).map((row) {
       final item = row as Map<String, dynamic>;
+      if (item['id'] == 'snapshot') return defaultGuestCollection;
       return (id: item['id'] as String, name: item['name'] as String);
     }).toList();
   }
@@ -93,24 +106,50 @@ class GuestLibrary {
   Future<List<GuestCopy>> save({
     String collectionId = 'snapshot',
     String? id,
+    String? destination,
+    int quantity = 1,
+    String isbn = '',
+    String condition = '',
     required String title,
     required String author,
     required String location,
-  }) => _change(collectionId, (copies) {
+  }) => _write((box) async {
+    final target = destination ?? collectionId;
+    final ids = _collections(box).map((item) => item.id).toSet();
+    if (!ids.contains(collectionId) || !ids.contains(target)) {
+      throw StateError('Acervo local indisponível.');
+    }
     if (title.trim().isEmpty) throw ArgumentError.value(title, 'title');
-    final copy = GuestCopy(
+    if (quantity < 1 || quantity > 1000 || (id != null && quantity != 1)) {
+      throw ArgumentError.value(quantity, 'quantity');
+    }
+    final source = _read(box, collectionId);
+    final copies = target == collectionId ? source : _read(box, target);
+    GuestCopy build() => GuestCopy(
       id: id ?? const Uuid().v4(),
       title: title.trim(),
       author: author.trim(),
       location: location.trim(),
+      isbn: isbn.trim(),
+      condition: condition.trim(),
     );
     if (id == null) {
-      copies.add(copy);
+      copies.addAll(List.generate(quantity, (_) => build()));
     } else {
-      final index = copies.indexWhere((item) => item.id == id);
+      final index = source.indexWhere((item) => item.id == id);
       if (index < 0) throw StateError('Exemplar removido.');
-      copies[index] = copy;
+      if (target == collectionId) {
+        source[index] = build();
+      } else {
+        source.removeAt(index);
+        copies.add(build());
+      }
     }
+    await box.putAll({
+      collectionId: export(source),
+      if (target != collectionId) target: export(copies),
+    });
+    return source;
   });
 
   Future<List<GuestCopy>> remove(

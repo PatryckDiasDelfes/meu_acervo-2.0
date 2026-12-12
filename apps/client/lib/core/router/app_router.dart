@@ -160,6 +160,11 @@ GoRouter createAppRouter({
                           create: (_) {
                             final controller = LibraryController(
                               RestLibraryRepository(api),
+                              accountId: context
+                                  .read<SessionController>()
+                                  .session!
+                                  .user
+                                  .id,
                             );
                             unawaited(controller.initialize());
                             return controller;

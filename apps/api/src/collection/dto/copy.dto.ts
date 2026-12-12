@@ -6,5 +6,6 @@ export class Copy {
   @ApiProperty({ format: 'uuid' }) declare registrationId: string;
   @ApiProperty() declare ordinal: number;
   @ApiProperty() declare quantity: number;
+  @ApiProperty({ type: String, nullable: true }) declare shelf: string | null;
   @ApiProperty({ type: Edition }) declare edition: Edition;
 }

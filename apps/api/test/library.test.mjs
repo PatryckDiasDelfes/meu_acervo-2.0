@@ -165,11 +165,28 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal((await request(location, two)).status, 404);
     assert.equal((await request(location, one, { shelfId: secondShelf, expectedShelfId: null })).status, 409);
 
+    const destination = randomUUID();
+    const target = `/collection/acervos/${destination}`;
+    assert.equal((await request(target, one, { name: 'Outro acervo' })).status, 200);
+    const move = `${acervo}/copies/${copy}/destination/${destination}`;
+    assert.equal((await request(move, two, {})).status, 404);
+    assert.equal((await request(`${acervo}/copies?q=Estante`, one)).body.items.length, 1);
+    assert.equal((await request(move, one, {})).status, 200);
+    assert.equal((await request(move, one, {})).status, 200);
+    assert.equal((await request(`${acervo}/copies?editionId=${editionId}`, one)).body.items.length, 2);
+    const moved = (await request(`${target}/copies`, one)).body.items;
+    assert.deepEqual(moved.map(item => item.id), [copy]);
+    assert.equal(moved[0].shelf, null);
+    assert.equal((await request(location, one)).status, 404);
+    assert.equal((await request(`${target}/copies/${copy}/destination/${acervoId}`, one, {})).status, 200);
+    assert.equal((await request(location, one, { shelfId, expectedShelfId: null })).status, 200);
+
     if (process.env.TEST_LIVE_AUTH === '1') {
       const loan = `/loans/${randomUUID()}`;
       const borrowerId = decodeJwt(two).sub;
       const opened = await request(loan, one, { copyId: copy, borrowerId });
       assert.equal(opened.status, 200);
+      assert.equal((await request(move, one, {})).status, 409);
       assert.equal(opened.body.state, 'pending_receipt');
       assert.deepEqual(await request(loan, one, { copyId: copy, borrowerId }), opened);
       assert.equal((await request(`/loans/${randomUUID()}`, one, {

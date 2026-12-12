@@ -40,7 +40,10 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
         widget.initialTitle,
   );
   late final _label = TextEditingController(
-    text: widget.correction?.label ?? widget.suggestion?.isbn,
+    text:
+        widget.correction?.label ??
+        widget.suggestion?.isbn ??
+        'Edição não informada',
   );
   late final _publisher = TextEditingController(
     text: widget.correction?.publisher ?? widget.suggestion?.publisher,
@@ -305,8 +308,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
               const PageIntro(
                 eyebrow: 'Catálogo colaborativo',
                 title: 'Solicitações do catálogo',
-                description:
-                    'Acompanhe correções e publicações ou revise contribuições pendentes.',
+                description: 'Acompanhe correções e publicações ou revise contribuições pendentes.',
                 icon: Icons.fact_check_outlined,
               ),
               if (moderator)

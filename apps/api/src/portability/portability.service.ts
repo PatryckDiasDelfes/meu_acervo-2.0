@@ -23,7 +23,7 @@ export class Portability {
         `select c.id,r.edition_id "editionId",w.title,e.label edition,w.category
            from collection.copies c join collection.registrations r on r.id=c.registration_id
            join catalog.editions e on e.id=r.edition_id join catalog.works w on w.id=e.work_id
-           where r.acervo_id=$1 order by w.title,e.label,r.id,c.ordinal`, [acervoId]);
+           where coalesce(c.destination_id,r.acervo_id)=$1 order by w.title,e.label,r.id,c.ordinal`, [acervoId]);
       return { version: 1, acervo, items: rows };
     });
   }
@@ -39,7 +39,7 @@ export class Portability {
         `with supplied as (select * from unnest($2::uuid[],$3::uuid[]) as i(source,edition)),
          local_copies as (
            select c.id,r.edition_id from collection.copies c
-           join collection.registrations r on r.id=c.registration_id where r.acervo_id=$1
+           join collection.registrations r on r.id=c.registration_id where coalesce(c.destination_id,r.acervo_id)=$1
          )
          select i.source,i.edition,e.id is not null known,
            coalesce(direct.edition_id,imported.edition_id) existing from supplied i
