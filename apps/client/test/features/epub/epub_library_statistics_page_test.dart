@@ -52,7 +52,10 @@ void main() {
       MaterialApp(home: EpubLibraryStatisticsPage(library: library)),
     );
 
-    expect(find.text('Estatísticas da leitura'), findsOneWidget);
+    expect(
+      find.widgetWithText(AppBar, 'Estatísticas da leitura'),
+      findsOneWidget,
+    );
     expect(find.text('75%'), findsOneWidget);
     expect(find.text('Livros na biblioteca'), findsOneWidget);
     expect(find.text('Destaques e sublinhados'), findsOneWidget);
@@ -69,7 +72,9 @@ void main() {
     );
 
     expect(
-      find.text('Importe um EPUB para começar a acompanhar sua biblioteca.'),
+      find.text(
+        'Importe seu primeiro EPUB para acompanhar o progresso, os destaques e os marcadores da sua leitura.',
+      ),
       findsOneWidget,
     );
   });
@@ -84,7 +89,9 @@ void main() {
     );
 
     expect(
-      find.text('Importe um EPUB para começar a acompanhar sua biblioteca.'),
+      find.text(
+        'Importe seu primeiro EPUB para acompanhar o progresso, os destaques e os marcadores da sua leitura.',
+      ),
       findsOneWidget,
     );
 

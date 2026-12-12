@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -151,8 +152,12 @@ class _ReadingPageState extends State<ReadingPage> {
             padding: const EdgeInsets.all(16),
             children: [
               PageIntro(
-                eyebrow: widget.meterOnly ? 'Seu ritmo de leitura' : 'Acompanhamento',
-                title: widget.meterOnly ? 'Paginômetro' : 'Sua leitura em andamento',
+                eyebrow: widget.meterOnly
+                    ? 'Seu ritmo de leitura'
+                    : 'Acompanhamento',
+                title: widget.meterOnly
+                    ? 'Paginômetro'
+                    : 'Sua leitura em andamento',
                 description: widget.meterOnly
                     ? 'Registre páginas, acompanhe seu histórico e mantenha sua meta diária.'
                     : 'Acompanhe volumes e capítulos concluídos em cada obra.',
