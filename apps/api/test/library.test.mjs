@@ -103,6 +103,7 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
 
     const copies = await request(`${acervo}/copies?category=manga`, one);
     assert.equal(copies.status, 200);
+    assert.deepEqual(attempts[0].body.copyIds, copies.body.items.map(copy => copy.id));
     assert.deepEqual(copies.body.items.map(copy => copy.ordinal), [1, 2, 3]);
     assert.equal(new Set(copies.body.items.map(copy => copy.id)).size, 3);
     assert.ok(copies.body.items.every(copy => copy.edition.id === editionId));
@@ -181,12 +182,14 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal(saved.body.paid,2999);
     assert.equal(saved.body.value,4500);
     assert.equal((await request(inventory,two)).status,404);
-    const batch = {ids:copies.body.items.slice(1).map(item=>item.id),destination,shelf:null};
+    const batch = {operationId:randomUUID(),ids:copies.body.items.slice(1).map(item=>item.id),destination,shelf:null};
     assert.equal((await request(`${acervo}/batch`,two,batch)).status,409);
     assert.equal((await request(`${acervo}/batch`,one,{...batch,ids:[...batch.ids,randomUUID()]})).status,409);
     assert.equal((await request(`${acervo}/batch`,one,batch)).body.moved,2);
+    assert.equal((await request(`${acervo}/batch`,one,{...batch,shelf:randomUUID()})).status,409);
+    assert.equal((await request(`${acervo}/batch`,one,batch)).body.moved,2);
     assert.equal((await request(`${target}/inventory`,one)).body.length,2);
-    assert.equal((await request(`${target}/batch`,one,{...batch,destination:acervoId})).body.moved,2);
+    assert.equal((await request(`${target}/batch`,one,{...batch,operationId:randomUUID(),destination:acervoId})).body.moved,2);
     const move = `${acervo}/copies/${copy}/destination/${destination}`;
     assert.equal((await request(move, two, {})).status, 404);
     assert.equal((await request(`${acervo}/copies?q=Estante`, one)).body.items.length, 1);

@@ -1,3 +1,5 @@
+import '../../features/collection/data/offline_library.dart';
+
 import 'dart:async';
 
 import 'package:go_router/go_router.dart';
@@ -155,11 +157,26 @@ GoRouter createAppRouter({
                       onSignIn: () => context.push('/entrar'),
                     )
                   : MultiProvider(
+                      key: ValueKey(
+                        context.read<SessionController>().session!.user.id,
+                      ),
                       providers: [
                         ChangeNotifierProvider(
-                          create: (_) {
+                          create: (context) {
+                            final id = context
+                                .read<SessionController>()
+                                .session!
+                                .user
+                                .id;
+                            return OfflineLibrary(transferApi(id), id);
+                          },
+                        ),
+                        ChangeNotifierProvider(
+                          create: (scope) {
                             final controller = LibraryController(
-                              RestLibraryRepository(api),
+                              RestLibraryRepository(
+                                scope.read<OfflineLibrary>(),
+                              ),
                               accountId: context
                                   .read<SessionController>()
                                   .session!

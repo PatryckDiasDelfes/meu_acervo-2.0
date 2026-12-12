@@ -2884,6 +2884,13 @@
             "type": "string",
             "nullable": true
           },
+          "shelfId": {
+            "type": "string",
+            "nullable": true
+          },
+          "loaned": {
+            "type": "boolean"
+          },
           "edition": {
             "$ref": "#/components/schemas/Edition"
           }
@@ -2894,6 +2901,8 @@
           "ordinal",
           "quantity",
           "shelf",
+          "shelfId",
+          "loaned",
           "edition"
         ]
       },
@@ -2919,6 +2928,9 @@
       "BatchInput": {
         "type": "object",
         "properties": {
+          "operationId": {
+            "type": "string"
+          },
           "ids": {
             "type": "array",
             "items": {
@@ -3008,6 +3020,12 @@
             "minimum": 1,
             "maximum": 1000
           },
+          "copyIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -3020,6 +3038,7 @@
         "required": [
           "editionId",
           "quantity",
+          "copyIds",
           "id",
           "acervoId"
         ]

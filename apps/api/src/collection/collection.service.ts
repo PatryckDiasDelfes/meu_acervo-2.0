@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { InventoryInput, BatchInput } from './dto/inventory.dto.js';
 import { Acervo } from './dto/acervo.dto.js';
 import { AcervoInput } from './dto/acervo-input.dto.js';
@@ -75,7 +76,8 @@ export class CollectionService {
           [id, input.quantity],
         );
       }
-      return registration;
+      const copies = await client.query('select id from collection.copies where registration_id=$1 order by ordinal', [id]);
+      return { ...registration, copyIds: copies.rows.map(row => row.id) };
     });
   }
 
@@ -161,6 +163,18 @@ export class CollectionService {
   batch(owner: string, source: string, input: BatchInput) {
     return this.database.asUser(owner, async (db) => {
       const ids = input.ids.map((id) => id.toLowerCase()).sort();
+      if (input.operationId) {
+        const fingerprint = createHash('sha256').update(JSON.stringify([source, ids, input.destination, input.shelf])).digest('hex');
+        const receipt = await db.query(
+          'insert into collection.batch_receipts(owner_id,operation_id,source_id,fingerprint) select $1,$2,id,$4 from collection.acervos where id=$3 on conflict do nothing',
+          [owner, input.operationId, source, fingerprint],
+        );
+        if (!receipt.rowCount) {
+          const prior = await db.query('select fingerprint from collection.batch_receipts where owner_id=$1 and operation_id=$2', [owner, input.operationId]);
+          if (prior.rows[0]?.fingerprint !== fingerprint) throw new ConflictException('Movimentação incompatível.');
+          return { moved: ids.length };
+        }
+      }
       for (const id of ids) await db.query('select pg_advisory_xact_lock(hashtextextended($1,1879))', [id]);
       const available = await db.query(
         `select c.id from collection.copies c join collection.registrations r on r.id=c.registration_id
@@ -218,7 +232,8 @@ export class CollectionService {
       }
 
       const { rows } = await client.query<Copy>(
-        `select c.id, c.registration_id as "registrationId", c.ordinal, r.quantity, s.name as shelf,
+        `select c.id, c.registration_id as "registrationId", c.ordinal, r.quantity, s.name as shelf, s.id as "shelfId",
+                exists(select 1 from loans.loans loan where loan.copy_id=c.id and loan.state not in ('returned','cancelled')) as loaned,
                 json_build_object('id', e.id, 'workId', w.id, 'title', w.title,
                   'category', w.category, 'label', e.label, 'publisher', e.publisher,
                   'isbn', e.isbn, 'author',e.author,'externalCover',e.external_cover,'isPrivate', w.publication='private') as edition

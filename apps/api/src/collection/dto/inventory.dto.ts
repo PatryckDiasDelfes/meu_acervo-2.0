@@ -31,6 +31,7 @@ export class InventoryInput {
 }
 
 export class BatchInput {
+  @ApiProperty({ required: false }) @ValidateIf((_, v) => v !== undefined) @IsUUID() operationId?: string;
   @ApiProperty({ type: [String] })
   @IsArray()
   @ArrayMinSize(1)

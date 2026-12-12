@@ -1,3 +1,9 @@
+import '../../../loans/data/datasources/organization_remote_datasource.dart';
+import '../../../loans/data/repositories/rest_organization_repository.dart';
+import '../../data/offline_library.dart';
+import '../../../contributions/data/datasources/contributions_remote_datasource.dart';
+import '../../../contributions/data/repositories/rest_contributions_repository.dart';
+import '../../../contributions/domain/repositories/contributions_repository.dart';
 import '../controllers/account_inventory.dart';
 import 'inventory_record_page.dart';
 import '../../../guest_library/presentation/pages/organize_page.dart';
@@ -38,7 +44,28 @@ class WorkspacePage extends StatefulWidget {
   State<WorkspacePage> createState() => _WorkspacePageState();
 }
 
-class _WorkspacePageState extends State<WorkspacePage> {
+class _WorkspacePageState extends State<WorkspacePage>
+    with WidgetsBindingObserver {
+  OfflineLibrary? store;
+  int revision = 0;
+  void changed() {
+    if (!mounted) return;
+    final db = store!;
+    if (db.revision != revision) {
+      revision = db.revision;
+      final c = context.read<LibraryController>();
+      c.loadAcervos().then((_) {
+        if (mounted) c.loadCopies();
+      });
+    }
+    setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) store?.resume();
+  }
+
   final _filter = TextEditingController();
   final _query = TextEditingController();
   bool _showCatalog = false;
@@ -103,6 +130,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    store = context.read<OfflineLibrary?>();
+    store?.addListener(changed);
     _loadShortcut();
     _loadDisplayMode();
   }
@@ -149,6 +179,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    store?.removeListener(changed);
     _filter.dispose();
     _query.dispose();
     super.dispose();
@@ -178,11 +210,20 @@ class _WorkspacePageState extends State<WorkspacePage> {
     final library = context.read<LibraryController>();
     final saved = await showDialog<Edition>(
       context: context,
-      builder: (_) => ManualEditionDialog(
-        suggestion: suggestion,
-        initialIsbn: initialIsbn,
-        initialCategory: suggestion == null ? null : library.searchCategory,
-      ),
+      builder: (_) {
+        final dialog = ManualEditionDialog(
+          suggestion: suggestion,
+          initialIsbn: initialIsbn,
+          initialCategory: suggestion == null ? null : library.searchCategory,
+        );
+        if (store == null) return dialog;
+        return Provider<ContributionsRepository>.value(
+          value: RestContributionsRepository(
+            ContributionsRemoteDataSource(store!),
+          ),
+          child: dialog,
+        );
+      },
     );
     if (!mounted || saved == null) return;
     _query.text = saved.title;
@@ -360,7 +401,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
       builder: (_) =>
           TransferDialog(api: context.read<AcervoApi>(), acervo: acervo),
     );
-    if (mounted && changed == true) await library.loadCopies();
+    if (mounted && changed == true) await store?.sync();
+    if (mounted) await library.loadCopies();
   }
 
   Future<void> _signOut() async {
@@ -377,12 +419,71 @@ class _WorkspacePageState extends State<WorkspacePage> {
     }
   }
 
+  Future<void> _sync() async {
+    final db = store!;
+    if (db.canCancelMove) {
+      final cancel = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Movimentação recusada'),
+          content: Text(
+            '${db.conflict}\nCancelar remove somente esta movimentação da fila. A localização será atualizada ao sincronizar.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Tentar de novo'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Cancelar movimentação'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || cancel == null) return;
+      if (cancel) {
+        try {
+          await db.cancelRejectedMove();
+        } on LibraryFailure catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(e.message)));
+          }
+        }
+        return;
+      }
+    }
+    await db.sync();
+  }
+
   @override
   Widget build(BuildContext context) {
     final library = context.watch<LibraryController>();
     return Scaffold(
       appBar: AppBar(
         title: const Text('Acervo'),
+        bottom: store == null
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(48),
+                child: TextButton.icon(
+                  onPressed: store!.syncing ? null : _sync,
+                  icon: Icon(store!.offline ? Icons.cloud_off : Icons.sync),
+                  label: Text(
+                    store!.conflict ??
+                        (store!.syncing
+                            ? 'Sincronizando…'
+                            : store!.pending > 0
+                            ? 'Salvo no aparelho · ${store!.pending} pendente(s) · Sincronizar'
+                            : store!.offline
+                            ? 'Sem conexão · Tentar novamente'
+                            : 'Sincronizar acervo'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
         actions: [
           IconButton(
             tooltip: 'Incorporar acervo local',
@@ -390,7 +491,10 @@ class _WorkspacePageState extends State<WorkspacePage> {
             onPressed: () async {
               await context.push('/incorporar-acervo');
               if (context.mounted) {
-                await context.read<LibraryController>().loadCopies();
+                await store?.sync();
+                if (context.mounted) {
+                  await context.read<LibraryController>().loadCopies();
+                }
               }
             },
           ),
@@ -519,8 +623,10 @@ class _WorkspacePageState extends State<WorkspacePage> {
     if (_working || library.selected == null) return;
     setState(() => _working = true);
     final account = AccountInventory(
-      context.read<AcervoApi>(),
-      context.read<OrganizationRepository>(),
+      store ?? context.read<AcervoApi>(),
+      store == null
+          ? context.read<OrganizationRepository>()
+          : RestOrganizationRepository(OrganizationRemoteDataSource(store!)),
       library,
     );
     try {
@@ -533,7 +639,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
               organize ? OrganizePage(account) : SummaryPage(account.copies),
         ),
       );
-      if (mounted && organize) await library.loadCopies();
+      if (mounted && organize) store?.sync();
+      if (mounted) await library.loadCopies();
     } on LibraryFailure catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -834,7 +941,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
       final copies = await library.editionCopies(acervo, edition);
       if (!mounted || acervo != library.selected) return;
       if (copies.isEmpty) {
-        await library.loadCopies();
+        await store?.sync();
+        if (mounted) await library.loadCopies();
         return;
       }
       final previews = context.read<CoverPreviewsController>();
@@ -855,7 +963,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
           await _cover(edition);
         case EditionAction.history:
           final record = InventoryRecord(
-            context.read<AcervoApi>(),
+            store ?? context.read<AcervoApi>(),
             acervo.id,
             choice.copy.id,
           );
@@ -892,12 +1000,19 @@ class _WorkspacePageState extends State<WorkspacePage> {
       context: context,
       builder: (_) => ChangeNotifierProvider.value(
         value: previews,
-        child: CopyActionsDialog(
-          acervo: acervo,
-          copy: copy,
-          destinations: library.acervos
-              .where((a) => a.id != acervo.id)
-              .toList(),
+        child: Provider<OrganizationRepository>.value(
+          value: store == null
+              ? context.read<OrganizationRepository>()
+              : RestOrganizationRepository(
+                  OrganizationRemoteDataSource(store!),
+                ),
+          child: CopyActionsDialog(
+            acervo: acervo,
+            copy: copy,
+            destinations: library.acervos
+                .where((a) => a.id != acervo.id)
+                .toList(),
+          ),
         ),
       ),
     );
