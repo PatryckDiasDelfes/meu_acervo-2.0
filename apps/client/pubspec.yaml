@@ -28,6 +28,7 @@ dependencies:
   crypto: ^3.0.8
   archive: ^4.7.1
   xml: ^7.2.0
+  mobile_scanner: ^7.5.1
 
 dev_dependencies:
   flutter_test:

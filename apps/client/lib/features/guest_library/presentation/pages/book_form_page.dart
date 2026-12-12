@@ -2,7 +2,13 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:meu_acervo/features/catalog/data/external_edition.dart';
+import 'package:http/http.dart' as http;
+
+import '../../../catalog/data/book_lookup.dart';
+import '../../../catalog/presentation/pages/scan_page.dart';
+import '../../data/inventory.dart';
+import '../controllers/inventory_controller.dart';
+import '../widgets/inventory_fields.dart';
 
 import '../../data/guest_library.dart';
 import '../widgets/book_cover.dart';
@@ -11,6 +17,8 @@ class BookFormPage extends StatefulWidget {
   const BookFormPage({
     super.key,
     this.copy,
+    this.scan,
+    this.position,
     this.seed,
     required this.library,
     required this.selected,
@@ -21,6 +29,7 @@ class BookFormPage extends StatefulWidget {
   final List<String> locations;
   final List<GuestCollection> collections;
 
+  final String? scan, position;
   final GuestCopy? copy;
   final GuestCopy? seed;
   final GuestLibrary library;
@@ -33,7 +42,52 @@ class BookFormPage extends StatefulWidget {
 class _BookFormPageState extends State<BookFormPage> {
   final _form = GlobalKey<FormState>();
   late String _destination = widget.selected.id;
-  late String _isbn = widget.original?.isbn ?? '';
+  late final code = TextEditingController(
+    text: widget.scan ?? widget.original?.isbn,
+  );
+  late final meta = InventoryEditor(
+    widget.copy?.inventory ?? const Inventory(),
+  );
+  final lookup = BookLookup(http.Client());
+  bool loading = false;
+  String? hint;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.scan != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) search();
+      });
+    }
+  }
+
+  Future<void> search() async {
+    final isbn = validIsbn(code.text);
+    if (isbn == null) {
+      setState(() => hint = 'Confira o ISBN.');
+      return;
+    }
+    if (loading) return;
+    setState(() {
+      loading = true;
+      hint = null;
+    });
+    final found = await lookup.lookup(isbn);
+    if (!mounted) return;
+    setState(() {
+      loading = false;
+      if (isbn != validIsbn(code.text)) return;
+      if (found == null) {
+        hint = 'Sem resultado ou conexão. Preencha manualmente.';
+        return;
+      }
+      if (_title.text.isEmpty) _title.text = found.title;
+      if (_author.text.isEmpty) _author.text = found.author;
+      _cover ??= found.cover;
+      hint = 'Confira os dados antes de salvar.';
+    });
+  }
+
   late String _condition = widget.copy?.condition ?? '';
   int _quantity = 1;
   late final _title = TextEditingController(text: widget.original?.title);
@@ -42,6 +96,8 @@ class _BookFormPageState extends State<BookFormPage> {
 
   @override
   void dispose() {
+    lookup.close();
+    code.dispose();
     _title.dispose();
     _author.dispose();
     _location.dispose();
@@ -87,6 +143,7 @@ class _BookFormPageState extends State<BookFormPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.position != null) Text(widget.position!),
               Center(
                 child: BookCover(
                   widget.library,
@@ -122,15 +179,44 @@ class _BookFormPageState extends State<BookFormPage> {
               ),
               const SizedBox(height: 10),
               TextFormField(
-                initialValue: _isbn,
+                controller: code,
                 readOnly: widget.seed != null,
-                decoration: const InputDecoration(labelText: 'ISBN (opcional)'),
-                onChanged: (v) => _isbn = v.trim(),
+                decoration: InputDecoration(
+                  labelText: 'ISBN (opcional)',
+                  suffixIcon: widget.seed != null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Ler ISBN',
+                          icon: const Icon(Icons.qr_code_scanner),
+                          onPressed: loading
+                              ? null
+                              : () async {
+                                  final codes = await scanBooks(context);
+                                  if (mounted &&
+                                      codes != null &&
+                                      codes.isNotEmpty) {
+                                    code.text = codes.first;
+                                    await search();
+                                  }
+                                },
+                        ),
+                ),
                 validator: (v) =>
-                    _isbn.isNotEmpty && isbnCandidate(_isbn) == null
+                    code.text.trim().isNotEmpty &&
+                        validIsbn(code.text) == null &&
+                        code.text != widget.copy?.isbn
                     ? 'Confira o ISBN.'
                     : null,
               ),
+              if (widget.seed == null) ...[
+                TextButton(
+                  onPressed: loading ? null : search,
+                  child: Text(
+                    loading ? 'Buscando…' : 'Buscar autor, título e capa',
+                  ),
+                ),
+                if (hint != null) Text(hint!),
+              ],
               if (widget.copy == null)
                 TextFormField(
                   initialValue: '1',
@@ -189,6 +275,7 @@ class _BookFormPageState extends State<BookFormPage> {
                       : null,
                 ),
               ),
+              InventoryFields(meta),
               if (widget.copy != null)
                 const Text(
                   'A localização e a conservação valem apenas para este exemplar. A capa é compartilhada pela edição.',
@@ -197,13 +284,20 @@ class _BookFormPageState extends State<BookFormPage> {
               FilledButton(
                 onPressed: () {
                   if (!_form.currentState!.validate()) return;
+                  final warning = meta.validate();
+                  if (warning != null) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(warning)));
+                    return;
+                  }
                   Navigator.pop(context, (
                     cover: _cover,
                     destination: _destination,
                     quantity: _quantity,
                     book: GuestCopy(
                       id: widget.copy?.id ?? '',
-                      isbn: _isbn,
+                      isbn: validIsbn(code.text) ?? code.text.trim(),
+                      inventory: meta.result,
                       condition: _condition,
                       title: _title.text.trim(),
                       author: _author.text.trim(),

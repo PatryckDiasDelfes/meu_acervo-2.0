@@ -16,13 +16,7 @@ class BookListController {
   String? error;
   bool get canEdit => !busy && copies != null;
 
-  List<String> get locations =>
-      (copies ?? [])
-          .map((c) => c.location)
-          .where((name) => name.isNotEmpty)
-          .toSet()
-          .toList()
-        ..sort();
+  List<String> locations = [];
   Map<String, List<GuestCopy>> get groups {
     final groups = <String, List<GuestCopy>>{};
     final sorted = [...?copies]
@@ -70,6 +64,7 @@ class BookListController {
   Future<void> load() async {
     collections = await library.collections();
     copies = await library.load(collectionId: selected.id);
+    locations = await library.shelves(selected.id);
   }
 
   Future<void> select(GuestCollection item) async {
@@ -106,7 +101,9 @@ class BookListController {
       isbn: book.isbn,
       location: book.location,
       condition: book.condition,
+      inventory: book.inventory,
     );
+    locations = await library.shelves(selected.id);
     if (id == null) {
       if (edit.destination != selected.id) {
         await select(

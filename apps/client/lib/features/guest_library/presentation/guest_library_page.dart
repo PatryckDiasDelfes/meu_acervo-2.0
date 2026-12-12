@@ -1,3 +1,7 @@
+import 'pages/organize_page.dart';
+import '../../catalog/presentation/pages/scan_page.dart';
+import '../../catalog/data/book_lookup.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -88,13 +92,32 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
     await _perform(() => c.create(saved));
   }
 
-  Future<void> _edit([GuestCopy? copy, GuestCopy? seed]) async {
+  Future<void> _batch() async {
+    final codes = await scanBooks(context, batch: true);
+    if (!mounted || codes == null) return;
+    for (final (i, isbn) in codes.indexed) {
+      await _edit(null, null, isbn, 'Livro ${i + 1} de ${codes.length}');
+      if (!mounted || c.error != null) return;
+    }
+  }
+
+  Future<void> _edit([
+    GuestCopy? copy,
+    GuestCopy? seed,
+    String? isbn,
+    String? position,
+  ]) async {
+    final local = isbn == null
+        ? null
+        : c.copies!.where((copy) => validIsbn(copy.isbn) == isbn).firstOrNull;
     final details = await Navigator.push<BookEdit>(
       context,
       MaterialPageRoute(
         builder: (_) => BookFormPage(
           copy: copy,
-          seed: seed,
+          seed: seed ?? local,
+          scan: local == null ? isbn : null,
+          position: position,
           library: widget.library,
           locations: c.locations,
           collections: c.collections,
@@ -143,7 +166,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
     if (!mounted) return;
     await _perform(() => c.save(details, copy?.id));
     if (!mounted || c.error != null) return;
-    if (copy == null) {
+    if (copy == null && isbn == null) {
       setState(() => c.filter = '');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -208,7 +231,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
   @override
   Widget build(BuildContext context) {
     final canEdit = c.canEdit;
-    final groups = c.groups;
+    final groups = c.groups.values.toList(growable: false);
     final appearance = context.watch<ThemeController?>();
     return Scaffold(
       appBar: AppBar(
@@ -261,172 +284,234 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-            children: [
-              const Text('Salvo neste dispositivo'),
-              if (widget.notice case final notice?) Text(notice),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButton<String>(
-                      isExpanded: true,
-                      value:
-                          c.collections.any((item) => item.id == c.selected.id)
-                          ? c.selected.id
-                          : null,
-                      items: [
-                        for (final item in c.collections)
-                          DropdownMenuItem(
-                            value: item.id,
-                            child: Text(
-                              item.id == c.selected.id
-                                  ? '${c.copies?.length ?? 0} exemplares · Trocar acervo'
-                                  : item.name,
-                            ),
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                sliver: SliverList.list(
+                  children: [
+                    const Text('Salvo neste dispositivo'),
+                    if (canEdit)
+                      Wrap(
+                        children: [
+                          TextButton.icon(
+                            icon: const Icon(Icons.qr_code_scanner),
+                            onPressed: _batch,
+                            label: const Text('Lote'),
                           ),
-                      ],
-                      onChanged: canEdit
-                          ? (id) {
-                              if (id == null || id == c.selected.id) return;
-                              _perform(
-                                () => c.select(
-                                  c.collections.firstWhere(
-                                    (item) => item.id == id,
-                                  ),
+                          TextButton.icon(
+                            icon: const Icon(Icons.shelves),
+                            onPressed: () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => OrganizePage(c),
                                 ),
                               );
-                            }
-                          : null,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Novo acervo local',
-                    onPressed: canEdit ? _createCollection : null,
-                    icon: const Icon(Icons.create_new_folder_outlined),
-                  ),
-                ],
-              ),
-              if (c.busy) const LinearProgressIndicator(),
-              if (c.error case final error?)
-                ListTile(
-                  title: Text(error),
-                  trailing: TextButton(
-                    onPressed: () => _perform(c.load),
-                    child: const Text('Tentar novamente'),
-                  ),
-                ),
-              if (c.copies?.isEmpty ?? false)
-                const ListTile(title: Text('Seu acervo está vazio.')),
-              if (c.copies?.isNotEmpty == true) ...[
-                TextFormField(
-                  key: ValueKey((c.selected.id, c.copies)),
-                  initialValue: c.filter,
-                  decoration: const InputDecoration(
-                    labelText: 'Título, autor, ISBN ou estante',
-                    prefixIcon: Icon(Icons.search),
-                  ),
-                  onChanged: (value) =>
-                      setState(() => c.filter = value.trim().toLowerCase()),
-                ),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 6,
-                  children: [
-                    PopupMenuButton<String>(
-                      tooltip: 'Filtrar por estante',
-                      itemBuilder: (_) => [
-                        const PopupMenuItem(
-                          value: '*',
-                          child: Text('Todas as estantes'),
-                        ),
-                        const PopupMenuItem(
-                          value: '',
-                          child: Text('Sem estante'),
-                        ),
-                        for (final name in c.locations)
-                          PopupMenuItem(value: name, child: Text(name)),
-                      ],
-                      onSelected: (v) =>
-                          setState(() => c.shelf = v == '*' ? null : v),
-                      child: Chip(
-                        label: Text(
-                          c.shelf == '' ? 'Sem estante' : c.shelf ?? 'Estantes',
-                        ),
-                        avatar: const Icon(Icons.filter_list),
-                      ),
-                    ),
-                    ActionChip(
-                      label: Text(c.descending ? 'Título Z–A' : 'Título A–Z'),
-                      onPressed: () =>
-                          setState(() => c.descending = !c.descending),
-                    ),
-                    IconButton(
-                      tooltip: c.grid ? 'Lista' : 'Grade',
-                      icon: Icon(c.grid ? Icons.list : Icons.grid_view),
-                      onPressed: () => setState(() => c.grid = !c.grid),
-                    ),
-                  ],
-                ),
-                if (groups.isEmpty)
-                  const ListTile(title: Text('Nenhum livro encontrado.')),
-              ],
-              if (c.grid)
-                GridView.count(
-                  crossAxisCount: 2,
-                  childAspectRatio: .80,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: [
-                    for (final group in groups.values)
-                      InkWell(
-                        onTap: canEdit ? () => _details(group) : null,
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: Center(
-                                child: BookCover(
-                                  widget.library,
-                                  group.first,
-                                  width: 92,
-                                ),
+                              if (mounted) await _perform(c.load);
+                            },
+                            label: const Text('Organizar'),
+                          ),
+                          TextButton.icon(
+                            icon: const Icon(Icons.bar_chart),
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => SummaryPage(c.copies!),
                               ),
                             ),
-                            Text(
-                              group.first.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Text('${group.length} un.'),
-                          ],
+                            label: const Text('Resumo'),
+                          ),
+                        ],
+                      ),
+                    if (widget.notice case final notice?) Text(notice),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButton<String>(
+                            isExpanded: true,
+                            value:
+                                c.collections.any(
+                                  (item) => item.id == c.selected.id,
+                                )
+                                ? c.selected.id
+                                : null,
+                            items: [
+                              for (final item in c.collections)
+                                DropdownMenuItem(
+                                  value: item.id,
+                                  child: Text(
+                                    item.id == c.selected.id
+                                        ? '${c.copies?.length ?? 0} exemplares · Trocar acervo'
+                                        : item.name,
+                                  ),
+                                ),
+                            ],
+                            onChanged: canEdit
+                                ? (id) {
+                                    if (id == null || id == c.selected.id) {
+                                      return;
+                                    }
+                                    _perform(
+                                      () => c.select(
+                                        c.collections.firstWhere(
+                                          (item) => item.id == id,
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                : null,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Novo acervo local',
+                          onPressed: canEdit ? _createCollection : null,
+                          icon: const Icon(Icons.create_new_folder_outlined),
+                        ),
+                      ],
+                    ),
+                    if (c.busy) const LinearProgressIndicator(),
+                    if (c.error case final error?)
+                      ListTile(
+                        title: Text(error),
+                        trailing: TextButton(
+                          onPressed: () => _perform(c.load),
+                          child: const Text('Tentar novamente'),
                         ),
                       ),
+                    if (c.copies?.isEmpty ?? false)
+                      const ListTile(title: Text('Seu acervo está vazio.')),
+                    if (c.copies?.isNotEmpty == true) ...[
+                      TextFormField(
+                        key: ValueKey((c.selected.id, c.copies)),
+                        initialValue: c.filter,
+                        decoration: const InputDecoration(
+                          labelText: 'Título, autor, ISBN ou estante',
+                          prefixIcon: Icon(Icons.search),
+                        ),
+                        onChanged: (value) => setState(
+                          () => c.filter = value.trim().toLowerCase(),
+                        ),
+                      ),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        children: [
+                          PopupMenuButton<String>(
+                            tooltip: 'Filtrar por estante',
+                            itemBuilder: (_) => [
+                              const PopupMenuItem(
+                                value: '*',
+                                child: Text('Todas as estantes'),
+                              ),
+                              const PopupMenuItem(
+                                value: '',
+                                child: Text('Sem estante'),
+                              ),
+                              for (final name in c.locations)
+                                PopupMenuItem(value: name, child: Text(name)),
+                            ],
+                            onSelected: (v) =>
+                                setState(() => c.shelf = v == '*' ? null : v),
+                            child: Chip(
+                              label: Text(
+                                c.shelf == ''
+                                    ? 'Sem estante'
+                                    : c.shelf ?? 'Estantes',
+                              ),
+                              avatar: const Icon(Icons.filter_list),
+                            ),
+                          ),
+                          ActionChip(
+                            label: Text(
+                              c.descending ? 'Título Z–A' : 'Título A–Z',
+                            ),
+                            onPressed: () =>
+                                setState(() => c.descending = !c.descending),
+                          ),
+                          IconButton(
+                            tooltip: c.grid ? 'Lista' : 'Grade',
+                            icon: Icon(c.grid ? Icons.list : Icons.grid_view),
+                            onPressed: () => setState(() => c.grid = !c.grid),
+                          ),
+                        ],
+                      ),
+                      if (groups.isEmpty)
+                        const ListTile(title: Text('Nenhum livro encontrado.')),
+                    ],
                   ],
-                )
-              else
-                for (final group in groups.values) ...[
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                    leading: BookCover(widget.library, group.first, width: 40),
-                    title: Text(
-                      group.first.title,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    subtitle: Text(
-                      [
-                        group.first.author,
-                        group.length == 1
-                            ? (group.first.location.isEmpty
-                                  ? 'Sem estante'
-                                  : group.first.location)
-                            : '${group.length} exemplares',
-                      ].where((v) => v.isNotEmpty).join(' · '),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: canEdit ? () => _details(group) : null,
-                  ),
-                  const Divider(height: 1),
-                ],
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                sliver: c.grid
+                    ? SliverGrid.builder(
+                        gridDelegate:
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 230,
+                              mainAxisExtent: 204,
+                            ),
+                        itemCount: groups.length,
+                        itemBuilder: (_, i) {
+                          final group = groups[i];
+                          return InkWell(
+                            onTap: canEdit ? () => _details(group) : null,
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: Center(
+                                    child: BookCover(
+                                      widget.library,
+                                      group.first,
+                                      width: 92,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  group.first.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text('${group.length} un.'),
+                              ],
+                            ),
+                          );
+                        },
+                      )
+                    : SliverList.separated(
+                        itemCount: groups.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (_, i) {
+                          final group = groups[i];
+                          return ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 6,
+                            ),
+                            leading: BookCover(
+                              widget.library,
+                              group.first,
+                              width: 40,
+                            ),
+                            title: Text(
+                              group.first.title,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            subtitle: Text(
+                              [
+                                group.first.author,
+                                group.length == 1
+                                    ? (group.first.location.isEmpty
+                                          ? 'Sem estante'
+                                          : group.first.location)
+                                    : '${group.length} exemplares',
+                              ].where((v) => v.isNotEmpty).join(' · '),
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: canEdit ? () => _details(group) : null,
+                          );
+                        },
+                      ),
+              ),
             ],
           ),
         ),

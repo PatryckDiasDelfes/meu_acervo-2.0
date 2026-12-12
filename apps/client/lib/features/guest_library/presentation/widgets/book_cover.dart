@@ -32,6 +32,9 @@ class BookCover extends StatelessWidget {
     );
     Widget image(Uint8List bytes) => Image.memory(
       bytes,
+      cacheWidth: (width * MediaQuery.devicePixelRatioOf(context))
+          .round()
+          .clamp(64, 480),
       fit: BoxFit.cover,
       errorBuilder: (_, _, _) => fallback,
     );

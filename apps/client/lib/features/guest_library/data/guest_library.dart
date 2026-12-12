@@ -1,3 +1,5 @@
+import 'inventory.dart';
+
 import 'package:crypto/crypto.dart';
 
 import 'dart:typed_data';
@@ -12,10 +14,12 @@ class GuestCopy {
     required this.title,
     required this.author,
     required this.location,
+    this.inventory = const Inventory(),
     this.isbn = '',
     this.condition = '',
   });
 
+  final Inventory inventory;
   final String id;
   final String title;
   final String author;
@@ -28,6 +32,7 @@ class GuestCopy {
       : jsonEncode([title.toLowerCase(), author.toLowerCase()]);
 
   factory GuestCopy.fromJson(Map<String, dynamic> row) => GuestCopy(
+    inventory: Inventory.fromJson(row['inventory'] ?? {}),
     id: row['id'] as String,
     title: row['title'] as String,
     author: row['author'] as String,
@@ -36,7 +41,8 @@ class GuestCopy {
     location: row['location'] as String,
   );
 
-  Map<String, String> toJson() => {
+  Map<String, dynamic> toJson() => {
+    'inventory': inventory.toJson(),
     'id': id,
     'title': title,
     'author': author,
@@ -115,6 +121,7 @@ class GuestLibrary {
     String collectionId = 'snapshot',
     String? id,
     String? destination,
+    Inventory? inventory,
     int quantity = 1,
     Uint8List? coverBytes,
     String isbn = '',
@@ -134,7 +141,28 @@ class GuestLibrary {
     }
     final source = _read(box, collectionId);
     final copies = target == collectionId ? source : _read(box, target);
+    final previous = id == null
+        ? null
+        : source.where((c) => c.id == id).firstOrNull;
+    final meta = inventory ?? previous?.inventory ?? const Inventory();
+    final changes = [
+      if (previous == null ||
+          previous.inventory.paid != meta.paid ||
+          previous.inventory.date != meta.date ||
+          previous.inventory.source != meta.source)
+        'Aquisição: ${meta.date} ${meta.source} · ${reais(meta.paid)}',
+      if (previous?.condition != condition.trim() &&
+          (previous != null || condition.trim().isNotEmpty))
+        'Conservação: ${condition.trim().isEmpty ? "não informada" : condition.trim()}',
+      if (previous?.inventory.value != meta.value &&
+          (previous != null || meta.value > 0))
+        'Avaliação: ${reais(meta.value)}',
+      if (previous?.location != location.trim() || target != collectionId)
+        'Local: ${_collections(box).firstWhere((c) => c.id == target).name} · ${location.trim().isEmpty ? "Sem estante" : location.trim()}',
+    ];
+    final updated = changes.isEmpty ? meta : meta.record(changes.join(' • '));
     GuestCopy build() => GuestCopy(
+      inventory: updated,
       id: id ?? const Uuid().v4(),
       title: title.trim(),
       author: author.trim(),
@@ -162,6 +190,87 @@ class GuestLibrary {
     });
     return source;
   });
+
+  Future<List<GuestCopy>> moveMany(
+    String source,
+    String target,
+    Set<String> ids,
+    String shelf,
+  ) => _write((box) async {
+    final collections = _collections(box);
+    final destination = collections.firstWhere((c) => c.id == target);
+    if (!collections.any((c) => c.id == source) ||
+        ids.isEmpty ||
+        shelf.length > 120) {
+      throw ArgumentError();
+    }
+    final original = _read(box, source);
+    final selected = original.where((c) => ids.contains(c.id)).toList();
+    if (selected.length != ids.length) {
+      throw StateError('Seleção desatualizada');
+    }
+    final remaining = original.where((c) => !ids.contains(c.id)).toList();
+    final to = source == target ? remaining : _read(box, target);
+    if (to.any((c) => ids.contains(c.id))) {
+      throw StateError('Exemplar repetido');
+    }
+    for (final copy in selected) {
+      to.add(
+        GuestCopy.fromJson({
+          ...copy.toJson(),
+          'location': shelf,
+          'inventory': copy.inventory
+              .record(
+                'Movido para ${destination.name} · ${shelf.isEmpty ? "Sem estante" : shelf}',
+              )
+              .toJson(),
+        }),
+      );
+    }
+    await box.putAll({
+      source: export(remaining),
+      if (source != target) target: export(to),
+    });
+    return remaining;
+  });
+
+  Future<List<String>> shelves(String collection) async {
+    final box = await _open();
+    final saved = jsonDecode(box.get('shelves:$collection') ?? '[]') as List;
+    return {
+      ...saved.cast<String>(),
+      ..._read(
+        box,
+        collection,
+      ).map((c) => c.location).where((s) => s.isNotEmpty),
+    }.toList()..sort();
+  }
+
+  Future<void> customizeShelf(String collection, String? old, String name) =>
+      _write((box) async {
+        final names = await shelves(collection);
+        if (name.isEmpty ||
+            name.length > 120 ||
+            names.any(
+              (n) => n != old && n.toLowerCase() == name.toLowerCase(),
+            )) {
+          throw ArgumentError('Nome indisponível');
+        }
+        names.remove(old);
+        names.add(name);
+        final copies = _read(box, collection);
+        if (old != null) {
+          for (final (i, c) in copies.indexed) {
+            if (c.location == old) {
+              copies[i] = GuestCopy.fromJson({...c.toJson(), 'location': name});
+            }
+          }
+        }
+        await box.putAll({
+          'shelves:$collection': jsonEncode(names),
+          collection: export(copies),
+        });
+      });
 
   Future<List<GuestCopy>> remove(
     String id, {

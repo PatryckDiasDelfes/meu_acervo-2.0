@@ -25,7 +25,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Use a câmera para fotografar a capa de uma edição do seu acervo.</string>
+	<string>Use a câmera para ler o ISBN ou fotografar a capa de uma edição do seu acervo.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Escolha uma foto da galeria para a capa da edição.</string>
 	<key>LSRequiresIPhoneOS</key>

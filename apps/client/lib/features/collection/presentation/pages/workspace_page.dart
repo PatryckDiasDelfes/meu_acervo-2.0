@@ -1,3 +1,4 @@
+import '../../../catalog/presentation/pages/scan_page.dart';
 import 'edition_details_page.dart';
 
 import 'package:flutter/services.dart';
@@ -822,7 +823,24 @@ class _WorkspacePageState extends State<WorkspacePage> {
               child: TextField(
                 controller: _query,
                 maxLength: 200,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
+                  suffixIcon: IconButton(
+                    tooltip: 'Ler ISBN',
+                    icon: const Icon(Icons.qr_code_scanner),
+                    onPressed: () async {
+                      final result = await scanBooks(context);
+                      if (!mounted || result == null || result.isEmpty) return;
+                      _query.text = result.first;
+                      library.query = result.first;
+                      await library.search();
+                      if (mounted &&
+                          library.catalogError == null &&
+                          library.catalog?.items.isEmpty == true &&
+                          library.query == result.first) {
+                        await _lookupExternal(library, result.first);
+                      }
+                    },
+                  ),
                   labelText: 'Título, editora ou ISBN',
                   counterText: '',
                 ),

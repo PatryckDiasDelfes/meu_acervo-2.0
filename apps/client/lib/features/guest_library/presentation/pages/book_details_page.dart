@@ -42,30 +42,42 @@ class BookDetailsPage extends StatelessWidget {
           Text('Exemplares (${group.length})', style: styles.titleLarge),
           for (final (i, copy) in group.indexed)
             Card(
-              child: ListTile(
-                title: Text('Exemplar ${i + 1}'),
-                subtitle: Text(
-                  [
-                    copy.location.isEmpty ? 'Sem estante' : copy.location,
-                    copy.condition,
-                  ].where((s) => s.isNotEmpty).join(' · '),
-                ),
-                onTap: () => choose(CopyAction.edit, copy),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Editar exemplar',
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => choose(CopyAction.edit, copy),
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text('Exemplar ${i + 1}'),
+                    subtitle: Text(
+                      [
+                        copy.location.isEmpty ? 'Sem estante' : copy.location,
+                        copy.condition,
+                      ].where((s) => s.isNotEmpty).join(' · '),
                     ),
-                    IconButton(
-                      tooltip: 'Remover exemplar',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => choose(CopyAction.remove, copy),
+                    onTap: () => choose(CopyAction.edit, copy),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Editar exemplar',
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: () => choose(CopyAction.edit, copy),
+                        ),
+                        IconButton(
+                          tooltip: 'Remover exemplar',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => choose(CopyAction.remove, copy),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  if (copy.inventory.history.isNotEmpty)
+                    ExpansionTile(
+                      title: const Text('Histórico'),
+                      children: [
+                        for (final event in copy.inventory.history.reversed)
+                          ListTile(title: Text(event)),
+                      ],
+                    ),
+                ],
               ),
             ),
           OutlinedButton.icon(

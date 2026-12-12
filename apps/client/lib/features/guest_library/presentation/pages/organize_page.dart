@@ -1,0 +1,277 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/guest_library.dart';
+import '../../data/inventory.dart';
+import '../controllers/inventory_controller.dart';
+import '../controllers/book_list_controller.dart';
+
+class SummaryPage extends StatelessWidget {
+  const SummaryPage(this.copies, {super.key});
+  final List<GuestCopy> copies;
+  @override
+  Widget build(BuildContext context) {
+    final report = InventoryReport(copies);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Resumo do acervo')),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text(
+            '${copies.length} exemplares',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          ListTile(
+            title: const Text('Investimento registrado'),
+            subtitle: Text(reais(report.paid)),
+          ),
+          ListTile(
+            title: Text('Avaliação de ${report.valued} exemplares'),
+            subtitle: Text(reais(report.value)),
+          ),
+          const Divider(),
+          Text(
+            'Volumes faltantes',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const Text(
+            'Sem total informado, são considerados os volumes até o maior cadastrado.',
+          ),
+          if (report.missing.isEmpty)
+            const Text('Informe série e volume ao editar um exemplar.'),
+          for (final entry in report.missing.entries)
+            ListTile(title: Text(entry.key), subtitle: Text(entry.value)),
+        ],
+      ),
+    );
+  }
+}
+
+class OrganizePage extends StatefulWidget {
+  const OrganizePage(this.controller, {super.key});
+  final BookListController controller;
+  @override
+  State<OrganizePage> createState() => _OrganizePageState();
+}
+
+class _OrganizePageState extends State<OrganizePage> {
+  BookListController get c => widget.controller;
+  final selected = <String>{};
+  late String target = c.selected.id;
+  String shelf = '';
+  String filter = '';
+  bool busy = false;
+  late List<String> names = c.locations;
+  Future<void> run(Future<void> Function() task) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      await task();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Confira o destino e o nome da estante.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> editShelf(String? old) async {
+    var name = old ?? '';
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(old == null ? 'Criar estante' : 'Renomear estante'),
+        content: TextFormField(
+          initialValue: name,
+          maxLength: 120,
+          onChanged: (v) => name = v.trim(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, name),
+            child: const Text('Salvar'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || saved == null) return;
+    await run(() async {
+      await c.library.customizeShelf(target, old, saved);
+      names = await c.library.shelves(target);
+      shelf = saved;
+      await c.load();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = c.copies!
+        .where(
+          (copy) => '${copy.title} ${copy.author} ${copy.location}'
+              .toLowerCase()
+              .contains(filter),
+        )
+        .toList();
+    return PopScope(
+      canPop: !busy,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Organizar exemplares')),
+        body: AbsorbPointer(
+          absorbing: busy,
+          child: ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: items.length + 1,
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return Column(
+                  children: [
+                    DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      initialValue: target,
+                      decoration: const InputDecoration(
+                        labelText: 'Acervo de destino',
+                      ),
+                      items: [
+                        for (final item in c.collections)
+                          DropdownMenuItem(
+                            value: item.id,
+                            child: Text(item.name),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) {
+                          run(() async {
+                            names = await c.library.shelves(v);
+                            target = v;
+                            shelf = '';
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey((target, shelf)),
+                      isExpanded: true,
+                      initialValue: shelf,
+                      decoration: const InputDecoration(
+                        labelText: 'Estante de destino',
+                      ),
+                      items: [
+                        const DropdownMenuItem(
+                          value: '',
+                          child: Text('Sem estante'),
+                        ),
+                        for (final name in names)
+                          DropdownMenuItem(value: name, child: Text(name)),
+                      ],
+                      onChanged: (v) => setState(() => shelf = v ?? ''),
+                    ),
+                    Wrap(
+                      children: [
+                        TextButton(
+                          onPressed: () => editShelf(null),
+                          child: const Text('+ Criar estante'),
+                        ),
+                        if (shelf != '')
+                          TextButton(
+                            onPressed: () => editShelf(shelf),
+                            child: const Text('Renomear'),
+                          ),
+                      ],
+                    ),
+                    TextField(
+                      decoration: const InputDecoration(
+                        labelText: 'Buscar na origem',
+                      ),
+                      onChanged: (s) =>
+                          setState(() => filter = s.toLowerCase()),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() {
+                        if (selected.isEmpty) {
+                          selected.addAll(items.map((e) => e.id));
+                        } else {
+                          selected.clear();
+                        }
+                      }),
+                      child: Text(
+                        selected.isEmpty
+                            ? 'Selecionar resultados'
+                            : 'Limpar seleção',
+                      ),
+                    ),
+                  ],
+                );
+              }
+              final copy = items[index - 1];
+              return CheckboxListTile(
+                title: Text(copy.title),
+                subtitle: Text(
+                  '${copy.location.isEmpty ? "Sem estante" : copy.location} · ${copy.id.substring(0, 6)}',
+                ),
+                value: selected.contains(copy.id),
+                onChanged: (v) => setState(() {
+                  if (v == true) {
+                    selected.add(copy.id);
+                  } else {
+                    selected.remove(copy.id);
+                  }
+                }),
+              );
+            },
+          ),
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: FilledButton(
+              onPressed: busy || selected.isEmpty
+                  ? null
+                  : () => run(() async {
+                      final yes = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: Text('Mover ${selected.length} exemplares?'),
+                          content: Text(
+                            '${c.collections.firstWhere((e) => e.id == target).name} · ${shelf.isEmpty ? "Sem estante" : shelf}',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('Cancelar'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Mover'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (yes != true) return;
+                      await c.library.moveMany(
+                        c.selected.id,
+                        target,
+                        selected,
+                        shelf,
+                      );
+                      selected.clear();
+                      c.shelf = null;
+                      await c.load();
+                      if (context.mounted) Navigator.pop(context);
+                    }),
+              child: Text('Mover selecionados (${selected.length})'),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
