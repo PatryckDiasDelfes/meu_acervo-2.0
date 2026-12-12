@@ -97,7 +97,9 @@ class AcervoNavigation extends StatelessWidget {
                                       'Sua vida entre livros',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context).textTheme.bodySmall,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
                                     ),
                                   ],
                                 ),
@@ -146,10 +148,7 @@ class AcervoNavigation extends StatelessWidget {
                 ),
               ],
               Expanded(
-                child: ColoredBox(
-                  color: colors.surface,
-                  child: child,
-                ),
+                child: ColoredBox(color: colors.surface, child: child),
               ),
             ],
           ),

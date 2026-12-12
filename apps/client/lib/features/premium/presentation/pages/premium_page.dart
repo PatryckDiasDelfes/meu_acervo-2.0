@@ -111,8 +111,7 @@ class _PremiumPageState extends State<PremiumPage> {
                 title: status?['premium'] == true
                     ? 'Premium ativo'
                     : 'Meu Acervo Premium',
-                description:
-                    'Amplie sua experiência de leitura e organize capítulos em operações em lote.',
+                description: 'Amplie sua experiência de leitura e organize capítulos em operações em lote.',
                 icon: Icons.workspace_premium_outlined,
               ),
               const Text(

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:hive_ce/hive.dart';
 
 import 'package:meu_acervo/shared/widgets/page_intro.dart';
+
 import '../../domain/epub_library_statistics.dart';
 
 /// Painel de indicadores calculados exclusivamente a partir da biblioteca local.
@@ -53,8 +54,7 @@ class EpubLibraryStatisticsPage extends StatelessWidget {
                       const PageIntro(
                         eyebrow: 'Sua biblioteca digital',
                         title: 'Ainda sem estatísticas',
-                        description:
-                            'Importe seu primeiro EPUB para acompanhar o progresso, os destaques e os marcadores da sua leitura.',
+                        description: 'Importe seu primeiro EPUB para acompanhar o progresso, os destaques e os marcadores da sua leitura.',
                         icon: Icons.auto_graph_outlined,
                       ),
                     ],
@@ -70,8 +70,7 @@ class EpubLibraryStatisticsPage extends StatelessWidget {
               const PageIntro(
                 eyebrow: 'Sua biblioteca digital',
                 title: 'Estatísticas da leitura',
-                description:
-                    'Indicadores calculados a partir dos livros e registros disponíveis neste dispositivo.',
+                description: 'Indicadores calculados a partir dos livros e registros disponíveis neste dispositivo.',
                 icon: Icons.insights_outlined,
               ),
               Card(

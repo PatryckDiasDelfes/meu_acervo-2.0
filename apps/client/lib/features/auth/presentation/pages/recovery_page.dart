@@ -59,8 +59,7 @@ class _RecoveryPageState extends State<RecoveryPage> {
             const PageIntro(
               eyebrow: 'Segurança da conta',
               title: 'Redefinir senha',
-              description:
-                  'Escolha uma nova senha para voltar a acessar sua biblioteca.',
+              description: 'Escolha uma nova senha para voltar a acessar sua biblioteca.',
               icon: Icons.lock_reset_outlined,
             ),
             TextField(

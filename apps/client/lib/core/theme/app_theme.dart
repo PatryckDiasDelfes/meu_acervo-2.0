@@ -13,48 +13,49 @@ abstract final class AppTheme {
     final control = dark ? AppColors.darkControl : AppColors.surfaceHigh;
     final ink = dark ? AppColors.darkInk : AppColors.onCanvas;
 
-    final colors = ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      brightness: brightness,
-    ).copyWith(
-      primary: dark ? const Color(0xFFB8D23C) : AppColors.primary,
-      onPrimary: dark ? AppColors.darkCanvas : AppColors.onPrimary,
-      primaryContainer: dark
-          ? const Color(0xFF8EA604)
-          : AppColors.primaryContainer,
-      onPrimaryContainer: dark
-          ? AppColors.onPrimaryContainer
-          : AppColors.onPrimaryContainer,
-      secondary: dark ? AppColors.darkBlue : AppColors.secondary,
-      onSecondary: dark ? AppColors.darkCanvas : AppColors.onSecondary,
-      secondaryContainer: dark
-          ? const Color(0xFF323E9F)
-          : AppColors.secondaryContainer,
-      onSecondaryContainer: dark
-          ? const Color(0xFFABB3FF)
-          : AppColors.onSecondaryContainer,
-      error: dark ? const Color(0xFFFFB4AB) : AppColors.error,
-      surface: canvas,
-      onSurface: ink,
-      surfaceContainerLowest: dark
-          ? const Color(0xFF100F00)
-          : AppColors.surfaceLowest,
-      surfaceContainerLow: panel,
-      surfaceContainer: dark
-          ? const Color(0xFF222101)
-          : AppColors.surfaceContainer,
-      surfaceContainerHigh: control,
-      surfaceContainerHighest: dark
-          ? const Color(0xFF373612)
-          : AppColors.surfaceHighest,
-      onSurfaceVariant: dark
-          ? const Color(0xFFC6C8B0)
-          : AppColors.onSurfaceVariant,
-      outline: dark ? const Color(0xFF90937C) : AppColors.outline,
-      outlineVariant: dark
-          ? const Color(0xFF464836)
-          : AppColors.outlineVariant,
-    );
+    final colors =
+        ColorScheme.fromSeed(
+          seedColor: AppColors.primary,
+          brightness: brightness,
+        ).copyWith(
+          primary: dark ? const Color(0xFFB8D23C) : AppColors.primary,
+          onPrimary: dark ? AppColors.darkCanvas : AppColors.onPrimary,
+          primaryContainer: dark
+              ? const Color(0xFF8EA604)
+              : AppColors.primaryContainer,
+          onPrimaryContainer: dark
+              ? AppColors.onPrimaryContainer
+              : AppColors.onPrimaryContainer,
+          secondary: dark ? AppColors.darkBlue : AppColors.secondary,
+          onSecondary: dark ? AppColors.darkCanvas : AppColors.onSecondary,
+          secondaryContainer: dark
+              ? const Color(0xFF323E9F)
+              : AppColors.secondaryContainer,
+          onSecondaryContainer: dark
+              ? const Color(0xFFABB3FF)
+              : AppColors.onSecondaryContainer,
+          error: dark ? const Color(0xFFFFB4AB) : AppColors.error,
+          surface: canvas,
+          onSurface: ink,
+          surfaceContainerLowest: dark
+              ? const Color(0xFF100F00)
+              : AppColors.surfaceLowest,
+          surfaceContainerLow: panel,
+          surfaceContainer: dark
+              ? const Color(0xFF222101)
+              : AppColors.surfaceContainer,
+          surfaceContainerHigh: control,
+          surfaceContainerHighest: dark
+              ? const Color(0xFF373612)
+              : AppColors.surfaceHighest,
+          onSurfaceVariant: dark
+              ? const Color(0xFFC6C8B0)
+              : AppColors.onSurfaceVariant,
+          outline: dark ? const Color(0xFF90937C) : AppColors.outline,
+          outlineVariant: dark
+              ? const Color(0xFF464836)
+              : AppColors.outlineVariant,
+        );
 
     final base = ThemeData(
       colorScheme: colors,
@@ -86,12 +87,10 @@ abstract final class AppTheme {
         headlineMedium: heading(text.headlineMedium),
         headlineSmall: heading(text.headlineSmall),
         titleLarge: heading(text.titleLarge),
-        titleMedium: heading(text.titleMedium)?.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
-        titleSmall: heading(text.titleSmall)?.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
+        titleMedium: heading(text.titleMedium)
+            ?.copyWith(fontWeight: FontWeight.w600),
+        titleSmall: heading(text.titleSmall)
+            ?.copyWith(fontWeight: FontWeight.w600),
         bodyLarge: text.bodyLarge?.copyWith(color: ink, height: 1.45),
         bodyMedium: text.bodyMedium?.copyWith(color: ink, height: 1.4),
         bodySmall: text.bodySmall?.copyWith(
@@ -168,9 +167,7 @@ abstract final class AppTheme {
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: panel,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,

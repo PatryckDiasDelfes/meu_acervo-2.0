@@ -35,10 +35,7 @@ EpubPositionResolution resolveEpubPosition({
       remoteTime == null &&
       local['cfi'] is String &&
       (local['cfi'] as String).isNotEmpty) {
-    final legacy = {
-      ...local,
-      'positionChangedAt': '1970-01-01T00:00:00Z',
-    };
+    final legacy = {...local, 'positionChangedAt': '1970-01-01T00:00:00Z'};
     return EpubPositionResolution(position: legacy, shouldUpload: true);
   }
 
@@ -46,10 +43,7 @@ EpubPositionResolution resolveEpubPosition({
       localTime != null &&
       (remoteTime == null || localTime.isAfter(remoteTime));
 
-  return EpubPositionResolution(
-    position: local,
-    shouldUpload: localIsNewer,
-  );
+  return EpubPositionResolution(position: local, shouldUpload: localIsNewer);
 }
 
 DateTime? _parseTimestamp(Object? value) {

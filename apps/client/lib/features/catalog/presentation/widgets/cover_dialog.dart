@@ -106,7 +106,8 @@ class _CoverDialogState extends State<CoverDialog> {
               const PageIntro(
                 eyebrow: 'Personalização da edição',
                 title: 'Capa privada',
-                description: 'Adicione uma imagem visível apenas na sua biblioteca.',
+                description:
+                    'Adicione uma imagem visível apenas na sua biblioteca.',
                 icon: Icons.image_outlined,
               ),
               Text(widget.edition.title),
