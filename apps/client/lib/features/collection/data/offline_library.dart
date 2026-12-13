@@ -62,7 +62,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       if (!canCancelMove) return;
       final op = _queue.removeAt(0);
       try {
-        await _save();
+        await _save({});
       } catch (_) {
         _queue.insert(0, op);
         rethrow;
@@ -82,7 +82,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
     final before = collector;
     collector = data;
     try {
-      await _save();
+      await _save({'collector': data});
     } catch (_) {
       collector = before;
       rethrow;
@@ -190,8 +190,12 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
     _editions[e['id']] = e;
   }
 
-  Future<void> _save() async {
+  Future<void> _save([Document? patch]) async {
     try {
+      if (patch != null && _vault != null) {
+        await _vault!.patch({...patch, 'queue': _queue});
+        return;
+      }
       final state = <String, dynamic>{
         'collections': _collections.values.toList(),
         'copies': _copies.values.toList(),
@@ -288,6 +292,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         );
         if (_closed) return;
         await _locked(() async {
+          final patch = <String, dynamic>{};
           if (path.contains('/registrations/')) {
             final ids = (response as _Row)['copyIds'] as List?;
             if (ids == null || ids.length != body['quantity']) {
@@ -298,12 +303,16 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
             }
             for (int i = 0; i < ids.length; i++) {
               final local = 'local-${parts.last}-${i + 1}';
-              _copies[local]?['serverId'] = ids[i];
+              final copy = _copies[local];
+              if (copy != null) {
+                _copies[local] = {...copy, 'serverId': ids[i]};
+                patch['copies:$local'] = _copies[local];
+              }
             }
           }
           _queue.removeAt(0);
           try {
-            await _save();
+            await _save(patch);
           } catch (_) {
             _queue.insert(0, op);
             rethrow;
@@ -598,7 +607,26 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           },
         });
         try {
-          await _save();
+          final patch = <String, dynamic>{};
+          void changed(
+            String group,
+            Map<String, Document> old,
+            Map<String, Document> current,
+          ) {
+            current.forEach((id, row) {
+              if (!identical(old[id], row)) patch['$group:$id'] = row;
+            });
+          }
+
+          changed('collections', beforeCollections, _collections);
+          changed('copies', beforeCopies, _copies);
+          changed('editions', beforeEditions, _editions);
+          changed('shelves', beforeShelves, _shelves);
+          if (parts.length == 5 && parts[3] == 'registrations') {
+            final id = body['editionId'];
+            patch['editions:$id'] = _editions[id];
+          }
+          await _save(patch);
         } catch (_) {
           _queue.removeLast();
           _shelves
@@ -654,7 +682,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
             if (_copies[parts[4]] == c) {
               c['events'] = data['events'];
               c['inventory'] = data;
-              await _save();
+              await _save({'copies:${parts[4]}': c});
             }
           });
           return data;

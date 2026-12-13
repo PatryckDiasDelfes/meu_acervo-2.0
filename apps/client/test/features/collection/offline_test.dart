@@ -15,6 +15,9 @@ void main() {
   late bool online, lose, blocked;
   late List<http.Request> sent;
   late String collection;
+  late int pages;
+  late String revision;
+
   const edition = {
     'title': 'Teste',
     'editionId': 'ed',
@@ -26,6 +29,8 @@ void main() {
     dir = await Directory.systemTemp.createTemp();
     Hive.init(dir.path);
     sent = [];
+    pages = 0;
+    revision = 'v1';
     online = false;
     lose = false;
     blocked = false;
@@ -56,10 +61,11 @@ void main() {
         }
         if (path.endsWith('/acervos')) {
           return reply([
-            {'id': collection, 'name': 'Meu Acervo'},
+            {'id': collection, 'name': 'Meu Acervo', 'revision': revision},
           ]);
         }
         if (path.endsWith('/copies')) {
+          pages++;
           return reply({
             'items': [
               {
@@ -87,6 +93,52 @@ void main() {
     await db.request('catalog/contributions/work', body: edition);
     await repo.registerCopies(collection, 'reg', 'ed', 1);
   }
+
+  test('manifesto evita novo download e detecta mudança de versão', () async {
+    final db = OfflineLibrary(api, 'a');
+    addTearDown(db.dispose);
+    await fill(db);
+    online = true;
+    await db.sync();
+    expect(pages, 1);
+    await db.sync();
+    expect(pages, 1);
+    revision = 'v2';
+    await db.sync();
+    expect(pages, 2);
+    await db.request(
+      'collection/acervos/$collection/shelves/s',
+      body: {'name': 'Sala'},
+    );
+    await db.sync();
+    expect(pages, 3);
+  });
+  test(
+    'recusa de lote permite cancelar e recuperar a posição do servidor',
+    () async {
+      final db = OfflineLibrary(api, 'a');
+      addTearDown(db.dispose);
+      await fill(db);
+      online = true;
+      await db.sync();
+      await db.request(
+        'collection/acervos/$collection/batch',
+        body: {
+          'destination': collection,
+          'ids': ['real'],
+          'shelf': null,
+        },
+      );
+      blocked = true;
+      await db.sync();
+      expect(db.canCancelMove, true);
+      expect(jsonDecode(sent.last.body)['expectedShelves'], ['-']);
+      await db.cancelRejectedMove();
+      expect(db.pending, 0);
+      expect(db.conflict, isNull);
+      expect(db.books.single['id'], 'real');
+    },
+  );
 
   test('reabre sem internet, pesquisa e separa contas', () async {
     var db = OfflineLibrary(api, 'a');

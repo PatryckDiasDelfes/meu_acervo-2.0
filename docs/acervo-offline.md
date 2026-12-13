@@ -1,10 +1,10 @@
 # Acervo offline por conta
 
-A página Acervo abre o armazenamento Hive da conta autenticada. A lista e as operações de cadastro de edição privada, exemplares, acervos, estantes, movimentos e histórico de inventário usam o estado local. A gravação no mesmo registro inclui a fila de envio. Não há tokens no registro. O armazenamento fica no espaço do aplicativo sem criptografia adicional. Não limpe os dados do aplicativo com envios pendentes.
+A página Acervo abre o armazenamento da conta autenticada em SQLite no Android e Hive nos demais destinos. A lista e as operações de cadastro de edição privada, exemplares, acervos, estantes, movimentos e histórico de inventário usam o estado local. O registro da operação e as alterações locais são gravados juntos. Não há tokens no registro. No Android, os conteúdos dos registros da conta ficam protegidos por AES-GCM. Não limpe os dados do aplicativo com envios pendentes.
 
 Com a página montada, a fila é processada na abertura, após gravações, na retomada e pelo botão de sincronização. Falhas transitórias aguardam de 4 a 128 segundos. Cada confirmação preserva a ordem. A API retorna os IDs definitivos por ordem de exemplar. O servidor confirma lotes por operação e conta. Erros de validação ou permissão interrompem o envio e exigem revisão. Em um movimento recusado, o usuário pode tentar novamente ou cancelar o movimento. Operações dependentes podem exigir nova revisão.
 
-A atualização baixa páginas de exemplares, estantes e resumo de inventário e substitui a lista depois de completar o download sem novas pendências. O histórico anterior fica disponível após consulta. A primeira carga de dados remotos, busca externa, empréstimos, capas remotas e autenticação precisam de rede. O modo visitante continua separado. Não há execução garantida com o aplicativo fechado, sincronização incremental ou mesclagem de campos editados simultaneamente.
+A atualização baixa páginas de exemplares, estantes e resumo de inventário e substitui a lista depois de completar o download sem novas pendências. O histórico anterior fica disponível após consulta. A primeira carga de dados remotos, busca externa, empréstimos, capas remotas e autenticação precisam de rede. O modo visitante continua separado. A sincronização incremental identifica mudanças por acervo. Não há garantia de execução com o aplicativo fechado nem mesclagem automática dos campos editados simultaneamente.
 
 ## Validação antes da publicação
 

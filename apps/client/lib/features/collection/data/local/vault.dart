@@ -88,15 +88,33 @@ class LibraryVault extends GeneratedDatabase {
       for (final g in groups)
         for (final item in state[g]) '$g:${item['id']}': jsonEncode(item),
     };
+    await _commit(next, replace: true);
+  }
+
+  // Queue acknowledgement and dependent copy IDs must be durable together.
+  Future<void> patch(Document changes) async {
+    if (_previous.isEmpty) {
+      throw StateError('Carregue o acervo antes de atualizar.');
+    }
+    await _commit(
+      changes.map((id, value) => MapEntry(id, jsonEncode(value))),
+      replace: false,
+    );
+  }
+
+  Future<void> _commit(
+    Map<String, String> next, {
+    required bool replace,
+  }) async {
     final updates = <String, Uint8List>{};
     for (final e in next.entries) {
       if (_previous[e.key] != e.value) {
         updates[e.key] = await _seal(e.key, e.value);
       }
     }
-    final removed = _previous.keys
-        .where((id) => !next.containsKey(id))
-        .toList();
+    final removed = !replace
+        ? <String>[]
+        : _previous.keys.where((id) => !next.containsKey(id)).toList();
     if (updates.isEmpty && removed.isEmpty) return;
     await transaction(() async {
       await batch((b) {
@@ -116,9 +134,8 @@ class LibraryVault extends GeneratedDatabase {
         await customStatement('INSERT INTO recovery SELECT * FROM records');
       }
     });
-    _previous
-      ..clear()
-      ..addAll(next);
+    if (replace) _previous.clear();
+    _previous.addAll(next);
   }
 
   Future<void> checkpoint() async {

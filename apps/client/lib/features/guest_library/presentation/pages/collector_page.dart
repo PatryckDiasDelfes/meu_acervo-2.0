@@ -1,3 +1,5 @@
+import '../widgets/collection_views.dart';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:material_ui/material_ui.dart';
@@ -35,7 +37,7 @@ class _CollectorPageState extends State<CollectorPage> {
     super.initState();
     run(() async {
       c.load(await widget.read());
-      query.text = c.filter;
+      if (mounted) query.text = c.filter;
     });
   }
 
@@ -334,6 +336,7 @@ class _CollectorPageState extends State<CollectorPage> {
                   for (final m in [
                     'Todos',
                     'Estante',
+                    'Aquisições',
                     'Minha ordem',
                     'Incompletos',
                     'Duplicados',
@@ -366,7 +369,17 @@ class _CollectorPageState extends State<CollectorPage> {
                 ),
               ),
             Expanded(
-              child: mode == 'Minha ordem'
+              child: mode == 'Desejos' && wishes.isEmpty
+                  ? const Center(
+                      child: Text('Use o menu para adicionar um desejo.'),
+                    )
+                  : mode != 'Desejos' && visible.isEmpty
+                  ? const Center(child: Text('Nenhum exemplar neste filtro.'))
+                  : mode == 'Estante'
+                  ? VirtualShelf(visible, c)
+                  : mode == 'Aquisições'
+                  ? AcquisitionReview(visible)
+                  : mode == 'Minha ordem'
                   ? ReorderableListView.builder(
                       itemCount: visible.length,
                       onReorderItem: (old, next) {
