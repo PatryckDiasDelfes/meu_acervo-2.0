@@ -70,6 +70,7 @@ void main() {
       expect(restored.flow, EpubReaderFlow.scrolled);
       expect(restored.rulerEnabled, isTrue);
       expect(restored.showClock, isTrue);
+      expect(restored.highlightColor, 0xFFFFD54F);
       expect(restored.volumePageTurning, isFalse);
       expect(restored.screenBrightness, 0.5);
       expect(restored.customThemes, hasLength(1));
@@ -109,6 +110,19 @@ void main() {
       );
     });
 
+    test('persists the selected highlight color', () {
+      const original = EpubReaderPreferences(highlightColor: 0xFF80CBC4);
+      final restored = EpubReaderPreferences.decode(original.encode());
+
+      expect(restored.highlightColor, 0xFF80CBC4);
+    });
+
+    test('clamps malformed highlight colors to a valid ARGB value', () {
+      final restored = EpubReaderPreferences.fromJson({'highlightColor': -10});
+
+      expect(restored.highlightColor, 0);
+    });
+
     test('persists the selected text-to-speech voice', () {
       const original = EpubReaderPreferences(
         ttsVoiceName: 'English (United States)',
@@ -120,12 +134,28 @@ void main() {
       expect(restored.ttsVoiceLocale, 'en-US');
     });
 
+    test('appearance profiles preserve publisher style preference', () {
+      const appearance = EpubReaderPreferences(
+        respectPublisherStyles: true,
+        fontFamily: 'Verdana',
+        fontSize: 24,
+      );
+      final applied = const EpubReaderPreferences().withReadingAppearance(
+        appearance,
+      );
+
+      expect(applied.respectPublisherStyles, isTrue);
+      expect(applied.fontFamily, 'Verdana');
+      expect(applied.fontSize, 24);
+    });
+
     test('applying a preset preserves independent reader preferences', () {
       final current = const EpubReaderPreferences(
         theme: EpubReaderTheme.sepia,
         flow: EpubReaderFlow.scrolled,
         rulerEnabled: true,
         showClock: true,
+        respectPublisherStyles: true,
       );
       final updated = current.applyPreset(EpubReaderPreset.large);
 
@@ -134,6 +164,7 @@ void main() {
       expect(updated.flow, EpubReaderFlow.scrolled);
       expect(updated.rulerEnabled, isTrue);
       expect(updated.showClock, isTrue);
+      expect(updated.respectPublisherStyles, isFalse);
       expect(updated.preset, EpubReaderPreset.large);
     });
 
