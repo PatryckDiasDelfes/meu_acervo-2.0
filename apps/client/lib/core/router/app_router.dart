@@ -54,6 +54,7 @@ GoRouter createAppRouter({
           '/',
           '/acervo',
           '/acervo-local',
+          '/leitura',
           '/entrar',
         }.contains(state.matchedLocation)) {
       final destination = Uri.encodeComponent(state.uri.toString());
@@ -212,7 +213,7 @@ GoRouter createAppRouter({
                   ? state.uri.replace(path: '/leitura/capitulos').toString()
                   : null,
               builder: (_, _) {
-                final accountId = session.session!.user.id;
+                final accountId = session.session?.user.id ?? 'offline-epub-preview';
                 return EpubLibraryPage(
                   key: ValueKey(accountId),
                   accountId: accountId,
@@ -229,6 +230,7 @@ GoRouter createAppRouter({
                   context.watch<SessionController>().session == null
                   ? GuestHomePage(
                       onOpenLibrary: () => context.go('/acervo'),
+                      onOpenEpub: () => context.go('/leitura'),
                       onSignIn: () => context.push('/entrar'),
                     )
                   : const SocialPage(home: true),
@@ -258,12 +260,13 @@ GoRouter createAppRouter({
 GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
   initialLocation: '/',
   redirect: (_, state) =>
-      const {'/', '/acervo'}.contains(state.matchedLocation) ? null : '/',
+      const {'/', '/acervo', '/leitura'}.contains(state.matchedLocation) ? null : '/',
   routes: [
     GoRoute(
       path: '/',
       builder: (context, _) => GuestHomePage(
         onOpenLibrary: () => context.push('/acervo'),
+        onOpenEpub: () => context.push('/leitura'),
         notice:
             'Meu Acervo precisa da configuração da API e do Supabase '
             'para acessar uma conta. O acervo local está disponível.',
@@ -272,6 +275,12 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
     GoRoute(
       path: '/acervo',
       builder: (_, _) => GuestLibraryPage(library: library),
+    ),
+    GoRoute(
+      path: '/leitura',
+      builder: (_, _) => const EpubLibraryPage(
+        accountId: 'offline-epub-preview',
+      ),
     ),
   ],
 );
