@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
-import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
+import 'package:meu_acervo/features/epub/presentation/pages/epub_reader_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -40,6 +40,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -59,6 +60,29 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
   }
+
+  testWidgets('abre em modo imersivo com os controles ocultos', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EpubReaderPage(
+          book: {
+            'id': 'book-immersive',
+            'title': 'Livro imersivo',
+            'bytes': Uint8List(0),
+          },
+          box: box,
+          readerViewOverride: const ColoredBox(color: Colors.white),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byTooltip('Personalizar leitura'), findsNothing);
+    expect(find.byTooltip('Adicionar marcador'), findsNothing);
+  });
 
   testWidgets('voltar do Android fecha o leitor e retorna à biblioteca', (
     tester,
@@ -150,10 +174,19 @@ void main() {
           .last,
     );
     expect(find.text('Margens verticais'), findsOneWidget);
-    expect(find.byType(Slider), findsOneWidget);
+    final sliders = tester.widgetList<Slider>(find.byType(Slider)).toList();
+    expect(sliders, hasLength(2));
+    expect(sliders.any((slider) => slider.max == 32), isTrue);
   });
 
-  testWidgets('disponibiliza fontes Roboto e Monospace', (tester) async {
+  testWidgets('disponibiliza fontes e aplica a família escolhida', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'epub_reader_settings_book-navigation': const EpubReaderPreferences(
+        respectPublisherStyles: true,
+      ).encode(),
+    });
     await openSettings(tester);
     await selectTab(tester, 0);
 
@@ -168,6 +201,7 @@ void main() {
       preferences.getString('epub_reader_settings_book-navigation')!,
     );
     expect(saved.fontFamily, 'Roboto');
+    expect(saved.respectPublisherStyles, isFalse);
   });
 
   test('persiste e recupera margens verticais com compatibilidade legada', () {
