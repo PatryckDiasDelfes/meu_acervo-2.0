@@ -1,3 +1,6 @@
+import 'local/stub.dart' if (dart.library.io) 'local/native.dart';
+import 'local/vault.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -16,6 +19,7 @@ _Row _decode(String data) => jsonDecode(data) as _Row;
 // Only allow replay of explicitly supported operations with stable identities.
 class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   OfflineLibrary(this.remote, this.owner);
+  LibraryVault? _vault;
   final AcervoApi remote;
   final String owner;
   late final Future<Box<String>> _storage = Hive.openBox<String>(
@@ -62,16 +66,50 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   String? conflict;
   int get pending => _queue.length;
   int revision = 0;
+  DateTime? get lastRefresh => _lastRefresh;
+  List<String> get actions => [for (final op in _queue) _action(op['path'])];
+  String _action(String path) {
+    if (path.contains('contributions')) return 'Criar edição';
+    if (path.contains('registrations')) return 'Cadastrar exemplares';
+    if (path.contains('inventory')) return 'Atualizar histórico';
+    if (path.contains('shelves')) return 'Salvar estante';
+    if (path.split('/').length == 3) return 'Criar acervo';
+    return 'Mover exemplares';
+  }
+
+  Future<List<Map<String, dynamic>>> backupBooks() async {
+    final snapshot = await _vault?.read(backup: true);
+    return List<Map<String, dynamic>>.from(snapshot?['copies'] ?? []);
+  }
+
+  List<Map<String, dynamic>> get books => [
+    for (final c in _copies.values)
+      {...c, 'library': _collections[c['collection']]?['name']},
+  ];
   int _failures = 0;
   static const root = 'collection/acervos';
   Future<void> open() => _opening ??= _load();
   Future<void> _load() async {
     try {
-      final box = await _storage;
-      final raw = box.get('state') ?? '{}';
-      final state = raw.length > 250000
-          ? await compute(_decode, raw)
-          : _decode(raw);
+      _vault = await openNativeVault(owner);
+      var state = await _vault?.read();
+      if (state == null) {
+        final box = await _storage;
+        final raw = box.get('state') ?? '{}';
+        state = raw.length > 250000
+            ? await compute<String, Document>(_decode, raw)
+            : _decode(raw);
+        if (_vault != null && state.isNotEmpty) {
+          await _vault!.write(state);
+          final verified = await _vault!.read();
+          if (verified == null ||
+              verified['copies'].length != state['copies'].length ||
+              jsonEncode(verified['queue']) != jsonEncode(state['queue'])) {
+            throw const FormatException();
+          }
+          await box.delete('state');
+        }
+      }
       for (final row in state['collections'] ?? []) {
         _collections[row['id']] = row;
       }
@@ -124,6 +162,10 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         'queue': _queue,
         'shelves': _shelves.values.toList(),
       };
+      if (_vault != null) {
+        await _vault!.write(state);
+        return;
+      }
       final encoded = _copies.length + _editions.length > 500
           ? await compute(_encode, state)
           : _encode(state);
@@ -155,6 +197,11 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   void dispose() {
     _closed = true;
     _timer?.cancel();
+    unawaited(
+      _serial.whenComplete(() async {
+        await _vault?.close();
+      }),
+    );
     super.dispose();
   }
 
@@ -217,10 +264,25 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         });
       }
       if (_closed) return;
-      final list = await remote.request(root) as List;
+      Future<List> manifest() async =>
+          await remote.request(root, query: {'revisions': '1'}) as List;
+      final list = await manifest();
+      final unchanged = {
+        for (final a in list)
+          if (a['revision'] != null &&
+              a['revision'] == _collections[a['id']]?['revision'])
+            a['id'],
+      };
       final fresh = <String, _Row>{};
       final shelves = <String, _Row>{};
+      for (final c in _copies.values) {
+        if (unchanged.contains(c['collection'])) fresh[c['id']] = c;
+      }
+      for (final s in _shelves.values) {
+        if (unchanged.contains(s['collection'])) shelves[s['id']] = s;
+      }
       for (final a in list) {
+        if (unchanged.contains(a['id'])) continue;
         final base = '$root/${a['id']}';
         for (final item in await remote.request('$base/shelves') as List) {
           shelves[item['id']] = {...item as _Row, 'collection': a['id']};
@@ -255,7 +317,16 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           if (items.length < 200) break;
         }
       }
+      if (list.any((a) => a['revision'] != null) &&
+          unchanged.length != list.length &&
+          jsonEncode(list) != jsonEncode(await manifest())) {
+        throw const LibraryFailure('Acervo mudou durante a sincronização.');
+      }
       await _locked(() async {
+        if (unchanged.length == list.length &&
+            list.length == _collections.length) {
+          return;
+        }
         if (_closed || _queue.isNotEmpty || list.isEmpty) return;
         _collections
           ..clear()
@@ -268,6 +339,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           _remember(row);
         }
         await _save();
+        await _vault?.checkpoint();
         revision++;
       });
       _lastRefresh = DateTime.now();
@@ -452,6 +524,16 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           };
         } else {
           throw const LibraryFailure('Ação indisponível offline.');
+        }
+        for (final id in [
+          parts[2],
+          body['destination'],
+          if (parts.contains('destination')) parts.last,
+        ]) {
+          if (_collections.containsKey(id)) {
+            _collections[id as String] = Map.of(_collections[id]!)
+              ..remove('revision');
+          }
         }
         _queue.add({
           'path': path,

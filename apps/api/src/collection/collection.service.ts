@@ -15,6 +15,30 @@ import { RegistrationInput } from './dto/registration-input.dto.js';
 export class CollectionService {
   constructor(private readonly database: Database) {}
 
+  // Opaque fingerprint per collection. RLS also scopes nested reads.
+  revisions(owner: string) {
+    return this.database.asUser(owner, async db => {
+      const result = await db.query(`
+        with fingerprints as (
+          select coalesce(c.destination_id,r.acervo_id) as aid,c.id,
+            concat_ws(':',c.id,c.xmin,r.xmin,e.xmin,w.xmin,l.shelf_id,
+              (select max(recorded_at) from collection.acquisition_history where copy_id=c.id),
+              (select max(recorded_at) from collection.item_condition_history where copy_id=c.id),
+              (select max(queried_at) from collection.item_valuations where copy_id=c.id and status='ok'),
+              exists(select from loans.loans where copy_id=c.id and state not in ('returned','cancelled'))) as stamp
+          from collection.copies c join collection.registrations r on r.id=c.registration_id
+          join catalog.editions e on e.id=r.edition_id join catalog.works w on w.id=e.work_id
+          left join collection.copy_locations l on l.copy_id=c.id
+        )
+        select a.id,a.name,md5(concat_ws('|',a.id,a.name,
+          (select string_agg(concat_ws(':',s.id,s.xmin),',' order by s.id) from collection.shelves s where s.acervo_id=a.id),
+          string_agg(f.stamp,',' order by f.id))) as revision
+        from collection.acervos a left join fingerprints f on f.aid=a.id
+        group by a.id order by a.name,a.id`);
+      return result.rows;
+    });
+  }
+
   list(accountId: string): Promise<Acervo[]> {
     return this.database.asUser(accountId, async (client) => {
       const { rows } = await client.query<Acervo>('select id, name from collection.acervos order by name, id');

@@ -170,7 +170,19 @@
     "/collection/acervos": {
       "get": {
         "operationId": "CollectionController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "revisions",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -2837,6 +2849,9 @@
       "Acervo": {
         "type": "object",
         "properties": {
+          "revision": {
+            "type": "string"
+          },
           "id": {
             "type": "string",
             "format": "uuid"

@@ -1,3 +1,4 @@
+import 'sync_page.dart';
 import '../../../loans/data/datasources/organization_remote_datasource.dart';
 import '../../../loans/data/repositories/rest_organization_repository.dart';
 import '../../data/offline_library.dart';
@@ -507,7 +508,12 @@ class _WorkspacePageState extends State<WorkspacePage>
           PopupMenuButton<String>(
             tooltip: 'Configurações',
             onSelected: (value) async {
-              if (value == 'exit') {
+              if (value == 'sync') {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => SyncPage(store!)),
+                );
+              } else if (value == 'exit') {
                 await _signOut();
               } else if (value == 'local') {
                 await context.push('/acervo-local');
@@ -556,6 +562,11 @@ class _WorkspacePageState extends State<WorkspacePage>
                 const PopupMenuItem(
                   value: 'premium-admin',
                   child: Text('Administração Premium'),
+                ),
+              if (store != null)
+                const PopupMenuItem(
+                  value: 'sync',
+                  child: Text('Sincronização'),
                 ),
               const PopupMenuItem(value: 'exit', child: Text('Sair da conta')),
             ],

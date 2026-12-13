@@ -90,6 +90,9 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal((await request('/account/deletion', one, { confirmation: 'sim' })).status, 400);
     assert.equal((await request('/billing/admin', one)).status, 403);
 
+    const revisions = async token => (await request('/collection/acervos?revisions=1',token)).body;
+    const initialRevision = (await revisions(one)).find(a=>a.id===acervoId).revision;
+    assert.deepEqual(await revisions(two),[]);
     const registrationId = randomUUID();
     const path = `${acervo}/registrations/${registrationId}`;
     assert.equal((await request(path, one, { editionId, quantity: 0 })).status, 400);
@@ -103,6 +106,9 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
 
     const copies = await request(`${acervo}/copies?category=manga`, one);
     assert.equal(copies.status, 200);
+    const updatedRevision = (await revisions(one)).find(a=>a.id===acervoId).revision;
+    assert.notEqual(updatedRevision, initialRevision);
+    assert.equal((await revisions(one)).find(a=>a.id===acervoId).revision, updatedRevision);
     assert.deepEqual(attempts[0].body.copyIds, copies.body.items.map(copy => copy.id));
     assert.deepEqual(copies.body.items.map(copy => copy.ordinal), [1, 2, 3]);
     assert.equal(new Set(copies.body.items.map(copy => copy.id)).size, 3);

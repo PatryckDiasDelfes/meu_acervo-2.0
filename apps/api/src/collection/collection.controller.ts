@@ -2,7 +2,7 @@ import { PageQuery } from '../catalog/dto/page-query.dto.js';
 import { InventoryInput, BatchInput } from './dto/inventory.dto.js';
 import { Acervo } from './dto/acervo.dto.js';
 import { AcervoInput } from './dto/acervo-input.dto.js';
-import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { CollectionService } from './collection.service.js';
 import { CopiesPage } from './dto/copies-page.dto.js';
@@ -20,7 +20,9 @@ export class CollectionController {
 
   @Get()
   @ApiOkResponse({ type: [Acervo] })
-  list(@Req() request: AccountRequest) {
+  @ApiQuery({ name: 'revisions', required: false, enum: ['1'] })
+  list(@Req() request: AccountRequest, @Query('revisions') revisions?: string) {
+    if (revisions === '1') return this.collection.revisions(request.accountId);
     return this.collection.list(request.accountId);
   }
 
