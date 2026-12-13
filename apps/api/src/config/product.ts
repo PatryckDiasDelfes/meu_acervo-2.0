@@ -16,7 +16,6 @@ export function productConfig() {
     premiumAmountCents: integer('MP_AMOUNT_CENTS', 1990, 1, 10000000),
     xpPerChapter: integer('XP_PER_CHAPTER', 1, 1, 100),
     xpPerLevel: integer('XP_PER_LEVEL', 100, 1, 100000),
-    loanReminderDelayHours: integer('LOAN_REMINDER_DELAY_HOURS', 24, 1, 8760),
     mascotBadgeLevel: integer('MASCOT_BADGE_LEVEL', 2, 1, 10000),
     mascotScarfLevel: integer('MASCOT_SCARF_LEVEL', 3, 1, 10000),
     mascotCrownLevel: integer('MASCOT_CROWN_LEVEL', 5, 1, 10000),

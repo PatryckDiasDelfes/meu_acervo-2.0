@@ -147,6 +147,7 @@ npm --prefix apps/api run typecheck
 ```
 
 ## 3. Valores ajustáveis
+Consulte [Lembretes pelo Supabase Cron](docs/cron-emprestimos.md) para configurar o prazo no banco.
 
 O modelo comentado fica em `apps/api/.env.example`. Use
 `tooling/dev/.env` em desenvolvimento e as variáveis da API no deploy.
@@ -156,7 +157,6 @@ Reinicie a API depois de alterar os valores.
 |---|---|
 | `XP_PER_CHAPTER` | `1`. Pontos por capítulo único lido pela primeira vez. |
 | `XP_PER_LEVEL` | `100`. Pontos exigidos por nível. Contas começam no nível 1. |
-| `LOAN_REMINDER_DELAY_HOURS` | `24`. Horas depois do vencimento até o lembrete interno de empréstimo. |
 | `MASCOT_BADGE_LEVEL`, `MASCOT_SCARF_LEVEL` e `MASCOT_CROWN_LEVEL` | `2`, `3` e `5`. Níveis de desbloqueio das recompensas de teste. |
 | `COVER_MAX_BYTES` | `4194304` (4 MiB). O limite pode ser aumentado até 5 MiB. |
 | `COVERS_DIRECTORY` | Diretório privado do backend para capas em desenvolvimento, como `tooling/dev/.covers`. |

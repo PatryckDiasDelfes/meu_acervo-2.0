@@ -22,11 +22,7 @@ empréstimo. A data vale até o fim daquele dia no fuso do dispositivo
 em que foi definida. Empréstimos anteriores e os criados sem prazo
 continuam na mesma situação, sem lembrete por vencimento.
 
-A API gera um lembrete interno ao destinatário 24 horas após o
-vencimento, caso o empréstimo ainda esteja ativo com o exemplar na
-posse do destinatário. O processamento ocorre a cada minuto com a
-API em execução e recupera lembretes atrasados após uma interrupção.
-Cada empréstimo gera no máximo um lembrete por vencimento.
+O [Supabase Cron](cron-emprestimos.md) verifica a cada 15 minutos os empréstimos ainda em posse do destinatário. Após 24 horas de atraso, ele registra um lembrete interno por empréstimo e recupera pendências nas próximas execuções.
 
 Antes do recebimento, apenas o proprietário pode solicitar
 cancelamento. O destinatário confirma e então o exemplar é liberado.
