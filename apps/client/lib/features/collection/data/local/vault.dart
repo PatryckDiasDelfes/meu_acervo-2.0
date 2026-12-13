@@ -53,7 +53,7 @@ class LibraryVault extends GeneratedDatabase {
         await cipher.decrypt(box, secretKey: key, aad: utf8.encode(id)),
       );
       previous[id] = value;
-      if (id == 'queue') {
+      if (id == 'queue' || id == 'collector') {
         state[id] = jsonDecode(value);
       } else {
         state[id.split(':').first].add(jsonDecode(value));
@@ -73,6 +73,8 @@ class LibraryVault extends GeneratedDatabase {
   Future<void> write(Document state) async {
     final next = {
       'queue': jsonEncode(state['queue']),
+      if (state['collector'] != null)
+        'collector': jsonEncode(state['collector']),
       for (final g in groups)
         for (final item in state[g]) '$g:${item['id']}': jsonEncode(item),
     };

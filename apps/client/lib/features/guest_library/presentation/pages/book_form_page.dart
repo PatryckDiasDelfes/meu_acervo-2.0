@@ -1,3 +1,10 @@
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+
+import '../../data/cover_text.dart';
+
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -40,6 +47,51 @@ class BookFormPage extends StatefulWidget {
 }
 
 class _BookFormPageState extends State<BookFormPage> {
+  Timer? timer;
+  bool get draft => widget.original == null && widget.scan == null;
+  Future<void> recover() async {
+    try {
+      final raw = await widget.library.preference(
+        'draft:${widget.selected.id}',
+      );
+      if (!mounted ||
+          raw == null ||
+          raw.isEmpty ||
+          _title.text.isNotEmpty ||
+          _author.text.isNotEmpty ||
+          code.text.isNotEmpty) {
+        return;
+      }
+      final data = jsonDecode(raw);
+      _title.text = data['title'];
+      _author.text = data['author'];
+      code.text = data['isbn'];
+      _location.text = data['location'];
+      setState(() => hint = 'Rascunho recuperado neste aparelho.');
+    } catch (_) {}
+  }
+
+  void changed() {
+    timer?.cancel();
+    timer = Timer(const Duration(milliseconds: 500), saveDraft);
+  }
+
+  void saveDraft() {
+    final data = jsonEncode({
+      'title': _title.text,
+      'author': _author.text,
+      'location': _location.text,
+      'isbn': code.text,
+    });
+    widget.library
+        .setPreference('draft:${widget.selected.id}', data)
+        .catchError((Object _) {
+          if (mounted) {
+            setState(() => hint = 'Não foi possível salvar o rascunho.');
+          }
+        });
+  }
+
   final _form = GlobalKey<FormState>();
   late String _destination = widget.selected.id;
   late final code = TextEditingController(
@@ -54,6 +106,12 @@ class _BookFormPageState extends State<BookFormPage> {
   @override
   void initState() {
     super.initState();
+    if (draft) {
+      for (final field in [_title, _author, code, _location]) {
+        field.addListener(changed);
+      }
+      recover();
+    }
     if (widget.scan != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) search();
@@ -96,6 +154,10 @@ class _BookFormPageState extends State<BookFormPage> {
 
   @override
   void dispose() {
+    if (timer?.isActive == true) {
+      timer?.cancel();
+      saveDraft();
+    }
     lookup.close();
     code.dispose();
     _title.dispose();
@@ -105,6 +167,75 @@ class _BookFormPageState extends State<BookFormPage> {
   }
 
   Uint8List? _cover;
+  Future<void> photograph() async {
+    if (loading) return;
+    setState(() => loading = true);
+    try {
+      final image = await ImagePicker().pickImage(
+        source: ImageSource.camera,
+        maxWidth: 1200,
+        maxHeight: 1600,
+        imageQuality: 80,
+      );
+      if (image == null || !mounted) return;
+      final lines = await readCover(image.path);
+      if (!mounted) return;
+      final bytes = await image.length() <= 2000000
+          ? await image.readAsBytes()
+          : null;
+      if (!mounted) return;
+      final choice = await showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(
+                title: Text('Revisar fotografia'),
+                subtitle: Text(
+                  'Escolha a linha do título ou um ISBN para consultar. A foto será usada como capa se tiver até 2 MB.',
+                ),
+              ),
+              for (final line in lines)
+                ListTile(
+                  title: Text(line),
+                  subtitle: Text(
+                    printedCode(line) == null
+                        ? 'Usar como título'
+                        : 'Consultar ISBN',
+                  ),
+                  onTap: () => Navigator.pop(ctx, line),
+                ),
+              if (bytes != null)
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, ''),
+                  child: const Text('Usar apenas a fotografia'),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (choice == null || !mounted) return;
+      final isbn = printedCode(choice);
+      if (bytes != null) _cover = bytes;
+      if (isbn != null) {
+        code.text = isbn;
+        loading = false;
+        await search();
+      } else if (choice.isNotEmpty) {
+        _title.text = choice;
+      }
+    } catch (_) {
+      if (mounted) {
+        hint =
+            'Não foi possível ler a foto. Digite o título ou escaneie o ISBN.';
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
   Future<void> _pick() async {
     try {
       final file = await ImagePicker().pickImage(
@@ -159,6 +290,17 @@ class _BookFormPageState extends State<BookFormPage> {
                 ),
               ),
               TextButton(onPressed: _pick, child: const Text('Alterar capa')),
+              if (!kIsWeb &&
+                  widget.original == null &&
+                  [
+                    TargetPlatform.android,
+                    TargetPlatform.iOS,
+                  ].contains(defaultTargetPlatform))
+                TextButton.icon(
+                  onPressed: loading ? null : photograph,
+                  icon: const Icon(Icons.camera_alt_outlined),
+                  label: const Text('Ler texto da capa'),
+                ),
               if (widget.copy != null) const Text('Organização deste exemplar'),
               const SizedBox(height: 10),
               TextFormField(
@@ -290,6 +432,7 @@ class _BookFormPageState extends State<BookFormPage> {
                         .showSnackBar(SnackBar(content: Text(warning)));
                     return;
                   }
+                  timer?.cancel();
                   Navigator.pop(context, (
                     cover: _cover,
                     destination: _destination,

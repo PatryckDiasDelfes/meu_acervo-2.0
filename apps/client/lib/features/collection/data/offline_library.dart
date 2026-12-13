@@ -65,6 +65,18 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   bool _closed = false, syncing = false, offline = false;
   String? conflict;
   int get pending => _queue.length;
+  String? collector;
+  Future<void> saveCollector(String data) => _locked(() async {
+    if (_closed) throw StateError('Acervo fechado');
+    final before = collector;
+    collector = data;
+    try {
+      await _save();
+    } catch (_) {
+      collector = before;
+      rethrow;
+    }
+  });
   int revision = 0;
   DateTime? get lastRefresh => _lastRefresh;
   List<String> get actions => [for (final op in _queue) _action(op['path'])];
@@ -110,6 +122,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           await box.delete('state');
         }
       }
+      collector = state['collector'];
       for (final row in state['collections'] ?? []) {
         _collections[row['id']] = row;
       }
@@ -160,6 +173,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         'copies': _copies.values.toList(),
         'editions': _editions.values.toList(),
         'queue': _queue,
+        'collector': collector,
         'shelves': _shelves.values.toList(),
       };
       if (_vault != null) {

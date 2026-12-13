@@ -1,3 +1,7 @@
+import '../../../guest_library/presentation/pages/collector_page.dart';
+import '../../../guest_library/presentation/controllers/collector.dart';
+import '../../../guest_library/data/guest_library.dart';
+import '../../../guest_library/data/inventory.dart';
 import 'sync_page.dart';
 import '../../../loans/data/datasources/organization_remote_datasource.dart';
 import '../../../loans/data/repositories/rest_organization_repository.dart';
@@ -508,7 +512,32 @@ class _WorkspacePageState extends State<WorkspacePage>
           PopupMenuButton<String>(
             tooltip: 'Configurações',
             onSelected: (value) async {
-              if (value == 'sync') {
+              if (value == 'collector') {
+                final db = store!;
+                final rows = [
+                  for (final row in db.books)
+                    GuestCopy(
+                      id: "${row['registrationId']}:${row['ordinal']}",
+                      title: row['edition']['title'],
+                      author: row['edition']['author'] ?? '',
+                      isbn: row['edition']['isbn'] ?? '',
+                      location: [
+                        row['library'],
+                        row['shelf'],
+                      ].whereType<String>().join(' • '),
+                      inventory: Inventory.fromJson(row['inventory'] ?? {}),
+                    ),
+                ];
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CollectorPage(
+                      Collector(rows, db.saveCollector),
+                      () async => db.collector,
+                    ),
+                  ),
+                );
+              } else if (value == 'sync') {
                 await Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => SyncPage(store!)),
@@ -536,6 +565,11 @@ class _WorkspacePageState extends State<WorkspacePage>
               }
             },
             itemBuilder: (_) => [
+              if (store != null)
+                const PopupMenuItem(
+                  value: 'collector',
+                  child: Text('Colecionador'),
+                ),
               PopupMenuItem<String>(
                 enabled: false,
                 child: Text(

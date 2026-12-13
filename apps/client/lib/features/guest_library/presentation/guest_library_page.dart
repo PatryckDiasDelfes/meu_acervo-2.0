@@ -1,3 +1,5 @@
+import 'pages/collector_page.dart';
+import 'controllers/collector.dart';
 import 'pages/organize_page.dart';
 import '../../catalog/presentation/pages/scan_page.dart';
 import '../../catalog/data/book_lookup.dart';
@@ -192,6 +194,10 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
     if (!mounted) return;
     await _perform(() => c.save(details, copy?.id));
     if (!mounted || c.error != null) return;
+    if (copy == null && seed == null && isbn == null) {
+      await widget.library.setPreference('draft:${c.selected.id}', '');
+      if (!mounted) return;
+    }
     if (copy == null && isbn == null) {
       setState(() => c.filter = '');
       ScaffoldMessenger.of(context).showSnackBar(
@@ -227,7 +233,26 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
       ),
     );
     if (!mounted || confirmed != true) return;
+    final id = c.selected.id;
     await _perform(() => c.remove(copy));
+    if (mounted && c.error == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Exemplar na lixeira.'),
+          action: SnackBarAction(
+            label: 'Desfazer',
+            onPressed: () {
+              if (mounted) {
+                _perform(() async {
+                  await widget.library.restore(id, copy.id);
+                  await c.load();
+                });
+              }
+            },
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _export() async {
@@ -286,10 +311,36 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
                 }
               },
             ),
-          IconButton(
-            tooltip: 'Exportar acervo',
-            onPressed: canEdit ? _export : null,
-            icon: const Icon(Icons.download_outlined),
+          PopupMenuButton<String>(
+            enabled: canEdit,
+            tooltip: 'Ferramentas do acervo',
+            itemBuilder: (_) => [
+              const PopupMenuItem(
+                value: 'collector',
+                child: Text('Colecionador'),
+              ),
+              const PopupMenuItem(
+                value: 'export',
+                child: Text('Exportar acervo'),
+              ),
+            ],
+            onSelected: (v) async {
+              if (v == 'export') return _export();
+              final key = 'collector:${c.selected.id}';
+              final lib = widget.library;
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CollectorPage(
+                    Collector(c.copies!, (s) => lib.setPreference(key, s)),
+                    () => lib.preference(key),
+                    guest: lib,
+                    collection: c.selected.id,
+                  ),
+                ),
+              );
+              if (mounted) await _perform(c.load);
+            },
           ),
           if (widget.onSignIn != null)
             TextButton(

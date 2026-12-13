@@ -78,7 +78,7 @@ class BookLookup {
         if (book == null || book['title'] is! String) continue;
         final found = (book['title'] as String).trim();
         if (found.isEmpty) continue;
-        title = found;
+        if (title.isEmpty) title = found;
         author = (book['authors'] as List? ?? [])
             .map((a) => a is Map ? a['name'] : a)
             .whereType<String>()

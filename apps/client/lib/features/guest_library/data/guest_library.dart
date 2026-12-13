@@ -57,10 +57,26 @@ typedef GuestCollection = ({String id, String name});
 
 class GuestLibrary {
   GuestLibrary(this._open);
+  final _cache = <String, Uint8List>{};
   String _coverId(String key) => 'cover-${sha256.convert(utf8.encode(key))}';
   Future<Uint8List?> cover(String key) async {
-    final encoded = (await _open()).get(_coverId(key));
-    return encoded == null ? null : base64Decode(encoded);
+    final id = _coverId(key);
+    final cached = _cache.remove(id);
+    if (cached != null) {
+      _cache[id] = cached;
+      return cached;
+    }
+    final encoded = (await _open()).get(id);
+    if (encoded == null) return null;
+    final bytes = base64Decode(encoded);
+    if (bytes.length <= 2000000) {
+      _cache[id] = bytes;
+      while (_cache.values.fold<int>(0, (v, b) => v + b.length) >
+          8 * 1024 * 1024) {
+        _cache.remove(_cache.keys.first);
+      }
+    }
+    return bytes;
   }
 
   factory GuestLibrary.local() =>
@@ -188,6 +204,7 @@ class GuestLibrary {
       collectionId: export(source),
       if (target != collectionId) target: export(copies),
     });
+    if (coverBytes != null) _cache.remove(_coverId(build().editionKey));
     return source;
   });
 
@@ -275,23 +292,60 @@ class GuestLibrary {
   Future<List<GuestCopy>> remove(
     String id, {
     String collectionId = 'snapshot',
-  }) => _change(
-    collectionId,
-    (copies) => copies.removeWhere((copy) => copy.id == id),
-  );
-
-  Future<List<GuestCopy>> _change(
-    String collectionId,
-    void Function(List<GuestCopy>) update,
-  ) => _write((box) async {
-    if (!_collections(box).any((item) => item.id == collectionId)) {
-      throw StateError('Acervo local indisponível.');
-    }
+  }) => _write((box) async {
     final copies = _read(box, collectionId);
-    update(copies);
-    await box.put(collectionId, export(copies));
+    final removed = copies.firstWhere((c) => c.id == id);
+    copies.remove(removed);
+    await box.putAll({
+      collectionId: export(copies),
+      'trash:$collectionId': export([
+        removed,
+        ..._read(box, 'trash:$collectionId'),
+      ]),
+    });
     return copies;
   });
+
+  Future<List<GuestCopy>> trash(String id) async =>
+      _read(await _open(), 'trash:$id');
+  Future<void> restore(String collection, String id) => _write((box) async {
+    final trash = _read(box, 'trash:$collection');
+    final copy = trash.firstWhere((e) => e.id == id);
+    final books = _read(box, collection);
+    if (books.any((e) => e.id == id)) throw StateError('Exemplar já existe');
+    trash.remove(copy);
+    await box.putAll({
+      collection: export([...books, copy]),
+      'trash:$collection': export(trash),
+    });
+  });
+
+  Future<int> importBooks(String collection, List<GuestCopy> data) =>
+      _write((box) async {
+        final books = _read(box, collection);
+        final ids = {
+          for (final item in _collections(box))
+            for (final c in [
+              ..._read(box, item.id),
+              ..._read(box, 'trash:${item.id}'),
+            ])
+              c.id,
+        };
+        final added = data.where((c) => ids.add(c.id)).toList();
+        if (added.isNotEmpty) {
+          await box.putAll({
+            'backup:$collection': export(books),
+            collection: export([...books, ...added]),
+          });
+        }
+        return added.length;
+      });
+  Future<String?> preference(String id) async =>
+      (await _open()).get('pref:$id');
+  Future<void> setPreference(String id, String data) =>
+      _write((box) => box.put('pref:$id', data));
+  Future<List<GuestCopy>> backup(String id) async =>
+      _read(await _open(), 'backup:$id');
 
   Future<T> _write<T>(Future<T> Function(Box<String>) operation) {
     final result = _writes.then((_) async => operation(await _open()));
