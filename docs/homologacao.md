@@ -2,6 +2,12 @@
 
 A branch homologacao reúne os PRs 23 a 29 e inclui a main no histórico. O PR 14 é um plano de produto. O PR 20 permanece separado porque o gerador grava escapes literais no arquivo .env. O PR 21 abre o leitor a visitantes e diverge da regra atual de acesso com conta.
 
+## APK unificado
+
+No GitHub Actions, execute APK Android na branch homologacao e escolha unificado. É a opção padrão e usa as variáveis públicas do repositório para conectar aos serviços atuais. A Home permite organizar o acervo local como visitante e entrar na conta na mesma instalação. Após entrar, use a ação de incorporar o acervo local para transferir os exemplares desejados. O acervo da conta mantém sua própria fila offline.
+
+Antes de testar a sincronização completa com os serviços atuais, valide as migrações até 20261213003200 e a implantação da API correspondente. Para usar serviços isolados de teste, escolha autenticado.
+
 ## Teste no Android
 
 O workflow APK Android oferece o modo visitante para cadastro manual, edição, estantes, importação de planilhas, organização offline e lixeira local. Para testar em modo visitante, use dados fictícios e confirme que os dados continuam disponíveis após fechar o app e abrir em modo avião.
