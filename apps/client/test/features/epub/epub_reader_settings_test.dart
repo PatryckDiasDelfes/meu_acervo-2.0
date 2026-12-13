@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
-import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
+import 'package:meu_acervo/features/epub/presentation/pages/epub_reader_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -52,6 +52,7 @@ void main() {
           book: {'id': 'novo', 'title': 'EPUB', 'bytes': Uint8List(0)},
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -78,6 +79,7 @@ void main() {
           book: {'id': 'perfil', 'title': 'EPUB', 'bytes': Uint8List(0)},
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -122,6 +124,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -138,6 +141,17 @@ void main() {
     expect(find.text('Layout'), findsOneWidget);
     expect(find.text('Temas'), findsOneWidget);
     expect(find.text('Mais'), findsOneWidget);
+    await selectSettingsTab(tester, 0);
+    await tester.scrollUntilVisible(
+      find.text('Tamanho da fonte'),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(TabBarView),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
     expect(find.text('Tamanho da fonte'), findsOneWidget);
     expect(find.text('Espaçamento entre linhas'), findsOneWidget);
     await tester.scrollUntilVisible(
@@ -154,6 +168,16 @@ void main() {
 
     await selectSettingsTab(tester, 1);
     expect(find.text('Cor da página'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Modo de leitura'),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(TabBarView),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
     expect(find.text('Modo de leitura'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Margens'),
@@ -194,6 +218,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -241,6 +266,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -291,6 +317,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -330,6 +357,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -392,6 +420,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -460,6 +489,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
@@ -501,6 +531,7 @@ void main() {
           },
           box: box,
           readerViewOverride: const ColoredBox(color: Colors.white),
+          showControlsInitially: true,
         ),
       ),
     );
