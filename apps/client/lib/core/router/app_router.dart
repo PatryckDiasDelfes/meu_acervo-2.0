@@ -218,6 +218,7 @@ GoRouter createAppRouter({
                 return EpubLibraryPage(
                   key: ValueKey(accountId),
                   accountId: accountId,
+                  offlineMode: session.session == null,
                 );
               },
             ),
@@ -283,6 +284,7 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
       path: '/leitura',
       builder: (_, _) => const EpubLibraryPage(
         accountId: 'offline-epub-preview',
+        offlineMode: true,
       ),
     ),
   ],
