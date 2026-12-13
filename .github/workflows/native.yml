@@ -2,6 +2,14 @@ name: APK Android
 
 on:
   workflow_dispatch:
+    inputs:
+      modo:
+        description: 'Modo do APK'
+        type: choice
+        default: visitante
+        options:
+          - visitante
+          - autenticado
 
 permissions:
   contents: read
@@ -9,6 +17,7 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-latest
+    environment: ${{ inputs.modo == 'autenticado' && 'homologacao' || 'homologacao-local' }}
     defaults:
       run:
         working-directory: apps/client
@@ -28,15 +37,19 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358'
       - run: flutter pub get --enforce-lockfile
-      - name: Gerar APK de homologação
+      - name: Gerar APK visitante
+        if: inputs.modo == 'visitante'
+        run: flutter build apk --debug --no-pub
+      - name: Gerar APK com conta de homologação
+        if: inputs.modo == 'autenticado'
         env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-          API_BASE_URL: ${{ vars.API_BASE_URL }}
-          AUTH_RECOVERY_REDIRECT: ${{ vars.AUTH_RECOVERY_REDIRECT }}
+          SUPABASE_URL: ${{ vars.HOMOLOGACAO_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.HOMOLOGACAO_SUPABASE_PUBLISHABLE_KEY }}
+          API_BASE_URL: ${{ vars.HOMOLOGACAO_API_BASE_URL }}
+          AUTH_RECOVERY_REDIRECT: ${{ vars.HOMOLOGACAO_AUTH_RECOVERY_REDIRECT }}
         run: bash tooling/build-client.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: meu-acervo-android-homologacao
+          name: meu-acervo-android-${{ inputs.modo }}
           path: apps/client/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
