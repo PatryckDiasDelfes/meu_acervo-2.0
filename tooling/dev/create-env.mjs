@@ -29,7 +29,7 @@ try {
     'COVERS_DIRECTORY=tooling/dev/.covers',
     'CLIENT_ORIGINS=http://127.0.0.1:8080,http://localhost:8080',
     '',
-  ].join('\\n'), { mode: 0o600, flag: 'wx' });
+  ].join('\n'), { mode: 0o600, flag: 'wx' });
   console.log('Criado tooling/dev/.env com credenciais locais aleatórias.');
 } catch (error) {
   if (error.code !== 'EEXIST') throw error;
