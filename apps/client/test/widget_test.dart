@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/core/theme/theme_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
 import 'package:meu_acervo/features/home/presentation/pages/guest_home_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -58,8 +59,6 @@ void main() {
     final router = GoRouter.of(tester.element(find.byType(GuestLibraryPage)));
     for (final route in [
       '/conta',
-      '/leitura',
-      '/leitura?obra=teste',
       '/leitura/capitulos',
       '/epubs',
       '/social',
@@ -93,7 +92,10 @@ void main() {
     await tester.tap(find.text('Continuar sem conta'));
     await tester.pumpAndSettle();
     expect(find.byType(GuestLibraryPage), findsOneWidget);
-    await tester.tap(find.text('Home'));
+    router.go('/leitura');
+    await tester.pumpAndSettle();
+    expect(find.byType(EpubLibraryPage), findsOneWidget);
+    router.go('/');
     await tester.pumpAndSettle();
     expect(find.byType(GuestHomePage), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -114,5 +116,8 @@ void main() {
     await tester.tap(find.text('Abrir meu acervo'));
     await tester.pumpAndSettle();
     expect(find.byType(GuestLibraryPage), findsOneWidget);
+    await tester.tap(find.text('Ler meus EPUBs'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EpubLibraryPage), findsOneWidget);
   });
 }
