@@ -213,7 +213,8 @@ GoRouter createAppRouter({
                   ? state.uri.replace(path: '/leitura/capitulos').toString()
                   : null,
               builder: (_, _) {
-                final accountId = session.session?.user.id ?? 'offline-epub-preview';
+                final accountId =
+                    session.session?.user.id ?? 'offline-epub-preview';
                 return EpubLibraryPage(
                   key: ValueKey(accountId),
                   accountId: accountId,
@@ -260,7 +261,9 @@ GoRouter createAppRouter({
 GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
   initialLocation: '/',
   redirect: (_, state) =>
-      const {'/', '/acervo', '/leitura'}.contains(state.matchedLocation) ? null : '/',
+      const {'/', '/acervo', '/leitura'}.contains(state.matchedLocation)
+      ? null
+      : '/',
   routes: [
     GoRoute(
       path: '/',
