@@ -187,8 +187,10 @@ export class CollectionService {
   batch(owner: string, source: string, input: BatchInput) {
     return this.database.asUser(owner, async (db) => {
       const ids = input.ids.map((id) => id.toLowerCase()).sort();
+      const expected = input.expectedShelves;
+      if (expected && expected.length !== input.ids.length) throw new BadRequestException('Confira as estantes de origem.');
       if (input.operationId) {
-        const fingerprint = createHash('sha256').update(JSON.stringify([source, ids, input.destination, input.shelf])).digest('hex');
+        const fingerprint = createHash('sha256').update(JSON.stringify([source, ids, input.destination, input.shelf, ...(expected ? [input.ids,expected] : [])])).digest('hex');
         const receipt = await db.query(
           'insert into collection.batch_receipts(owner_id,operation_id,source_id,fingerprint) select $1,$2,id,$4 from collection.acervos where id=$3 on conflict do nothing',
           [owner, input.operationId, source, fingerprint],
@@ -204,9 +206,10 @@ export class CollectionService {
         `select c.id from collection.copies c join collection.registrations r on r.id=c.registration_id
         join collection.acervos dest on dest.id=$3
         where c.id=any($1::uuid[]) and coalesce(c.destination_id,r.acervo_id)=$2
+        and ($5::text[] is null or coalesce((select shelf_id::text from collection.copy_locations where copy_id=c.id),'-')=($5::text[])[array_position($6::uuid[],c.id)])
         and ($4::uuid is null or exists(select 1 from collection.shelves where id=$4 and acervo_id=$3))
         and not exists(select 1 from loans.loans where copy_id=c.id and state not in ('returned','cancelled'))`,
-        [ids, source, input.destination, input.shelf],
+        [ids, source, input.destination, input.shelf,expected??null,input.ids],
       );
       if (available.rowCount !== ids.length)
         throw new ConflictException('Confira o destino, os empréstimos e a seleção. Nenhum exemplar foi movido.');

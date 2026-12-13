@@ -2943,6 +2943,12 @@
       "BatchInput": {
         "type": "object",
         "properties": {
+          "expectedShelves": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "operationId": {
             "type": "string"
           },

@@ -188,6 +188,7 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal(saved.body.paid,2999);
     assert.equal(saved.body.value,4500);
     assert.equal((await request(inventory,two)).status,404);
+    assert.equal((await request(`${acervo}/batch`,one,{ids:[copies.body.items[1].id],destination,shelf:null,operationId:randomUUID(),expectedShelves:[randomUUID()]})).status,409);
     const batch = {operationId:randomUUID(),ids:copies.body.items.slice(1).map(item=>item.id),destination,shelf:null};
     assert.equal((await request(`${acervo}/batch`,two,batch)).status,409);
     assert.equal((await request(`${acervo}/batch`,one,{...batch,ids:[...batch.ids,randomUUID()]})).status,409);

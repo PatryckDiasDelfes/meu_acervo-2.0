@@ -1,3 +1,5 @@
+import 'recovery_page.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/offline_library.dart';
@@ -52,6 +54,32 @@ class SyncPage extends StatelessWidget {
                   label: const Text('Sincronizar agora'),
                 ),
                 if (store.syncing) const LinearProgressIndicator(),
+                TextButton(
+                  onPressed: store.syncing
+                      ? null
+                      : () async {
+                          try {
+                            final rows = await store.backupBooks();
+                            if (context.mounted) {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => RecoveryPage(rows),
+                                ),
+                              );
+                            }
+                          } catch (_) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Cópia indisponível.'),
+                                ),
+                              );
+                            }
+                          }
+                        },
+                  child: const Text('Consultar cópia de recuperação'),
+                ),
                 const SizedBox(height: 24),
                 Text(
                   'Alterações pendentes (${items.length})',

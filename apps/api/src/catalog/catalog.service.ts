@@ -20,14 +20,14 @@ export class CatalogService {
            from catalog.editions e join catalog.works w on w.id = e.work_id
           where ($1::text is null or w.category = $1)
             and (
-              $2 = '' or strpos(lower(e.author),lower($2))>0 or strpos(lower(w.title), lower($2)) > 0
-              or strpos(lower(e.label), lower($2)) > 0
-              or strpos(lower(e.publisher), lower($2)) > 0
-              or ($3 <> '' and strpos(upper(regexp_replace(coalesce(e.isbn, ''), '[^0-9Xx]', '', 'g')), $3) > 0)
+              $2 = '' or lower(e.author) like lower($2) escape '!' or lower(w.title) like lower($2) escape '!'
+              or lower(e.label) like lower($2) escape '!'
+              or lower(e.publisher) like lower($2) escape '!'
+              or ($3 <> '' and upper(regexp_replace(coalesce(e.isbn, ''), '[^0-9Xx]', '', 'g')) like $3)
             )
           order by w.title, e.label, e.id
           limit $4 offset $5`,
-        [query.category ?? null, term, isbn, PAGE_SIZE + 1, query.offset],
+        [query.category ?? null, term ? '%' + term.replace(/[!%_]/g, '!$&') + '%' : '', isbn ? '%' + isbn + '%' : '', PAGE_SIZE + 1, query.offset],
       );
       return {
         items: rows.slice(0, PAGE_SIZE),

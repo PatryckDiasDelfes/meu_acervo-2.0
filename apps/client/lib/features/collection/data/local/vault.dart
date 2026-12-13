@@ -6,7 +6,17 @@ import 'package:drift/drift.dart';
 typedef Document = Map<String, dynamic>;
 
 class LibraryVault extends GeneratedDatabase {
-  LibraryVault(super.executor, this.key);
+  LibraryVault(super.executor, this.key, {this.release});
+  final void Function()? release;
+  @override
+  Future<void> close() async {
+    try {
+      await super.close();
+    } finally {
+      release?.call();
+    }
+  }
+
   final SecretKey key;
   final cipher = AesGcm.with256bits();
   final _previous = <String, String>{};

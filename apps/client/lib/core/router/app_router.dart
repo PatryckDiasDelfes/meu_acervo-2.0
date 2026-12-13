@@ -1,3 +1,4 @@
+import '../../features/collection/data/background.dart';
 import '../../features/collection/data/offline_library.dart';
 
 import 'dart:async';
@@ -168,7 +169,12 @@ GoRouter createAppRouter({
                                 .session!
                                 .user
                                 .id;
-                            return OfflineLibrary(transferApi(id), id);
+                            return OfflineLibrary(
+                              transferApi(id),
+                              id,
+                              schedule: scheduleUpload,
+                              cancel: cancelUpload,
+                            );
                           },
                         ),
                         ChangeNotifierProvider(

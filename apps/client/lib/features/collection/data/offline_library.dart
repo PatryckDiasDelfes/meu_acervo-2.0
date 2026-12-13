@@ -18,7 +18,18 @@ _Row _decode(String data) => jsonDecode(data) as _Row;
 
 // Only allow replay of explicitly supported operations with stable identities.
 class OfflineLibrary extends ChangeNotifier implements AcervoApi {
-  OfflineLibrary(this.remote, this.owner);
+  OfflineLibrary(
+    this.remote,
+    this.owner, {
+    this.background = false,
+    this.schedule,
+    this.cancel,
+    this.vaultFactory,
+  });
+  final Future<LibraryVault> Function()? vaultFactory;
+  final Future<void> Function(String owner)? cancel;
+  final bool background;
+  final Future<void> Function(String owner)? schedule;
   LibraryVault? _vault;
   final AcervoApi remote;
   final String owner;
@@ -103,8 +114,11 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   Future<void> open() => _opening ??= _load();
   Future<void> _load() async {
     try {
-      _vault = await openNativeVault(owner);
+      _vault =
+          await (vaultFactory?.call() ??
+              openNativeVault(owner, background: background));
       var state = await _vault?.read();
+      if (background && state == null) return;
       if (state == null) {
         final box = await _storage;
         final raw = box.get('state') ?? '{}';
@@ -152,8 +166,18 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           await _save();
         }
       }
+      if (!background && pending > 0) unawaited(schedule?.call(owner));
       _schedule(0);
     } catch (_) {
+      final vault = _vault;
+      _vault = null;
+      await vault?.close();
+      _opening = null;
+      _queue.clear();
+      _copies.clear();
+      _editions.clear();
+      _collections.clear();
+      _shelves.clear();
       throw const LibraryFailure(
         'Não foi possível abrir o acervo salvo. Os dados foram preservados.',
       );
@@ -202,20 +226,26 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   }
 
   void _schedule(int seconds) {
+    if (background) return;
     if (_closed) return;
     _timer?.cancel();
     _timer = Timer(Duration(seconds: seconds), sync);
   }
 
-  @override
-  void dispose() {
+  Future<void> shutdown() async {
+    if (_closed) return;
     _closed = true;
     _timer?.cancel();
-    unawaited(
-      _serial.whenComplete(() async {
-        await _vault?.close();
-      }),
-    );
+    try {
+      await _opening;
+    } catch (_) {}
+    await _serial;
+    await _vault?.close();
+  }
+
+  @override
+  void dispose() {
+    unawaited(shutdown());
     super.dispose();
   }
 
@@ -237,7 +267,9 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
     _signal();
     try {
       await open();
+      final elapsed = Stopwatch()..start();
       while (!_closed && _queue.isNotEmpty) {
+        if (background && elapsed.elapsedMilliseconds > 2500) return;
         final op = _queue.first;
         final path = op['path'] as String;
         final body = op['body'] as _Row;
@@ -247,6 +279,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         }
         final response = await remote.request(
           parts.join('/'),
+          timeout: Duration(seconds: background ? 4 : 15),
           body: {
             ...body,
             if (body['ids'] != null)
@@ -278,6 +311,8 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         });
       }
       if (_closed) return;
+      if (background) return;
+      if (!_closed && pending == 0) unawaited(cancel?.call(owner));
       Future<List> manifest() async =>
           await remote.request(root, query: {'revisions': '1'}) as List;
       final list = await manifest();
@@ -553,7 +588,13 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           'path': path,
           'body': {
             ...body,
-            if (parts.last == 'batch') 'operationId': const Uuid().v4(),
+            if (parts.last == 'batch') ...{
+              'operationId': const Uuid().v4(),
+              'expectedShelves': [
+                for (final id in body['ids'])
+                  beforeCopies[id]?['shelfId'] ?? '-',
+              ],
+            },
           },
         });
         try {
@@ -576,7 +617,10 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         }
       });
       _signal();
-      if (conflict == null) _schedule(1);
+      if (conflict == null) {
+        unawaited(schedule?.call(owner));
+        _schedule(1);
+      }
       return result;
     }
     if (path == root) return _collections.values.toList();

@@ -31,6 +31,10 @@ export class InventoryInput {
 }
 
 export class BatchInput {
+  @ApiProperty({ required: false, type: [String] })
+  @ValidateIf((_, v) => v !== undefined)
+  @IsArray() @ArrayMaxSize(100) @Matches(/^(?:-|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i, { each: true })
+  expectedShelves?: string[];
   @ApiProperty({ required: false }) @ValidateIf((_, v) => v !== undefined) @IsUUID() operationId?: string;
   @ApiProperty({ type: [String] })
   @IsArray()
