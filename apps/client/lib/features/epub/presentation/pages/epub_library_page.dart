@@ -37,9 +37,14 @@ import 'package:meu_acervo/shared/widgets/page_intro.dart';
 /// No navegador, o Hive CE usa IndexedDB; nos dispositivos, usa armazenamento
 /// persistente do aplicativo.
 class EpubLibraryPage extends StatefulWidget {
-  const EpubLibraryPage({super.key, required this.accountId});
+  const EpubLibraryPage({
+    super.key,
+    required this.accountId,
+    this.offlineMode = false,
+  });
 
   final String accountId;
+  final bool offlineMode;
 
   @override
   State<EpubLibraryPage> createState() => _EpubLibraryPageState();
@@ -399,11 +404,12 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                             icon: const Icon(Icons.file_upload_outlined),
                             label: const Text('Importar EPUB'),
                           ),
-                          OutlinedButton.icon(
-                            onPressed: () => context.push('/paginometro'),
-                            icon: const Icon(Icons.speed_outlined),
-                            label: const Text('Paginômetro'),
-                          ),
+                          if (!widget.offlineMode)
+                            OutlinedButton.icon(
+                              onPressed: () => context.push('/paginometro'),
+                              icon: const Icon(Icons.speed_outlined),
+                              label: const Text('Paginômetro'),
+                            ),
                           OutlinedButton.icon(
                             onPressed: () => Navigator.of(context).push<void>(
                               MaterialPageRoute<void>(
@@ -414,11 +420,12 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                             icon: const Icon(Icons.insights_outlined),
                             label: const Text('Estatísticas'),
                           ),
-                          OutlinedButton.icon(
-                            onPressed: () => context.push('/leitura/capitulos'),
-                            icon: const Icon(Icons.format_list_numbered),
-                            label: const Text('Capítulos e volumes'),
-                          ),
+                          if (!widget.offlineMode)
+                            OutlinedButton.icon(
+                              onPressed: () => context.push('/leitura/capitulos'),
+                              icon: const Icon(Icons.format_list_numbered),
+                              label: const Text('Capítulos e volumes'),
+                            ),
                         ],
                       ),
                       if (_importing) ...[
