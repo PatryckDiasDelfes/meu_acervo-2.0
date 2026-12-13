@@ -23,7 +23,7 @@ Aplicar também 20261213003000_catalog_search.sql em homologação antes de atua
 
 ## Colecionador
 
-Acervo → menu → Colecionador. Os controles de inventário, desejos, etiquetas e posição são locais. A conta agrupa seus acervos no painel. O visitante usa o acervo selecionado. Em Minha ordem, arraste pelo ícone à direita com a busca vazia. O modo livraria compara ISBN-10 e ISBN-13, sem buscar na internet.
+Acervo → menu → Colecionador. A conferência de inventário, a ordem manual, os filtros e os desejos são locais. Etiquetas e posição dos exemplares da conta participam da fila de sincronização. A conta agrupa seus acervos no painel. O visitante usa o acervo selecionado. Em Minha ordem, arraste pelo ícone à direita com a busca vazia. O modo livraria compara ISBN-10 e ISBN-13, sem buscar na internet.
 
 Para importação no acervo do dispositivo, use CSV em UTF-8 com vírgula ou ponto e vírgula, ou a primeira planilha XLSX com cabeçalhos Título, Autor, ISBN e Estante. Título é obrigatório. Formate ISBN como texto. Revise a prévia antes de confirmar. Importações de planilhas criam novos exemplares. Arquivos JSON do Meu Acervo preservam IDs e não duplicam os já conhecidos. O backup anterior à importação pode recuperar registros ausentes. A lixeira mantém os exemplares removidos pelo visitante.
 
@@ -33,3 +33,7 @@ Para importação no acervo do dispositivo, use CSV em UTF-8 com vírgula ou pon
 - Com uma conta de teste, entrar em modo avião, salvar, encerrar normalmente e reconectar. Conferir no servidor antes de reabrir e verificar se a fila esvaziou. Repetir com sessão expirada e troca de conta.
 - Em dois aparelhos, alterar a estante do mesmo exemplar, com o segundo offline. Ao enviar o lote desatualizado, conferir a recusa e a opção de cancelar o movimento.
 - Validar câmera, OCR, negação de permissão, teclado e leitor de tela. Medir o tempo de abertura, busca e gravação em modo profile. Não extrapolar os testes simulados de 50 mil itens para aparelhos físicos.
+
+## Lixeira da conta
+
+A migração 20261213003100_copy_revisions.sql deve ser aplicada após 03000 antes da API desta branch. A lixeira mantém os exemplares e permite restaurá-los. Abrir os detalhes de um título, escolher o exemplar e confirmar o envio à lixeira. Para restaurar, abrir Acervo → menu → Lixeira. Itens emprestados não podem ser arquivados. O servidor guarda o histórico de versões de etiquetas, posição e estado de arquivamento por dispositivo, com RLS. O identificador do dispositivo é um UUID aleatório por conta local. Uma tentativa baseada em versão desatualizada é recusada. O usuário pode cancelar a alteração recusada e recarregar o estado do servidor. Não há exclusão definitiva por esse fluxo.

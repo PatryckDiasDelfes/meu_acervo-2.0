@@ -2,6 +2,10 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Edition } from '../../catalog/dto/edition.dto.js';
 
 export class Copy {
+  @ApiProperty() declare archived: boolean;
+  @ApiProperty() declare copyVersion: number;
+  @ApiProperty() declare tag: string;
+  @ApiProperty() declare position: string;
   @ApiProperty({ format: 'uuid' }) declare id: string;
   @ApiProperty({ format: 'uuid' }) declare registrationId: string;
   @ApiProperty() declare ordinal: number;

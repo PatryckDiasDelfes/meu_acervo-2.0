@@ -9,6 +9,7 @@ with checks(item, ok) as (
  ('02700 autoria', has_column_privilege(to_regrole('meu_acervo_api')::oid,to_regclass('catalog.editions')::oid,(select attnum from pg_attribute where attrelid=to_regclass('catalog.editions') and attname='author' and not attisdropped),'SELECT')),
  ('02800 estantes', has_column_privilege(to_regrole('meu_acervo_api')::oid,to_regclass('collection.shelves')::oid,(select attnum from pg_attribute where attrelid=to_regclass('collection.shelves') and attname='name' and not attisdropped),'UPDATE')),
  ('02900 recibos', has_table_privilege(to_regrole('meu_acervo_api')::oid,to_regclass('collection.batch_receipts')::oid,'INSERT') and has_table_privilege(to_regrole('meu_acervo_api')::oid,to_regclass('collection.batch_receipts')::oid,'SELECT')),
+ ('03100 versões de exemplares', has_table_privilege(to_regrole('meu_acervo_api')::oid,to_regclass('collection.copy_revisions')::oid,'INSERT')),
  ('03000 índices de pesquisa', (select count(*)=5 from pg_indexes where schemaname='catalog' and indexname in ('works_title_search','editions_author_search','editions_label_search','editions_publisher_search','editions_isbn_search'))),
  ('RLS do acervo', not exists (select from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='collection' and c.relkind='r' and not c.relrowsecurity)),
  ('02900 isolamento', exists(select from pg_class where oid=to_regclass('collection.batch_receipts') and relrowsecurity))

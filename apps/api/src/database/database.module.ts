@@ -49,6 +49,7 @@ export class Database implements OnModuleDestroy {
             has_column_privilege('collection.shelves','name','UPDATE') and
             has_column_privilege('catalog.editions','author','SELECT') and
             has_column_privilege('collection.acquisition_history','series','SELECT') and
+            has_table_privilege('collection.copy_revisions','INSERT') and
             has_table_privilege('collection.batch_receipts','INSERT') and
             has_table_privilege('collection.batch_receipts','SELECT') and
             has_table_privilege('system.account_cover_cleanup', 'SELECT') as ready

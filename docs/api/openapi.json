@@ -297,6 +297,17 @@
             }
           },
           {
+            "name": "includeArchived",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          {
             "name": "editionId",
             "required": false,
             "in": "query",
@@ -355,6 +366,60 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AcervoInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
+    "/collection/acervos/{acervoId}/copies/{copy}/revisions/{id}": {
+      "put": {
+        "operationId": "CollectionController_revise",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "copy",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionInput"
               }
             }
           }
@@ -2881,6 +2946,18 @@
       "Copy": {
         "type": "object",
         "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "copyVersion": {
+            "type": "number"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -2911,6 +2988,10 @@
           }
         },
         "required": [
+          "archived",
+          "copyVersion",
+          "tag",
+          "position",
           "id",
           "registrationId",
           "ordinal",
@@ -2938,6 +3019,33 @@
         "required": [
           "items",
           "nextOffset"
+        ]
+      },
+      "RevisionInput": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "version",
+          "archived",
+          "tag",
+          "position"
         ]
       },
       "BatchInput": {

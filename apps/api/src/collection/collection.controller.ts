@@ -1,3 +1,4 @@
+import { RevisionInput } from './dto/revision.dto.js';
 import { PageQuery } from '../catalog/dto/page-query.dto.js';
 import { InventoryInput, BatchInput } from './dto/inventory.dto.js';
 import { Acervo } from './dto/acervo.dto.js';
@@ -54,6 +55,17 @@ export class CollectionController {
     @Body() input: AcervoInput,
   ) {
     return this.collection.renameShelf(request.accountId, acervoId, shelfId, input.name);
+  }
+
+  @Put(':acervoId/copies/:copy/revisions/:id')
+  revise(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) acervo: string,
+    @Param('copy', ParseUUIDPipe) copy: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: RevisionInput,
+  ) {
+    return this.collection.revise(request.accountId, acervo, copy, id, input);
   }
 
   @Put(':acervoId/batch')

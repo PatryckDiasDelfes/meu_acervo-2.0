@@ -140,6 +140,32 @@ void main() {
     },
   );
 
+  test(
+    'lixeira preserva exemplar, etiqueta e posição após reiniciar sem rede',
+    () async {
+      var db = OfflineLibrary(api, 'a');
+      await fill(db);
+      await db.revise('reg:1', tag: 'Especial', position: 'Sala 01');
+      await db.archive('local-reg-1', true);
+      expect(db.books, isEmpty);
+      expect(
+        (await RestLibraryRepository(db).copies(collection, null, 0)).items,
+        isEmpty,
+      );
+      final device = db.device;
+      await db.shutdown();
+      await Hive.close();
+      db = OfflineLibrary(api, 'a');
+      addTearDown(db.dispose);
+      await db.open();
+      expect(db.device, device);
+      expect(db.trash.single['tag'], 'Especial');
+      await db.archive('local-reg-1', false);
+      expect(db.books.single['copyVersion'], 3);
+      expect(db.books.single['position'], 'Sala 01');
+      expect(db.pending, 6);
+    },
+  );
   test('reabre sem internet, pesquisa e separa contas', () async {
     var db = OfflineLibrary(api, 'a');
     await fill(db);

@@ -77,6 +77,59 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   String? conflict;
   int get pending => _queue.length;
   String? collector;
+  String device = const Uuid().v4();
+  String get annotations {
+    final data = jsonDecode(collector ?? '{}') as _Row;
+    for (final row in _copies.values) {
+      final id = "${row['registrationId']}:${row['ordinal']}";
+      if ((row['copyVersion'] ?? 0) > 0) {
+        data['tag:$id'] = row['tag'] ?? '';
+        data['position:$id'] = row['position'] ?? '';
+      }
+    }
+    return jsonEncode(data);
+  }
+
+  Future<void> revise(
+    String logicalId, {
+    bool? archived,
+    String? tag,
+    String? position,
+    int? expected,
+  }) async {
+    final row = _copies.values
+        .where((r) => "${r['registrationId']}:${r['ordinal']}" == logicalId)
+        .firstOrNull;
+    if (row == null) throw const LibraryFailure('Atualize o exemplar.');
+    final version = row['copyVersion'] ?? 0;
+    if (expected != null && version != expected) {
+      throw const LibraryFailure('O exemplar mudou. Abra o painel novamente.');
+    }
+    await request(
+      '$root/${row['collection']}/copies/${row['id']}/revisions/${const Uuid().v4()}',
+      body: {
+        'version': version,
+        'archived': archived ?? row['archived'] ?? false,
+        'device': device,
+        'tag': tag ?? row['tag'] ?? '',
+        'position': position ?? row['position'] ?? '',
+      },
+    );
+  }
+
+  List<Map<String, dynamic>> get trash => [
+    for (final row in _copies.values)
+      if (row['archived'] == true) row,
+  ];
+  Future<void> archive(String id, bool archived) async {
+    final row = _copies[id];
+    if (row == null) throw const LibraryFailure('Atualize o exemplar.');
+    await revise(
+      "${row['registrationId']}:${row['ordinal']}",
+      archived: archived,
+    );
+  }
+
   Future<void> saveCollector(String data) => _locked(() async {
     if (_closed) throw StateError('Acervo fechado');
     final before = collector;
@@ -94,6 +147,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   String _action(String path) {
     if (path.contains('contributions')) return 'Criar edição';
     if (path.contains('registrations')) return 'Cadastrar exemplares';
+    if (path.contains('/revisions/')) return 'Atualizar exemplar';
     if (path.contains('inventory')) return 'Atualizar histórico';
     if (path.contains('shelves')) return 'Salvar estante';
     if (path.split('/').length == 3) return 'Criar acervo';
@@ -102,12 +156,15 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
 
   Future<List<Map<String, dynamic>>> backupBooks() async {
     final snapshot = await _vault?.read(backup: true);
-    return List<Map<String, dynamic>>.from(snapshot?['copies'] ?? []);
+    return List<Map<String, dynamic>>.from(snapshot?['copies'] ?? [])
+        .where((row) => row['archived'] != true)
+        .toList();
   }
 
   List<Map<String, dynamic>> get books => [
     for (final c in _copies.values)
-      {...c, 'library': _collections[c['collection']]?['name']},
+      if (c['archived'] != true)
+        {...c, 'library': _collections[c['collection']]?['name']},
   ];
   int _failures = 0;
   static const root = 'collection/acervos';
@@ -137,6 +194,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         }
       }
       collector = state['collector'];
+      device = state['device'] ?? device;
       for (final row in state['collections'] ?? []) {
         _collections[row['id']] = row;
       }
@@ -193,7 +251,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   Future<void> _save([Document? patch]) async {
     try {
       if (patch != null && _vault != null) {
-        await _vault!.patch({...patch, 'queue': _queue});
+        await _vault!.patch({...patch, 'queue': _queue, 'device': device});
         return;
       }
       final state = <String, dynamic>{
@@ -202,6 +260,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         'editions': _editions.values.toList(),
         'queue': _queue,
         'collector': collector,
+        'device': device,
         'shelves': _shelves.values.toList(),
       };
       if (_vault != null) {
@@ -350,7 +409,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           if (_closed || _queue.isNotEmpty) return;
           final page = await remote.request(
             '$root/${a['id']}/copies',
-            query: {'offset': '$offset'},
+            query: {'offset': '$offset', 'includeArchived': '1'},
           ) as _Row;
           for (final row in page['items']) {
             fresh[row['id']] = {
@@ -411,6 +470,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         if (pending > 0 && [404, 409].contains(e.statusCode)) {
           final path = _queue.first['path'] as String;
           _rejectedMove =
+              path.contains('/revisions/') ||
               path.endsWith('/location') ||
               path.endsWith('/batch') ||
               path.contains('/destination/');
@@ -549,6 +609,25 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
               'shelf': _shelves[body['shelf']]?['name'],
             };
           }
+        } else if (parts.length == 7 && parts[5] == 'revisions') {
+          final row = _copies[parts[4]];
+          if (row == null ||
+              row['collection'] != parts[2] ||
+              (row['copyVersion'] ?? 0) != body['version']) {
+            throw const LibraryFailure('Atualize o exemplar.');
+          }
+          if (row['loaned'] == true && body['archived'] == true) {
+            throw const LibraryFailure(
+              'Devolva o exemplar antes de removê-lo.',
+            );
+          }
+          _copies[parts[4]] = {
+            ...row,
+            'copyVersion': body['version'] + 1,
+            'archived': body['archived'],
+            'tag': body['tag'],
+            'position': body['position'],
+          };
         } else if (parts.length == 7 && parts[5] == 'inventory') {
           final copy = _copies[parts[4]];
           if (copy == null || copy['collection'] != parts[2]) {
@@ -667,7 +746,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       };
       if (parts.length == 4) {
         return _copies.values
-            .where((c) => c['collection'] == parts[2])
+            .where((c) => c['collection'] == parts[2] && c['archived'] != true)
             .skip(int.parse(query?['offset'] ?? '0'))
             .take(200)
             .map(inventory)
@@ -717,7 +796,10 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
     final offset = int.parse(query?['offset'] ?? '0');
     final rows = (catalog ? _editions.values : _copies.values)
         .where((r) {
-          if (!catalog && r['collection'] != parts[2]) return false;
+          if (!catalog &&
+              (r['archived'] == true || r['collection'] != parts[2])) {
+            return false;
+          }
           final e = catalog ? r : r['edition'] as _Row;
           return (query?['editionId'] == null ||
                   query?['editionId'] == e['id']) &&

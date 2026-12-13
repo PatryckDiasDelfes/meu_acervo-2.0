@@ -430,9 +430,9 @@ class _WorkspacePageState extends State<WorkspacePage>
       final cancel = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Movimentação recusada'),
+          title: const Text('Alteração recusada'),
           content: Text(
-            '${db.conflict}\nCancelar remove somente esta movimentação da fila. A localização será atualizada ao sincronizar.',
+            '${db.conflict}\nCancelar remove somente esta alteração da fila. A lista será atualizada ao sincronizar.',
           ),
           actions: [
             TextButton(
@@ -441,7 +441,7 @@ class _WorkspacePageState extends State<WorkspacePage>
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Cancelar movimentação'),
+              child: const Text('Cancelar alteração'),
             ),
           ],
         ),
@@ -512,10 +512,52 @@ class _WorkspacePageState extends State<WorkspacePage>
           PopupMenuButton<String>(
             tooltip: 'Configurações',
             onSelected: (value) async {
-              if (value == 'collector') {
+              if (value == 'trash') {
                 final db = store!;
+                final copies = db.trash;
+                final id = await showModalBottomSheet<String>(
+                  context: context,
+                  showDragHandle: true,
+                  builder: (ctx) => SafeArea(
+                    child: copies.isEmpty
+                        ? const ListTile(title: Text('A lixeira está vazia.'))
+                        : ListView.builder(
+                            itemCount: copies.length,
+                            itemBuilder: (_, i) => ListTile(
+                              title: Text(copies[i]['edition']['title']),
+                              subtitle: Text(
+                                'Exemplar ${copies[i]['ordinal']}',
+                              ),
+                              trailing: TextButton(
+                                onPressed: () =>
+                                    Navigator.pop(ctx, copies[i]['id']),
+                                child: const Text('Restaurar'),
+                              ),
+                            ),
+                          ),
+                  ),
+                );
+                if (id != null && context.mounted) {
+                  try {
+                    await db.archive(id, false);
+                    await library.loadCopies();
+                  } on LibraryFailure catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(SnackBar(content: Text(e.message)));
+                    }
+                  }
+                }
+              } else if (value == 'collector') {
+                final db = store!;
+                final all = db.books;
+                final versions = {
+                  for (final row in all)
+                    "${row['registrationId']}:${row['ordinal']}":
+                        (row['copyVersion'] ?? 0) as int,
+                };
                 final rows = [
-                  for (final row in db.books)
+                  for (final row in all)
                     GuestCopy(
                       id: "${row['registrationId']}:${row['ordinal']}",
                       title: row['edition']['title'],
@@ -532,8 +574,20 @@ class _WorkspacePageState extends State<WorkspacePage>
                   context,
                   MaterialPageRoute(
                     builder: (_) => CollectorPage(
-                      Collector(rows, db.saveCollector),
-                      () async => db.collector,
+                      Collector(
+                        rows,
+                        db.saveCollector,
+                        annotate: (id, tag, position) async {
+                          await db.revise(
+                            id,
+                            tag: tag,
+                            position: position,
+                            expected: versions[id],
+                          );
+                          versions[id] = versions[id]! + 1;
+                        },
+                      ),
+                      () async => db.annotations,
                     ),
                   ),
                 );
@@ -565,6 +619,8 @@ class _WorkspacePageState extends State<WorkspacePage>
               }
             },
             itemBuilder: (_) => [
+              if (store != null)
+                const PopupMenuItem(value: 'trash', child: Text('Lixeira')),
               if (store != null)
                 const PopupMenuItem(
                   value: 'collector',
@@ -1002,6 +1058,28 @@ class _WorkspacePageState extends State<WorkspacePage>
       );
       if (!mounted || choice == null) return;
       switch (choice.action) {
+        case EditionAction.archive:
+          if (store == null) return;
+          final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Mover exemplar para a lixeira?'),
+              content: Text(edition.title),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Voltar'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Mover'),
+                ),
+              ],
+            ),
+          );
+          if (!mounted || confirmed != true) return;
+          await store!.archive(choice.copy.id, true);
+          await library.loadCopies();
         case EditionAction.add:
           await _register(edition);
         case EditionAction.cover:

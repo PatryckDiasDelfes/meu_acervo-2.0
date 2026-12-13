@@ -1,3 +1,4 @@
+import { RevisionInput } from './dto/revision.dto.js';
 import { createHash } from 'node:crypto';
 import { InventoryInput, BatchInput } from './dto/inventory.dto.js';
 import { Acervo } from './dto/acervo.dto.js';
@@ -132,7 +133,7 @@ export class CollectionService {
           left join lateral (select * from collection.acquisition_history where copy_id=c.id order by recorded_at desc limit 1) a on true
           left join lateral (select * from collection.item_condition_history where copy_id=c.id order by recorded_at desc limit 1) h on true
           left join lateral (select * from collection.item_valuations where copy_id=c.id and status='ok' order by queried_at desc limit 1) v on true
-          where coalesce(c.destination_id,r.acervo_id)=$1 and ($2::uuid is null or c.id=$2)
+          where not c.archived and coalesce(c.destination_id,r.acervo_id)=$1 and ($2::uuid is null or c.id=$2)
           order by w.title,c.id limit 200 offset $3`,
         [acervo, copy ?? null, offset],
       );
@@ -158,7 +159,7 @@ export class CollectionService {
     return this.database.asUser(owner, async (db) => {
       await db.query('select pg_advisory_xact_lock(hashtextextended($1,1879))', [copy.toLowerCase()]);
       const found = await db.query(
-        'select 1 from collection.copies c join collection.registrations r on r.id=c.registration_id where c.id=$1 and coalesce(c.destination_id,r.acervo_id)=$2',
+        'select 1 from collection.copies c join collection.registrations r on r.id=c.registration_id where not c.archived and c.id=$1 and coalesce(c.destination_id,r.acervo_id)=$2',
         [copy, acervo],
       );
       if (!found.rowCount) throw new NotFoundException('Exemplar não encontrado.');
@@ -184,6 +185,35 @@ export class CollectionService {
     });
   }
 
+  revise(owner: string, acervo: string, copy: string, id: string, input: RevisionInput) {
+    return this.database.asUser(owner, async db => {
+      await db.query('select pg_advisory_xact_lock(hashtextextended($1,1879))', [copy.toLowerCase()]);
+      const prior = await db.query(
+        `select version, copy_id=$2 and device_id=$3 and version=$4 and archived=$5 and tag=$6 and position_label=$7 as matches
+         from collection.copy_revisions where operation_id=$1`,
+        [id,copy,input.device,input.version+1,input.archived,input.tag,input.position],
+      );
+      if (prior.rowCount) {
+        if (!prior.rows[0].matches) throw new ConflictException('Operação já registrada com outros dados.');
+        return {version:prior.rows[0].version};
+      }
+      const updated = await db.query(
+        `update collection.copies c set archived=$3,collector_tag=$4,shelf_position=$5,copy_version=copy_version+1
+          from collection.registrations r where r.id=c.registration_id and c.id=$1
+          and coalesce(c.destination_id,r.acervo_id)=$2 and c.copy_version=$6
+          and (not $3 or not exists(select from loans.loans where copy_id=c.id and state not in ('returned','cancelled')))`,
+        [copy,acervo,input.archived,input.tag,input.position,input.version],
+      );
+      if (!updated.rowCount) throw new ConflictException('O exemplar mudou ou está emprestado. Confira antes de tentar novamente.');
+      await db.query(
+        `insert into collection.copy_revisions(owner_id,copy_id,operation_id,device_id,version,archived,tag,position_label)
+         values($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [owner,copy,id,input.device,input.version+1,input.archived,input.tag,input.position],
+      );
+      return {version:input.version+1};
+    });
+  }
+
   batch(owner: string, source: string, input: BatchInput) {
     return this.database.asUser(owner, async (db) => {
       const ids = input.ids.map((id) => id.toLowerCase()).sort();
@@ -205,7 +235,7 @@ export class CollectionService {
       const available = await db.query(
         `select c.id from collection.copies c join collection.registrations r on r.id=c.registration_id
         join collection.acervos dest on dest.id=$3
-        where c.id=any($1::uuid[]) and coalesce(c.destination_id,r.acervo_id)=$2
+        where not c.archived and c.id=any($1::uuid[]) and coalesce(c.destination_id,r.acervo_id)=$2
         and ($5::text[] is null or coalesce((select shelf_id::text from collection.copy_locations where copy_id=c.id),'-')=($5::text[])[array_position($6::uuid[],c.id)])
         and ($4::uuid is null or exists(select 1 from collection.shelves where id=$4 and acervo_id=$3))
         and not exists(select 1 from loans.loans where copy_id=c.id and state not in ('returned','cancelled'))`,
@@ -237,7 +267,7 @@ export class CollectionService {
         `select coalesce(c.destination_id,r.acervo_id) current_id,
           exists(select 1 from loans.loans where copy_id=c.id and state not in ('returned','cancelled')) loaned
          from collection.copies c join collection.registrations r on r.id=c.registration_id
-         join collection.acervos a on a.id=$2 where c.id=$1`,
+         join collection.acervos a on a.id=$2 where not c.archived and c.id=$1`,
         [copy, destination],
       );
       if (!item) throw new NotFoundException('Exemplar ou acervo não encontrado.');
@@ -259,7 +289,7 @@ export class CollectionService {
       }
 
       const { rows } = await client.query<Copy>(
-        `select c.id, c.registration_id as "registrationId", c.ordinal, r.quantity, s.name as shelf, s.id as "shelfId",
+        `select c.id,c.archived,c.copy_version as "copyVersion",c.collector_tag as tag,c.shelf_position as position, c.registration_id as "registrationId", c.ordinal, r.quantity, s.name as shelf, s.id as "shelfId",
                 exists(select 1 from loans.loans loan where loan.copy_id=c.id and loan.state not in ('returned','cancelled')) as loaned,
                 json_build_object('id', e.id, 'workId', w.id, 'title', w.title,
                   'category', w.category, 'label', e.label, 'publisher', e.publisher,
@@ -270,7 +300,7 @@ export class CollectionService {
            join catalog.works w on w.id = e.work_id
            left join collection.copy_locations l on l.copy_id=c.id
            left join collection.shelves s on s.id=l.shelf_id
-          where coalesce(c.destination_id,r.acervo_id) = $1 and ($2::text is null or w.category = $2)
+          where (not c.archived or $7::boolean) and coalesce(c.destination_id,r.acervo_id) = $1 and ($2::text is null or w.category = $2)
             and ($5::uuid is null or e.id=$5)
             and strpos(lower(concat_ws(' ',w.title,e.author,e.label,e.publisher,e.isbn,s.name)), lower($6)) > 0
           order by w.title, e.label, e.id, r.id, c.ordinal
@@ -281,7 +311,7 @@ export class CollectionService {
           PAGE_SIZE + 1,
           query.offset,
           query.editionId ?? null,
-          query.q?.trim() ?? '',
+          query.q?.trim() ?? '',query.includeArchived==='1',
         ],
       );
       return {

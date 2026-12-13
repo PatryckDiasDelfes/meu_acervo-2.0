@@ -3,7 +3,7 @@ import 'package:meu_acervo/features/catalog/presentation/widgets/cover_thumbnail
 
 import '../../domain/entities/copy.dart';
 
-enum EditionAction { add, cover, edit, history }
+enum EditionAction { add, cover, edit, history, archive }
 
 typedef EditionChoice = ({EditionAction action, Copy copy});
 
@@ -63,6 +63,11 @@ class EditionDetailsPage extends StatelessWidget {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    IconButton(
+                      tooltip: 'Mover para a lixeira',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => choose(EditionAction.archive, copy),
+                    ),
                     IconButton(
                       tooltip: 'Histórico e valores',
                       icon: const Icon(Icons.history),

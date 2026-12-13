@@ -16,7 +16,8 @@ String barcode(String raw) {
 }
 
 class Collector {
-  Collector(this.books, this.save) {
+  final Future<void> Function(String id, String tag, String position)? annotate;
+  Collector(this.books, this.save, {this.annotate}) {
     for (final book in books) {
       final code = barcode(book.isbn);
       codes[book.id] = code;
@@ -42,7 +43,14 @@ class Collector {
   bool checked(GuestCopy b) => data['seen:${b.id}'] == true;
   Future<void> update(Map<String, dynamic> patch) async {
     final next = {...data, ...patch};
-    await save(jsonEncode(next));
+    if (annotate != null && patch.keys.any((k) => k.startsWith('tag:'))) {
+      final id = patch.keys
+          .firstWhere((k) => k.startsWith('tag:'))
+          .substring(4);
+      await annotate!(id, next['tag:$id'], next['position:$id']);
+    } else {
+      await save(jsonEncode(next));
+    }
     data = next;
   }
 
