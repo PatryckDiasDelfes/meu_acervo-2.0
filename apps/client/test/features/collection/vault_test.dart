@@ -51,5 +51,8 @@ void main() {
       vault.read(),
       throwsA(isA<SecretBoxAuthenticationError>()),
     );
+    await vault.clear();
+    expect(await vault.read(), isNull);
+    expect(await vault.read(backup: true), isNull);
   });
 }
