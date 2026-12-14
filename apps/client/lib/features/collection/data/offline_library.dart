@@ -221,15 +221,22 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
             ? await compute<String, Document>(_decode, raw)
             : _decode(raw);
         if (_vault != null && state.isNotEmpty) {
-          await _vault!.write(state);
-          final verified = await _vault!.read();
-          if (verified == null ||
-              !isEquivalentLibraryDocument(verified, state)) {
-            throw const FormatException(
-              'A cópia protegida não corresponde ao acervo legado.',
-            );
+          try {
+            await _vault!.write(state);
+            final verified = await _vault!.read();
+            if (verified == null ||
+                !isEquivalentLibraryDocument(verified, state)) {
+              throw const FormatException(
+                'A cópia protegida não corresponde ao acervo legado.',
+              );
+            }
+            await box.delete('state');
+          } catch (_) {
+            // Never leave a partial vault that could hide the preserved Hive
+            // document on the next startup.
+            await _vault!.clear();
+            rethrow;
           }
-          await box.delete('state');
         }
       }
       collector = state['collector'];
