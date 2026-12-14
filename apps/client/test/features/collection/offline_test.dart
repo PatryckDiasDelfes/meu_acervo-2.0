@@ -109,7 +109,10 @@ void main() {
         {'id': 'shelf-1', 'name': 'Estante'},
       ],
       'queue': [
-        {'path': 'collection/acervos', 'body': {'name': 'Meu Acervo'}},
+        {
+          'path': 'collection/acervos',
+          'body': {'name': 'Meu Acervo'},
+        },
       ],
       'collector': '{"displayName":"Leitor"}',
       'device': 'device-1',
@@ -130,7 +133,9 @@ void main() {
       'shelves': [
         {'id': 'shelf-2', 'name': 'Outra estante'},
       ],
-      'queue': [{'path': 'operation-different'}],
+      'queue': [
+        {'path': 'operation-different'},
+      ],
       'collector': '{"displayName":"Outro leitor"}',
       'device': 'device-2',
     };

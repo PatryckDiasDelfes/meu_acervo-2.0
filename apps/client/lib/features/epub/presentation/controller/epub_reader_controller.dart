@@ -243,12 +243,13 @@ class EpubReaderController {
     if (current is! Map) return Future<void>.value();
 
     late final Future<void> operation;
-    operation = _writePendingPosition(
-      pending,
-      Map<String, dynamic>.from(current),
-    ).whenComplete(() {
-      if (identical(_positionWrite, operation)) _positionWrite = null;
-    });
+    operation =
+        _writePendingPosition(
+          pending,
+          Map<String, dynamic>.from(current),
+        ).whenComplete(() {
+          if (identical(_positionWrite, operation)) _positionWrite = null;
+        });
     _positionWrite = operation;
     return operation;
   }
@@ -267,7 +268,7 @@ class EpubReaderController {
       _positionPersistenceError = error;
       _positionWriteFailures++;
       if (!_disposed && library.isOpen) {
-        final exponent = (_positionWriteFailures - 1).clamp(0, 6) as int;
+        final exponent = (_positionWriteFailures - 1).clamp(0, 6);
         final delay = Duration(milliseconds: 500 * (1 << exponent));
         _positionSave = Timer(delay, () {
           unawaited(_persistPendingPosition());
