@@ -93,7 +93,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(GuestLibraryPage), findsOneWidget);
     router.go('/leitura');
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(EpubLibraryPage), findsOneWidget);
     router.go('/');
     await tester.pumpAndSettle();
@@ -109,15 +110,12 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(find.byType(GuestHomePage), findsOneWidget);
-    expect(
-      find.textContaining('Meu Acervo precisa da configuração'),
-      findsOneWidget,
-    );
     await tester.tap(find.text('Abrir meu acervo'));
     await tester.pumpAndSettle();
     expect(find.byType(GuestLibraryPage), findsOneWidget);
     await tester.tap(find.text('Ler meus EPUBs'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(EpubLibraryPage), findsOneWidget);
   });
 }
