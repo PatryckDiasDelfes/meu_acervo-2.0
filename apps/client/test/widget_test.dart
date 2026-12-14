@@ -113,6 +113,10 @@ void main() {
       router.go('/');
       await _pumpRoute(tester);
       expect(find.byType(GuestHomePage), findsOneWidget);
+      await tester.ensureVisible(find.text('Abrir leitura'));
+
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('Abrir leitura'));
       await _pumpRoute(tester);
       expect(find.byType(EpubLibraryPage), findsOneWidget);
@@ -151,6 +155,10 @@ void main() {
     router.go('/');
     await _pumpRoute(tester);
     expect(find.byType(GuestHomePage), findsOneWidget);
+    await tester.ensureVisible(find.text('Abrir leitura'));
+
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Abrir leitura'));
     await _pumpRoute(tester);
     expect(find.byType(EpubLibraryPage), findsOneWidget);

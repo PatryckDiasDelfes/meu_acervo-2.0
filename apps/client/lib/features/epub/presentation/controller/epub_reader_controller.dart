@@ -224,18 +224,68 @@ class EpubReaderController {
     );
   }
 
-  Future<void> _persistPendingPosition() async {
+  int _positionWriteFailures = 0;
+  Future<void>? _positionWrite;
+  Object? _positionPersistenceError;
+
+  bool get hasPendingPosition => _pendingPosition != null;
+  Object? get positionPersistenceError => _positionPersistenceError;
+
+  Future<void> _persistPendingPosition() {
     _positionSave?.cancel();
     _positionSave = null;
+    final running = _positionWrite;
+    if (running != null) return running;
+
     final pending = _pendingPosition;
-    if (pending == null || !library.isOpen) return;
+    if (pending == null || !library.isOpen) return Future<void>.value();
     final current = library.get(book['id']);
-    if (current is! Map) return;
-    _pendingPosition = null;
-    await library.put(book['id'], {
-      ...Map<String, dynamic>.from(current),
-      ...pending,
+    if (current is! Map) return Future<void>.value();
+
+    late final Future<void> operation;
+    operation = _writePendingPosition(
+      pending,
+      Map<String, dynamic>.from(current),
+    ).whenComplete(() {
+      if (identical(_positionWrite, operation)) _positionWrite = null;
     });
+    _positionWrite = operation;
+    return operation;
+  }
+
+  Future<void> _writePendingPosition(
+    Map<String, dynamic> pending,
+    Map<String, dynamic> current,
+  ) async {
+    try {
+      await library.put(book['id'], {...current, ...pending});
+      _positionPersistenceError = null;
+      _positionWriteFailures = 0;
+      if (identical(_pendingPosition, pending)) _pendingPosition = null;
+    } catch (error) {
+      // Keep the newest in-memory position until Hive confirms the write.
+      _positionPersistenceError = error;
+      _positionWriteFailures++;
+      if (!_disposed && library.isOpen) {
+        final exponent = (_positionWriteFailures - 1).clamp(0, 6) as int;
+        final delay = Duration(milliseconds: 500 * (1 << exponent));
+        _positionSave = Timer(delay, () {
+          unawaited(_persistPendingPosition());
+        });
+      }
+      return;
+    }
+
+    // A newer page event may arrive while the previous write is in flight.
+    if (_pendingPosition != null) {
+      if (!_disposed) {
+        _positionSave?.cancel();
+        _positionSave = Timer(const Duration(milliseconds: 100), () {
+          unawaited(_persistPendingPosition());
+        });
+      }
+      return;
+    }
     if (positionSync != null) {
       _positionUpload?.cancel();
       _positionUpload = Timer(const Duration(seconds: 2), flushPosition);
@@ -248,7 +298,13 @@ class EpubReaderController {
     await _persistPendingPosition();
     _positionUpload?.cancel();
     _positionUpload = null;
-    if (positionSync == null || !library.isOpen) return;
+    // Never upload an older position while a newer local write is pending.
+    if (_pendingPosition != null ||
+        _positionWrite != null ||
+        positionSync == null ||
+        !library.isOpen) {
+      return;
+    }
     final savedBook = library.get(book['id']);
     if (savedBook is! Map) return;
     try {

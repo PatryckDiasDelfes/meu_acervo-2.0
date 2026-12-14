@@ -94,6 +94,37 @@ void main() {
     await repo.registerCopies(collection, 'reg', 'ed', 1);
   }
 
+  test('a verificação de migração cobre todos os dados persistidos', () {
+    final state = <String, dynamic>{
+      'collections': [{'id': 'collection-1', 'name': 'Meu Acervo'}],
+      'copies': [{'id': 'copy-1', 'title': 'Livro'}],
+      'editions': [{'id': 'edition-1', 'title': 'Edição'}],
+      'shelves': [{'id': 'shelf-1', 'name': 'Estante'}],
+      'queue': [{'path': 'collection/acervos', 'body': {'name': 'Meu Acervo'}}],
+      'collector': '{"displayName":"Leitor"}',
+      'device': 'device-1',
+    };
+
+    expect(isEquivalentLibraryDocument(state, state), isTrue);
+
+    final changes = <String, dynamic>{
+      'collections': [{'id': 'collection-2', 'name': 'Outro acervo'}],
+      'copies': [{'id': 'copy-2', 'title': 'Outro livro'}],
+      'editions': [{'id': 'edition-2', 'title': 'Outra edição'}],
+      'shelves': [{'id': 'shelf-2', 'name': 'Outra estante'}],
+      'queue': [{'path': 'operation-different'}],
+      'collector': '{"displayName":"Outro leitor"}',
+      'device': 'device-2',
+    };
+    for (final entry in changes.entries) {
+      expect(
+        isEquivalentLibraryDocument(state, {...state, entry.key: entry.value}),
+        isFalse,
+        reason: 'A migração deve detectar divergência em ${entry.key}.',
+      );
+    }
+  });
+
   test('manifesto evita novo download e detecta mudança de versão', () async {
     final db = OfflineLibrary(api, 'a');
     addTearDown(db.dispose);

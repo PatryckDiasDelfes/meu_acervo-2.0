@@ -8,6 +8,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
 
+class _FailingBox extends Fake implements Box<dynamic> {
+  final Map<dynamic, dynamic> values = {};
+  bool failWrites = false;
+
+  @override
+  bool get isOpen => true;
+
+  @override
+  dynamic get(dynamic key, {dynamic defaultValue}) =>
+      values[key] ?? defaultValue;
+
+  @override
+  Future<void> put(dynamic key, dynamic value) async {
+    if (failWrites) throw StateError('Disco sem espaço');
+    values[key] = value;
+  }
+}
+
 void main() {
   late Directory directory;
   late Box<dynamic> library;
@@ -86,6 +104,41 @@ void main() {
     expect(saved['positionContentHash'], controller.contentHash);
     expect(controller.cachedLocations, '["location-a","location-b"]');
     expect(controller.resumableCfi, 'epubcfi(/6/8)');
+  });
+
+  test('mantém a posição pendente quando a gravação local falha', () async {
+    final box = _FailingBox()
+      ..values['book-controller'] = {
+        'id': 'book-controller',
+        'title': 'Livro de teste',
+      }
+      ..failWrites = true;
+    final subject = EpubReaderController(
+      book: {'id': 'book-controller', 'bytes': [1, 2, 3, 4]},
+      library: box,
+    );
+
+    await subject.savePosition(
+      EpubLocation(
+        startCfi: 'epubcfi(/6/12)',
+        endCfi: 'epubcfi(/6/14)',
+        progress: 0.73,
+      ),
+    );
+    await subject.flushPosition();
+
+    expect(subject.hasPendingPosition, isTrue);
+    expect(subject.positionPersistenceError, isA<StateError>());
+    expect(box.values['book-controller']['cfi'], isNull);
+
+    box.failWrites = false;
+    await subject.flushPosition();
+
+    expect(subject.hasPendingPosition, isFalse);
+    expect(box.values['book-controller']['cfi'], 'epubcfi(/6/12)');
+    expect(box.values['book-controller']['progress'], 0.73);
+    expect(subject.positionPersistenceError, isNull);
+    await subject.dispose();
   });
 
   test(

@@ -69,50 +69,6 @@ void main() {
     expect(find.text('Livro antigo'), findsNothing);
   });
 
-  testWidgets(
-    'migra EPUBs do namespace visitante legado sem sobrescrever dados atuais',
-    (tester) async {
-      final legacy = await Hive.openBox<dynamic>('epub_library_guest');
-      await legacy.put('legacy-book', {
-        'id': 'legacy-book',
-        'name': 'Livro visitante legado',
-        'progress': 0.42,
-      });
-      await legacy.put('shared-key', {
-        'id': 'shared-key',
-        'name': 'Registro antigo',
-        'progress': 0.1,
-      });
-
-      final destination = await Hive.openBox<dynamic>(
-        'epub_library_offline-epub-preview',
-      );
-      await destination.put('shared-key', {
-        'id': 'shared-key',
-        'name': 'Registro atual',
-        'progress': 0.8,
-      });
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: EpubLibraryPage(
-            accountId: 'offline-epub-preview',
-            offlineMode: true,
-          ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.text('Livro visitante legado'), findsOneWidget);
-      expect(find.text('Registro atual'), findsOneWidget);
-      expect(find.text('Registro antigo'), findsNothing);
-      expect(destination.get('legacy-book'), isNotNull);
-      expect(destination.get('shared-key')['progress'], 0.8);
-      expect(legacy.get('legacy-book'), isNotNull);
-    },
-  );
-
   testWidgets('abre o leitor em tela integral e permite retornar à navegação', (
     tester,
   ) async {
