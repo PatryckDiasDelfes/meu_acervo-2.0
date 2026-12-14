@@ -16,8 +16,7 @@ class _FailingBox extends Fake implements Box<dynamic> {
   bool get isOpen => true;
 
   @override
-  dynamic get(dynamic key, {dynamic defaultValue}) =>
-      data[key] ?? defaultValue;
+  dynamic get(dynamic key, {dynamic defaultValue}) => data[key] ?? defaultValue;
 
   @override
   Future<void> put(dynamic key, dynamic value) async {

@@ -119,13 +119,17 @@ void main() {
 
         300,
 
-        scrollable: find.descendant(
+        scrollable: find
 
-          of: find.byType(GuestHomePage),
+            .descendant(
 
-          matching: find.byType(Scrollable),
+              of: find.byType(GuestHomePage),
 
-        ).first,
+              matching: find.byType(Scrollable),
+
+            )
+
+            .first,
 
       );
 
@@ -175,13 +179,17 @@ void main() {
 
       300,
 
-      scrollable: find.descendant(
+      scrollable: find
 
-        of: find.byType(GuestHomePage),
+          .descendant(
 
-        matching: find.byType(Scrollable),
+            of: find.byType(GuestHomePage),
 
-      ).first,
+            matching: find.byType(Scrollable),
+
+          )
+
+          .first,
 
     );
 
