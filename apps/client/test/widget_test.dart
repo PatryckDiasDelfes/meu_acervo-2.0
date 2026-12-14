@@ -113,6 +113,12 @@ void main() {
     await tester.tap(find.text('Abrir meu acervo'));
     await tester.pumpAndSettle();
     expect(find.byType(GuestLibraryPage), findsOneWidget);
+
+    final router = GoRouter.of(tester.element(find.byType(GuestLibraryPage)));
+    router.go('/');
+    await tester.pumpAndSettle();
+    expect(find.byType(GuestHomePage), findsOneWidget);
+
     await tester.tap(find.text('Ler meus EPUBs'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
