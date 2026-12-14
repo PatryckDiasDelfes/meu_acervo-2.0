@@ -259,13 +259,14 @@ class _CopyActionsDialogState extends State<CopyActionsDialog> {
                         trailing: Icon(Icons.arrow_drop_down),
                       ),
                     ),
-                  if (c.shelves.isNotEmpty) ...[
+                  ...[
                     DropdownButtonFormField<String>(
                       key: ValueKey(c.selectedShelfId),
                       initialValue: c.selectedShelfId,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Estante de destino',
+                        hintText: 'Sem estante',
                       ),
                       items: [
                         for (final s in c.shelves)
@@ -277,7 +278,7 @@ class _CopyActionsDialogState extends State<CopyActionsDialog> {
                             ),
                           ),
                       ],
-                      onChanged: c.busy
+                      onChanged: c.busy || c.shelves.isEmpty
                           ? null
                           : (v) => _controller.selectShelf(v),
                     ),

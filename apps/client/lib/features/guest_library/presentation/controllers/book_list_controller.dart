@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show compute;
+
 import '../../../collection/presentation/controllers/organizer.dart';
 
 import 'dart:typed_data';
@@ -46,27 +48,49 @@ class BookListController implements Organizer {
 
   @override
   List<String> locations = [];
+  List<GuestCopy>? _source;
+  List<GuestCopy> _sorted = [];
+  (String, String?, bool)? _selection;
+  Map<String, List<GuestCopy>> _groups = {};
+  List<List<GuestCopy>> _visible = [];
+  List<List<GuestCopy>> get visible {
+    _refreshGroups();
+    return _visible;
+  }
+
   Map<String, List<GuestCopy>> get groups {
-    final groups = <String, List<GuestCopy>>{};
-    final sorted = [...?copies]
-      ..sort(
-        (a, b) =>
-            a.title.toLowerCase().compareTo(b.title.toLowerCase()) *
-            (descending ? -1 : 1),
-      );
-    for (final copy in sorted) {
+    _refreshGroups();
+    return _groups;
+  }
+
+  void _refreshGroups() {
+    if (!identical(_source, copies)) {
+      _source = copies;
+      _selection = null;
+      _sorted = [
+        ...?copies,
+      ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    }
+    final selection = (filter, shelf, descending);
+    if (_selection == selection) return;
+    _selection = selection;
+    final result = <String, List<GuestCopy>>{};
+    for (final copy in descending ? _sorted.reversed : _sorted) {
       if (shelf != null && copy.location != shelf) continue;
-      if ([
-        copy.title,
-        copy.author,
-        copy.location,
-        copy.isbn,
-        copy.editionKey,
-      ].any((s) => s.toLowerCase().contains(filter))) {
-        (groups[copy.editionKey] ??= []).add(copy);
+      final key = copy.editionKey;
+      if (filter.isEmpty ||
+          [
+            copy.title,
+            copy.author,
+            copy.location,
+            copy.isbn,
+            key,
+          ].any((v) => v.toLowerCase().contains(filter))) {
+        (result[key] ??= []).add(copy);
       }
     }
-    return groups;
+    _groups = result;
+    _visible = result.values.toList(growable: false);
   }
 
   Future<void> run(
@@ -90,10 +114,35 @@ class BookListController implements Organizer {
     }
   }
 
+  static (List<GuestCopy>, List<GuestCopy>, Map<String, List<GuestCopy>>)
+  _prepare(List<GuestCopy> rows) {
+    final sorted = [...rows]
+      ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    final grouped = <String, List<GuestCopy>>{};
+    for (final book in sorted) {
+      (grouped[book.editionKey] ??= []).add(book);
+    }
+    return (rows, sorted, grouped);
+  }
+
+  Future<void> _replace(List<GuestCopy> rows) async {
+    if (rows.length >= 1000) {
+      final (source, sorted, grouped) = await compute(_prepare, rows);
+      _source = source;
+      copies = source;
+      _sorted = sorted;
+      _groups = grouped;
+      _visible = grouped.values.toList(growable: false);
+      _selection = ('', null, false);
+      return;
+    }
+    copies = rows;
+  }
+
   Future<void> load() async {
     collections = await library.collections();
-    copies = await library.load(collectionId: selected.id);
-    locations = await library.shelves(selected.id);
+    await _replace(await library.load(collectionId: selected.id));
+    locations = await library.shelves(selected.id, loaded: copies);
   }
 
   Future<void> select(GuestCollection item) async {
@@ -107,7 +156,8 @@ class BookListController implements Organizer {
   Future<void> create(String name) async =>
       select(await library.createCollection(name));
   Future<void> remove(GuestCopy copy) async {
-    copies = await library.remove(copy.id, collectionId: selected.id);
+    await _replace(await library.remove(copy.id, collectionId: selected.id));
+    locations = await library.shelves(selected.id, loaded: copies);
   }
 
   Future<bool> hasEdition(BookEdit edit) async {
@@ -119,20 +169,22 @@ class BookListController implements Organizer {
 
   Future<void> save(BookEdit edit, String? id) async {
     final book = edit.book;
-    copies = await library.save(
-      collectionId: selected.id,
-      destination: edit.destination,
-      id: id,
-      quantity: edit.quantity,
-      coverBytes: edit.cover,
-      title: book.title,
-      author: book.author,
-      isbn: book.isbn,
-      location: book.location,
-      condition: book.condition,
-      inventory: book.inventory,
+    await _replace(
+      await library.save(
+        collectionId: selected.id,
+        destination: edit.destination,
+        id: id,
+        quantity: edit.quantity,
+        coverBytes: edit.cover,
+        title: book.title,
+        author: book.author,
+        isbn: book.isbn,
+        location: book.location,
+        condition: book.condition,
+        inventory: book.inventory,
+      ),
     );
-    locations = await library.shelves(selected.id);
+    locations = await library.shelves(selected.id, loaded: copies);
     if (id == null) {
       if (edit.destination != selected.id) {
         await select(

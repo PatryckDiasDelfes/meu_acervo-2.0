@@ -242,6 +242,10 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       if (c['archived'] != true)
         {...c, 'library': _collections[c['collection']]?['name']},
   ];
+  // The organizer requests consecutive pages. Keep only the most recent
+  // collection's index; a write invalidates it before the next read.
+  String? _indexedCollection;
+  List<_Row> _inventoryRows = const [];
   int _failures = 0;
   int? retrySeconds;
   static const root = 'collection/acervos';
@@ -334,6 +338,8 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   }
 
   Future<void> _save([Document? patch, Document? snapshot]) async {
+    _inventoryRows = const [];
+    _indexedCollection = null;
     try {
       if (patch != null && _vault != null) {
         await _vault!.patch({...patch, 'queue': _queue, 'device': device});
@@ -639,6 +645,8 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           'collector': collector,
           'device': device,
         });
+        _indexedCollection = null;
+        _inventoryRows = const [];
         _collections = collections;
         _copies = fresh;
         _shelves = shelves;
@@ -726,6 +734,15 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       _Row? result;
       await _locked(() async {
         _download = null;
+        final queueLength = _queue.length;
+        final registrationShelf =
+            parts.length == 5 && parts[3] == 'registrations'
+            ? body['initialShelf']
+            : null;
+        if (registrationShelf != null &&
+            _shelves[registrationShelf]?['collection'] != parts[2]) {
+          throw const LibraryFailure('Escolha uma estante deste acervo.');
+        }
         final affected = <String>{
           if (parts.length >= 5 && parts[3] == 'copies') parts[4],
           if (parts.last == 'batch') ...List<String>.from(body['ids']),
@@ -761,6 +778,10 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
               'registrationId': parts.last,
               'id': 'local-${parts.last}-$i',
               'ordinal': i,
+              if (registrationShelf != null) ...{
+                'shelfId': registrationShelf,
+                'shelf': _shelves[registrationShelf]!['name'],
+              },
               'quantity': body['quantity'],
               'edition': e,
             });
@@ -891,6 +912,24 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
             },
           },
         });
+        if (registrationShelf != null) {
+          // Store registration and all dependent shelf moves atomically.
+          _queue.last['body'].remove('initialShelf');
+          final ids = affected.toList();
+          for (var i = 0; i < ids.length; i += 100) {
+            final batch = ids.skip(i).take(100).toList();
+            _queue.add({
+              'path': '$root/${parts[2]}/batch',
+              'body': {
+                'ids': batch,
+                'operationId': const Uuid().v4(),
+                'expectedShelves': List.filled(batch.length, '-'),
+                'destination': parts[2],
+                'shelf': registrationShelf,
+              },
+            });
+          }
+        }
         try {
           final patch = <String, dynamic>{};
           void changed(
@@ -918,7 +957,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           }
           await _save(patch);
         } catch (_) {
-          _queue.removeLast();
+          _queue.removeRange(queueLength, _queue.length);
           _shelves
             ..clear()
             ..addAll(beforeShelves);
@@ -965,8 +1004,15 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         'events': c['events'] ?? [],
       };
       if (parts.length == 4) {
-        return _copies.values
-            .where((c) => c['collection'] == parts[2] && c['archived'] != true)
+        if (_indexedCollection != parts[2]) {
+          _inventoryRows = _copies.values
+              .where(
+                (c) => c['collection'] == parts[2] && c['archived'] != true,
+              )
+              .toList(growable: false);
+          _indexedCollection = parts[2];
+        }
+        return _inventoryRows
             .skip(int.parse(query?['offset'] ?? '0'))
             .take(200)
             .map(inventory)

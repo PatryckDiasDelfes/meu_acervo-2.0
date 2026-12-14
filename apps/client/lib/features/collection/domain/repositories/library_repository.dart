@@ -24,6 +24,7 @@ abstract interface class LibraryRepository {
     String acervoId,
     String id,
     String editionId,
-    int quantity,
-  );
+    int quantity, {
+    String? initialShelf,
+  });
 }

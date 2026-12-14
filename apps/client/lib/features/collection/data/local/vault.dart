@@ -169,6 +169,7 @@ class LibraryVault extends GeneratedDatabase {
       String cursor = '';
       final state = <String, dynamic>{for (final g in groups) g: <Document>[]};
       final previous = <String, String>{};
+      final slice = Stopwatch()..start();
       while (true) {
         final rows = await customSelect(
           'SELECT id, payload FROM $table WHERE id > ? ORDER BY id LIMIT 512',
@@ -176,6 +177,10 @@ class LibraryVault extends GeneratedDatabase {
         ).get();
         if (rows.isEmpty) break;
         for (final row in rows) {
+          if (slice.elapsedMilliseconds >= 5) {
+            await Future<void>.delayed(Duration.zero);
+            slice.reset();
+          }
           final id = row.read<String>('id');
           final box = SecretBox.fromConcatenation(
             row.read<Uint8List>('payload'),
@@ -239,7 +244,12 @@ class LibraryVault extends GeneratedDatabase {
   }) async {
     final updates = <String, Uint8List>{};
     final signatures = <String, String>{};
+    final slice = Stopwatch()..start();
     for (final e in next.entries) {
+      if (slice.elapsedMilliseconds >= 5) {
+        await Future<void>.delayed(Duration.zero);
+        slice.reset();
+      }
       final signature = _signature(e.value);
       signatures[e.key] = signature;
       if (_previous[e.key] != signature) {

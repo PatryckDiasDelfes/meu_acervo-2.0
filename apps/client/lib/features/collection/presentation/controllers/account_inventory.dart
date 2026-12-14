@@ -75,6 +75,7 @@ class AccountInventory implements Organizer {
 
   Future<void> load(bool organize) async {
     final results = <GuestCopy>[];
+    final slice = Stopwatch()..start();
     while (true) {
       final rows = await api.request(
         '$path/inventory',
@@ -92,6 +93,10 @@ class AccountInventory implements Organizer {
         );
       }
       if (rows.length < 200) break;
+      if (slice.elapsedMilliseconds >= 5) {
+        await Future<void>.delayed(Duration.zero);
+        slice.reset();
+      }
     }
     copies
       ..clear()

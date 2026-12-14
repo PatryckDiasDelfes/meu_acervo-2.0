@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/guest_library.dart';
 
-class BookCover extends StatelessWidget {
+class BookCover extends StatefulWidget {
   const BookCover(
     this.library,
     this.book, {
@@ -18,7 +18,39 @@ class BookCover extends StatelessWidget {
   final Uint8List? preview;
 
   @override
+  State<BookCover> createState() => _BookCoverState();
+}
+
+class _BookCoverState extends State<BookCover> {
+  late Future<Uint8List?> _cover;
+  late int _generation;
+  void _load() {
+    _generation = widget.library.coverRevision;
+    _cover = widget.preview == null
+        ? widget.library.cover(widget.book.editionKey)
+        : Future.value(widget.preview);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(BookCover old) {
+    super.didUpdateWidget(old);
+    if (old.library != widget.library ||
+        old.book.editionKey != widget.book.editionKey ||
+        old.preview != widget.preview ||
+        _generation != widget.library.coverRevision) {
+      _load();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final width = widget.width, preview = widget.preview;
     final colors = Theme.of(context).colorScheme;
     final fallback = ColoredBox(
       color: colors.primaryContainer,
@@ -44,10 +76,10 @@ class BookCover extends StatelessWidget {
         width: width,
         height: width * 1.4,
         child: preview != null
-            ? image(preview!)
+            ? image(preview)
             : FutureBuilder<Uint8List?>(
-                key: ValueKey(book.editionKey),
-                future: library.cover(book.editionKey),
+                key: ValueKey(_cover),
+                future: _cover,
                 builder: (_, snapshot) =>
                     snapshot.data == null ? fallback : image(snapshot.data!),
               ),

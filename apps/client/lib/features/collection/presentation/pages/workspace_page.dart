@@ -1,3 +1,5 @@
+import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
+
 import '../../../guest_library/presentation/pages/collector_page.dart';
 import '../../../guest_library/presentation/controllers/collector.dart';
 import '../../../guest_library/data/guest_library.dart';
@@ -19,7 +21,7 @@ import 'edition_details_page.dart';
 
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:meu_acervo/shared/widgets/library_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,7 +65,6 @@ class _WorkspacePageState extends State<WorkspacePage>
         if (mounted) c.loadCopies();
       });
     }
-    setState(() {});
   }
 
   @override
@@ -74,6 +75,17 @@ class _WorkspacePageState extends State<WorkspacePage>
   final _filter = TextEditingController();
   final _query = TextEditingController();
   bool _showCatalog = false;
+  bool _catalogStarted = false;
+  void _ensureCatalog(LibraryController library) {
+    if (_catalogStarted) return;
+    _catalogStarted = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !library.isLoadingCatalog && library.catalog == null) {
+        library.search();
+      }
+    });
+  }
+
   bool _externalBusy = false;
   static const _shortcuts = {
     '/paginometro': 'Paginômetro',
@@ -362,11 +374,29 @@ class _WorkspacePageState extends State<WorkspacePage>
       return;
     }
     if (!mounted || library.selected?.id != acervo.id) return;
+    final db = store;
+    var shelf = '';
+    final options = <String, String>{};
+    if (db != null) {
+      final rows =
+          await db.request('collection/acervos/${acervo.id}/shelves') as List;
+      for (final row in rows) {
+        options[row['id']] = row['name'];
+      }
+      if (!mounted || library.selected?.id != acervo.id) return;
+    }
     final added = await showDialog<bool>(
       context: context,
       builder: (_) => _EditDialog(
         title: duplicate ? 'Edição já cadastrada' : 'Adicionar ao acervo',
         subtitle: '${edition.title} · ${edition.label} · ${acervo.name}',
+        extra: db == null
+            ? null
+            : ShelfSelector(
+                value: '',
+                options: options,
+                onChanged: (v) => shelf = v,
+              ),
         label: 'Quantidade',
         initialValue: '1',
         maximumLength: 4,
@@ -378,8 +408,13 @@ class _WorkspacePageState extends State<WorkspacePage>
               ? 'Informe uma quantidade entre 1 e 1.000.'
               : null;
         },
-        submit: (value) =>
-            library.register(acervo, id, edition, int.parse(value)),
+        submit: (value) => library.register(
+          acervo,
+          id,
+          edition,
+          int.parse(value),
+          initialShelf: shelf.isEmpty ? null : shelf,
+        ),
       ),
     );
     if (mounted && added == true) {
@@ -472,20 +507,23 @@ class _WorkspacePageState extends State<WorkspacePage>
             ? null
             : PreferredSize(
                 preferredSize: const Size.fromHeight(48),
-                child: TextButton.icon(
-                  onPressed: store!.syncing ? null : _sync,
-                  icon: Icon(store!.offline ? Icons.cloud_off : Icons.sync),
-                  label: Text(
-                    store!.conflict ??
-                        (store!.syncing
-                            ? 'Sincronizando…'
-                            : store!.pending > 0
-                            ? 'Salvo no aparelho · ${store!.pending} pendente(s) · Sincronizar'
-                            : store!.offline
-                            ? 'Sem conexão · Tentar novamente'
-                            : 'Sincronizar acervo'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                child: ListenableBuilder(
+                  listenable: store!,
+                  builder: (_, _) => TextButton.icon(
+                    onPressed: store!.syncing ? null : _sync,
+                    icon: Icon(store!.offline ? Icons.cloud_off : Icons.sync),
+                    label: Text(
+                      store!.conflict ??
+                          (store!.syncing
+                              ? 'Sincronizando…'
+                              : store!.pending > 0
+                              ? 'Salvo no aparelho · ${store!.pending} pendente(s) · Sincronizar'
+                              : store!.offline
+                              ? 'Sem conexão · Tentar novamente'
+                              : 'Sincronizar acervo'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ),
@@ -668,8 +706,13 @@ class _WorkspacePageState extends State<WorkspacePage>
         child: LayoutBuilder(
           builder: (context, constraints) {
             final desktop = constraints.maxWidth >= 960;
-            final acervo = _acervoPanel(library);
-            final catalog = _catalogPanel(library);
+            if (desktop || _showCatalog) _ensureCatalog(library);
+            final acervo = desktop || !_showCatalog
+                ? _acervoPanel(library)
+                : const SizedBox.shrink();
+            final catalog = desktop || _showCatalog
+                ? _catalogPanel(library)
+                : const SizedBox.shrink();
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1240),
@@ -792,15 +835,63 @@ class _WorkspacePageState extends State<WorkspacePage>
 
   Widget _acervoPanel(LibraryController library) {
     final items = library.collection?.items ?? const <Copy>[];
-    final groups = library.groups;
-    final colors = Theme.of(context).colorScheme;
-    return _Panel(
-      title: 'Livros',
-      action: OutlinedButton(
-        onPressed: _createAcervo,
-        child: const Text('Novo acervo'),
+    final groups = _grid ? const <List<Copy>>[] : library.visibleGroups;
+    Copy at(int i) => _grid ? items[i] : groups[i].first;
+    return LibraryView(
+      grid: _grid,
+      columns: _preferredColumns,
+      count: _grid ? items.length : groups.length,
+      title: (i) => at(i).edition.title,
+      subtitle: (i) {
+        final copy = at(i);
+        return [
+          ?copy.edition.author,
+          copy.edition.label,
+          if (!_grid && groups[i].length > 1)
+            '${groups[i].length} exemplares'
+          else
+            copy.shelf ?? 'Sem estante',
+        ].where((s) => s.isNotEmpty).join(' · ');
+      },
+      cover: (i, width) {
+        final edition = at(i).edition;
+        return SizedBox(
+          width: width,
+          height: width * 1.4,
+          child: CoverThumbnail(
+            editionId: edition.id,
+            coverIsbn: edition.isPrivate && edition.externalCover
+                ? edition.isbn
+                : null,
+            title: edition.title,
+          ),
+        );
+      },
+      open: (i) => _grid
+          ? () => _openCopy(library, items[i])
+          : () => _details(library, groups[i].first.edition),
+      menu: (i) => PopupMenuButton<VoidCallback>(
+        tooltip: 'Opções de ${items[i].edition.title}',
+        onSelected: (action) => action(),
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: () => _openCopy(library, items[i]),
+            child: const Text('Abrir exemplar'),
+          ),
+          PopupMenuItem(
+            value: () => _cover(items[i].edition),
+            child: const Text('Capa privada'),
+          ),
+        ],
       ),
-      children: [
+      header: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: OutlinedButton(
+            onPressed: _createAcervo,
+            child: const Text('Novo acervo'),
+          ),
+        ),
         if (_working) const LinearProgressIndicator(),
         if (library.selected != null)
           Wrap(
@@ -912,34 +1003,10 @@ class _WorkspacePageState extends State<WorkspacePage>
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
-              child: SegmentedButton<bool>(
-                selected: {_grid},
-                style: ButtonStyle(
-                  backgroundColor: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.selected)
-                        ? colors.secondary
-                        : colors.surfaceContainerHigh,
-                  ),
-                  foregroundColor: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.selected)
-                        ? colors.onSecondary
-                        : colors.onSurface,
-                  ),
-                ),
-                segments: const [
-                  ButtonSegment(
-                    value: true,
-                    icon: Icon(LucideIcons.grid2x2),
-                    label: Text('Grade'),
-                  ),
-                  ButtonSegment(
-                    value: false,
-                    icon: Icon(LucideIcons.list),
-                    label: Text('Lista'),
-                  ),
-                ],
-                onSelectionChanged: (selection) =>
-                    _setDisplayMode(selection.single),
+              child: IconButton(
+                tooltip: _grid ? 'Lista' : 'Grade',
+                icon: Icon(_grid ? Icons.list : Icons.grid_view),
+                onPressed: () => _setDisplayMode(!_grid),
               ),
             ),
             if (_grid)
@@ -961,76 +1028,18 @@ class _WorkspacePageState extends State<WorkspacePage>
               ),
             const SizedBox(height: 12),
           ],
-          if (_grid && items.isNotEmpty)
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = (constraints.maxWidth / 122).floor().clamp(
-                  2,
-                  6,
-                );
-                final width =
-                    (constraints.maxWidth - (columns - 1) * 8) / columns;
-                return Wrap(
-                  spacing: 8,
-                  runSpacing: 16,
-                  children: [
-                    for (final copy in items)
-                      SizedBox(
-                        key: ValueKey(copy.id),
-                        width: width,
-                        child: _CopyCard(
-                          copy: copy,
-                          onTap: () => _openCopy(library, copy),
-                          onCover: () => _cover(copy.edition),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            )
-          else
-            for (final group in groups.values)
-              ListTile(
-                key: ValueKey(group.first.edition.id),
-                contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                leading: SizedBox(
-                  width: 40,
-                  height: 56,
-                  child: CoverThumbnail(
-                    editionId: group.first.edition.id,
-                    coverIsbn:
-                        group.first.edition.isPrivate &&
-                            group.first.edition.externalCover
-                        ? group.first.edition.isbn
-                        : null,
-                    title: group.first.edition.title,
-                  ),
-                ),
-                title: Text(group.first.edition.title),
-                subtitle: Text(
-                  [
-                    ?group.first.edition.author,
-                    group.first.edition.label,
-                    ?group.first.edition.isbn,
-                    if (group.length == 1)
-                      group.first.shelf ?? 'Sem estante'
-                    else
-                      '${group.length} exemplares',
-                  ].join(' · '),
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _details(library, group.first.edition),
-              ),
-          if (library.isLoadingCollection) const LinearProgressIndicator(),
-          if (library.collectionError case final message?)
-            _Notice(message: message, retry: library.loadCopies)
-          else if (library.collection?.nextOffset != null &&
-              !library.isLoadingCollection)
-            TextButton(
-              onPressed: () => library.loadCopies(append: true),
-              child: const Text('Carregar mais exemplares'),
-            ),
         ],
+      ],
+      footer: [
+        if (library.isLoadingCollection) const LinearProgressIndicator(),
+        if (library.collectionError case final message?)
+          _Notice(message: message, retry: library.loadCopies)
+        else if (library.collection?.nextOffset != null &&
+            !library.isLoadingCollection)
+          TextButton(
+            onPressed: () => library.loadCopies(append: true),
+            child: const Text('Carregar mais exemplares'),
+          ),
       ],
     );
   }
@@ -1333,83 +1342,6 @@ class _Categories extends StatelessWidget {
   );
 }
 
-class _CopyCard extends StatelessWidget {
-  const _CopyCard({
-    required this.copy,
-    required this.onTap,
-    required this.onCover,
-  });
-
-  final Copy copy;
-  final VoidCallback onTap;
-  final VoidCallback onCover;
-
-  @override
-  Widget build(BuildContext context) {
-    final edition = copy.edition;
-    final text = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Tooltip(
-          message: 'Abrir ${edition.title}',
-          child: Material(
-            type: MaterialType.transparency,
-            borderRadius: BorderRadius.circular(12),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: AspectRatio(
-                aspectRatio: 2 / 3,
-                child: CoverThumbnail(
-                  editionId: edition.id,
-                  coverIsbn: edition.isPrivate && edition.externalCover
-                      ? edition.isbn
-                      : null,
-                  title: edition.title,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                edition.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: text.titleSmall,
-              ),
-            ),
-            PopupMenuButton<VoidCallback>(
-              tooltip: 'Opções de ${edition.title}',
-              onSelected: (action) => action(),
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: onTap,
-                  child: const Text('Abrir exemplar'),
-                ),
-                PopupMenuItem(
-                  value: onCover,
-                  child: const Text('Capa privada'),
-                ),
-              ],
-            ),
-          ],
-        ),
-        Text(
-          edition.label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: text.bodySmall,
-        ),
-      ],
-    );
-  }
-}
-
 class _EditionTile extends StatelessWidget {
   const _EditionTile({
     super.key,
@@ -1525,7 +1457,9 @@ class _Notice extends StatelessWidget {
 }
 
 class _EditDialog extends StatefulWidget {
+  final Widget? extra;
   const _EditDialog({
+    this.extra,
     required this.title,
     this.subtitle,
     required this.label,
@@ -1615,6 +1549,8 @@ class _EditDialogState extends State<_EditDialog> {
               validator: (value) => widget.validate((value ?? '').trim()),
               onFieldSubmitted: (_) => _save(),
             ),
+            if (widget.extra != null)
+              IgnorePointer(ignoring: _saving, child: widget.extra!),
             if (_error case final message?) ...[
               const SizedBox(height: 12),
               Semantics(liveRegion: true, child: Text(message)),

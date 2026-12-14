@@ -107,6 +107,48 @@ void main() {
     await repo.registerCopies(collection, 'reg', 'ed', 1);
   }
 
+  test(
+    'estante inicial persiste e sincroniza somente após receber os IDs',
+    () async {
+      final db = OfflineLibrary(api, 'shelf');
+      final repo = RestLibraryRepository(db);
+      collection = (await repo.acervos()).single.id;
+      await db.request('catalog/contributions/work', body: edition);
+      await db.request(
+        'collection/acervos/$collection/shelves/s',
+        body: {'name': 'Sala'},
+      );
+      final before = db.pending;
+      await expectLater(
+        repo.registerCopies(
+          collection,
+          'bad',
+          'ed',
+          1,
+          initialShelf: 'foreign',
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect(db.pending, before);
+      await repo.registerCopies(collection, 'reg', 'ed', 1, initialShelf: 's');
+      expect(db.books.single['shelf'], 'Sala');
+      await db.shutdown();
+      final reopened = OfflineLibrary(api, 'shelf');
+      addTearDown(reopened.shutdown);
+      await reopened.open();
+      expect(reopened.books.single['shelf'], 'Sala');
+      online = true;
+      await reopened.sync();
+      expect(reopened.pending, 0);
+      final registration = sent.firstWhere(
+        (r) => r.url.path.contains('/registrations/'),
+      );
+      expect(jsonDecode(registration.body), {'editionId': 'ed', 'quantity': 1});
+      final batch = jsonDecode(sent.last.body);
+      expect(batch['ids'], ['real']);
+      expect(batch['shelf'], 's');
+    },
+  );
   test('a verificação de migração cobre todos os dados persistidos', () {
     final state = <String, dynamic>{
       'collections': [

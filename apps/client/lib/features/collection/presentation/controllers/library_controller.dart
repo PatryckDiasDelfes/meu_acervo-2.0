@@ -36,7 +36,7 @@ class LibraryController extends ChangeNotifier {
   bool _disposed = false;
 
   Future<void> initialize() async {
-    await Future.wait([loadAcervos(), search()]);
+    await loadAcervos();
   }
 
   Future<void> loadAcervos() async {
@@ -139,12 +139,28 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
+  LibraryPage<Copy>? _groupSource;
+  Map<String, List<Copy>> _groups = {};
+  List<List<Copy>> _visible = [];
+  List<List<Copy>> get visibleGroups {
+    _refreshGroups();
+    return _visible;
+  }
+
   Map<String, List<Copy>> get groups {
+    _refreshGroups();
+    return _groups;
+  }
+
+  void _refreshGroups() {
+    if (identical(collection, _groupSource)) return;
+    _groupSource = collection;
     final grouped = <String, List<Copy>>{};
     for (final copy in collection?.items ?? const <Copy>[]) {
       (grouped[copy.edition.id] ??= []).add(copy);
     }
-    return grouped;
+    _groups = grouped;
+    _visible = grouped.values.toList(growable: false);
   }
 
   Future<List<Copy>> editionCopies(
@@ -186,9 +202,16 @@ class LibraryController extends ChangeNotifier {
     Acervo acervo,
     String id,
     Edition edition,
-    int quantity,
-  ) async {
-    await repository.registerCopies(acervo.id, id, edition.id, quantity);
+    int quantity, {
+    String? initialShelf,
+  }) async {
+    await repository.registerCopies(
+      acervo.id,
+      id,
+      edition.id,
+      quantity,
+      initialShelf: initialShelf,
+    );
     if (selected?.id == acervo.id) {
       collectionCategory = null;
       filter = '';

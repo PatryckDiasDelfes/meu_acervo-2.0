@@ -1,3 +1,4 @@
+import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 
@@ -47,6 +48,41 @@ class BookFormPage extends StatefulWidget {
 }
 
 class _BookFormPageState extends State<BookFormPage> {
+  late List<String> _names = widget.locations;
+  bool _loadingShelves = false;
+  int _shelfRequest = 0;
+  Future<void> _loadShelves(String target, {String previous = ''}) async {
+    final request = ++_shelfRequest;
+    setState(() {
+      _destination = target;
+      _names = [];
+      _loadingShelves = true;
+      _location.clear();
+    });
+    try {
+      final names = target == widget.selected.id
+          ? widget.locations
+          : await widget.library.shelves(target);
+      if (!mounted || request != _shelfRequest) return;
+      setState(() {
+        _names = names;
+        if (names.contains(previous)) _location.text = previous;
+      });
+    } catch (_) {
+      if (mounted && request == _shelfRequest) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível consultar as estantes.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted && request == _shelfRequest) {
+        setState(() => _loadingShelves = false);
+      }
+    }
+  }
+
   Timer? timer;
   AppLifecycleListener? _lifecycle;
   bool recovered = false;
@@ -83,7 +119,8 @@ class _BookFormPageState extends State<BookFormPage> {
       _title.text = data['title'];
       _author.text = data['author'];
       code.text = data['isbn'];
-      _location.text = data['location'];
+      await _loadShelves(_destination, previous: data['location'] ?? '');
+      if (!mounted) return;
       setState(() => hint = 'Rascunho recuperado neste aparelho.');
     } catch (_) {}
   }
@@ -407,8 +444,7 @@ class _BookFormPageState extends State<BookFormPage> {
                   ],
                   onChanged: (v) {
                     if (v != null && v != _destination) {
-                      setState(() => _destination = v);
-                      _location.clear();
+                      _loadShelves(v);
                     }
                   },
                 ),
@@ -423,26 +459,11 @@ class _BookFormPageState extends State<BookFormPage> {
                 onChanged: (v) => _condition = v,
               ),
               const SizedBox(height: 10),
-              TextFormField(
-                controller: _location,
-                maxLength: 120,
-                decoration: InputDecoration(
-                  labelText: 'Estante ou localização',
-                  helperText: 'Digite um nome para criar uma estante.',
-                  helperMaxLines: 2,
-                  suffixIcon:
-                      _destination == widget.selected.id &&
-                          widget.locations.isNotEmpty
-                      ? PopupMenuButton<String>(
-                          tooltip: 'Usar estante existente',
-                          onSelected: (value) => _location.text = value,
-                          itemBuilder: (_) => [
-                            for (final name in widget.locations)
-                              PopupMenuItem(value: name, child: Text(name)),
-                          ],
-                        )
-                      : null,
-                ),
+              ShelfSelector(
+                options: {for (final name in _names) name: name},
+                value: _location.text,
+                loading: _loadingShelves,
+                onChanged: (value) => setState(() => _location.text = value),
               ),
               InventoryFields(meta, key: ValueKey('inventory-$recovered')),
               if (widget.copy != null)
@@ -452,7 +473,9 @@ class _BookFormPageState extends State<BookFormPage> {
               const SizedBox(height: 14),
               FilledButton(
                 onPressed: () {
-                  if (!_form.currentState!.validate()) return;
+                  if (_loadingShelves || !_form.currentState!.validate()) {
+                    return;
+                  }
                   final warning = meta.validate();
                   if (warning != null) {
                     ScaffoldMessenger.of(context)

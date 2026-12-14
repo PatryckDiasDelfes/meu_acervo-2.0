@@ -83,11 +83,16 @@ class RestLibraryRepository implements LibraryRepository {
     String acervoId,
     String id,
     String editionId,
-    int quantity,
-  ) async {
+    int quantity, {
+    String? initialShelf,
+  }) async {
     await api.request(
       'collection/acervos/$acervoId/registrations/$id',
-      body: {'editionId': editionId, 'quantity': quantity},
+      body: {
+        'editionId': editionId,
+        'quantity': quantity,
+        'initialShelf': ?initialShelf,
+      },
     );
   }
 

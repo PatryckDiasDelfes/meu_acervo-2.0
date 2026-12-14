@@ -1,0 +1,134 @@
+import 'package:meu_acervo/core/router/app_router.dart';
+
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
+import 'package:meu_acervo/features/guest_library/presentation/controllers/book_list_controller.dart';
+import 'package:meu_acervo/shared/widgets/library_view.dart';
+import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
+
+void main() {
+  testWidgets('voltar da Home preserva busca do acervo sem reler a caixa', (
+    tester,
+  ) async {
+    final box = await Hive.openBox<String>('tabs', bytes: Uint8List(0));
+    addTearDown(box.close);
+    var opens = 0;
+    final library = GuestLibrary(() async {
+      opens++;
+      return box;
+    });
+    await library.save(title: 'Livro', author: 'A', location: '');
+    final router = createOfflineRouter(library);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    router.go('/acervo');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'livro');
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    final before = opens;
+    for (var i = 0; i < 3; i++) {
+      router.go('/');
+      await tester.pumpAndSettle();
+      router.go('/acervo');
+      await tester.pumpAndSettle();
+      expect(find.text('livro'), findsOneWidget);
+      expect(find.text('Livro'), findsOneWidget);
+    }
+    expect(opens, before);
+  });
+
+  test('reutiliza grupos e invalida a busca e a ordenação', () {
+    final c = BookListController(
+      GuestLibrary(() async => throw UnimplementedError()),
+    );
+    c.copies = const [
+      GuestCopy(id: '1', title: 'Beta', author: 'B', location: 'A'),
+      GuestCopy(id: '2', title: 'Alfa', author: 'A', location: ''),
+    ];
+    final initial = c.visible;
+    expect(initial.first.first.id, '2');
+    c.grid = true;
+    expect(identical(c.visible, initial), true);
+    c.descending = true;
+    expect(c.visible.first.first.id, '1');
+    c.shelf = '';
+    expect(c.visible.single.first.id, '2');
+    c.filter = 'beta';
+    expect(c.visible, isEmpty);
+    c.shelf = null;
+    expect(c.visible.single.first.id, '1');
+    c.copies = [];
+    expect(c.visible, isEmpty);
+  });
+  for (final grid in [false, true]) {
+    testWidgets('constrói somente capas próximas da tela, grade $grid', (
+      tester,
+    ) async {
+      final built = <int>{};
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: LibraryView(
+              header: const [],
+              grid: grid,
+              count: 20000,
+              title: (i) => 'Livro $i',
+              subtitle: (_) => 'Sem estante',
+              cover: (i, w) {
+                built.add(i);
+                return SizedBox(width: w, height: 40);
+              },
+              open: (_) => null,
+            ),
+          ),
+        ),
+      );
+      expect(built.length, inInclusiveRange(1, 80));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -650));
+      await tester.pumpAndSettle();
+      expect(built.length, lessThan(200));
+      expect(tester.takeException(), isNull);
+    });
+  }
+  testWidgets(
+    'cadastro seleciona estante existente e reinicia ao mudar de acervo',
+    (tester) async {
+      final box = await Hive.openBox<String>('pick', bytes: Uint8List(0));
+      addTearDown(box.close);
+      final lib = GuestLibrary(() async => box);
+      await lib.customizeShelf('snapshot', null, 'Sala');
+      final other = await lib.createCollection('Outra biblioteca');
+      await tester.pumpWidget(
+        MaterialApp(home: GuestLibraryPage(library: lib)),
+      );
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('Adicionar primeiro livro'));
+      await tester.enterText(find.byType(TextFormField).first, 'Aurora');
+      final picker = find.byType(ShelfSelector);
+      expect(tester.widget<ShelfSelector>(picker).value, '');
+      await tap(picker);
+      await tap(find.text('Sala').last);
+      expect(tester.widget<ShelfSelector>(picker).value, 'Sala');
+      await tap(find.byType(DropdownButtonFormField<String>).first);
+      await tap(find.text('Outra biblioteca').last);
+      expect(tester.widget<ShelfSelector>(picker).value, '');
+      expect(tester.widget<ShelfSelector>(picker).options, isEmpty);
+      await tap(find.text('Salvar livro'));
+      expect((await lib.load(collectionId: other.id)).single.location, '');
+    },
+  );
+}
