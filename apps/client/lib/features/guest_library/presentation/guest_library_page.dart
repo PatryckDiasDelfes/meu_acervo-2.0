@@ -11,7 +11,6 @@ import 'package:file_saver/file_saver.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:provider/provider.dart';
-import 'package:meu_acervo/core/theme/theme_controller.dart';
 
 import 'controllers/book_list_controller.dart';
 import 'pages/book_details_page.dart';
@@ -283,44 +282,10 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
   Widget build(BuildContext context) {
     final canEdit = c.canEdit;
     final groups = c.groups.values.toList(growable: false);
-    final appearance = context.watch<ThemeController?>();
     return Scaffold(
       appBar: AppBar(
         title: Text(c.selected.name),
         actions: [
-          if (appearance != null)
-            PopupMenuButton<ThemeMode>(
-              tooltip: 'Tema',
-              icon: const Icon(Icons.palette_outlined),
-              initialValue: appearance.mode,
-              itemBuilder: (_) => const [
-                PopupMenuItem(
-                  value: ThemeMode.system,
-                  child: Text('Automático'),
-                ),
-                PopupMenuItem(
-                  value: ThemeMode.light,
-                  child: Text('Claro'),
-                ),
-                PopupMenuItem(
-                  value: ThemeMode.dark,
-                  child: Text('Escuro'),
-                ),
-              ],
-              onSelected: (mode) async {
-                try {
-                  await appearance.select(mode);
-                } catch (_) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Não foi possível salvar o tema.'),
-                      ),
-                    );
-                  }
-                }
-              },
-            ),
           PopupMenuButton<String>(
             enabled: canEdit,
             tooltip: 'Ferramentas do acervo',
