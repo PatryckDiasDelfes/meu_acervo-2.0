@@ -1,3 +1,4 @@
+import 'package:meu_acervo/shared/widgets/form_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
@@ -18,12 +19,13 @@ class ManualEditionDialog extends StatefulWidget {
     super.key,
     this.correction,
     this.initialTitle,
+    this.initialIsbn,
     this.suggestion,
     this.initialCategory,
   });
 
   final Edition? correction;
-  final String? initialTitle;
+  final String? initialTitle, initialIsbn;
   final ExternalEdition? suggestion;
   final Category? initialCategory;
 
@@ -40,14 +42,22 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
         widget.initialTitle,
   );
   late final _label = TextEditingController(
-    text: widget.correction?.label ?? widget.suggestion?.isbn,
+    text:
+        widget.correction?.label ??
+        widget.suggestion?.isbn ??
+        'Edição não informada',
   );
   late final _publisher = TextEditingController(
     text: widget.correction?.publisher ?? widget.suggestion?.publisher,
   );
   late final _isbn = TextEditingController(
-    text: widget.correction?.isbn ?? widget.suggestion?.isbn,
+    text:
+        widget.correction?.isbn ??
+        widget.suggestion?.isbn ??
+        widget.initialIsbn,
   );
+  late final _author = TextEditingController(text: widget.suggestion?.author);
+  bool _automaticCover = false;
   final _workId = const Uuid().v4();
   final _editionId = const Uuid().v4();
   late Category _category =
@@ -73,6 +83,7 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
   void dispose() {
     _controller.removeListener(_onUpdate);
     _controller.dispose();
+    _author.dispose();
     _title.dispose();
     _label.dispose();
     _publisher.dispose();
@@ -90,6 +101,8 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
         workId: _workId,
         editionId: _editionId,
         title: _title.text.trim(),
+        author: _author.text.trim(),
+        externalCover: _automaticCover,
         category: _category,
         label: _label.text.trim(),
         publisher: _publisher.text.trim(),
@@ -137,13 +150,13 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
     final c = _controller;
     return PopScope(
       canPop: !c.busy,
-      child: AlertDialog(
+      child: FormScreen(
+        busy: c.busy,
         title: Text(
           widget.correction == null
               ? 'Cadastrar título manualmente'
               : 'Sugerir correção',
         ),
-        scrollable: true,
         content: SizedBox(
           width: 460,
           child: Form(
@@ -169,7 +182,7 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
                 ),
                 if (widget.suggestion != null)
                   const Text(
-                    'Sugestão da Open Library. Confira os dados da edição antes de salvar.',
+                    'Sugestão externa. Confira os dados da edição antes de salvar.',
                   ),
                 const SizedBox(height: 14),
                 _field(_title, 'Título', 250, required: true),
@@ -197,6 +210,19 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
                 _field(_label, 'Identificação da edição', 120, required: true),
                 _field(_publisher, 'Editora', 160),
                 _field(_isbn, 'ISBN, se houver', 32),
+                if (widget.correction == null) ...[
+                  _field(_author, 'Autor', 200),
+                  SwitchListTile(
+                    title: const Text('Buscar capa pelo ISBN'),
+                    subtitle: const Text(
+                      'Consulta a Open Library ao exibir esta edição privada sem capa própria.',
+                    ),
+                    value: _automaticCover,
+                    onChanged: _attempted
+                        ? null
+                        : (v) => setState(() => _automaticCover = v),
+                  ),
+                ],
                 if (c.error case final error?)
                   Semantics(liveRegion: true, child: Text(error)),
               ],

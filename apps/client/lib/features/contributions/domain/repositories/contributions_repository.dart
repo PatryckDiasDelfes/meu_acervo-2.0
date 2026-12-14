@@ -6,6 +6,8 @@ abstract interface class ContributionsRepository {
     required String workId,
     required String editionId,
     required String title,
+    String author = "",
+    bool externalCover = false,
     required Category category,
     required String label,
     required String publisher,

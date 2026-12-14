@@ -6,10 +6,12 @@ class Copy {
     required this.ordinal,
     required this.quantity,
     required this.edition,
+    this.shelf,
   });
 
   final String id;
   final int ordinal;
   final int quantity;
   final Edition edition;
+  final String? shelf;
 }

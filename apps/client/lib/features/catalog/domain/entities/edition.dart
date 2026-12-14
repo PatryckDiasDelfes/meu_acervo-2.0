@@ -8,6 +8,8 @@ class Edition {
     required this.category,
     required this.label,
     this.publisher,
+    this.author,
+    this.externalCover = false,
     this.isbn,
     this.isPrivate = false,
   });
@@ -17,7 +19,8 @@ class Edition {
   final String workId;
   final Category category;
   final String label;
-  final String? publisher;
+  final String? publisher, author;
+  final bool externalCover;
   final String? isbn;
   final bool isPrivate;
 }

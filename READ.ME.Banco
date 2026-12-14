@@ -1,15 +1,75 @@
 # Meu Acervo — API e banco de dados
 
-A implantação no Supabase hospedado ficou para uma etapa posterior.
-O desenvolvimento e os testes continuam no PostgreSQL e no Supabase Auth
-locais. As alterações da estrutura ficam versionadas em
-`supabase/migrations/`. Quando for hora de publicar, aplique as migrações
-da versão que realmente será implantada.
+O ambiente local recomendado usa a **Supabase CLI**, com PostgreSQL, Auth,
+REST API, Storage, Realtime e Studio. A versão da CLI é fixada em
+`.supabase-version` para manter o comportamento consistente entre os
+integrantes do projeto. O Supabase hospedado continua reservado para a etapa
+de homologação/implantação; o ambiente local usa apenas dados fictícios.
 
-## 1. Desenvolvimento local
+## 1. Supabase local (ambiente completo)
 
-Use Docker com Compose e a versão de Node indicada em `.nvmrc`.
-Execute os comandos a partir da raiz do repositório.
+Pré-requisitos no Windows: Node.js na versão indicada em `.nvmrc`, Docker
+Desktop instalado e em execução, e Docker Compose disponível. Abra o Docker
+Desktop e aguarde o mecanismo ficar pronto antes de iniciar.
+
+Execute os comandos na raiz do repositório, em PowerShell:
+
+```powershell
+.\tooling\supabase\start-local.ps1
+```
+
+O script usa automaticamente a versão registrada em `.supabase-version`.
+Na primeira execução, o Supabase CLI baixa as imagens necessárias, cria os
+containers, aplica as migrações de `supabase/migrations/` e executa o seed
+`supabase/seed/dev.sql`. Não é necessário criar um projeto hospedado nem
+informar credenciais remotas para desenvolver localmente.
+
+Serviços locais padrão:
+
+| Serviço | Endereço |
+|---|---|
+| Supabase API (REST/Auth/Storage) | http://127.0.0.1:54321 |
+| PostgreSQL | 127.0.0.1:54322 |
+| Supabase Studio | http://127.0.0.1:54323 |
+| Inbucket (e-mails de teste) | http://127.0.0.1:54324 |
+| Analytics | 127.0.0.1:54327 |
+
+Para consultar as chaves e a URL local geradas pelo CLI:
+
+```powershell
+.\tooling\supabase\status-local.ps1
+```
+
+Use a chave publicável/anon somente no Flutter. A chave `service_role` e
+qualquer segredo administrativo são exclusivos do backend e nunca devem ser
+incluídos no aplicativo, commitados ou compartilhados. Os e-mails de Auth
+ficam no Inbucket; não há envio real.
+
+Comandos de manutenção:
+
+```powershell
+# Consultar serviços e chaves
+.\tooling\supabase\status-local.ps1
+
+# Parar containers preservando os dados locais
+.\tooling\supabase\stop-local.ps1
+
+# Apagar e recriar o banco LOCAL, reaplicando migrations e seed
+.\tooling\supabase\reset-local.ps1
+```
+
+O reset é destrutivo para os dados do banco local e exige digitar
+`RESET LOCAL` para confirmar. Ele não deve ser usado contra o projeto
+hospedado. Para atualizar a estrutura sem apagar o volume, use as migrações
+locais conforme o fluxo do Supabase CLI e revise a saída antes de confirmar.
+
+### Compose legado (PostgreSQL + Auth isolados)
+
+O Compose em `tooling/dev/compose.yaml` permanece disponível para reproduzir
+o ambiente reduzido anterior, composto por PostgreSQL, GoTrue e Mailpit.
+Ele **não** sobe a stack completa do Supabase (Studio, REST, Storage e
+Realtime). Para o desenvolvimento novo, prefira os scripts da Supabase CLI
+acima. Se precisar usar o Compose legado, siga os comandos abaixo:
 
 ```sh
 node tooling/dev/create-env.mjs
@@ -17,45 +77,39 @@ docker compose -f tooling/dev/compose.yaml up -d
 curl -fsS --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:55421/auth/v1/health
 ```
 
-O Compose roda PostgreSQL e Supabase Auth e usa `tooling/dev/.env` para as
-credenciais locais. A primeira inicialização aplica as migrações e o seed
-`supabase/seed/dev.sql` com registros fictícios. A confirmação de e-mail
-automática faz parte apenas da configuração de desenvolvimento. Use contas
-de teste.
-
-Se o volume local foi criado por uma versão anterior, atualize a estrutura
-antes de iniciar a API desta versão. A atualização preserva o volume e os dados.
-
-```sh
-./tooling/dev/upgrade-v09.sh
-```
-
-O comando abaixo para os serviços e preserva o volume.
+Para parar o Compose legado preservando o volume:
 
 ```sh
 docker compose -f tooling/dev/compose.yaml down
 ```
 
-O ambiente completo da Supabase CLI está em `supabase/config.toml`.
-Para usá-lo no lugar do Compose, rode `supabase start` da raiz e ajuste
-as URLs, o login dedicado da API e a chave pública do Flutter conforme
-o ambiente escolhido. A versão de referência da CLI está em
-`.supabase-version`.
-
 ## 2. API NestJS e cliente Flutter
 
-Use outro terminal e execute os comandos a partir da raiz.
+### Conectar a API NestJS ao Supabase CLI local
 
-```sh
+Depois de iniciar o Supabase, abra outro PowerShell na raiz do projeto.
+O PostgreSQL local da CLI usa por padrão o usuário e a senha `postgres`.
+A API valida os tokens pelo JWKS público do Auth local, portanto não é
+necessário configurar um segredo JWT HS256.
+
+```powershell
+$env:DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+$env:SUPABASE_URL = "http://127.0.0.1:54321"
+$env:CLIENT_ORIGINS = "http://127.0.0.1:8080,http://localhost:8080"
+
 npm --prefix apps/api ci
 npm --prefix apps/api run build
-node --env-file=tooling/dev/.env apps/api/dist/main.js
+node apps/api/dist/main.js
 ```
 
 A API local escuta em `http://127.0.0.1:3000`. A rota `/health`
 indica que o processo HTTP está respondendo. A rota `/health/ready`
 verifica a conexão com o banco e o papel usado pela aplicação. O contrato OpenAPI é gerado
 em `apps/api/dist/openapi.json`.
+
+O bloco antigo com `node --env-file=tooling/dev/.env` é destinado ao
+Compose legado da seção anterior; não o use junto com a Supabase CLI,
+pois ele aponta para as portas isoladas `55421/55432`.
 
 ```sh
 curl -fsS http://127.0.0.1:3000/health
@@ -65,7 +119,7 @@ npm --prefix apps/api run openapi
 
 | Onde | Variável | Uso |
 |---|---|---|
-| API | `DATABASE_URL` | URI PostgreSQL do login dedicado `meu_acervo_backend`. |
+| API | `DATABASE_URL` | URI PostgreSQL. Na CLI local, use `postgres` em `127.0.0.1:54322`; no ambiente hospedado, use o login dedicado `meu_acervo_backend`. |
 | API | `DATABASE_SSL_CA` | Certificado CA em PEM para verificar a conexão TLS com o PostgreSQL hospedado. |
 | API | `SUPABASE_URL` | URL do projeto Supabase usado para autenticação. |
 | API | `SUPABASE_JWT_SECRET` | Segredo server-side somente para a configuração de JWT HS256. Para JWT assimétrico, a API usa o JWKS público do Supabase. |
@@ -78,8 +132,10 @@ Use a senha do banco e o segredo HS256 somente no terminal do administrador
 e no ambiente da API. O cliente Flutter recebe a chave pública. Os comandos
 para iniciar o Flutter estão no [README do projeto](README.md).
 
-Teste de integração com PostgreSQL e dois usuários do Supabase Auth local.
-Execute a partir da raiz do projeto.
+Os comandos abaixo são o fluxo de testes de integração do Compose legado
+(arquivo `tooling/dev/.env`, portas `55421/55432`). Para a Supabase CLI,
+configure as variáveis no PowerShell conforme a seção anterior e adapte as
+credenciais de teste exigidas pelo conjunto de testes.
 
 ```sh
 set -a
@@ -91,6 +147,7 @@ npm --prefix apps/api run typecheck
 ```
 
 ## 3. Valores ajustáveis
+Consulte [Lembretes pelo Supabase Cron](docs/cron-emprestimos.md) para configurar o prazo no banco.
 
 O modelo comentado fica em `apps/api/.env.example`. Use
 `tooling/dev/.env` em desenvolvimento e as variáveis da API no deploy.
@@ -100,7 +157,6 @@ Reinicie a API depois de alterar os valores.
 |---|---|
 | `XP_PER_CHAPTER` | `1`. Pontos por capítulo único lido pela primeira vez. |
 | `XP_PER_LEVEL` | `100`. Pontos exigidos por nível. Contas começam no nível 1. |
-| `LOAN_REMINDER_DELAY_HOURS` | `24`. Horas depois do vencimento até o lembrete interno de empréstimo. |
 | `MASCOT_BADGE_LEVEL`, `MASCOT_SCARF_LEVEL` e `MASCOT_CROWN_LEVEL` | `2`, `3` e `5`. Níveis de desbloqueio das recompensas de teste. |
 | `COVER_MAX_BYTES` | `4194304` (4 MiB). O limite pode ser aumentado até 5 MiB. |
 | `COVERS_DIRECTORY` | Diretório privado do backend para capas em desenvolvimento, como `tooling/dev/.covers`. |

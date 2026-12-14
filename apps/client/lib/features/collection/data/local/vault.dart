@@ -1,0 +1,148 @@
+import 'dart:convert';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:drift/drift.dart';
+
+typedef Document = Map<String, dynamic>;
+
+class LibraryVault extends GeneratedDatabase {
+  LibraryVault(super.executor, this.key, {this.release});
+  final void Function()? release;
+  @override
+  Future<void> close() async {
+    try {
+      await super.close();
+    } finally {
+      release?.call();
+    }
+  }
+
+  final SecretKey key;
+  final cipher = AesGcm.with256bits();
+  final _previous = <String, String>{};
+  @override
+  int get schemaVersion => 1;
+  @override
+  Iterable<TableInfo> get allTables => const [];
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await customStatement(
+        'CREATE TABLE records (id TEXT PRIMARY KEY, payload BLOB NOT NULL)',
+      );
+      await customStatement(
+        'CREATE TABLE recovery (id TEXT PRIMARY KEY, payload BLOB NOT NULL)',
+      );
+    },
+  );
+  static const groups = ['collections', 'copies', 'editions', 'shelves'];
+  Future<Uint8List> _seal(String id, String value) async {
+    final box = await cipher.encrypt(
+      utf8.encode(value),
+      secretKey: key,
+      aad: utf8.encode(id),
+    );
+    return box.concatenation();
+  }
+
+  Future<Document?> read({bool backup = false}) async {
+    final rows = await customSelect(
+      'SELECT * FROM ${backup ? 'recovery' : 'records'}',
+    ).get();
+    if (rows.isEmpty) return null;
+    final state = <String, dynamic>{for (final g in groups) g: <Document>[]};
+    final previous = <String, String>{};
+    for (final row in rows) {
+      final id = row.read<String>('id');
+      final box = SecretBox.fromConcatenation(
+        row.read<Uint8List>('payload'),
+        nonceLength: 12,
+        macLength: 16,
+      );
+      final value = utf8.decode(
+        await cipher.decrypt(box, secretKey: key, aad: utf8.encode(id)),
+      );
+      previous[id] = value;
+      if (id == 'queue' || id == 'collector' || id == 'device') {
+        state[id] = jsonDecode(value);
+      } else {
+        state[id.split(':').first].add(jsonDecode(value));
+      }
+    }
+    if (state['queue'] == null || state['collections'].isEmpty) {
+      throw const FormatException('Acervo incompleto');
+    }
+    if (!backup) {
+      _previous
+        ..clear()
+        ..addAll(previous);
+    }
+    return state;
+  }
+
+  Future<void> write(Document state) async {
+    final next = {
+      'queue': jsonEncode(state['queue']),
+      if (state['device'] != null) 'device': jsonEncode(state['device']),
+      if (state['collector'] != null)
+        'collector': jsonEncode(state['collector']),
+      for (final g in groups)
+        for (final item in state[g]) '$g:${item['id']}': jsonEncode(item),
+    };
+    await _commit(next, replace: true);
+  }
+
+  // Queue acknowledgement and dependent copy IDs must be durable together.
+  Future<void> patch(Document changes) async {
+    if (_previous.isEmpty) {
+      throw StateError('Carregue o acervo antes de atualizar.');
+    }
+    await _commit(
+      changes.map((id, value) => MapEntry(id, jsonEncode(value))),
+      replace: false,
+    );
+  }
+
+  Future<void> _commit(
+    Map<String, String> next, {
+    required bool replace,
+  }) async {
+    final updates = <String, Uint8List>{};
+    for (final e in next.entries) {
+      if (_previous[e.key] != e.value) {
+        updates[e.key] = await _seal(e.key, e.value);
+      }
+    }
+    final removed = !replace
+        ? <String>[]
+        : _previous.keys.where((id) => !next.containsKey(id)).toList();
+    if (updates.isEmpty && removed.isEmpty) return;
+    await transaction(() async {
+      await batch((b) {
+        for (final id in removed) {
+          b.customStatement('DELETE FROM records WHERE id=?', [id]);
+        }
+        updates.forEach(
+          (id, data) => b.customStatement(
+            'INSERT OR REPLACE INTO records VALUES (?,?)',
+            [id, data],
+          ),
+        );
+      });
+      if (await customSelect('SELECT 1 FROM recovery LIMIT 1')
+              .getSingleOrNull() ==
+          null) {
+        await customStatement('INSERT INTO recovery SELECT * FROM records');
+      }
+    });
+    if (replace) _previous.clear();
+    _previous.addAll(next);
+  }
+
+  Future<void> checkpoint() async {
+    await transaction(() async {
+      await customStatement('DELETE FROM recovery');
+      await customStatement('INSERT INTO recovery SELECT * FROM records');
+    });
+  }
+}

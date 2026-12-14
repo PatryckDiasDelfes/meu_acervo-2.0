@@ -7,6 +7,7 @@ categoria. Cada exemplar recebe uma identidade própria e fica associado
 à conta que o registrou.
 
 - [APK e configuração de homologação](docs/architecture/nova-base.md)
+- [Inicialização local da API e Supabase](docs/architecture/ambiente-local.md)
 - [Especificação Mestra](docs/product/MEU_ACERVO_ESPECIFICACAO_MESTRA_v0.1.md)
 - [API e banco de dados](READ.ME.Banco)
 - [Contrato e critérios do fluxo Catálogo → Acervo](docs/catalogo-acervo.md)

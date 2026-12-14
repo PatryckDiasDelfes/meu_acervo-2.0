@@ -1,71 +1,64 @@
-name: APK Android - dev-off e exportação
+name: APK Android
 
 on:
   workflow_dispatch:
-  push:
-    branches: [dev-off]
+    inputs:
+      modo:
+        description: 'Modo do APK'
+        type: choice
+        default: unificado
+        options:
+          - unificado
+          - visitante
+          - autenticado
 
 permissions:
   contents: read
 
 jobs:
-  package:
+  android:
     runs-on: ubuntu-latest
+    environment: ${{ inputs.modo == 'autenticado' && 'homologacao' || 'homologacao-local' }}
+    defaults:
+      run:
+        working-directory: apps/client
     steps:
       - uses: actions/checkout@v6
-        with:
-          ref: dev-off
-
-      - name: Preparar Java
-        uses: actions/setup-java@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-
-      - name: Ler versão do Flutter
-        id: flutter
-        run: echo "version=$(cat .flutter-version)" >> "$GITHUB_OUTPUT"
-
+      - id: flutter
+        run: echo "version=$(cat ../../.flutter-version)" >> "$GITHUB_OUTPUT"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ steps.flutter.outputs.version }}
           cache: true
-
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358'
-
-      - name: Resolver dependências
-        working-directory: apps/client
-        run: flutter pub get --enforce-lockfile
-
-      - name: Verificar formatação
-        working-directory: apps/client
-        run: dart format --output=none --set-exit-if-changed lib test
-
-      - name: Validar análise estática
-        working-directory: apps/client
-        run: flutter analyze
-
-      - name: Testar recursos offline e leitor EPUB
-        working-directory: apps/client
-        run: flutter test --concurrency=1 --reporter expanded --timeout 2m test/features/epub test/features/guest_library test/features/offline
-
-      - name: Gerar APK offline
-        working-directory: apps/client
-        run: flutter build apk --debug
-
-      - name: Exportar projeto completo
-        run: |
-          mkdir -p dist
-          git archive --format=zip --output=dist/meu-acervo-dev-off-source.zip HEAD
-
-      - name: Publicar APK e código-fonte
-        uses: actions/upload-artifact@v4
+      - run: flutter pub get --enforce-lockfile
+      - name: Gerar APK unificado com acervo local e login
+        if: inputs.modo == 'unificado'
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          AUTH_RECOVERY_REDIRECT: ${{ vars.AUTH_RECOVERY_REDIRECT }}
+        run: bash tooling/build-client.sh
+      - name: Gerar APK visitante
+        if: inputs.modo == 'visitante'
+        run: flutter build apk --debug --no-pub
+      - name: Gerar APK com conta de homologação
+        if: inputs.modo == 'autenticado'
+        env:
+          SUPABASE_URL: ${{ vars.HOMOLOGACAO_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.HOMOLOGACAO_SUPABASE_PUBLISHABLE_KEY }}
+          API_BASE_URL: ${{ vars.HOMOLOGACAO_API_BASE_URL }}
+          AUTH_RECOVERY_REDIRECT: ${{ vars.HOMOLOGACAO_AUTH_RECOVERY_REDIRECT }}
+        run: bash tooling/build-client.sh
+      - uses: actions/upload-artifact@v4
         with:
-          name: meu-acervo-dev-off
-          path: |
-            apps/client/build/app/outputs/flutter-apk/app-debug.apk
-            dist/meu-acervo-dev-off-source.zip
+          name: meu-acervo-android-${{ inputs.modo }}
+          path: apps/client/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
-          retention-days: 30

@@ -52,7 +52,10 @@ void main() {
       MaterialApp(home: EpubLibraryStatisticsPage(library: library)),
     );
 
-    expect(find.text('Estatísticas da leitura'), findsNWidgets(2));
+    expect(
+      find.widgetWithText(AppBar, 'Estatísticas da leitura'),
+      findsOneWidget,
+    );
     expect(find.text('75%'), findsOneWidget);
     expect(find.text('Livros na biblioteca'), findsOneWidget);
     expect(find.text('Destaques e sublinhados'), findsOneWidget);

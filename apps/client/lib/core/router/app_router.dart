@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import '../../features/collection/data/background.dart';
+import '../../features/collection/data/offline_library.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -147,11 +150,37 @@ GoRouter createAppRouter({
                       onSignIn: () => context.push('/entrar'),
                     )
                   : MultiProvider(
+                      key: ValueKey(
+                        context.read<SessionController>().session!.user.id,
+                      ),
                       providers: [
                         ChangeNotifierProvider(
-                          create: (_) {
+                          create: (context) {
+                            final id = context
+                                .read<SessionController>()
+                                .session!
+                                .user
+                                .id;
+                            return OfflineLibrary(
+                              transferApi(id),
+                              id,
+                              schedule: scheduleUpload,
+                              cancel: cancelUpload,
+                            );
+                          },
+                        ),
+                        ChangeNotifierProvider(
+                          create: (scope) {
+                            final id = context
+                                .read<SessionController>()
+                                .session!
+                                .user
+                                .id;
                             final controller = LibraryController(
-                              RestLibraryRepository(api),
+                              RestLibraryRepository(
+                                scope.read<OfflineLibrary>(),
+                              ),
+                              accountId: id,
                             );
                             unawaited(controller.initialize());
                             return controller;

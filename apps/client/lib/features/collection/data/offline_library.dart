@@ -1,0 +1,826 @@
+import 'local/stub.dart' if (dart.library.io) 'local/native.dart';
+import 'local/vault.dart';
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/errors/library_failure.dart';
+import '../../../core/network/acervo_api.dart';
+
+typedef _Row = Map<String, dynamic>;
+
+String _encode(_Row data) => jsonEncode(data);
+_Row _decode(String data) => jsonDecode(data) as _Row;
+
+// Only allow replay of explicitly supported operations with stable identities.
+class OfflineLibrary extends ChangeNotifier implements AcervoApi {
+  OfflineLibrary(
+    this.remote,
+    this.owner, {
+    this.background = false,
+    this.schedule,
+    this.cancel,
+    this.vaultFactory,
+  });
+  final Future<LibraryVault> Function()? vaultFactory;
+  final Future<void> Function(String owner)? cancel;
+  final bool background;
+  final Future<void> Function(String owner)? schedule;
+  LibraryVault? _vault;
+  final AcervoApi remote;
+  final String owner;
+  late final Future<Box<String>> _storage = Hive.openBox<String>(
+    'library_v1_$owner',
+  );
+  final _editions = <String, _Row>{};
+  final _collections = <String, _Row>{};
+  final _copies = <String, _Row>{};
+  final _shelves = <String, _Row>{};
+  final _queue = <_Row>[];
+  Future<void>? _opening;
+  Future<void> _serial = Future.value();
+  Timer? _timer;
+  DateTime? _lastRefresh;
+  void resume() {
+    if (offline ||
+        pending > 0 ||
+        _lastRefresh == null ||
+        DateTime.now().difference(_lastRefresh!).inMinutes >= 5) {
+      unawaited(sync());
+    }
+  }
+
+  bool _rejectedMove = false;
+  bool get canCancelMove => _rejectedMove && pending > 0 && !syncing;
+  Future<void> cancelRejectedMove() async {
+    if (!canCancelMove) return;
+    await _locked(() async {
+      if (!canCancelMove) return;
+      final op = _queue.removeAt(0);
+      try {
+        await _save({});
+      } catch (_) {
+        _queue.insert(0, op);
+        rethrow;
+      }
+      conflict = null;
+      _rejectedMove = false;
+    });
+    await sync();
+  }
+
+  bool _closed = false, syncing = false, offline = false;
+  String? conflict;
+  int get pending => _queue.length;
+  String? collector;
+  String device = const Uuid().v4();
+  String get annotations {
+    final data = jsonDecode(collector ?? '{}') as _Row;
+    for (final row in _copies.values) {
+      final id = "${row['registrationId']}:${row['ordinal']}";
+      if ((row['copyVersion'] ?? 0) > 0) {
+        data['tag:$id'] = row['tag'] ?? '';
+        data['position:$id'] = row['position'] ?? '';
+      }
+    }
+    return jsonEncode(data);
+  }
+
+  Future<void> revise(
+    String logicalId, {
+    bool? archived,
+    String? tag,
+    String? position,
+    int? expected,
+  }) async {
+    final row = _copies.values
+        .where((r) => "${r['registrationId']}:${r['ordinal']}" == logicalId)
+        .firstOrNull;
+    if (row == null) throw const LibraryFailure('Atualize o exemplar.');
+    final version = row['copyVersion'] ?? 0;
+    if (expected != null && version != expected) {
+      throw const LibraryFailure('O exemplar mudou. Abra o painel novamente.');
+    }
+    await request(
+      '$root/${row['collection']}/copies/${row['id']}/revisions/${const Uuid().v4()}',
+      body: {
+        'version': version,
+        'archived': archived ?? row['archived'] ?? false,
+        'device': device,
+        'tag': tag ?? row['tag'] ?? '',
+        'position': position ?? row['position'] ?? '',
+      },
+    );
+  }
+
+  List<Map<String, dynamic>> get trash => [
+    for (final row in _copies.values)
+      if (row['archived'] == true) row,
+  ];
+  Future<void> archive(String id, bool archived) async {
+    final row = _copies[id];
+    if (row == null) throw const LibraryFailure('Atualize o exemplar.');
+    await revise(
+      "${row['registrationId']}:${row['ordinal']}",
+      archived: archived,
+    );
+  }
+
+  Future<void> saveCollector(String data) => _locked(() async {
+    if (_closed) throw StateError('Acervo fechado');
+    final before = collector;
+    collector = data;
+    try {
+      await _save({'collector': data});
+    } catch (_) {
+      collector = before;
+      rethrow;
+    }
+  });
+  int revision = 0;
+  DateTime? get lastRefresh => _lastRefresh;
+  List<String> get actions => [for (final op in _queue) _action(op['path'])];
+  String _action(String path) {
+    if (path.contains('contributions')) return 'Criar edição';
+    if (path.contains('registrations')) return 'Cadastrar exemplares';
+    if (path.contains('/revisions/')) return 'Atualizar exemplar';
+    if (path.contains('inventory')) return 'Atualizar histórico';
+    if (path.contains('shelves')) return 'Salvar estante';
+    if (path.split('/').length == 3) return 'Criar acervo';
+    return 'Mover exemplares';
+  }
+
+  Future<List<Map<String, dynamic>>> backupBooks() async {
+    final snapshot = await _vault?.read(backup: true);
+    return List<Map<String, dynamic>>.from(snapshot?['copies'] ?? [])
+        .where((row) => row['archived'] != true)
+        .toList();
+  }
+
+  List<Map<String, dynamic>> get books => [
+    for (final c in _copies.values)
+      if (c['archived'] != true)
+        {...c, 'library': _collections[c['collection']]?['name']},
+  ];
+  int _failures = 0;
+  static const root = 'collection/acervos';
+  Future<void> open() => _opening ??= _load();
+  Future<void> _load() async {
+    try {
+      _vault =
+          await (vaultFactory?.call() ??
+              openNativeVault(owner, background: background));
+      var state = await _vault?.read();
+      if (background && state == null) return;
+      if (state == null) {
+        final box = await _storage;
+        final raw = box.get('state') ?? '{}';
+        state = raw.length > 250000
+            ? await compute<String, Document>(_decode, raw)
+            : _decode(raw);
+        if (_vault != null && state.isNotEmpty) {
+          await _vault!.write(state);
+          final verified = await _vault!.read();
+          if (verified == null ||
+              verified['copies'].length != state['copies'].length ||
+              jsonEncode(verified['queue']) != jsonEncode(state['queue'])) {
+            throw const FormatException();
+          }
+          await box.delete('state');
+        }
+      }
+      collector = state['collector'];
+      device = state['device'] ?? device;
+      for (final row in state['collections'] ?? []) {
+        _collections[row['id']] = row;
+      }
+      for (final row in state['copies'] ?? []) {
+        _remember(row);
+      }
+      for (final row in state['editions'] ?? []) {
+        _editions[row['id']] = row;
+      }
+      for (final shelf in state['shelves'] ?? []) {
+        _shelves[shelf['id']] = shelf;
+      }
+      for (final item in state['queue'] ?? []) {
+        _queue.add(item);
+      }
+      if (_collections.isEmpty) {
+        final id = const Uuid().v5(
+          Namespace.url.value,
+          'meu-acervo/default/$owner',
+        );
+        _collections[id] = {'id': id, 'name': 'Meu Acervo'};
+        if (state.isEmpty) {
+          _queue.add({
+            'path': '$root/$id',
+            'body': {'name': 'Meu Acervo'},
+          });
+          await _save();
+        }
+      }
+      if (!background && pending > 0) unawaited(schedule?.call(owner));
+      _schedule(0);
+    } catch (_) {
+      final vault = _vault;
+      _vault = null;
+      await vault?.close();
+      _opening = null;
+      _queue.clear();
+      _copies.clear();
+      _editions.clear();
+      _collections.clear();
+      _shelves.clear();
+      throw const LibraryFailure(
+        'Não foi possível abrir o acervo salvo. Os dados foram preservados.',
+      );
+    }
+  }
+
+  void _remember(_Row row) {
+    _copies[row['id']] = row;
+    final e = row['edition'] as _Row;
+    _editions[e['id']] = e;
+  }
+
+  Future<void> _save([Document? patch]) async {
+    try {
+      if (patch != null && _vault != null) {
+        await _vault!.patch({...patch, 'queue': _queue, 'device': device});
+        return;
+      }
+      final state = <String, dynamic>{
+        'collections': _collections.values.toList(),
+        'copies': _copies.values.toList(),
+        'editions': _editions.values.toList(),
+        'queue': _queue,
+        'collector': collector,
+        'device': device,
+        'shelves': _shelves.values.toList(),
+      };
+      if (_vault != null) {
+        await _vault!.write(state);
+        return;
+      }
+      final encoded = _copies.length + _editions.length > 500
+          ? await compute(_encode, state)
+          : _encode(state);
+      await (await _storage).put('state', encoded);
+    } catch (_) {
+      throw const LibraryFailure(
+        'Falha ao gravar no dispositivo. Confira o espaço disponível.',
+      );
+    }
+  }
+
+  Future<void> _locked(Future<void> Function() action) {
+    final next = _serial.then((_) => action());
+    _serial = next.catchError((Object _) {});
+    return next;
+  }
+
+  void _signal() {
+    if (!_closed) notifyListeners();
+  }
+
+  void _schedule(int seconds) {
+    if (background) return;
+    if (_closed) return;
+    _timer?.cancel();
+    _timer = Timer(Duration(seconds: seconds), sync);
+  }
+
+  Future<void> shutdown() async {
+    if (_closed) return;
+    _closed = true;
+    _timer?.cancel();
+    try {
+      await _opening;
+    } catch (_) {}
+    await _serial;
+    await _vault?.close();
+  }
+
+  @override
+  void dispose() {
+    unawaited(shutdown());
+    super.dispose();
+  }
+
+  String _resolve(String id) {
+    if (!id.startsWith('local-')) return id;
+    return _copies[id]?['serverId'] as String? ??
+        (throw const LibraryFailure(
+          'Exemplar pendente de confirmação.',
+          statusCode: 409,
+        ));
+  }
+
+  Future<void> sync() async {
+    if (_closed || syncing) return;
+    syncing = true;
+    _rejectedMove = false;
+    conflict = null;
+    _timer?.cancel();
+    _signal();
+    try {
+      await open();
+      final elapsed = Stopwatch()..start();
+      while (!_closed && _queue.isNotEmpty) {
+        if (background && elapsed.elapsedMilliseconds > 2500) return;
+        final op = _queue.first;
+        final path = op['path'] as String;
+        final body = op['body'] as _Row;
+        final parts = path.split('/');
+        if (parts.length >= 6 && parts[3] == 'copies') {
+          parts[4] = _resolve(parts[4]);
+        }
+        final response = await remote.request(
+          parts.join('/'),
+          timeout: Duration(seconds: background ? 4 : 15),
+          body: {
+            ...body,
+            if (body['ids'] != null)
+              'ids': [for (final id in body['ids']) _resolve(id)],
+          },
+        );
+        if (_closed) return;
+        await _locked(() async {
+          final patch = <String, dynamic>{};
+          if (path.contains('/registrations/')) {
+            final ids = (response as _Row)['copyIds'] as List?;
+            if (ids == null || ids.length != body['quantity']) {
+              throw const LibraryFailure(
+                'Atualize a API para continuar a sincronização.',
+                statusCode: 409,
+              );
+            }
+            for (int i = 0; i < ids.length; i++) {
+              final local = 'local-${parts.last}-${i + 1}';
+              final copy = _copies[local];
+              if (copy != null) {
+                _copies[local] = {...copy, 'serverId': ids[i]};
+                patch['copies:$local'] = _copies[local];
+              }
+            }
+          }
+          _queue.removeAt(0);
+          try {
+            await _save(patch);
+          } catch (_) {
+            _queue.insert(0, op);
+            rethrow;
+          }
+        });
+      }
+      if (_closed) return;
+      if (background) return;
+      if (!_closed && pending == 0) unawaited(cancel?.call(owner));
+      Future<List> manifest() async =>
+          await remote.request(root, query: {'revisions': '1'}) as List;
+      final list = await manifest();
+      final unchanged = {
+        for (final a in list)
+          if (a['revision'] != null &&
+              a['revision'] == _collections[a['id']]?['revision'])
+            a['id'],
+      };
+      final fresh = <String, _Row>{};
+      final shelves = <String, _Row>{};
+      for (final c in _copies.values) {
+        if (unchanged.contains(c['collection'])) fresh[c['id']] = c;
+      }
+      for (final s in _shelves.values) {
+        if (unchanged.contains(s['collection'])) shelves[s['id']] = s;
+      }
+      for (final a in list) {
+        if (unchanged.contains(a['id'])) continue;
+        final base = '$root/${a['id']}';
+        for (final item in await remote.request('$base/shelves') as List) {
+          shelves[item['id']] = {...item as _Row, 'collection': a['id']};
+        }
+        int? offset = 0;
+        while (offset != null) {
+          if (_closed || _queue.isNotEmpty) return;
+          final page = await remote.request(
+            '$root/${a['id']}/copies',
+            query: {'offset': '$offset', 'includeArchived': '1'},
+          ) as _Row;
+          for (final row in page['items']) {
+            fresh[row['id']] = {
+              ...row as _Row,
+              'collection': a['id'],
+              'events': _copies[row['id']]?['events'],
+            };
+          }
+          final next = page['nextOffset'] as int?;
+          if (next != null && next <= offset) throw const FormatException();
+          offset = next;
+        }
+        for (int start = 0; ; start += 200) {
+          if (_closed || _queue.isNotEmpty) return;
+          final items = await remote.request(
+            '$base/inventory',
+            query: {'offset': '$start'},
+          ) as List;
+          for (final item in items) {
+            fresh[item['id']]?['inventory'] = item;
+          }
+          if (items.length < 200) break;
+        }
+      }
+      if (list.any((a) => a['revision'] != null) &&
+          unchanged.length != list.length &&
+          jsonEncode(list) != jsonEncode(await manifest())) {
+        throw const LibraryFailure('Acervo mudou durante a sincronização.');
+      }
+      await _locked(() async {
+        if (unchanged.length == list.length &&
+            list.length == _collections.length) {
+          return;
+        }
+        if (_closed || _queue.isNotEmpty || list.isEmpty) return;
+        _collections
+          ..clear()
+          ..addEntries(list.map((a) => MapEntry(a['id'] as String, a as _Row)));
+        _shelves
+          ..clear()
+          ..addAll(shelves);
+        _copies.clear();
+        for (final row in fresh.values) {
+          _remember(row);
+        }
+        await _save();
+        await _vault?.checkpoint();
+        revision++;
+      });
+      _lastRefresh = DateTime.now();
+      _failures = 0;
+      offline = false;
+      conflict = null;
+    } on LibraryFailure catch (e) {
+      if ([400, 401, 403, 404, 409].contains(e.statusCode) ||
+          e.kind == LibraryFailureKind.auth) {
+        conflict = e.message;
+        if (pending > 0 && [404, 409].contains(e.statusCode)) {
+          final path = _queue.first['path'] as String;
+          _rejectedMove =
+              path.contains('/revisions/') ||
+              path.endsWith('/location') ||
+              path.endsWith('/batch') ||
+              path.contains('/destination/');
+        }
+      }
+      offline = true;
+    } catch (_) {
+      offline = true;
+    } finally {
+      syncing = false;
+      _signal();
+      if (conflict == null) {
+        if (offline) {
+          if (_failures < 6) _failures++;
+          _schedule(2 << _failures);
+        } else if (pending > 0) {
+          _schedule(1);
+        }
+      }
+    }
+  }
+
+  @override
+  Future<Object?> request(
+    String path, {
+    Map<String, String>? query,
+    Map<String, dynamic>? body,
+    bool text = false,
+    bool bytes = false,
+    bool acceptMissing = false,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    await open();
+    final parts = path.split('/');
+    if (_closed) throw const LibraryFailure('Conta desconectada.');
+    if (path.startsWith('loans/')) {
+      if (offline || pending > 0) {
+        throw const LibraryFailure('Sincronize o acervo antes de emprestar.');
+      }
+      return remote.request(path, body: body);
+    }
+    if (parts.last == 'location' && body == null) {
+      final c = _copies[parts[4]];
+      if (c == null || c['collection'] != parts[2]) {
+        throw const LibraryFailure('Atualize o exemplar.');
+      }
+      if (!offline && pending == 0 && !parts[4].startsWith('local-')) {
+        try {
+          return await remote.request(
+            path,
+            timeout: const Duration(seconds: 4),
+          );
+        } on LibraryFailure catch (e) {
+          if (e.statusCode != null && e.statusCode! < 500) rethrow;
+        }
+      }
+      return {'shelf': _shelves[c['shelfId']], 'loaned': c['loaned'] == true};
+    }
+    if (body != null) {
+      _Row? result;
+      await _locked(() async {
+        final beforeShelves = Map.of(_shelves),
+            beforeCopies = Map.of(_copies),
+            beforeEditions = Map.of(_editions),
+            beforeCollections = Map.of(_collections);
+        if (path.startsWith('catalog/contributions/') && parts.length == 3) {
+          result = {
+            ...body,
+            'workId': parts.last,
+            'id': body['editionId'],
+            'isPrivate': true,
+          };
+          _editions[body['editionId']] = result!;
+        } else if (path.startsWith('$root/') && parts.length == 3) {
+          _collections[parts.last] = {'id': parts.last, ...body};
+        } else if (parts.length == 5 && parts[3] == 'registrations') {
+          final e = _editions[body['editionId']];
+          if (e == null) {
+            throw const LibraryFailure('Atualize a edição antes de cadastrar.');
+          }
+          for (int i = 1; i <= body['quantity']; i++) {
+            _remember({
+              'collection': parts[2],
+              'registrationId': parts.last,
+              'id': 'local-${parts.last}-$i',
+              'ordinal': i,
+              'quantity': body['quantity'],
+              'edition': e,
+            });
+          }
+        } else if (parts.length >= 5 && parts[3] == 'shelves') {
+          final id = parts[4];
+          final old = _shelves[id];
+          result = {'id': id, 'collection': parts[2], 'name': body['name']};
+          _shelves[id] = result!;
+          if (old != null) {
+            for (final c in _copies.values.toList()) {
+              if (c['collection'] == parts[2] && c['shelfId'] == id) {
+                _copies[c['id']] = {...c, 'shelf': body['name']};
+              }
+            }
+          }
+        } else if (parts.length == 6 && parts.last == 'location') {
+          final c = _copies[parts[4]];
+          final target = _shelves[body['shelfId']];
+          if (c == null ||
+              target == null ||
+              c['collection'] != parts[2] ||
+              target['collection'] != parts[2] ||
+              c['shelfId'] != body['expectedShelfId'] ||
+              c['loaned'] == true) {
+            throw const LibraryFailure(
+              'Confira a localização ou o empréstimo.',
+            );
+          }
+          _copies[parts[4]] = {
+            ...c,
+            'shelfId': target['id'],
+            'shelf': target['name'],
+          };
+          result = {'shelf': target, 'loaned': false};
+        } else if (parts.length == 4 && parts.last == 'batch') {
+          final ids = body['ids'] as List;
+          if (ids.any(
+            (id) =>
+                _copies[id]?['collection'] != parts[2] ||
+                _copies[id]?['loaned'] == true,
+          )) {
+            throw const LibraryFailure('Atualize a seleção.');
+          }
+          for (final id in ids) {
+            _copies[id] = {
+              ..._copies[id]!,
+              'collection': body['destination'],
+              'shelfId': body['shelf'],
+              'shelf': _shelves[body['shelf']]?['name'],
+            };
+          }
+        } else if (parts.length == 7 && parts[5] == 'revisions') {
+          final row = _copies[parts[4]];
+          if (row == null ||
+              row['collection'] != parts[2] ||
+              (row['copyVersion'] ?? 0) != body['version']) {
+            throw const LibraryFailure('Atualize o exemplar.');
+          }
+          if (row['loaned'] == true && body['archived'] == true) {
+            throw const LibraryFailure(
+              'Devolva o exemplar antes de removê-lo.',
+            );
+          }
+          _copies[parts[4]] = {
+            ...row,
+            'copyVersion': body['version'] + 1,
+            'archived': body['archived'],
+            'tag': body['tag'],
+            'position': body['position'],
+          };
+        } else if (parts.length == 7 && parts[5] == 'inventory') {
+          final copy = _copies[parts[4]];
+          if (copy == null || copy['collection'] != parts[2]) {
+            throw const LibraryFailure('Atualize o exemplar.');
+          }
+          _copies[parts[4]] = {
+            ...copy,
+            'inventory': body,
+            'events': [
+              {
+                'day': DateTime.now().toIso8601String(),
+                'origin': body['source'],
+                'condition': body['condition'],
+                'date': body['date'],
+                'paid_value': body['paid'] / 100,
+                'avg_value': body['value'] / 100,
+              },
+              ...?copy['events'] as List?,
+            ],
+          };
+        } else if (parts.length == 7 && parts[5] == 'destination') {
+          final copy = _copies[parts[4]];
+          if (copy == null || copy['collection'] != parts[2]) {
+            throw const LibraryFailure('Atualize o exemplar.');
+          }
+          _copies[parts[4]] = {
+            ...copy,
+            'collection': parts.last,
+            'shelf': null,
+            'shelfId': null,
+          };
+        } else {
+          throw const LibraryFailure('Ação indisponível offline.');
+        }
+        for (final id in [
+          parts[2],
+          body['destination'],
+          if (parts.contains('destination')) parts.last,
+        ]) {
+          if (_collections.containsKey(id)) {
+            _collections[id as String] = Map.of(_collections[id]!)
+              ..remove('revision');
+          }
+        }
+        _queue.add({
+          'path': path,
+          'body': {
+            ...body,
+            if (parts.last == 'batch') ...{
+              'operationId': const Uuid().v4(),
+              'expectedShelves': [
+                for (final id in body['ids'])
+                  beforeCopies[id]?['shelfId'] ?? '-',
+              ],
+            },
+          },
+        });
+        try {
+          final patch = <String, dynamic>{};
+          void changed(
+            String group,
+            Map<String, Document> old,
+            Map<String, Document> current,
+          ) {
+            current.forEach((id, row) {
+              if (!identical(old[id], row)) patch['$group:$id'] = row;
+            });
+          }
+
+          changed('collections', beforeCollections, _collections);
+          changed('copies', beforeCopies, _copies);
+          changed('editions', beforeEditions, _editions);
+          changed('shelves', beforeShelves, _shelves);
+          if (parts.length == 5 && parts[3] == 'registrations') {
+            final id = body['editionId'];
+            patch['editions:$id'] = _editions[id];
+          }
+          await _save(patch);
+        } catch (_) {
+          _queue.removeLast();
+          _shelves
+            ..clear()
+            ..addAll(beforeShelves);
+          _copies
+            ..clear()
+            ..addAll(beforeCopies);
+          _collections
+            ..clear()
+            ..addAll(beforeCollections);
+          _editions
+            ..clear()
+            ..addAll(beforeEditions);
+          rethrow;
+        }
+      });
+      _signal();
+      if (conflict == null) {
+        unawaited(schedule?.call(owner));
+        _schedule(1);
+      }
+      return result;
+    }
+    if (path == root) return _collections.values.toList();
+    if (parts.last == 'shelves') {
+      return _shelves.values.where((s) => s['collection'] == parts[2]).toList();
+    }
+    if (parts.last == 'inventory') {
+      _Row inventory(_Row c) => {
+        ...?c['inventory'] as _Row?,
+        'id': c['id'],
+        'title': c['edition']['title'],
+        'author': c['edition']['author'],
+        'location': c['shelf'],
+        'condition': c['inventory']?['condition'] ?? '',
+        'events': c['events'] ?? [],
+      };
+      if (parts.length == 4) {
+        return _copies.values
+            .where((c) => c['collection'] == parts[2] && c['archived'] != true)
+            .skip(int.parse(query?['offset'] ?? '0'))
+            .take(200)
+            .map(inventory)
+            .toList();
+      }
+      final c = _copies[parts[4]];
+      if (c == null) throw const LibraryFailure('Atualize o exemplar.');
+      if (!offline && pending == 0 && !parts[4].startsWith('local-')) {
+        try {
+          final data = await remote.request(path) as _Row;
+          await _locked(() async {
+            if (_copies[parts[4]] == c) {
+              c['events'] = data['events'];
+              c['inventory'] = data;
+              await _save({'copies:${parts[4]}': c});
+            }
+          });
+          return data;
+        } on LibraryFailure catch (e) {
+          if (e.statusCode != null && e.statusCode! < 500) rethrow;
+        }
+      }
+      return inventory(c);
+    }
+    final catalog = path == 'catalog/editions';
+    if (catalog &&
+        !offline &&
+        !_queue.any((o) => o['path'].startsWith('catalog/'))) {
+      try {
+        final page = await remote.request(
+          path,
+          query: query,
+          timeout: const Duration(seconds: 4),
+        ) as _Row;
+        for (final e in page['items']) {
+          _editions[e['id']] = e;
+        }
+        if (!_queue.any((o) => o['path'].startsWith('catalog/'))) return page;
+      } on LibraryFailure catch (e) {
+        if ([400, 404].contains(e.statusCode)) rethrow;
+        offline = true;
+        _schedule(4);
+        _signal();
+      }
+    }
+    final q = query?['q']?.toLowerCase() ?? '';
+    final offset = int.parse(query?['offset'] ?? '0');
+    final rows = (catalog ? _editions.values : _copies.values)
+        .where((r) {
+          if (!catalog &&
+              (r['archived'] == true || r['collection'] != parts[2])) {
+            return false;
+          }
+          final e = catalog ? r : r['edition'] as _Row;
+          return (query?['editionId'] == null ||
+                  query?['editionId'] == e['id']) &&
+              (query?['category'] == null ||
+                  query?['category'] == e['category']) &&
+              (q.isEmpty ||
+                  [
+                    e['title'],
+                    e['author'],
+                    e['publisher'],
+                    e['isbn'],
+                    e['label'],
+                    r['shelf'],
+                  ].whereType<String>().join(' ').toLowerCase().contains(q));
+        })
+        .skip(offset)
+        .take(51)
+        .toList();
+    return {
+      'items': rows.take(50).toList(),
+      'nextOffset': rows.length > 50 ? offset + 50 : null,
+    };
+  }
+}

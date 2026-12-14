@@ -1,4 +1,4 @@
-import { ExternalEdition, OpenLibraryService } from './open-library.service.js';
+import { ExternalEdition, IsbnLookupService } from './isbn-lookup.service.js';
 import { ApiBearerAuth, ApiNotFoundResponse, ApiOkResponse, ApiQuery, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
 import { CatalogPage } from './dto/catalog-page.dto.js';
 import { CatalogQuery } from './dto/catalog-query.dto.js';
@@ -11,7 +11,7 @@ import { SupabaseAuthGuard, type AccountRequest } from '../auth/auth.module.js';
 @UseGuards(SupabaseAuthGuard)
 @Controller('catalog/editions')
 export class CatalogController {
-  constructor(private readonly catalog: CatalogService, private readonly openLibrary: OpenLibraryService) {}
+  constructor(private readonly catalog: CatalogService, private readonly isbnLookup: IsbnLookupService) {}
 
   @Get('isbn-lookup')
   @ApiQuery({ name: 'isbn', type: String, required: true })
@@ -19,7 +19,7 @@ export class CatalogController {
   @ApiNotFoundResponse({ description: 'ISBN ausente da fonte externa.' })
   @ApiServiceUnavailableResponse({ description: 'Fonte externa temporariamente indisponível.' })
   lookup(@Query('isbn') isbn: unknown) {
-    return this.openLibrary.lookup(typeof isbn === 'string' && isbn.length <= 80 ? isbn : '');
+    return this.isbnLookup.lookup(typeof isbn === 'string' && isbn.length <= 80 ? isbn : '');
   }
 
   @Get()

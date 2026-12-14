@@ -917,7 +917,7 @@ A v0.6 acrescenta:
 - proprietário pode definir vencimento;
 - vencimento vale até o fim do dia no fuso do dispositivo;
 - lembrete interno ao destinatário 24 horas depois do vencimento, se o empréstimo continuar ativo e o exemplar estiver com ele;
-- processamento a cada minuto com recuperação de lembretes atrasados;
+- processamento a cada 15 minutos pelo Supabase Cron com recuperação de lembretes atrasados;
 - no máximo um lembrete por vencimento;
 - antes do recebimento, proprietário solicita cancelamento e destinatário confirma;
 - depois do recebimento, encerramento segue fluxo de devolução.

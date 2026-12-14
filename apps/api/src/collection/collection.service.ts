@@ -1,11 +1,14 @@
+import { RevisionInput } from './dto/revision.dto.js';
+import { createHash } from 'node:crypto';
+import { InventoryInput, BatchInput } from './dto/inventory.dto.js';
 import { Acervo } from './dto/acervo.dto.js';
 import { AcervoInput } from './dto/acervo-input.dto.js';
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CopiesPage } from './dto/copies-page.dto.js';
 import { Copy } from './dto/copy.dto.js';
 import { Database } from '../database/database.module.js';
 import { PAGE_SIZE } from '../catalog/catalog.constants.js';
-import { PageQuery } from '../catalog/dto/page-query.dto.js';
+import { CopiesQuery } from './dto/copies-query.dto.js';
 import { Registration } from './dto/registration.dto.js';
 import { RegistrationInput } from './dto/registration-input.dto.js';
 
@@ -13,24 +16,46 @@ import { RegistrationInput } from './dto/registration-input.dto.js';
 export class CollectionService {
   constructor(private readonly database: Database) {}
 
+  // Opaque fingerprint per collection. RLS also scopes nested reads.
+  revisions(owner: string) {
+    return this.database.asUser(owner, async db => {
+      const result = await db.query(`
+        with fingerprints as (
+          select coalesce(c.destination_id,r.acervo_id) as aid,c.id,
+            concat_ws(':',c.id,c.xmin,r.xmin,e.xmin,w.xmin,l.shelf_id,
+              (select max(recorded_at) from collection.acquisition_history where copy_id=c.id),
+              (select max(recorded_at) from collection.item_condition_history where copy_id=c.id),
+              (select max(queried_at) from collection.item_valuations where copy_id=c.id and status='ok'),
+              exists(select from loans.loans where copy_id=c.id and state not in ('returned','cancelled'))) as stamp
+          from collection.copies c join collection.registrations r on r.id=c.registration_id
+          join catalog.editions e on e.id=r.edition_id join catalog.works w on w.id=e.work_id
+          left join collection.copy_locations l on l.copy_id=c.id
+        )
+        select a.id,a.name,md5(concat_ws('|',a.id,a.name,
+          (select string_agg(concat_ws(':',s.id,s.xmin),',' order by s.id) from collection.shelves s where s.acervo_id=a.id),
+          string_agg(f.stamp,',' order by f.id))) as revision
+        from collection.acervos a left join fingerprints f on f.aid=a.id
+        group by a.id order by a.name,a.id`);
+      return result.rows;
+    });
+  }
+
   list(accountId: string): Promise<Acervo[]> {
     return this.database.asUser(accountId, async (client) => {
-      const { rows } = await client.query<Acervo>(
-        'select id, name from collection.acervos order by name, id',
-      );
+      const { rows } = await client.query<Acervo>('select id, name from collection.acervos order by name, id');
       return rows;
     });
   }
 
   create(accountId: string, id: string, input: AcervoInput): Promise<Acervo> {
     return this.database.asUser(accountId, async (client) => {
-      await client.query(
-        'insert into collection.acervos(id, name) values ($1, $2) on conflict (id) do nothing',
-        [id, input.name],
-      );
-      const { rows: [acervo] } = await client.query<Acervo>(
-        'select id, name from collection.acervos where id = $1', [id],
-      );
+      await client.query('insert into collection.acervos(id, name) values ($1, $2) on conflict (id) do nothing', [
+        id,
+        input.name,
+      ]);
+      const {
+        rows: [acervo],
+      } = await client.query<Acervo>('select id, name from collection.acervos where id = $1', [id]);
       if (!acervo || acervo.name !== input.name) {
         throw new ConflictException('Identificador de acervo em uso.');
       }
@@ -53,13 +78,19 @@ export class CollectionService {
          values ($1, $2, $3, $4) on conflict (id) do nothing`,
         [id, acervoId, input.editionId, input.quantity],
       );
-      const { rows: [registration] } = await client.query<Registration>(
+      const {
+        rows: [registration],
+      } = await client.query<Registration>(
         `select id, acervo_id as "acervoId", edition_id as "editionId", quantity
-           from collection.registrations where id = $1`, [id],
+           from collection.registrations where id = $1`,
+        [id],
       );
-      if (!registration || registration.acervoId !== acervoId.toLowerCase() ||
-          registration.editionId !== input.editionId.toLowerCase() ||
-          registration.quantity !== input.quantity) {
+      if (
+        !registration ||
+        registration.acervoId !== acervoId.toLowerCase() ||
+        registration.editionId !== input.editionId.toLowerCase() ||
+        registration.quantity !== input.quantity
+      ) {
         throw new ConflictException('Identificador de cadastro em uso.');
       }
 
@@ -70,11 +101,187 @@ export class CollectionService {
           [id, input.quantity],
         );
       }
-      return registration;
+      const copies = await client.query('select id from collection.copies where registration_id=$1 order by ordinal', [id]);
+      return { ...registration, copyIds: copies.rows.map(row => row.id) };
     });
   }
 
-  copies(accountId: string, acervoId: string, query: PageQuery): Promise<CopiesPage> {
+  renameShelf(owner: string, acervo: string, id: string, name: string) {
+    return this.database.asUser(owner, async (db) => {
+      const result = await db.query('update collection.shelves set name=$3 where id=$1 and acervo_id=$2', [
+        id,
+        acervo,
+        name,
+      ]);
+      if (!result.rowCount) throw new NotFoundException('Estante não encontrada.');
+      return { id, name };
+    });
+  }
+
+  inventory(owner: string, acervo: string, copy?: string, offset = 0) {
+    return this.database.asUser(owner, async (db) => {
+      const { rows } = await db.query(
+        `select c.id,w.title,e.author,s.name as location,
+          coalesce(a.series,'') series,coalesce(a.volume,0) volume,coalesce(a.total,0) total,
+          coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
+          coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,
+          coalesce(h.condition,'') condition
+          from collection.copies c join collection.registrations r on r.id=c.registration_id
+          join catalog.editions e on e.id=r.edition_id join catalog.works w on w.id=e.work_id
+          left join collection.copy_locations l on l.copy_id=c.id
+          left join collection.shelves s on s.id=l.shelf_id
+          left join lateral (select * from collection.acquisition_history where copy_id=c.id order by recorded_at desc limit 1) a on true
+          left join lateral (select * from collection.item_condition_history where copy_id=c.id order by recorded_at desc limit 1) h on true
+          left join lateral (select * from collection.item_valuations where copy_id=c.id and status='ok' order by queried_at desc limit 1) v on true
+          where not c.archived and coalesce(c.destination_id,r.acervo_id)=$1 and ($2::uuid is null or c.id=$2)
+          order by w.title,c.id limit 200 offset $3`,
+        [acervo, copy ?? null, offset],
+      );
+      if (!copy) return rows;
+      if (!rows.length) throw new NotFoundException('Exemplar não encontrado.');
+      const history = await db.query(
+        `select recorded_at::date as day,origin,acquired_at::text as date,paid_value,h.condition,avg_value
+         from collection.acquisition_history a
+         left join collection.item_condition_history h using(id,copy_id,owner_id,recorded_at)
+         left join collection.item_valuations v using(id,copy_id,owner_id)
+         where copy_id=$1 order by recorded_at desc limit 100`,
+        [copy],
+      );
+      return { ...rows[0], events: history.rows };
+    });
+  }
+
+  saveInventory(owner: string, acervo: string, copy: string, id: string, input: InventoryInput) {
+    const { volume, total, paid, value, date, condition, source } = input;
+    const series = input.series.trim();
+    if (series ? !volume || (total && total < volume) : volume || total)
+      throw new BadRequestException('Confira a série e o volume.');
+    return this.database.asUser(owner, async (db) => {
+      await db.query('select pg_advisory_xact_lock(hashtextextended($1,1879))', [copy.toLowerCase()]);
+      const found = await db.query(
+        'select 1 from collection.copies c join collection.registrations r on r.id=c.registration_id where not c.archived and c.id=$1 and coalesce(c.destination_id,r.acervo_id)=$2',
+        [copy, acervo],
+      );
+      if (!found.rowCount) throw new NotFoundException('Exemplar não encontrado.');
+      const prior = await db.query('select copy_id from collection.acquisition_history where id=$1', [id]);
+      if (prior.rowCount) {
+        if (prior.rows[0].copy_id !== copy.toLowerCase()) throw new ConflictException('Registro em uso.');
+        return { id };
+      }
+      await db.query(
+        `insert into collection.acquisition_history(id,owner_id,copy_id,series,volume,total,paid_value,origin,acquired_at)
+        values($1,$2,$3,$4,$5,$6,$7::numeric/100,$8,$9)`,
+        [id, owner, copy, series, volume, total, paid, source, date || null],
+      );
+      await db.query(
+        'insert into collection.item_condition_history(id,owner_id,copy_id,condition) values($1,$2,$3,$4)',
+        [id, owner, copy, condition],
+      );
+      await db.query(
+        "insert into collection.item_valuations(id,owner_id,copy_id,avg_value,source) values($1,$2,$3,$4::numeric/100,'manual')",
+        [id, owner, copy, value],
+      );
+      return { id };
+    });
+  }
+
+  revise(owner: string, acervo: string, copy: string, id: string, input: RevisionInput) {
+    return this.database.asUser(owner, async db => {
+      await db.query('select pg_advisory_xact_lock(hashtextextended($1,1879))', [copy.toLowerCase()]);
+      const prior = await db.query(
+        `select version, copy_id=$2 and device_id=$3 and version=$4 and archived=$5 and tag=$6 and position_label=$7 as matches
+         from collection.copy_revisions where operation_id=$1`,
+        [id,copy,input.device,input.version+1,input.archived,input.tag,input.position],
+      );
+      if (prior.rowCount) {
+        if (!prior.rows[0].matches) throw new ConflictException('Operação já registrada com outros dados.');
+        return {version:prior.rows[0].version};
+      }
+      const updated = await db.query(
+        `update collection.copies c set archived=$3,collector_tag=$4,shelf_position=$5,copy_version=copy_version+1
+          from collection.registrations r where r.id=c.registration_id and c.id=$1
+          and coalesce(c.destination_id,r.acervo_id)=$2 and c.copy_version=$6
+          and (not $3 or not exists(select from loans.loans where copy_id=c.id and state not in ('returned','cancelled')))`,
+        [copy,acervo,input.archived,input.tag,input.position,input.version],
+      );
+      if (!updated.rowCount) throw new ConflictException('O exemplar mudou ou está emprestado. Confira antes de tentar novamente.');
+      await db.query(
+        `insert into collection.copy_revisions(owner_id,copy_id,operation_id,device_id,version,archived,tag,position_label)
+         values($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [owner,copy,id,input.device,input.version+1,input.archived,input.tag,input.position],
+      );
+      return {version:input.version+1};
+    });
+  }
+
+  batch(owner: string, source: string, input: BatchInput) {
+    return this.database.asUser(owner, async (db) => {
+      const ids = input.ids.map((id) => id.toLowerCase()).sort();
+      const expected = input.expectedShelves;
+      if (expected && expected.length !== input.ids.length) throw new BadRequestException('Confira as estantes de origem.');
+      if (input.operationId) {
+        const fingerprint = createHash('sha256').update(JSON.stringify([source, ids, input.destination, input.shelf, ...(expected ? [input.ids,expected] : [])])).digest('hex');
+        const receipt = await db.query(
+          'insert into collection.batch_receipts(owner_id,operation_id,source_id,fingerprint) select $1,$2,id,$4 from collection.acervos where id=$3 on conflict do nothing',
+          [owner, input.operationId, source, fingerprint],
+        );
+        if (!receipt.rowCount) {
+          const prior = await db.query('select fingerprint from collection.batch_receipts where owner_id=$1 and operation_id=$2', [owner, input.operationId]);
+          if (prior.rows[0]?.fingerprint !== fingerprint) throw new ConflictException('Movimentação incompatível.');
+          return { moved: ids.length };
+        }
+      }
+      for (const id of ids) await db.query('select pg_advisory_xact_lock(hashtextextended($1,1879))', [id]);
+      const available = await db.query(
+        `select c.id from collection.copies c join collection.registrations r on r.id=c.registration_id
+        join collection.acervos dest on dest.id=$3
+        where not c.archived and c.id=any($1::uuid[]) and coalesce(c.destination_id,r.acervo_id)=$2
+        and ($5::text[] is null or coalesce((select shelf_id::text from collection.copy_locations where copy_id=c.id),'-')=($5::text[])[array_position($6::uuid[],c.id)])
+        and ($4::uuid is null or exists(select 1 from collection.shelves where id=$4 and acervo_id=$3))
+        and not exists(select 1 from loans.loans where copy_id=c.id and state not in ('returned','cancelled'))`,
+        [ids, source, input.destination, input.shelf,expected??null,input.ids],
+      );
+      if (available.rowCount !== ids.length)
+        throw new ConflictException('Confira o destino, os empréstimos e a seleção. Nenhum exemplar foi movido.');
+      await db.query('delete from collection.copy_locations where copy_id=any($1::uuid[])', [ids]);
+      await db.query('update collection.copies set destination_id=$2 where id=any($1::uuid[])', [
+        ids,
+        input.destination,
+      ]);
+      if (input.shelf)
+        await db.query('insert into collection.copy_locations(copy_id,shelf_id) select unnest($1::uuid[]),$2', [
+          ids,
+          input.shelf,
+        ]);
+      return { moved: ids.length };
+    });
+  }
+
+  move(accountId: string, source: string, copy: string, destination: string) {
+    return this.database.asUser(accountId, async (db) => {
+      // Same transaction lock as shelf changes and loans.
+      await db.query('select pg_advisory_xact_lock(hashtextextended($1, 1879))', [copy.toLowerCase()]);
+      const {
+        rows: [item],
+      } = await db.query<{ current_id: string; loaned: boolean }>(
+        `select coalesce(c.destination_id,r.acervo_id) current_id,
+          exists(select 1 from loans.loans where copy_id=c.id and state not in ('returned','cancelled')) loaned
+         from collection.copies c join collection.registrations r on r.id=c.registration_id
+         join collection.acervos a on a.id=$2 where not c.archived and c.id=$1`,
+        [copy, destination],
+      );
+      if (!item) throw new NotFoundException('Exemplar ou acervo não encontrado.');
+      if (item.current_id !== destination.toLowerCase()) {
+        if (item.current_id !== source.toLowerCase()) throw new ConflictException('Atualize o acervo.');
+        if (item.loaned) throw new ConflictException('Exemplar emprestado.');
+        await db.query('delete from collection.copy_locations where copy_id=$1', [copy]);
+        await db.query('update collection.copies set destination_id=$2 where id=$1', [copy, destination]);
+      }
+      return { id: copy, acervoId: destination };
+    });
+  }
+
+  copies(accountId: string, acervoId: string, query: CopiesQuery): Promise<CopiesPage> {
     return this.database.asUser(accountId, async (client) => {
       const acervo = await client.query('select 1 from collection.acervos where id = $1', [acervoId]);
       if (!acervo.rowCount) {
@@ -82,18 +289,30 @@ export class CollectionService {
       }
 
       const { rows } = await client.query<Copy>(
-        `select c.id, c.registration_id as "registrationId", c.ordinal, r.quantity,
+        `select c.id,c.archived,c.copy_version as "copyVersion",c.collector_tag as tag,c.shelf_position as position, c.registration_id as "registrationId", c.ordinal, r.quantity, s.name as shelf, s.id as "shelfId",
+                exists(select 1 from loans.loans loan where loan.copy_id=c.id and loan.state not in ('returned','cancelled')) as loaned,
                 json_build_object('id', e.id, 'workId', w.id, 'title', w.title,
                   'category', w.category, 'label', e.label, 'publisher', e.publisher,
-                  'isbn', e.isbn, 'isPrivate', w.publication='private') as edition
+                  'isbn', e.isbn, 'author',e.author,'externalCover',e.external_cover,'isPrivate', w.publication='private') as edition
            from collection.copies c
            join collection.registrations r on r.id = c.registration_id
            join catalog.editions e on e.id = r.edition_id
            join catalog.works w on w.id = e.work_id
-          where r.acervo_id = $1 and ($2::text is null or w.category = $2)
-          order by w.title, e.label, r.id, c.ordinal
+           left join collection.copy_locations l on l.copy_id=c.id
+           left join collection.shelves s on s.id=l.shelf_id
+          where (not c.archived or $7::boolean) and coalesce(c.destination_id,r.acervo_id) = $1 and ($2::text is null or w.category = $2)
+            and ($5::uuid is null or e.id=$5)
+            and strpos(lower(concat_ws(' ',w.title,e.author,e.label,e.publisher,e.isbn,s.name)), lower($6)) > 0
+          order by w.title, e.label, e.id, r.id, c.ordinal
           limit $3 offset $4`,
-        [acervoId, query.category ?? null, PAGE_SIZE + 1, query.offset],
+        [
+          acervoId,
+          query.category ?? null,
+          PAGE_SIZE + 1,
+          query.offset,
+          query.editionId ?? null,
+          query.q?.trim() ?? '',query.includeArchived==='1',
+        ],
       );
       return {
         items: rows.slice(0, PAGE_SIZE),

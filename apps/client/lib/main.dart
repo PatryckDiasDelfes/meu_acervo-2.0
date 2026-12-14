@@ -1,3 +1,4 @@
+import 'package:meu_acervo/features/collection/data/background.dart';
 import 'package:meu_acervo/core/router/app_router.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
@@ -33,6 +34,7 @@ Future<void> main() async {
     return;
   }
 
+  await startSyncWorker();
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabasePublishableKey,
