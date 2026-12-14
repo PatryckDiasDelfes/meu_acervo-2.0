@@ -102,6 +102,24 @@ void main() {
       router.go('/leitura');
       await _pumpRoute(tester);
       expect(find.byType(EpubLibraryPage), findsOneWidget);
+      var epubLibrary = tester.widget<EpubLibraryPage>(
+        find.byType(EpubLibraryPage),
+      );
+      expect(epubLibrary.accountId, 'offline-epub-preview');
+      expect(epubLibrary.offlineMode, isTrue);
+      expect(find.text('Paginômetro'), findsNothing);
+      expect(find.text('Capítulos e volumes'), findsNothing);
+
+      router.go('/');
+      await _pumpRoute(tester);
+      expect(find.byType(GuestHomePage), findsOneWidget);
+      await tester.tap(find.text('Abrir leitura'));
+      await _pumpRoute(tester);
+      expect(find.byType(EpubLibraryPage), findsOneWidget);
+      epubLibrary = tester.widget<EpubLibraryPage>(
+        find.byType(EpubLibraryPage),
+      );
+      expect(epubLibrary.accountId, 'offline-epub-preview');
 
       router.go('/perfil');
       await _pumpRoute(tester);
@@ -128,5 +146,18 @@ void main() {
     await tester.tap(find.text('Explorar meu acervo'));
     await _pumpRoute(tester);
     expect(find.byType(GuestLibraryPage), findsOneWidget);
+
+    final router = GoRouter.of(tester.element(find.byType(GuestLibraryPage)));
+    router.go('/');
+    await _pumpRoute(tester);
+    expect(find.byType(GuestHomePage), findsOneWidget);
+    await tester.tap(find.text('Abrir leitura'));
+    await _pumpRoute(tester);
+    expect(find.byType(EpubLibraryPage), findsOneWidget);
+    final epubLibrary = tester.widget<EpubLibraryPage>(
+      find.byType(EpubLibraryPage),
+    );
+    expect(epubLibrary.accountId, 'offline-epub-preview');
+    expect(epubLibrary.offlineMode, isTrue);
   });
 }
