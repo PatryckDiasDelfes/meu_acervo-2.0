@@ -96,7 +96,9 @@ void main() {
     },
   );
 
-  test('lê exemplares gravados pela versão anterior sem perder dados', () async {
+  test(
+    'lê exemplares gravados pela versão anterior sem perder dados',
+    () async {
     final box = await Hive.openBox<String>('guest_library');
     await box.put(
       'snapshot',
@@ -121,7 +123,8 @@ void main() {
     expect(copies.single.location, 'Estante A');
     expect(copies.single.isbn, isEmpty);
     expect(copies.single.condition, isEmpty);
-  });
+    },
+  );
 
   test('preserva o snapshot ao encontrar um formato desconhecido', () async {
     final box = await Hive.openBox<String>('guest_library');
