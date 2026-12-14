@@ -49,8 +49,29 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
 
   Future<Box<dynamic>> _openLibrary() async {
     final box = await Hive.openBox<dynamic>('epub_library_${widget.accountId}');
+    await _migrateLegacyGuestLibrary(box);
     unawaited(_loadOlderBookCovers(box));
     return box;
+  }
+
+  /// Preserves EPUBs imported by older visitor builds that used the
+  /// `guest` storage namespace. Existing records in the destination win
+  /// on key collisions; the legacy box is intentionally left untouched.
+  Future<void> _migrateLegacyGuestLibrary(Box<dynamic> destination) async {
+    if (widget.accountId != 'offline-epub-preview') return;
+
+    final legacy = await Hive.openBox<dynamic>('epub_library_guest');
+    if (legacy.isEmpty) return;
+
+    final missingRecords = <dynamic, dynamic>{};
+    for (final key in legacy.keys) {
+      if (!destination.containsKey(key)) {
+        missingRecords[key] = legacy.get(key);
+      }
+    }
+    if (missingRecords.isNotEmpty) {
+      await destination.putAll(missingRecords);
+    }
   }
 
   Future<void> _loadOlderBookCovers(Box<dynamic> box) async {
