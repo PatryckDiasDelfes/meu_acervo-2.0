@@ -76,7 +76,10 @@ Não considere a API pronta se a segunda rota não retornar `{"status":"ok"}`.
 
 O ambiente local disponibiliza os valores públicos necessários em
 `tooling/dev/.env`. Leia-os no PowerShell e passe-os como `--dart-define`.
-O exemplo abaixo carrega somente as três variáveis públicas:
+Conecte um único Android por USB, ative a depuração USB e autorize o
+computador. Com o Android SDK Platform-Tools no PATH, execute na raiz
+do repositório. O encaminhamento por USB permite manter os serviços locais
+restritos ao próprio computador.
 
 ```powershell
 $envFile = Get-Content tooling/dev/.env
@@ -84,10 +87,14 @@ $envMap = @{}
 foreach ($line in $envFile) {
   if ($line -match '^([^#=]+)=(.*)$') { $envMap[$matches[1]] = $matches[2] }
 }
-flutter run -d chrome --dart-define="SUPABASE_URL=$($envMap.SUPABASE_URL)" --dart-define="SUPABASE_PUBLISHABLE_KEY=$($envMap.SUPABASE_PUBLISHABLE_KEY)" --dart-define="API_BASE_URL=http://127.0.0.1:3000"
+adb reverse tcp:55421 tcp:55421
+adb reverse tcp:3000 tcp:3000
+Set-Location apps/client
+flutter run -d (adb get-serialno) --dart-define="SUPABASE_URL=$($envMap.SUPABASE_URL)" --dart-define="SUPABASE_PUBLISHABLE_KEY=$($envMap.SUPABASE_PUBLISHABLE_KEY)" --dart-define="API_BASE_URL=http://127.0.0.1:3000"
+Set-Location ../..
 ```
 
-Para Android físico, substitua `127.0.0.1` pelo IP LAN do computador
+Como alternativa ao USB, para testar pela rede local, substitua `127.0.0.1` pelo IP LAN do computador
 tanto em `SUPABASE_URL` quanto em `API_BASE_URL`. O telefone e o computador
 precisam estar na mesma rede, e o firewall deve permitir as portas 55421 e
 3000. O serviço Compose está vinculado a loopback por padrão; para teste em

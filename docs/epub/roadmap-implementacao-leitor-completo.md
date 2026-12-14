@@ -239,9 +239,8 @@ Comandos mínimos no diretório `apps/client`:
 - `flutter analyze`
 - `flutter test --reporter expanded`
 - `flutter build apk --debug`
-- `flutter build web`
 
-Executar também os testes de navegador/integração disponíveis no projeto. Se um comando não puder ser executado no ambiente, registrar explicitamente como não executado; não inferir sucesso a partir de CI antigo ou de compilação isolada.
+Executar também os testes de integração em dispositivos móveis disponíveis no projeto. Se um comando não puder ser executado no ambiente, registrar explicitamente como não executado; não inferir sucesso a partir de CI antigo ou de compilação isolada.
 
 ## 9. Critérios de aceite globais
 
