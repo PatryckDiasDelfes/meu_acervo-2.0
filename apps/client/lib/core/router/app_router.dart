@@ -82,7 +82,15 @@ GoRouter createAppRouter({
     return null;
   },
   routes: [
-    GoRoute(path: '/acervo-local', redirect: (_, _) => '/acervo'),
+    GoRoute(
+      path: '/acervo-local',
+      redirect: (_, _) => session.session == null ? '/acervo' : null,
+      builder: (context, _) => GuestLibraryPage(
+        library: guestLibrary,
+        onSignIn: () => context.go('/acervo'),
+        exitLabel: 'Voltar à conta',
+      ),
+    ),
     GoRoute(
       path: '/incorporar-acervo',
       builder: (_, _) {

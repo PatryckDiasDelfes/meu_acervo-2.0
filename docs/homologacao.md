@@ -1,6 +1,6 @@
 # Homologação do Meu Acervo 2.0
 
-A branch homologacao reúne os PRs 23 a 29 e inclui a main no histórico. O PR 14 é um plano de produto. O PR 20 permanece separado porque o gerador grava escapes literais no arquivo .env. O PR 21 abre o leitor a visitantes e diverge da regra atual de acesso com conta.
+A versão 1.0.0+10 reúne dev-off e homologacao na branch integration/dev-off-acervo. O visitante organiza o acervo e lê EPUBs locais. Recursos de conta e sincronização exigem login. O PR central reúne os PRs 14, 21, 23 a 31 e 33.
 
 ## APK unificado
 
