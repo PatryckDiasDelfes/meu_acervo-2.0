@@ -106,7 +106,9 @@ void main() {
     expect(controller.resumableCfi, 'epubcfi(/6/8)');
   });
 
-  test('mantém a posição pendente quando a gravação local falha', () async {
+  test(
+    'mantém a posição pendente quando a gravação local falha',
+    () async {
     final box = _FailingBox()
       ..values['book-controller'] = {
         'id': 'book-controller',
@@ -138,8 +140,9 @@ void main() {
     expect(box.values['book-controller']['cfi'], 'epubcfi(/6/12)');
     expect(box.values['book-controller']['progress'], 0.73);
     expect(subject.positionPersistenceError, isNull);
-    await subject.dispose();
-  });
+      await subject.dispose();
+    },
+  );
 
   test(
     'carrega preferências padrão quando não há configuração salva',
