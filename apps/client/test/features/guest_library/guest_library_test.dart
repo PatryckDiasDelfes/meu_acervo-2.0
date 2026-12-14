@@ -99,30 +99,30 @@ void main() {
   test(
     'lê exemplares gravados pela versão anterior sem perder dados',
     () async {
-    final box = await Hive.openBox<String>('guest_library');
-    await box.put(
-      'snapshot',
-      jsonEncode({
-        'format': 'meu-acervo-visitante',
-        'version': 1,
-        'copies': [
-          {
-            'id': 'legacy-copy',
-            'title': 'Livro antigo',
-            'author': 'Autora',
-            'location': 'Estante A',
-          },
-        ],
-      }),
-    );
+      final box = await Hive.openBox<String>('guest_library');
+      await box.put(
+        'snapshot',
+        jsonEncode({
+          'format': 'meu-acervo-visitante',
+          'version': 1,
+          'copies': [
+            {
+              'id': 'legacy-copy',
+              'title': 'Livro antigo',
+              'author': 'Autora',
+              'location': 'Estante A',
+            },
+          ],
+        }),
+      );
 
-    final copies = await GuestLibrary.local().load();
-    expect(copies, hasLength(1));
-    expect(copies.single.id, 'legacy-copy');
-    expect(copies.single.title, 'Livro antigo');
-    expect(copies.single.location, 'Estante A');
-    expect(copies.single.isbn, isEmpty);
-    expect(copies.single.condition, isEmpty);
+      final copies = await GuestLibrary.local().load();
+      expect(copies, hasLength(1));
+      expect(copies.single.id, 'legacy-copy');
+      expect(copies.single.title, 'Livro antigo');
+      expect(copies.single.location, 'Estante A');
+      expect(copies.single.isbn, isEmpty);
+      expect(copies.single.condition, isEmpty);
     },
   );
 
