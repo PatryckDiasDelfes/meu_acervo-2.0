@@ -113,7 +113,21 @@ void main() {
       router.go('/');
       await _pumpRoute(tester);
       expect(find.byType(GuestHomePage), findsOneWidget);
-      await tester.ensureVisible(find.text('Abrir leitura'));
+      await tester.scrollUntilVisible(
+
+        find.text('Abrir leitura'),
+
+        300,
+
+        scrollable: find.descendant(
+
+          of: find.byType(GuestHomePage),
+
+          matching: find.byType(Scrollable),
+
+        ).first,
+
+      );
 
       await tester.pump(const Duration(milliseconds: 400));
 
@@ -155,7 +169,21 @@ void main() {
     router.go('/');
     await _pumpRoute(tester);
     expect(find.byType(GuestHomePage), findsOneWidget);
-    await tester.ensureVisible(find.text('Abrir leitura'));
+    await tester.scrollUntilVisible(
+
+      find.text('Abrir leitura'),
+
+      300,
+
+      scrollable: find.descendant(
+
+        of: find.byType(GuestHomePage),
+
+        matching: find.byType(Scrollable),
+
+      ).first,
+
+    );
 
     await tester.pump(const Duration(milliseconds: 400));
 
