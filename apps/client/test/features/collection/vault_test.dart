@@ -15,13 +15,22 @@ void main() {
     for (var i = 0; i < 33; i++) {
       await vault.storeCover('$i', Uint8List.fromList([i]));
     }
+    expect(await vault.readCover('0'), [0]);
+    for (var i = 0; i < 32; i++) {
+      await vault.storeCover('large-$i', Uint8List(262144));
+    }
     expect(await vault.readCover('0'), isNull);
+    final bytes = await vault
+        .customSelect('SELECT sum(length(payload)) as size FROM covers')
+        .getSingle();
+    expect(bytes.read<int>('size'), lessThanOrEqualTo(8388608));
+    await vault.storeCover('32', Uint8List.fromList([32]));
     expect(await vault.readCover('32'), [32]);
     expect(await vault.read(), isNull);
     await vault.storeCover('32', Uint8List(262145));
     expect(await vault.readCover('32'), isNull);
     await vault.clear();
-    expect(await vault.readCover('31'), isNull);
+    expect(await vault.readCover('large-31'), isNull);
   });
   test('SQLite protege títulos e preserva a fila e a versão anterior', () async {
     final vault = LibraryVault(

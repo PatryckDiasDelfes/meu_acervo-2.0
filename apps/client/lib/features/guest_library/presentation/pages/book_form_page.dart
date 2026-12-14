@@ -48,6 +48,15 @@ class BookFormPage extends StatefulWidget {
 
 class _BookFormPageState extends State<BookFormPage> {
   Timer? timer;
+  AppLifecycleListener? _lifecycle;
+  bool recovered = false;
+  void flushDraft() {
+    if (timer?.isActive == true) {
+      timer?.cancel();
+      saveDraft();
+    }
+  }
+
   bool get draft => widget.original == null && widget.scan == null;
   Future<void> recover() async {
     try {
@@ -55,6 +64,7 @@ class _BookFormPageState extends State<BookFormPage> {
         'draft:${widget.selected.id}',
       );
       if (!mounted ||
+          timer != null ||
           raw == null ||
           raw.isEmpty ||
           _title.text.isNotEmpty ||
@@ -63,6 +73,13 @@ class _BookFormPageState extends State<BookFormPage> {
         return;
       }
       final data = jsonDecode(raw);
+      _condition = data['condition'] ?? '';
+      _quantity = data['quantity'] ?? 1;
+      if (widget.collections.any((c) => c.id == data['destination'])) {
+        _destination = data['destination'];
+      }
+      meta = InventoryEditor(Inventory.fromJson(data['inventory'] ?? {}));
+      recovered = true;
       _title.text = data['title'];
       _author.text = data['author'];
       code.text = data['isbn'];
@@ -78,6 +95,10 @@ class _BookFormPageState extends State<BookFormPage> {
 
   void saveDraft() {
     final data = jsonEncode({
+      'condition': _condition,
+      'quantity': _quantity,
+      'destination': _destination,
+      'inventory': meta.result.toJson(),
       'title': _title.text,
       'author': _author.text,
       'location': _location.text,
@@ -97,7 +118,7 @@ class _BookFormPageState extends State<BookFormPage> {
   late final code = TextEditingController(
     text: widget.scan ?? widget.original?.isbn,
   );
-  late final meta = InventoryEditor(
+  late InventoryEditor meta = InventoryEditor(
     widget.copy?.inventory ?? const Inventory(),
   );
   final lookup = BookLookup(http.Client());
@@ -107,6 +128,10 @@ class _BookFormPageState extends State<BookFormPage> {
   void initState() {
     super.initState();
     if (draft) {
+      _lifecycle = AppLifecycleListener(
+        onInactive: flushDraft,
+        onPause: flushDraft,
+      );
       for (final field in [_title, _author, code, _location]) {
         field.addListener(changed);
       }
@@ -154,10 +179,8 @@ class _BookFormPageState extends State<BookFormPage> {
 
   @override
   void dispose() {
-    if (timer?.isActive == true) {
-      timer?.cancel();
-      saveDraft();
-    }
+    _lifecycle?.dispose();
+    flushDraft();
     lookup.close();
     code.dispose();
     _title.dispose();
@@ -269,6 +292,7 @@ class _BookFormPageState extends State<BookFormPage> {
     body: SafeArea(
       child: Form(
         key: _form,
+        onChanged: draft ? changed : null,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -361,7 +385,8 @@ class _BookFormPageState extends State<BookFormPage> {
               ],
               if (widget.copy == null)
                 TextFormField(
-                  initialValue: '1',
+                  key: ValueKey('quantity-$recovered'),
+                  initialValue: _quantity.toString(),
                   decoration: const InputDecoration(labelText: 'Quantidade'),
                   keyboardType: TextInputType.number,
                   onChanged: (v) => _quantity = int.tryParse(v) ?? 0,
@@ -372,6 +397,7 @@ class _BookFormPageState extends State<BookFormPage> {
               const SizedBox(height: 12),
               if (widget.collections.isNotEmpty)
                 DropdownButtonFormField<String>(
+                  key: ValueKey('destination-$recovered'),
                   initialValue: _destination,
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Acervo'),
@@ -388,6 +414,7 @@ class _BookFormPageState extends State<BookFormPage> {
                 ),
               const SizedBox(height: 10),
               TextFormField(
+                key: ValueKey('condition-$recovered'),
                 initialValue: _condition,
                 maxLength: 80,
                 decoration: const InputDecoration(
@@ -417,7 +444,7 @@ class _BookFormPageState extends State<BookFormPage> {
                       : null,
                 ),
               ),
-              InventoryFields(meta),
+              InventoryFields(meta, key: ValueKey('inventory-$recovered')),
               if (widget.copy != null)
                 const Text(
                   'A localização e a conservação valem apenas para este exemplar. A capa é compartilhada pela edição.',
@@ -432,7 +459,10 @@ class _BookFormPageState extends State<BookFormPage> {
                         .showSnackBar(SnackBar(content: Text(warning)));
                     return;
                   }
-                  timer?.cancel();
+                  if (draft) {
+                    timer?.cancel();
+                    saveDraft();
+                  }
                   Navigator.pop(context, (
                     cover: _cover,
                     destination: _destination,

@@ -1,3 +1,8 @@
+import "dart:io";
+
+import "package:cryptography/cryptography.dart";
+import "package:drift/native.dart";
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +34,70 @@ class _Vault extends Fake implements LibraryVault {
 }
 
 void main() {
+  test(
+    'retoma do SQLite após fechar e reabrir sem publicar uma página parcial',
+    () async {
+      final tmp = await Directory.systemTemp.createTemp('resume');
+      addTearDown(() => tmp.delete(recursive: true));
+      final file = File('${tmp.path}/vault.db');
+      final key = await AesGcm.with256bits().newSecretKey();
+      LibraryVault vault() => LibraryVault(NativeDatabase(file), key);
+      final seed = vault();
+      await seed.write({
+        'collections': [
+          {'id': 'a', 'name': 'A', 'revision': 'old'},
+        ],
+        'queue': [],
+        'copies': [],
+        'editions': [],
+        'shelves': [],
+      });
+      await seed.close();
+      var first = 0, second = 0;
+      final api = AcervoApi(
+        'https://test.invalid',
+        MockClient((r) async {
+          Object body = [];
+          if (r.url.path.endsWith('acervos')) {
+            body = [
+              {'id': 'a', 'name': 'A', 'revision': 'new', 'syncPageSize': 500},
+            ];
+          } else if (r.url.path.endsWith('sync')) {
+            final start = jsonDecode(r.body)['after'] == null;
+            if (start) first++;
+            if (!start && ++second == 1) throw http.ClientException('offline');
+            body = {
+              'items': [
+                {
+                  'id': start ? 'a' : 'b',
+                  'edition': {'id': 'ed', 'title': 'Livro privado'},
+                },
+              ],
+              'next': start ? 'a' : null,
+            };
+          }
+          return http.Response(jsonEncode(body), 200);
+        }),
+        () => 'test',
+      );
+      OfflineLibrary create() =>
+          OfflineLibrary(api, 'test', vaultFactory: () async => vault());
+      final original = create();
+      await original.sync();
+      expect(original.books, isEmpty);
+      await original.shutdown();
+      expect(
+        latin1.decode(await file.readAsBytes()),
+        isNot(contains('Livro privado')),
+      );
+      final reopened = create();
+      addTearDown(reopened.shutdown);
+      await reopened.sync();
+      expect(reopened.books.length, 2);
+      expect(first, 1);
+      expect(second, 2);
+    },
+  );
   test(
     'retoma página interrompida e só confirma após gravação durável',
     () async {

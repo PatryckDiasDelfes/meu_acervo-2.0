@@ -70,13 +70,16 @@ export class CollectionService {
             and ($2::uuid is null or c.id > $2)
           order by c.id limit 501
         )
-        select id, md5(row_to_json(page)::text) as digest, row_to_json(page) as payload
-        from page order by id`,
-        [acervo, input.after ?? null],
+        , signed as materialized (
+          select id, md5(row_to_json(page)::text) as digest, row_to_json(page) as payload
+          from page
+        )
+        select id,digest,case when digest=any($3::text[]) then null else payload end as payload
+        from signed order by id`,
+        [acervo, input.after ?? null, input.known],
       );
-      const known = new Set(input.known);
       const items = rows.slice(0, 500).map(({ id, digest, payload }) =>
-        known.has(digest) ? { id, digest } : { ...payload, digest });
+        payload === null ? { id, digest } : { ...payload, digest });
       return { items, next: rows.length > 500 ? rows[499].id : null };
     });
   }
@@ -245,7 +248,19 @@ export class CollectionService {
           and (not $3 or not exists(select from loans.loans where copy_id=c.id and state not in ('returned','cancelled')))`,
         [copy,acervo,input.archived,input.tag,input.position,input.version],
       );
-      if (!updated.rowCount) throw new ConflictException('O exemplar mudou ou está emprestado. Confira antes de tentar novamente.');
+      if (!updated.rowCount) {
+        const current = await db.query(
+          `select c.copy_version as version,c.archived,coalesce(c.collector_tag,'') as tag,
+            coalesce(c.shelf_position,'') as position
+           from collection.copies c join collection.registrations r on r.id=c.registration_id
+           where c.id=$1 and coalesce(c.destination_id,r.acervo_id)=$2 and c.copy_version>$3`,
+          [copy,acervo,input.version],
+        );
+        if (current.rowCount) {
+          throw new ConflictException({message:'O exemplar mudou em outro aparelho.',current:current.rows[0]});
+        }
+        throw new ConflictException('O exemplar mudou ou está emprestado. Confira antes de tentar novamente.');
+      }
       await db.query(
         `insert into collection.copy_revisions(owner_id,copy_id,operation_id,device_id,version,archived,tag,position_label)
          values($1,$2,$3,$4,$5,$6,$7,$8)`,

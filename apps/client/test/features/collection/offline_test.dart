@@ -17,6 +17,7 @@ void main() {
   late String collection;
   late int pages;
   late String revision;
+  Map<String, dynamic>? remoteChange;
 
   const edition = {
     'title': 'Teste',
@@ -28,6 +29,7 @@ void main() {
   setUp(() async {
     dir = await Directory.systemTemp.createTemp();
     Hive.init(dir.path);
+    remoteChange = null;
     sent = [];
     pages = 0;
     revision = 'v1';
@@ -47,6 +49,11 @@ void main() {
             );
         if (r.method == 'PUT') {
           sent.add(r);
+          if (path.contains('/revisions/') && remoteChange != null) {
+            final current = remoteChange;
+            remoteChange = null;
+            return reply({'message': 'Conflito', 'current': current}, 409);
+          }
           if (blocked) return reply({'message': 'Conflito'}, 409);
           if (path.contains('/registrations/')) {
             if (lose) {
@@ -148,6 +155,46 @@ void main() {
     }
   });
 
+  for (final sameField in [true, false]) {
+    test(
+      'duas instalações editam ${sameField ? "a etiqueta" : "etiqueta e posição"}',
+      () async {
+        final db = OfflineLibrary(api, 'merge');
+        addTearDown(db.dispose);
+        await fill(db);
+        await db.revise('reg:1', tag: 'Minha');
+        remoteChange = {
+          'version': 1,
+          'archived': false,
+          'position': 'A1',
+          'tag': sameField ? 'Outra' : '',
+        };
+        online = true;
+        await db.sync();
+        final attempts = sent
+            .where((r) => r.url.path.contains('/revisions/'))
+            .toList();
+        if (sameField) {
+          expect(db.pending, 1);
+          expect(db.conflict, contains('etiqueta'));
+          expect(attempts.length, 1);
+          expect(db.review!.fields, ['tag']);
+          await db.resolveRevision(db.review!, {'tag': false});
+          expect(db.pending, 0);
+          expect(jsonDecode(sent.last.body)['tag'], 'Outra');
+          expect(jsonDecode(sent.last.body)['position'], 'A1');
+        } else {
+          expect(attempts.length, 2);
+          expect(attempts.first.url, attempts.last.url);
+          final retry = jsonDecode(attempts.last.body);
+          expect(retry['tag'], 'Minha');
+          expect(retry['version'], 1);
+          expect(retry['position'], 'A1');
+          expect(db.pending, 0);
+        }
+      },
+    );
+  }
   test('manifesto evita novo download e detecta mudança de versão', () async {
     final db = OfflineLibrary(api, 'a');
     addTearDown(db.dispose);

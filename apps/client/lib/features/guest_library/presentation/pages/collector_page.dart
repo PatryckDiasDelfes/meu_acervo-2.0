@@ -164,17 +164,18 @@ class _CollectorPageState extends State<CollectorPage> {
       ],
     );
     if (file == null) return;
-    if (await file.length() > 5000000) throw invalidSheet;
+    if (await file.length() > importLimit(file.name)) throw invalidSheet;
     if (!mounted) return;
     cancelled = false;
     setState(() => parsing = true);
-    final rows =
-        await compute(parseSheet, (
+    final preview =
+        await compute(previewSheet, (
           file.name.toLowerCase(),
           await file.readAsBytes(),
         )).whenComplete(() {
           if (mounted) setState(() => parsing = false);
         });
+    final rows = preview.books;
     if (!mounted || cancelled || rows.isEmpty) return;
     final duplicates = rows
         .where((b) => c.index.containsKey(barcode(b.isbn)))
@@ -184,6 +185,7 @@ class _CollectorPageState extends State<CollectorPage> {
       builder: (ctx) => AlertDialog(
         title: Text('Importar ${rows.length} exemplares?'),
         content: Text(
+          '${preview.rejected > 0 ? "Backup danificado. ${preview.rejected} exemplares ficaram fora da recuperação. Apenas os blocos verificados serão importados.\n\n" : ""}'
           'Primeira linha: ${rows.first.title}\n$duplicates com ISBN já presente. Planilhas adicionam novas cópias. O JSON preserva os identificadores.\n\nUse Título, Autor, ISBN e Estante.',
         ),
         actions: [
@@ -193,7 +195,9 @@ class _CollectorPageState extends State<CollectorPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Importar'),
+            child: Text(
+              preview.rejected > 0 ? 'Recuperar parte válida' : 'Importar',
+            ),
           ),
         ],
       ),

@@ -1,3 +1,4 @@
+import 'synchronization/revision_merge.dart';
 import 'synchronization/copy_download.dart';
 import 'local/stub.dart' if (dart.library.io) 'local/native.dart';
 import 'local/vault.dart';
@@ -99,8 +100,38 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
     }
   }
 
+  RevisionConflict? _review;
+  RevisionConflict? get review => syncing ? null : _review;
+
+  Future<void> _replaceRevision(_Row op, _Row merged, _Row current) =>
+      _locked(() async {
+        if (_closed || _queue.isEmpty || !identical(_queue.first, op)) {
+          throw const LibraryFailure('A fila mudou. Confira a sincronização.');
+        }
+        _queue[0] = {...op, 'body': merged, 'base': revisionBase(current)};
+        try {
+          await _save({});
+        } catch (_) {
+          _queue[0] = op;
+          rethrow;
+        }
+      });
+
+  Future<void> resolveRevision(
+    RevisionConflict item,
+    Map<String, bool> choices,
+  ) async {
+    if (!identical(review, item)) {
+      throw const LibraryFailure('Confira a versão mais recente.');
+    }
+    await _replaceRevision(item.operation, item.resolve(choices), item.remote);
+    _review = null;
+    await sync();
+  }
+
   bool _rejectedMove = false;
-  bool get canCancelMove => _rejectedMove && pending > 0 && !syncing;
+  bool get canCancelMove =>
+      _review == null && _rejectedMove && pending > 0 && !syncing;
   Future<void> cancelRejectedMove() async {
     if (!canCancelMove) return;
     await _locked(() async {
@@ -212,6 +243,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         {...c, 'library': _collections[c['collection']]?['name']},
   ];
   int _failures = 0;
+  int? retrySeconds;
   static const root = 'collection/acervos';
   Future<void> open() => _opening ??= _load();
   Future<void> _load() async {
@@ -384,7 +416,9 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   Future<void> sync() async {
     if (_closed || syncing) return;
     syncing = true;
+    _review = null;
     downloaded = 0;
+    retrySeconds = null;
     syncError = null;
     _rejectedMove = false;
     conflict = null;
@@ -397,6 +431,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         _checkpointPending = false;
       }
       final elapsed = Stopwatch()..start();
+      final rebased = <String>{};
       while (!_closed && _queue.isNotEmpty) {
         if (background && elapsed.elapsedMilliseconds > 2500) return;
         final op = _queue.first;
@@ -406,15 +441,41 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         if (parts.length >= 6 && parts[3] == 'copies') {
           parts[4] = _resolve(parts[4]);
         }
-        final response = await remote.request(
-          parts.join('/'),
-          timeout: Duration(seconds: background ? 4 : 15),
-          body: {
-            ...body,
-            if (body['ids'] != null)
-              'ids': [for (final id in body['ids']) _resolve(id)],
-          },
-        );
+        Object? response;
+        try {
+          response = await remote.request(
+            parts.join('/'),
+            timeout: Duration(seconds: background ? 4 : 15),
+            body: {
+              ...body,
+              if (body['ids'] != null)
+                'ids': [for (final id in body['ids']) _resolve(id)],
+            },
+          );
+        } on LibraryFailure catch (failure) {
+          final current = failure.current;
+          if (_closed ||
+              current == null ||
+              op['base'] == null ||
+              !rebased.add(path) ||
+              current['version'] is! int ||
+              current['version'] <= body['version'] ||
+              current['tag'] is! String ||
+              current['position'] is! String ||
+              current['archived'] is! bool) {
+            rethrow;
+          }
+          final item = RevisionConflict(
+            op,
+            current,
+            _copies[path.split('/')[4]]?['edition']?['title'] ??
+                'Revisar exemplar',
+          );
+          if (item.fields.isNotEmpty) _review = item;
+          final merged = mergeRevision(item.base, item.local, current);
+          await _replaceRevision(op, merged, current);
+          continue;
+        }
         if (_closed) return;
         await _locked(() async {
           final patch = <String, dynamic>{};
@@ -456,6 +517,13 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
               a['revision'] == _collections[a['id']]?['revision'])
             a['id'],
       };
+      if (unchanged.length == list.length &&
+          list.length == _collections.length) {
+        _lastRefresh = DateTime.now();
+        _failures = 0;
+        offline = false;
+        return;
+      }
       final fresh = <String, _Row>{};
       final shelves = <String, _Row>{};
       for (final c in _copies.values) {
@@ -485,6 +553,12 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
               downloaded = start + count;
               _signal();
             },
+            restore: (seq) async => _vault?.stagedPage(download.scope, seq),
+            save: (seq, page) => _locked(() async {
+              if (!_closed && pending == 0 && identical(download, _download)) {
+                await _vault?.stagePage(download.scope, seq, page);
+              }
+            }),
           )) {
             return;
           }
@@ -587,7 +661,9 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       if (conflict == null) {
         if (offline) {
           if (_failures < 6) _failures++;
-          _schedule(2 << _failures);
+          retrySeconds = 2 << _failures;
+          _schedule(retrySeconds!);
+          _signal();
         } else if (pending > 0) {
           _schedule(1);
         }
@@ -786,6 +862,8 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           }
         }
         _queue.add({
+          if (parts.length == 7 && parts[5] == 'revisions')
+            'base': revisionBase(beforeCopies[parts[4]]!),
           'path': path,
           'body': {
             ...body,

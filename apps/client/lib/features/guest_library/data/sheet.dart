@@ -15,10 +15,26 @@ const invalidSheet = FormatException(
   'Confira o arquivo e os cabeçalhos. Use Título, Autor, ISBN e Estante.',
 );
 List<GuestCopy> parseSheet((String, Uint8List) input) {
+  final result = previewSheet(input);
+  if (result.rejected > 0) {
+    throw const FormatException('Backup parcialmente corrompido.');
+  }
+  return result.books;
+}
+
+int importLimit(String name) =>
+    name.toLowerCase().endsWith('.json') ? maxBackupBytes : 5000000;
+
+ImportPreview previewSheet((String, Uint8List) input) {
   final (name, bytes) = input;
-  if (bytes.length > maxBackupBytes) throw invalidSheet;
+  if (bytes.length > importLimit(name)) throw invalidSheet;
   if (name.endsWith('.json')) {
     final data = jsonDecode(utf8.decode(bytes));
+    if (data is Map<String, dynamic> &&
+        data['format'] == 'meu-acervo-visitante' &&
+        data['version'] == 2) {
+      return decodeBlocks(data);
+    }
     if (data['format'] != 'meu-acervo-visitante' || data['version'] != 1) {
       throw invalidSheet;
     }
@@ -31,8 +47,12 @@ List<GuestCopy> parseSheet((String, Uint8List) input) {
     if (items.any((e) => e.title.trim().isEmpty || e.id.isEmpty)) {
       throw invalidSheet;
     }
-    return items;
+    return (books: items, rejected: 0);
   }
+  return (books: _spreadsheet(name, bytes), rejected: 0);
+}
+
+List<GuestCopy> _spreadsheet(String name, Uint8List bytes) {
   final rows = name.endsWith('.xlsx') ? _xlsx(bytes) : _csv(bytes);
   if (rows.isEmpty || rows.length > 50001) throw invalidSheet;
   final header = rows.first

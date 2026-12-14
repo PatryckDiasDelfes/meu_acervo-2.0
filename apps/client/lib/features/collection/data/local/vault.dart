@@ -36,6 +36,43 @@ class LibraryVault extends GeneratedDatabase {
       );
     },
   );
+  // Temporary data belongs to this account's vault and is never backed up.
+  Future<void> _prepareDownloads() => customStatement(
+    'CREATE TABLE IF NOT EXISTS downloads (seq INTEGER PRIMARY KEY, payload BLOB NOT NULL)',
+  );
+
+  Future<void> stagePage(String scope, int seq, Document page) async {
+    final encrypted = await _seal('download:$scope:$seq', jsonEncode(page));
+    await _prepareDownloads();
+    await transaction(() async {
+      if (seq == 0) await customStatement('DELETE FROM downloads');
+      await customStatement('INSERT OR REPLACE INTO downloads VALUES (?,?)', [
+        seq,
+        encrypted,
+      ]);
+    });
+  }
+
+  Future<Document?> stagedPage(String scope, int seq) async {
+    if (seq == 0) await _prepareDownloads();
+    final row = await customSelect(
+      'SELECT payload FROM downloads WHERE seq=?',
+      variables: [Variable.withInt(seq)],
+    ).getSingleOrNull();
+    if (row == null) return null;
+    final box = SecretBox.fromConcatenation(
+      row.read<Uint8List>('payload'),
+      nonceLength: 12,
+      macLength: 16,
+    );
+    final data = await cipher.decrypt(
+      box,
+      secretKey: key,
+      aad: utf8.encode('download:$scope:$seq'),
+    );
+    return jsonDecode(utf8.decode(data)) as Document;
+  }
+
   Future<void> _ensureCovers() => customStatement(
     'CREATE TABLE IF NOT EXISTS covers (id TEXT PRIMARY KEY, payload BLOB NOT NULL, saved INTEGER NOT NULL)',
   );
@@ -57,8 +94,23 @@ class LibraryVault extends GeneratedDatabase {
         box.concatenation(),
         DateTime.now().millisecondsSinceEpoch,
       ]);
+      // Adapt to thumbnail size while keeping an 8 MiB encrypted payload budget.
       await customStatement(
-        'DELETE FROM covers WHERE rowid IN (SELECT rowid FROM covers ORDER BY saved DESC, rowid DESC LIMIT -1 OFFSET 32)',
+        '''
+        DELETE FROM covers WHERE rowid IN (
+          SELECT rid FROM (
+            SELECT rowid AS rid, saved,
+              sum(length(payload)) OVER (ORDER BY saved DESC,rowid DESC) AS bytes,
+              row_number() OVER (ORDER BY saved DESC,rowid DESC) AS rank
+            FROM covers
+          ) WHERE bytes>8388608 OR rank>256 OR saved<?
+        )
+      ''',
+        [
+          DateTime.now()
+              .subtract(const Duration(days: 7))
+              .millisecondsSinceEpoch,
+        ],
       );
     });
   }
@@ -181,6 +233,7 @@ class LibraryVault extends GeneratedDatabase {
         : _previous.keys.where((id) => !next.containsKey(id)).toList();
     if (updates.isEmpty && removed.isEmpty) return;
     await transaction(() async {
+      await customStatement('DROP TABLE IF EXISTS downloads');
       await batch((b) {
         for (final id in removed) {
           b.customStatement('DELETE FROM records WHERE id=?', [id]);
@@ -209,6 +262,7 @@ class LibraryVault extends GeneratedDatabase {
       await customStatement('DELETE FROM records');
       await customStatement('DELETE FROM recovery');
       await customStatement('DROP TABLE IF EXISTS covers');
+      await customStatement('DROP TABLE IF EXISTS downloads');
     });
     _previous.clear();
   }

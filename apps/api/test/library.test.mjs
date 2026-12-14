@@ -188,7 +188,10 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal((await request(op,two,change)).status,409);
     assert.equal((await request(op,one,change)).status,200);
     assert.equal((await request(op,one,change)).status,200);
-    assert.equal((await request(revRoute+'/'+randomUUID(),one,change)).status,409);
+    const stale = await request(revRoute+'/'+randomUUID(),one,change);
+    assert.equal(stale.status,409);
+    assert.deepEqual(stale.body.current,{version:1,archived:true,tag:'Especial',position:'A1'});
+    assert.equal((await request(revRoute+'/'+randomUUID(),two,change)).body.current,undefined);
     assert.equal((await request(acervo+'/copies',one)).body.items.length,2);
     assert.equal((await request(acervo+'/copies?includeArchived=1',one)).body.items.find(c=>c.id===copy).archived,true);
     assert.equal((await request(revRoute+'/'+randomUUID(),one,{...change,version:1,archived:false})).status,200);
