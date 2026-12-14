@@ -1,3 +1,4 @@
+import 'package:meu_acervo/shared/widgets/form_screen.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -5,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_thumbnail.dart';
 import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
 import 'package:meu_acervo/features/loans/domain/repositories/organization_repository.dart';
@@ -21,10 +23,12 @@ class CopyActionsDialog extends StatefulWidget {
     super.key,
     required this.acervo,
     required this.copy,
+    this.destinations = const [],
   });
 
   final Acervo acervo;
   final Copy copy;
+  final List<Acervo> destinations;
 
   @override
   State<CopyActionsDialog> createState() => _CopyActionsDialogState();
@@ -139,15 +143,22 @@ class _CopyActionsDialogState extends State<CopyActionsDialog> {
 
     return PopScope(
       canPop: !c.busy,
-      child: AlertDialog(
+      child: FormScreen(
+        busy: c.busy,
         title: Text(widget.copy.edition.title),
-        scrollable: true,
         content: SizedBox(
           width: 400,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const PageIntro(
+                eyebrow: 'Detalhes do exemplar',
+                title: 'Gerenciar exemplar',
+                description:
+                    'Organize a localização física ou registre um empréstimo.',
+                icon: Icons.inventory_2_outlined,
+              ),
               Row(
                 children: [
                   SizedBox(
@@ -168,7 +179,7 @@ class _CopyActionsDialogState extends State<CopyActionsDialog> {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Text(
-                          'Exemplar ${widget.copy.ordinal} de ${widget.copy.quantity}',
+                          'Lote original · ${widget.copy.ordinal} de ${widget.copy.quantity}',
                         ),
                         if (widget.copy.edition.publisher case final publisher?)
                           Text(publisher),
@@ -212,6 +223,42 @@ class _CopyActionsDialogState extends State<CopyActionsDialog> {
                     child: const Text('Ver empréstimos'),
                   ),
                 ] else ...[
+                  if (widget.destinations.isNotEmpty)
+                    PopupMenuButton<Acervo>(
+                      enabled: !c.busy,
+                      itemBuilder: (_) => [
+                        for (final item in widget.destinations)
+                          PopupMenuItem(value: item, child: Text(item.name)),
+                      ],
+                      onSelected: (item) async {
+                        final ok = await showDialog<bool>(
+                          context: context,
+                          builder: (dialog) => AlertDialog(
+                            title: Text('Mover para ${item.name}?'),
+                            content: const Text(
+                              'Somente este exemplar será movido. Ele ficará sem estante.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(dialog),
+                                child: const Text('Cancelar'),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(dialog, true),
+                                child: const Text('Mover'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (context.mounted && ok == true) {
+                          Navigator.pop(context, item);
+                        }
+                      },
+                      child: const ListTile(
+                        title: Text('Mover para outro acervo'),
+                        trailing: Icon(Icons.arrow_drop_down),
+                      ),
+                    ),
                   if (c.shelves.isNotEmpty) ...[
                     DropdownButtonFormField<String>(
                       key: ValueKey(c.selectedShelfId),

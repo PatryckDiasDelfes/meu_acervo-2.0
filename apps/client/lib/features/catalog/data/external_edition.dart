@@ -5,11 +5,12 @@ class ExternalEdition {
     required this.isbn,
     required this.title,
     this.publisher,
+    this.author,
   });
 
   final String isbn;
   final String title;
-  final String? publisher;
+  final String? publisher, author;
 
   static Future<ExternalEdition?> lookup(AcervoApi api, String isbn) async {
     final result = await api.request(
@@ -22,6 +23,7 @@ class ExternalEdition {
     return ExternalEdition(
       isbn: data['isbn'] as String,
       title: data['title'] as String,
+      author: data['author'] as String?,
       publisher: data['publisher'] as String?,
     );
   }

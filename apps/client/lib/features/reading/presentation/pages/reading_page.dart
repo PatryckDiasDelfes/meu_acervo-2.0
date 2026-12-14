@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,7 @@ import 'package:meu_acervo/features/reading/domain/entities/reading.dart';
 import 'package:meu_acervo/features/reading/domain/repositories/reading_repository.dart';
 import 'package:meu_acervo/features/reading/presentation/controllers/reading_controller.dart';
 import 'package:meu_acervo/shared/widgets/page_meter.dart';
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 class ReadingPage extends StatefulWidget {
   const ReadingPage({
@@ -149,6 +151,18 @@ class _ReadingPageState extends State<ReadingPage> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              PageIntro(
+                eyebrow: widget.meterOnly
+                    ? 'Seu ritmo de leitura'
+                    : 'Acompanhamento',
+                title: widget.meterOnly
+                    ? 'Paginômetro'
+                    : 'Sua leitura em andamento',
+                description: widget.meterOnly
+                    ? 'Registre páginas, acompanhe seu histórico e mantenha sua meta diária.'
+                    : 'Acompanhe volumes e capítulos concluídos em cada obra.',
+                icon: LucideIcons.bookOpen,
+              ),
               if (widget.meterOnly)
                 OutlinedButton.icon(
                   onPressed: c.busy ? null : _chooseDay,

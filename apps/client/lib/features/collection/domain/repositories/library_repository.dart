@@ -15,8 +15,11 @@ abstract interface class LibraryRepository {
   Future<LibraryPage<Copy>> copies(
     String acervoId,
     Category? category,
-    int offset,
-  );
+    int offset, {
+    String query = "",
+    String? editionId,
+  });
+  Future<void> move(String source, String copy, String destination);
   Future<void> registerCopies(
     String acervoId,
     String id,

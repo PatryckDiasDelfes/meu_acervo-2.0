@@ -82,16 +82,34 @@ class MockLibraryRepository extends _i1.Mock implements _i3.LibraryRepository {
   _i4.Future<_i2.LibraryPage<_i8.Copy>> copies(
     String? acervoId,
     _i6.Category? category,
-    int? offset,
-  ) => (super.noSuchMethod(
-    Invocation.method(#copies, [acervoId, category, offset]),
+    int? offset, {
+    String? query = '',
+    String? editionId,
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #copies,
+      [acervoId, category, offset],
+      {#query: query, #editionId: editionId},
+    ),
     returnValue: _i4.Future<_i2.LibraryPage<_i8.Copy>>.value(
       _FakeLibraryPage_0<_i8.Copy>(
         this,
-        Invocation.method(#copies, [acervoId, category, offset]),
+        Invocation.method(
+          #copies,
+          [acervoId, category, offset],
+          {#query: query, #editionId: editionId},
+        ),
       ),
     ),
   ) as _i4.Future<_i2.LibraryPage<_i8.Copy>>);
+
+  @override
+  _i4.Future<void> move(String? source, String? copy, String? destination) =>
+      (super.noSuchMethod(
+        Invocation.method(#move, [source, copy, destination]),
+        returnValue: _i4.Future<void>.value(),
+        returnValueForMissingStub: _i4.Future<void>.value(),
+      ) as _i4.Future<void>);
 
   @override
   _i4.Future<void> registerCopies(

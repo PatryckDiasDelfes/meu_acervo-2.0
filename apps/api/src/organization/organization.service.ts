@@ -73,7 +73,7 @@ export class Organization {
        from collection.copies c join collection.registrations r on r.id=c.registration_id
        left join collection.copy_locations m on m.copy_id=c.id
        left join collection.shelves s on s.id=m.shelf_id
-       where c.id=$1 and r.acervo_id=$2`, [copy, acervo]);
+       where not c.archived and c.id=$1 and coalesce(c.destination_id,r.acervo_id)=$2`, [copy, acervo]);
     if (!location) throw new NotFoundException('Exemplar não encontrado neste acervo.');
     return location;
   }
@@ -116,7 +116,7 @@ export class Organization {
         `select w.title,e.label edition from collection.copies c
           join collection.registrations r on r.id=c.registration_id
           join catalog.editions e on e.id=r.edition_id join catalog.works w on w.id=e.work_id
-          where c.id=$1`, [input.copyId]);
+          where not c.archived and c.id=$1`, [input.copyId]);
       if (!copy) throw new NotFoundException('Exemplar não encontrado.');
       const dueAt = input.dueAt ? new Date(input.dueAt) : null;
       if (dueAt && !Number.isFinite(dueAt.getTime())) {

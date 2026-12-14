@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
@@ -114,6 +115,12 @@ class _TransferDialogState extends State<TransferDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const PageIntro(
+              eyebrow: 'Portabilidade',
+              title: 'Importar e exportar',
+              description: 'Faça uma cópia do acervo ou mescle dados de um arquivo JSON.',
+              icon: Icons.swap_horiz_outlined,
+            ),
             Text(
               widget.acervo.name,
               style: Theme.of(context).textTheme.titleMedium,

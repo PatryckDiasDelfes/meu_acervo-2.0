@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import 'package:meu_acervo/features/loans/presentation/controllers/organization_controller.dart';
 
 class MascotPage extends StatefulWidget {
@@ -138,6 +139,12 @@ class _MascotPageState extends State<MascotPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        const PageIntro(
+                          eyebrow: 'Companheiro de leitura',
+                          title: 'Seu mascote',
+                          description: 'Acompanhe sua evolução, desbloqueie recompensas e personalize seu companheiro.',
+                          icon: Icons.pets_outlined,
+                        ),
                         _avatar(mascot.equippedReward, stage),
                         Text(
                           mascot.name,

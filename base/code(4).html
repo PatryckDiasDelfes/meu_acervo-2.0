@@ -1,0 +1,188 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Someone — Acervo</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#566500',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#8EA604',
+        'light-on-primary-container': '#181E00',
+        'light-secondary': '#0D1B82',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DFE0FF',
+        'light-on-secondary-container': '#000A64',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-background': '#FFFBD3',
+        'light-on-background': '#121629',
+        'light-surface': '#FFFBD3',
+        'light-surface-dim': '#E0DCAA',
+        'light-surface-bright': '#FFFBD3',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FAF6C2',
+        'light-surface-container': '#F4F0BD',
+        'light-surface-container-high': '#EEEAB7',
+        'light-surface-container-highest': '#E8E5B2',
+        'light-on-surface': '#121629',
+        'light-on-surface-variant': '#5D604C',
+        'light-outline': '#767964',
+        'light-outline-variant': '#C6C8B0',
+        'dark-primary': '#B8D23C',
+        'dark-on-primary': '#2B3400',
+        'dark-primary-container': '#8EA604',
+        'dark-on-primary-container': '#181E00',
+        'dark-secondary': '#BCC2FF',
+        'dark-on-secondary': '#142186',
+        'dark-secondary-container': '#323E9F',
+        'dark-on-secondary-container': '#ABB3FF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-background': '#151400',
+        'dark-on-background': '#E8E5B2',
+        'dark-surface': '#151400',
+        'dark-surface-dim': '#151400',
+        'dark-surface-bright': '#3C3B16',
+        'dark-surface-container-lowest': '#100F00',
+        'dark-surface-container-low': '#1E1D00',
+        'dark-surface-container': '#222101',
+        'dark-surface-container-high': '#2C2B08',
+        'dark-surface-container-highest': '#373612',
+        'dark-on-surface': '#E8E5B2',
+        'dark-on-surface-variant': '#C6C8B0',
+        'dark-outline': '#90937C',
+        'dark-outline-variant': '#464836',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-sm': ['22px', { lineHeight: '28px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'title-sm': ['13px', { lineHeight: '18px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface antialiased">
+  <div class="min-h-[884px] w-full max-w-md mx-auto bg-light-surface flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-xs flex items-center gap-gutter-md">
+      <a href="../home/Home.html" aria-label="Voltar" class="p-gutter-xs text-light-on-surface hover:text-light-primary transition-colors">
+        <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">arrow_back</span>
+      </a>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-page-margin pb-gutter-xl flex flex-col gap-gutter-lg">
+      <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-light-on-surface">Someone</h1>
+
+      <!-- Identity -->
+      <section class="flex items-center gap-gutter-lg">
+        <div class="w-16 h-16 rounded-full bg-light-secondary text-light-on-secondary flex items-center justify-center font-headline text-headline-sm shrink-0">A</div>
+        <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Someone</h2>
+      </section>
+
+      <!-- Stats -->
+      <section class="grid grid-cols-3 gap-gutter-md text-center">
+        <div class="flex flex-col">
+          <span data-design-text-token="title-md" class="font-title text-title-md tabular-nums text-light-on-surface">0</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">seguidores</span>
+        </div>
+        <div class="flex flex-col">
+          <span data-design-text-token="title-md" class="font-title text-title-md tabular-nums text-light-on-surface">0</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">seguindo</span>
+        </div>
+        <div class="flex flex-col">
+          <span data-design-text-token="title-md" class="font-title text-title-md tabular-nums text-light-on-surface">0</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">publicações</span>
+        </div>
+      </section>
+
+      <!-- Follow CTA -->
+      <button type="button" class="w-full rounded-full bg-light-primary-container text-light-on-primary-container py-gutter-md px-gutter-lg font-label text-label-lg inline-flex items-center justify-center gap-gutter-sm hover:opacity-90 transition-opacity duration-state-change">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+        <span data-design-text-token="label-lg">Seguir</span>
+      </button>
+
+      <!-- Empty Featured Books -->
+      <section class="flex flex-col gap-gutter-md pt-gutter-sm">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Livros em destaque</h2>
+        <div class="py-gutter-xl flex flex-col items-center justify-center gap-gutter-sm text-light-on-surface-variant">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">book</span>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm">Nenhum livro em destaque ainda.</p>
+        </div>
+      </section>
+
+      <!-- Empty Posts -->
+      <section class="flex flex-col gap-gutter-md">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Publicações</h2>
+        <div class="py-gutter-xl flex flex-col items-center justify-center gap-gutter-sm text-light-on-surface-variant">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">chat_bubble_outline</span>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm">Nenhuma publicação ainda.</p>
+        </div>
+      </section>
+    </main>
+
+  </div>
+
+
+</body></html>

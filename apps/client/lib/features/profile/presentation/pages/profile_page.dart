@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
 import 'package:meu_acervo/features/social/domain/repositories/social_repository.dart';
 import 'package:meu_acervo/features/social/presentation/controllers/social_controller.dart';
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -46,6 +47,12 @@ class _ProfileContent extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              PageIntro(
+                eyebrow: 'Identidade literária',
+                title: 'Seu perfil',
+                description: 'Apresente sua trajetória de leitura e acompanhe suas publicações na comunidade.',
+                icon: LucideIcons.userRound,
+              ),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),

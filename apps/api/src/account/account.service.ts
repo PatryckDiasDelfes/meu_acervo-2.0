@@ -119,6 +119,7 @@ export class AccountService {
         'acervos', (select coalesce(jsonb_agg(a), '[]') from collection.acervos a),
         'registrations', (select coalesce(jsonb_agg(r), '[]') from collection.registrations r),
         'copies', (select coalesce(jsonb_agg(c), '[]') from collection.copies c),
+        'copyRevisions', (select coalesce(jsonb_agg(v order by v.recorded_at), '[]') from collection.copy_revisions v where v.owner_id=$1),
         'shelves', (select coalesce(jsonb_agg(s), '[]') from collection.shelves s),
         'locations', (select coalesce(jsonb_agg(l), '[]') from collection.copy_locations l),
         'chapterMarks', (select coalesce(jsonb_agg(m), '[]') from reading.chapter_marks m),

@@ -7,6 +7,7 @@ categoria. Cada exemplar recebe uma identidade própria e fica associado
 à conta que o registrou.
 
 - [APK e configuração de homologação](docs/architecture/nova-base.md)
+- [Inicialização local da API e Supabase](docs/architecture/ambiente-local.md)
 - [Especificação Mestra](docs/product/MEU_ACERVO_ESPECIFICACAO_MESTRA_v0.1.md)
 - [API e banco de dados](READ.ME.Banco)
 - [Contrato e critérios do fluxo Catálogo → Acervo](docs/catalogo-acervo.md)
@@ -38,7 +39,9 @@ testes locais de integração.
 
 ## Acervo sem conta
 
-Ao abrir sem sessão, o Android oferece um acervo local. Cadastre cada
+Ao abrir sem sessão, o app mostra a **Home**. Toque em **Abrir meu acervo** para
+organizar seus livros no dispositivo. Leitura e recursos sociais exigem
+entrar em uma conta. No acervo local, cadastre cada
 exemplar com título e, se quiser, autor e estante. Toque no exemplar para
 editar ou use o botão de remoção. O botão de download salva um JSON local
 com os IDs dos exemplares. O arquivo deste modo usa o formato

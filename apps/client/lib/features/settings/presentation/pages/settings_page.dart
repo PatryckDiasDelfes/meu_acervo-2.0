@@ -5,14 +5,17 @@ import 'package:provider/provider.dart';
 
 import 'package:meu_acervo/core/theme/theme_controller.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
+import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.offlineMode = false});
+
+  final bool offlineMode;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.watch<ThemeController>();
-    final session = context.watch<SessionController>();
+    final session = offlineMode ? null : context.watch<SessionController>();
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Configurações')),
@@ -22,6 +25,12 @@ class SettingsPage extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              const PageIntro(
+                eyebrow: 'Preferências',
+                title: 'Personalize seu espaço',
+                description: 'Ajuste a experiência de leitura, sua conta e os recursos da comunidade.',
+                icon: LucideIcons.settings,
+              ),
               Text('Aparência', style: text.titleLarge),
               const SizedBox(height: 8),
               Card(
@@ -67,89 +76,107 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              Text('Leitura', style: text.titleLarge),
-              const SizedBox(height: 8),
-              Card(
-                child: ListTile(
-                  leading: const Icon(LucideIcons.target),
-                  title: const Text('Meta diária'),
-                  subtitle: const Text('Abrir o Paginômetro'),
-                  onTap: () => context.push('/paginometro'),
-                  trailing: const Icon(LucideIcons.chevronRight),
+              if (!offlineMode) Text('Leitura', style: text.titleLarge),
+              if (!offlineMode) ...[
+                const SizedBox(height: 8),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(LucideIcons.target),
+                    title: const Text('Meta diária'),
+                    subtitle: const Text('Abrir o Paginômetro'),
+                    onTap: () => context.push('/paginometro'),
+                    trailing: const Icon(LucideIcons.chevronRight),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 24),
-              Text('Conta e comunidade', style: text.titleLarge),
-              const SizedBox(height: 8),
-              Card(
-                child: Column(
-                  children: [
-                    for (final link in [
-                      (
-                        icon: LucideIcons.shield,
-                        label: 'Conta e privacidade',
-                        path: '/conta',
-                      ),
-                      (
-                        icon: LucideIcons.users,
-                        label: 'Controles da comunidade',
-                        path: '/social',
-                      ),
-                      (
-                        icon: LucideIcons.arrowLeftRight,
-                        label: 'Empréstimos',
-                        path: '/emprestimos',
-                      ),
-                      (
-                        icon: LucideIcons.pawPrint,
-                        label: 'Mascote',
-                        path: '/mascote',
-                      ),
-                      (
-                        icon: LucideIcons.library,
-                        label: 'Solicitações do catálogo',
-                        path: '/solicitacoes',
-                      ),
-                      (
-                        icon: LucideIcons.star,
-                        label: 'Meu Acervo Premium',
-                        path: '/premium',
-                      ),
-                      if (session.isPremiumAdmin)
-                        (
-                          icon: LucideIcons.settings,
-                          label: 'Administração Premium',
-                          path: '/admin/premium',
-                        ),
-                    ])
-                      ListTile(
-                        leading: Icon(link.icon),
-                        title: Text(link.label),
-                        trailing: const Icon(LucideIcons.chevronRight),
-                        onTap: () => context.push(link.path),
-                      ),
-                    ListTile(
-                      leading: const Icon(LucideIcons.logOut),
-                      title: const Text('Sair da conta'),
-                      onTap: () async {
-                        try {
-                          await session.signOut();
-                        } catch (_) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Não foi possível sair da conta.',
-                                ),
-                              ),
-                            );
-                          }
-                        }
-                      },
+                const SizedBox(height: 24),
+                Text('Conta e comunidade', style: text.titleLarge),
+              ] else ...[
+                const SizedBox(height: 24),
+                Text('Modo local', style: text.titleLarge),
+                const SizedBox(height: 8),
+                const Card(
+                  child: ListTile(
+                    leading: Icon(LucideIcons.wifiOff),
+                    title: Text('Configurações disponíveis neste dispositivo'),
+                    subtitle: Text(
+                      'Suas preferências de aparência são salvas localmente. Recursos de conta e sincronização ficam disponíveis após entrar.',
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
+              const SizedBox(height: 8),
+              if (!offlineMode)
+                Card(
+                  child: Column(
+                    children: [
+                      for (final link in [
+                        (
+                          icon: LucideIcons.shield,
+                          label: 'Conta e privacidade',
+                          path: '/conta',
+                        ),
+                        (
+                          icon: LucideIcons.users,
+                          label: 'Controles da comunidade',
+                          path: '/social',
+                        ),
+                        (
+                          icon: LucideIcons.arrowLeftRight,
+                          label: 'Empréstimos',
+                          path: '/emprestimos',
+                        ),
+                        (
+                          icon: LucideIcons.pawPrint,
+                          label: 'Mascote',
+                          path: '/mascote',
+                        ),
+                        (
+                          icon: LucideIcons.library,
+                          label: 'Solicitações do catálogo',
+                          path: '/solicitacoes',
+                        ),
+                        (
+                          icon: LucideIcons.star,
+                          label: 'Meu Acervo Premium',
+                          path: '/premium',
+                        ),
+                        if (session?.isPremiumAdmin == true)
+                          (
+                            icon: LucideIcons.settings,
+                            label: 'Administração Premium',
+                            path: '/admin/premium',
+                          ),
+                      ])
+                        ListTile(
+                          leading: Icon(link.icon),
+                          title: Text(link.label),
+                          trailing: const Icon(LucideIcons.chevronRight),
+                          onTap: () => context.push(link.path),
+                        ),
+                      ListTile(
+                        leading: const Icon(LucideIcons.logOut),
+                        title: const Text('Sair da conta'),
+                        onTap: () async {
+                          final currentSession = session;
+                          if (currentSession == null) return;
+                          try {
+                            await currentSession.signOut();
+                          } catch (_) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Não foi possível sair da conta.',
+                                  ),
+                                ),
+                              );
+                            }
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
               const SizedBox(height: 24),
               Text('Sobre o Meu Acervo', style: text.titleLarge),
               const SizedBox(height: 8),

@@ -18,6 +18,44 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  test('move só uma cópia, preserva identidade e não perde dados em destino inválido', () async {
+    final library = GuestLibrary.local();
+    expect((await library.collections()).single.name, 'Meu Acervo');
+    final destination = await library.createCollection('Escritório');
+    final copies = await library.save(
+      title: 'Aurora',
+      author: '',
+      location: 'Sala',
+      quantity: 2,
+    );
+    expect(copies.map((c) => c.id).toSet(), hasLength(2));
+    final first = copies.first;
+    await expectLater(
+      library.save(
+        id: first.id,
+        title: first.title,
+        author: '',
+        location: '',
+        destination: 'inexistente',
+      ),
+      throwsStateError,
+    );
+    expect(await library.load(), hasLength(2));
+    await library.save(
+      id: first.id,
+      title: first.title,
+      author: '',
+      location: 'A',
+      condition: 'Bom',
+      destination: destination.id,
+    );
+    expect((await library.load()).single.id, copies.last.id);
+    final moved = (await library.load(collectionId: destination.id)).single;
+    expect(moved.id, first.id);
+    expect(moved.location, 'A');
+    expect(moved.condition, 'Bom');
+  });
+
   test(
     'persiste cinco exemplares, edita, remove e exporta após reabrir',
     () async {
@@ -55,6 +93,36 @@ void main() {
           jsonDecode(reopened.export(copies)) as Map<String, dynamic>;
       expect(exported['version'], 1);
       expect((exported['copies'] as List).first['id'], firstId);
+    },
+  );
+
+  test(
+    'lê exemplares gravados pela versão anterior sem perder dados',
+    () async {
+      final box = await Hive.openBox<String>('guest_library');
+      await box.put(
+        'snapshot',
+        jsonEncode({
+          'format': 'meu-acervo-visitante',
+          'version': 1,
+          'copies': [
+            {
+              'id': 'legacy-copy',
+              'title': 'Livro antigo',
+              'author': 'Autora',
+              'location': 'Estante A',
+            },
+          ],
+        }),
+      );
+
+      final copies = await GuestLibrary.local().load();
+      expect(copies, hasLength(1));
+      expect(copies.single.id, 'legacy-copy');
+      expect(copies.single.title, 'Livro antigo');
+      expect(copies.single.location, 'Estante A');
+      expect(copies.single.isbn, isEmpty);
+      expect(copies.single.condition, isEmpty);
     },
   );
 
