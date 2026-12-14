@@ -10,7 +10,6 @@ import 'dart:typed_data';
 import 'package:file_saver/file_saver.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
-import 'package:provider/provider.dart';
 
 import 'controllers/book_list_controller.dart';
 import 'pages/book_details_page.dart';
