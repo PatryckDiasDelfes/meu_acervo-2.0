@@ -289,17 +289,27 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
         title: Text(c.selected.name),
         actions: [
           if (appearance != null)
-            PopupMenuButton<Appearance>(
+            PopupMenuButton<ThemeMode>(
               tooltip: 'Tema',
               icon: const Icon(Icons.palette_outlined),
-              initialValue: appearance.choice,
-              itemBuilder: (_) => [
-                for (final item in Appearance.values)
-                  PopupMenuItem(value: item, child: Text(item.label)),
+              initialValue: appearance.mode,
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: ThemeMode.system,
+                  child: Text('Automático'),
+                ),
+                PopupMenuItem(
+                  value: ThemeMode.light,
+                  child: Text('Claro'),
+                ),
+                PopupMenuItem(
+                  value: ThemeMode.dark,
+                  child: Text('Escuro'),
+                ),
               ],
-              onSelected: (choice) async {
+              onSelected: (mode) async {
                 try {
-                  await appearance.select(choice);
+                  await appearance.select(mode);
                 } catch (_) {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
