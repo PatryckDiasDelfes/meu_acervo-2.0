@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart';
 
@@ -46,39 +47,51 @@ class LibraryVault extends GeneratedDatabase {
   }
 
   Future<Document?> read({bool backup = false}) async {
-    final rows = await customSelect(
-      'SELECT * FROM ${backup ? 'recovery' : 'records'}',
-    ).get();
-    if (rows.isEmpty) return null;
-    final state = <String, dynamic>{for (final g in groups) g: <Document>[]};
-    final previous = <String, String>{};
-    for (final row in rows) {
-      final id = row.read<String>('id');
-      final box = SecretBox.fromConcatenation(
-        row.read<Uint8List>('payload'),
-        nonceLength: 12,
-        macLength: 16,
-      );
-      final value = utf8.decode(
-        await cipher.decrypt(box, secretKey: key, aad: utf8.encode(id)),
-      );
-      previous[id] = value;
-      if (id == 'queue' || id == 'collector' || id == 'device') {
-        state[id] = jsonDecode(value);
-      } else {
-        state[id.split(':').first].add(jsonDecode(value));
+    return transaction(() async {
+      final table = backup ? 'recovery' : 'records';
+      String cursor = '';
+      final state = <String, dynamic>{for (final g in groups) g: <Document>[]};
+      final previous = <String, String>{};
+      while (true) {
+        final rows = await customSelect(
+          'SELECT id, payload FROM $table WHERE id > ? ORDER BY id LIMIT 512',
+          variables: [Variable.withString(cursor)],
+        ).get();
+        if (rows.isEmpty) break;
+        for (final row in rows) {
+          final id = row.read<String>('id');
+          final box = SecretBox.fromConcatenation(
+            row.read<Uint8List>('payload'),
+            nonceLength: 12,
+            macLength: 16,
+          );
+          final value = utf8.decode(
+            await cipher.decrypt(box, secretKey: key, aad: utf8.encode(id)),
+          );
+          cursor = id;
+          if (!backup) previous[id] = _signature(value);
+          if (id == 'queue' || id == 'collector' || id == 'device') {
+            state[id] = jsonDecode(value);
+          } else {
+            state[id.split(':').first].add(jsonDecode(value));
+          }
+        }
       }
-    }
-    if (state['queue'] == null || state['collections'].isEmpty) {
-      throw const FormatException('Acervo incompleto');
-    }
-    if (!backup) {
-      _previous
-        ..clear()
-        ..addAll(previous);
-    }
-    return state;
+      if (cursor.isEmpty) return null;
+      if (state['queue'] == null || state['collections'].isEmpty) {
+        throw const FormatException('Acervo incompleto');
+      }
+      if (!backup) {
+        _previous
+          ..clear()
+          ..addAll(previous);
+      }
+      return state;
+    });
   }
+
+  String _signature(String value) =>
+      sha256.convert(utf8.encode(value)).toString();
 
   Future<void> write(Document state) async {
     final next = {
@@ -108,8 +121,11 @@ class LibraryVault extends GeneratedDatabase {
     required bool replace,
   }) async {
     final updates = <String, Uint8List>{};
+    final signatures = <String, String>{};
     for (final e in next.entries) {
-      if (_previous[e.key] != e.value) {
+      final signature = _signature(e.value);
+      signatures[e.key] = signature;
+      if (_previous[e.key] != signature) {
         updates[e.key] = await _seal(e.key, e.value);
       }
     }
@@ -136,7 +152,7 @@ class LibraryVault extends GeneratedDatabase {
       }
     });
     if (replace) _previous.clear();
-    _previous.addAll(next);
+    _previous.addAll(signatures);
   }
 
   /// Removes an incomplete migration so the preserved Hive document can

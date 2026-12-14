@@ -253,6 +253,44 @@
         ]
       }
     },
+    "/collection/acervos/{acervoId}/sync": {
+      "put": {
+        "operationId": "CollectionController_syncPage",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
     "/collection/acervos/{acervoId}/copies": {
       "get": {
         "operationId": "CollectionController_copies",
@@ -2941,6 +2979,25 @@
         },
         "required": [
           "name"
+        ]
+      },
+      "SyncInput": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "known": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "known"
         ]
       },
       "Copy": {

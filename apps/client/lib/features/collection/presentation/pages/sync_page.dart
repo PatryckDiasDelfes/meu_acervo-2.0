@@ -35,6 +35,8 @@ class SyncPage extends StatelessWidget {
                       ? 'Sincronizando…'
                       : store.offline
                       ? 'Envio interrompido'
+                      : store.pending > 0
+                      ? 'Salvo no aparelho'
                       : last == null
                       ? 'Aguardando conexão'
                       : 'Acervo atualizado',
@@ -46,7 +48,9 @@ class SyncPage extends StatelessWidget {
                     'Última atualização nesta sessão • ${TimeOfDay.fromDateTime(last).format(context)}',
                     textAlign: TextAlign.center,
                   ),
-                if (store.conflict != null) Text(store.conflict!),
+                if (store.syncError != null) Text(store.syncError!),
+                if (store.syncing && store.downloaded > 0)
+                  Text('Exemplares conferidos: ${store.downloaded}'),
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   onPressed: store.syncing ? null : store.sync,

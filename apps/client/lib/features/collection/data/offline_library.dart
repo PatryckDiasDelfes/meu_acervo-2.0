@@ -1,3 +1,4 @@
+import 'synchronization/copy_download.dart';
 import 'local/stub.dart' if (dart.library.io) 'local/native.dart';
 import 'local/vault.dart';
 
@@ -74,10 +75,10 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   late final Future<Box<String>> _storage = Hive.openBox<String>(
     'library_v1_$owner',
   );
-  final _editions = <String, _Row>{};
-  final _collections = <String, _Row>{};
-  final _copies = <String, _Row>{};
-  final _shelves = <String, _Row>{};
+  var _editions = <String, _Row>{};
+  var _collections = <String, _Row>{};
+  var _copies = <String, _Row>{};
+  var _shelves = <String, _Row>{};
   final _queue = <_Row>[];
   Future<void>? _opening;
   Future<void> _serial = Future.value();
@@ -294,21 +295,23 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
     _editions[e['id']] = e;
   }
 
-  Future<void> _save([Document? patch]) async {
+  Future<void> _save([Document? patch, Document? snapshot]) async {
     try {
       if (patch != null && _vault != null) {
         await _vault!.patch({...patch, 'queue': _queue, 'device': device});
         return;
       }
-      final state = <String, dynamic>{
-        'collections': _collections.values.toList(),
-        'copies': _copies.values.toList(),
-        'editions': _editions.values.toList(),
-        'queue': _queue,
-        'collector': collector,
-        'device': device,
-        'shelves': _shelves.values.toList(),
-      };
+      final state =
+          snapshot ??
+          <String, dynamic>{
+            'collections': _collections.values.toList(),
+            'copies': _copies.values.toList(),
+            'editions': _editions.values.toList(),
+            'queue': _queue,
+            'collector': collector,
+            'device': device,
+            'shelves': _shelves.values.toList(),
+          };
       if (_vault != null) {
         await _vault!.write(state);
         return;
@@ -367,15 +370,26 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         ));
   }
 
+  CopyDownload? _download;
+  int downloaded = 0;
+  String? syncError;
+  bool _checkpointPending = false;
+
   Future<void> sync() async {
     if (_closed || syncing) return;
     syncing = true;
+    downloaded = 0;
+    syncError = null;
     _rejectedMove = false;
     conflict = null;
     _timer?.cancel();
     _signal();
     try {
       await open();
+      if (_checkpointPending) {
+        await _vault?.checkpoint();
+        _checkpointPending = false;
+      }
       final elapsed = Stopwatch()..start();
       while (!_closed && _queue.isNotEmpty) {
         if (background && elapsed.elapsedMilliseconds > 2500) return;
@@ -450,6 +464,28 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         for (final item in await remote.request('$base/shelves') as List) {
           shelves[item['id']] = {...item as _Row, 'collection': a['id']};
         }
+        if (a['syncPageSize'] == 500 && a['revision'] is String) {
+          if (_download?.revision != a['revision'] ||
+              _download?.collection != a['id']) {
+            _download = CopyDownload(a['id'], a['revision']);
+          }
+          final download = _download!;
+          final start = downloaded;
+          if (!await download.fetch(
+            remote,
+            _copies,
+            () => _closed || pending > 0,
+            (count) {
+              downloaded = start + count;
+              _signal();
+            },
+          )) {
+            return;
+          }
+          fresh.addAll(download.rows);
+          _download = null;
+          continue;
+        }
         int? offset = 0;
         while (offset != null) {
           if (_closed || _queue.isNotEmpty) return;
@@ -491,18 +527,30 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           return;
         }
         if (_closed || _queue.isNotEmpty || list.isEmpty) return;
-        _collections
-          ..clear()
-          ..addEntries(list.map((a) => MapEntry(a['id'] as String, a as _Row)));
-        _shelves
-          ..clear()
-          ..addAll(shelves);
-        _copies.clear();
+        final collections = {
+          for (final a in list) a['id'] as String: a as _Row,
+        };
+        final editions = {..._editions};
         for (final row in fresh.values) {
-          _remember(row);
+          final edition = row['edition'] as _Row;
+          editions[edition['id']] = edition;
         }
-        await _save();
+        await _save(null, {
+          'collections': collections.values.toList(),
+          'copies': fresh.values.toList(),
+          'editions': editions.values.toList(),
+          'shelves': shelves.values.toList(),
+          'queue': _queue,
+          'collector': collector,
+          'device': device,
+        });
+        _collections = collections;
+        _copies = fresh;
+        _shelves = shelves;
+        _editions = editions;
+        _checkpointPending = true;
         await _vault?.checkpoint();
+        _checkpointPending = false;
         revision++;
       });
       _lastRefresh = DateTime.now();
@@ -510,6 +558,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       offline = false;
       conflict = null;
     } on LibraryFailure catch (e) {
+      syncError = e.message;
       if ([400, 401, 403, 404, 409].contains(e.statusCode) ||
           e.kind == LibraryFailureKind.auth) {
         conflict = e.message;
@@ -524,6 +573,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       }
       offline = true;
     } catch (_) {
+      syncError = 'Falha ao atualizar os dados. Tente sincronizar novamente.';
       offline = true;
     } finally {
       syncing = false;
@@ -578,9 +628,20 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
     if (body != null) {
       _Row? result;
       await _locked(() async {
+        _download = null;
+        final affected = <String>{
+          if (parts.length >= 5 && parts[3] == 'copies') parts[4],
+          if (parts.last == 'batch') ...List<String>.from(body['ids']),
+          if (parts.length == 5 && parts[3] == 'registrations')
+            for (int i = 1; i <= body['quantity']; i++)
+              'local-${parts.last}-$i',
+          if (parts.length >= 5 && parts[3] == 'shelves')
+            for (final row in _copies.values)
+              if (row['shelfId'] == parts[4]) row['id'] as String,
+        };
         final beforeShelves = Map.of(_shelves),
-            beforeCopies = Map.of(_copies),
-            beforeEditions = Map.of(_editions),
+            beforeCopies = {for (final id in affected) id: _copies[id]},
+            beforeEdition = _editions[body['editionId']],
             beforeCollections = Map.of(_collections);
         if (path.startsWith('catalog/contributions/') && parts.length == 3) {
           result = {
@@ -744,10 +805,15 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           }
 
           changed('collections', beforeCollections, _collections);
-          changed('copies', beforeCopies, _copies);
-          changed('editions', beforeEditions, _editions);
+          for (final id in affected) {
+            final row = _copies[id];
+            if (row != null && !identical(row, beforeCopies[id])) {
+              row.remove('digest');
+              patch['copies:$id'] = row;
+            }
+          }
           changed('shelves', beforeShelves, _shelves);
-          if (parts.length == 5 && parts[3] == 'registrations') {
+          if (body['editionId'] != null) {
             final id = body['editionId'];
             patch['editions:$id'] = _editions[id];
           }
@@ -757,15 +823,24 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           _shelves
             ..clear()
             ..addAll(beforeShelves);
-          _copies
-            ..clear()
-            ..addAll(beforeCopies);
+          for (final entry in beforeCopies.entries) {
+            if (entry.value == null) {
+              _copies.remove(entry.key);
+            } else {
+              _copies[entry.key] = entry.value!;
+            }
+          }
           _collections
             ..clear()
             ..addAll(beforeCollections);
-          _editions
-            ..clear()
-            ..addAll(beforeEditions);
+          final editionId = body['editionId'];
+          if (editionId is String) {
+            if (beforeEdition == null) {
+              _editions.remove(editionId);
+            } else {
+              _editions[editionId] = beforeEdition;
+            }
+          }
           rethrow;
         }
       });

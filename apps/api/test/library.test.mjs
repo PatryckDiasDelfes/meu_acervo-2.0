@@ -106,6 +106,16 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
 
     const copies = await request(`${acervo}/copies?category=manga`, one);
     assert.equal(copies.status, 200);
+    const syncPath = acervo + '/sync';
+    const page = await request(syncPath, one, { known: [] });
+    assert.equal(page.status, 200);
+    assert.equal(page.body.items.length, 3);
+    assert.equal(page.body.items[0].inventory.id, page.body.items[0].id);
+    const known = page.body.items.map(row => row.digest);
+    const delta = await request(syncPath, one, { known });
+    assert.deepEqual(delta.body.items, page.body.items.map(({ id, digest }) => ({ id, digest })));
+    assert.equal((await request(syncPath, one, { known, after: page.body.items[0].id })).body.items.length, 2);
+    assert.deepEqual((await request(syncPath, two, { known })).body.items, []);
     const updatedRevision = (await revisions(one)).find(a=>a.id===acervoId).revision;
     assert.notEqual(updatedRevision, initialRevision);
     assert.equal((await revisions(one)).find(a=>a.id===acervoId).revision, updatedRevision);

@@ -38,6 +38,7 @@ class CoverThumbnail extends StatelessWidget {
           if (snapshot.data case final cover?) {
             return Image.memory(
               cover,
+              cacheWidth: 320,
               fit: BoxFit.cover,
               semanticLabel: 'Capa de $title',
               errorBuilder: (_, _, _) => placeholder,

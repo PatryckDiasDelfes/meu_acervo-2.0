@@ -1,3 +1,4 @@
+import type { SyncInput } from './dto/sync.dto.js';
 import { RevisionInput } from './dto/revision.dto.js';
 import { createHash } from 'node:crypto';
 import { InventoryInput, BatchInput } from './dto/inventory.dto.js';
@@ -31,12 +32,52 @@ export class CollectionService {
           join catalog.editions e on e.id=r.edition_id join catalog.works w on w.id=e.work_id
           left join collection.copy_locations l on l.copy_id=c.id
         )
-        select a.id,a.name,md5(concat_ws('|',a.id,a.name,
+        select a.id,a.name,500 as "syncPageSize",md5(concat_ws('|',a.id,a.name,
           (select string_agg(concat_ws(':',s.id,s.xmin),',' order by s.id) from collection.shelves s where s.acervo_id=a.id),
           string_agg(f.stamp,',' order by f.id))) as revision
         from collection.acervos a left join fingerprints f on f.aid=a.id
         group by a.id order by a.name,a.id`);
       return result.rows;
+    });
+  }
+
+  async syncPage(owner: string, acervo: string, input: SyncInput) {
+    return this.database.asUser(owner, async db => {
+      const { rows } = await db.query(
+        `with page as (
+          select c.id,c.archived,c.copy_version as "copyVersion",c.collector_tag as tag,c.shelf_position as position, c.registration_id as "registrationId", c.ordinal, r.quantity, s.name as shelf, s.id as "shelfId",
+                exists(select 1 from loans.loans loan where loan.copy_id=c.id and loan.state not in ('returned','cancelled')) as loaned,
+                json_build_object('id', e.id, 'workId', w.id, 'title', w.title,
+                  'category', w.category, 'label', e.label, 'publisher', e.publisher,
+                  'isbn', e.isbn, 'author',e.author,'externalCover',e.external_cover,'isPrivate', w.publication='private') as edition,
+                (select row_to_json(i) from (select c.id,w.title,e.author,s.name as location,
+          coalesce(a.series,'') series,coalesce(a.volume,0) volume,coalesce(a.total,0) total,
+          coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
+          coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,
+          coalesce(h.condition,'') condition
+) i) as inventory
+           from collection.copies c
+           join collection.registrations r on r.id = c.registration_id
+           join catalog.editions e on e.id = r.edition_id
+           join catalog.works w on w.id = e.work_id
+           left join collection.copy_locations l on l.copy_id=c.id
+           left join collection.shelves s on s.id=l.shelf_id
+           left join lateral (select * from collection.acquisition_history where copy_id=c.id order by recorded_at desc limit 1) a on true
+          left join lateral (select * from collection.item_condition_history where copy_id=c.id order by recorded_at desc limit 1) h on true
+          left join lateral (select * from collection.item_valuations where copy_id=c.id and status='ok' order by queried_at desc limit 1) v on true
+
+          where coalesce(c.destination_id,r.acervo_id)=$1
+            and ($2::uuid is null or c.id > $2)
+          order by c.id limit 501
+        )
+        select id, md5(row_to_json(page)::text) as digest, row_to_json(page) as payload
+        from page order by id`,
+        [acervo, input.after ?? null],
+      );
+      const known = new Set(input.known);
+      const items = rows.slice(0, 500).map(({ id, digest, payload }) =>
+        known.has(digest) ? { id, digest } : { ...payload, digest });
+      return { items, next: rows.length > 500 ? rows[499].id : null };
     });
   }
 
@@ -231,7 +272,10 @@ export class CollectionService {
           return { moved: ids.length };
         }
       }
-      for (const id of ids) await db.query('select pg_advisory_xact_lock(hashtextextended($1,1879))', [id]);
+      await db.query(
+        'select pg_advisory_xact_lock(hashtextextended(id,1879)) from unnest($1::text[]) with ordinality as locks(id,seq) order by seq',
+        [ids],
+      );
       const available = await db.query(
         `select c.id from collection.copies c join collection.registrations r on r.id=c.registration_id
         join collection.acervos dest on dest.id=$3

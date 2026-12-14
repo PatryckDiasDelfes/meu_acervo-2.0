@@ -1,3 +1,4 @@
+import { SyncInput } from './dto/sync.dto.js';
 import { RevisionInput } from './dto/revision.dto.js';
 import { PageQuery } from '../catalog/dto/page-query.dto.js';
 import { InventoryInput, BatchInput } from './dto/inventory.dto.js';
@@ -35,6 +36,15 @@ export class CollectionController {
     @Body() input: AcervoInput,
   ) {
     return this.collection.create(request.accountId, id, input);
+  }
+
+  @Put(':acervoId/sync')
+  syncPage(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) id: string,
+    @Body() input: SyncInput,
+  ) {
+    return this.collection.syncPage(request.accountId, id, input);
   }
 
   @Get(':acervoId/copies')
