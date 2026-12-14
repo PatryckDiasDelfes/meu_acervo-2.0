@@ -205,7 +205,9 @@ GoRouter createAppRouter({
                   ? state.uri.replace(path: '/leitura/capitulos').toString()
                   : null,
               builder: (context, _) {
-                final currentSession = context.watch<SessionController>().session;
+                final currentSession = context
+                    .watch<SessionController>()
+                    .session;
                 final accountId =
                     currentSession?.user.id ?? 'offline-epub-preview';
                 return EpubLibraryPage(
