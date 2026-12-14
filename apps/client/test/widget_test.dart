@@ -159,5 +159,7 @@ void main() {
     );
     expect(epubLibrary.accountId, 'offline-epub-preview');
     expect(epubLibrary.offlineMode, isTrue);
+    expect(find.text('Paginômetro'), findsNothing);
+    expect(find.text('Capítulos e volumes'), findsNothing);
   });
 }
