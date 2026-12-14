@@ -4,9 +4,8 @@ import 'pages/organize_page.dart';
 import '../../catalog/presentation/pages/scan_page.dart';
 import '../../catalog/data/book_lookup.dart';
 
-import '../data/backup.dart';
+import '../data/backup_files.dart';
 
-import 'package:file_saver/file_saver.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 
@@ -252,31 +251,18 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
     }
   }
 
+  bool _exporting = false;
   Future<void> _export() async {
+    if (_exporting) return;
+    _exporting = true;
     try {
-      await FileSaver.instance.saveFile(
-        name: 'meu-acervo-visitante',
-        bytes: await exportBackup(c.copies!),
-        fileExtension: 'json',
-        mimeType: MimeType.json,
-      );
+      final message = await saveBackupFiles('meu-acervo-visitante', c.copies!);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Acervo exportado em JSON.')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
       }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              error is FormatException
-                  ? error.message
-                  : 'Não foi possível exportar o acervo.',
-            ),
-          ),
-        );
-      }
+    } finally {
+      _exporting = false;
     }
   }
 

@@ -12,13 +12,15 @@ const maxBackupCopies = 50000;
 String backupDigest(List<dynamic> copies) =>
     sha256.convert(utf8.encode(jsonEncode(copies))).toString();
 
-Uint8List _serialize(List<GuestCopy> books) {
+Uint8List? _serialize((List<GuestCopy>, int) input) {
+  final (books, limit) = input;
   if (books.length > maxBackupCopies) {
     throw const FormatException('O backup excede 50 mil exemplares.');
   }
   // Positional rows avoid repeating field names on every copy. Each
   // independently validated block can be recovered without trusting its peers.
   final blocks = <Map<String, dynamic>>[];
+  var payloadBytes = 0;
   for (var i = 0; i < books.length; i += 500) {
     final rows = books.skip(i).take(500).map((b) {
       final v = b.inventory;
@@ -40,6 +42,8 @@ Uint8List _serialize(List<GuestCopy> books) {
       ];
     }).toList();
     final payload = jsonEncode(rows);
+    payloadBytes += utf8.encode(payload).length;
+    if (payloadBytes > limit) return null;
     blocks.add({'data': payload, 'sha256': _hash(blocks.length, payload)});
   }
   final bytes = utf8.encode(
@@ -50,12 +54,7 @@ Uint8List _serialize(List<GuestCopy> books) {
       'blocks': blocks,
     }),
   );
-  if (bytes.length > maxBackupBytes) {
-    throw const FormatException(
-      'O backup excede o limite de restauração de 32 MB.',
-    );
-  }
-  return bytes;
+  return bytes.length > limit ? null : bytes;
 }
 
 String _hash(int index, String payload) =>
@@ -115,5 +114,40 @@ ImportPreview decodeBlocks(Map<String, dynamic> doc) {
   return (books: books, rejected: count - books.length);
 }
 
-Future<Uint8List> exportBackup(List<GuestCopy> books) =>
-    compute(_serialize, books);
+Future<Uint8List> exportBackup(List<GuestCopy> books) async {
+  final bytes = await compute(_serialize, (books, maxBackupBytes));
+  if (bytes == null) {
+    throw const FormatException('O backup excede o limite por arquivo.');
+  }
+  return bytes;
+}
+
+/// Each JSON is independently importable by the existing v2 reader.
+Stream<Uint8List> backupVolumes(
+  List<GuestCopy> books, {
+  int byteLimit = maxBackupBytes,
+}) async* {
+  RangeError.checkValueInInterval(byteLimit, 1, maxBackupBytes);
+  final snapshot = List<GuestCopy>.of(books, growable: false);
+  var start = 0;
+  do {
+    var end = (start + maxBackupCopies).clamp(0, snapshot.length);
+    while (true) {
+      final bytes = await compute(_serialize, (
+        snapshot.sublist(start, end),
+        byteLimit,
+      ));
+      if (bytes != null) {
+        yield bytes;
+        start = end;
+        break;
+      }
+      if (end - start <= 1) {
+        throw FormatException(
+          'O exemplar ${start + 1} excede o limite de ${byteLimit ~/ 1000000} MB por arquivo.',
+        );
+      }
+      end = start + (end - start) ~/ 2;
+    }
+  } while (start < snapshot.length);
+}

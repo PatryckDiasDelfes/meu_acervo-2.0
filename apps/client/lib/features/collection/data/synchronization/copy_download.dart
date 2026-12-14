@@ -11,7 +11,8 @@ class CopyDownload {
   String? _after;
   int _page = 0;
   bool _resume = true;
-  String get scope => '$collection:$revision';
+  ({String collection, String revision}) get scope =>
+      (collection: collection, revision: revision);
 
   Future<bool> fetch(
     AcervoApi api,

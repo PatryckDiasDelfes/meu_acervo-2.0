@@ -479,6 +479,18 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         if (_closed) return;
         await _locked(() async {
           final patch = <String, dynamic>{};
+          final previous = <String, _Row>{};
+          if (parts.length == 7 &&
+              parts[3] == 'copies' &&
+              parts[5] == 'revisions') {
+            final id = path.split('/')[4];
+            final copy = _copies[id];
+            if (copy != null) {
+              previous[id] = copy;
+              _copies[id] = confirmedCopy(copy, id, body, _queue.skip(1));
+              patch['copies:$id'] = _copies[id];
+            }
+          }
           if (path.contains('/registrations/')) {
             final ids = (response as _Row)['copyIds'] as List?;
             if (ids == null || ids.length != body['quantity']) {
@@ -491,6 +503,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
               final local = 'local-${parts.last}-${i + 1}';
               final copy = _copies[local];
               if (copy != null) {
+                previous[local] = copy;
                 _copies[local] = {...copy, 'serverId': ids[i]};
                 patch['copies:$local'] = _copies[local];
               }
@@ -499,7 +512,9 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           _queue.removeAt(0);
           try {
             await _save(patch);
+            if (previous.isNotEmpty) revision++;
           } catch (_) {
+            _copies.addAll(previous);
             _queue.insert(0, op);
             rethrow;
           }

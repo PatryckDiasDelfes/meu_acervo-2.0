@@ -17,6 +17,7 @@ void main() {
   late String collection;
   late int pages;
   late String revision;
+  bool disconnectOnAck = false;
   Map<String, dynamic>? remoteChange;
 
   const edition = {
@@ -29,6 +30,7 @@ void main() {
   setUp(() async {
     dir = await Directory.systemTemp.createTemp();
     Hive.init(dir.path);
+    disconnectOnAck = false;
     remoteChange = null;
     sent = [];
     pages = 0;
@@ -63,6 +65,10 @@ void main() {
             return reply({
               'copyIds': ['real'],
             });
+          }
+          if (disconnectOnAck && path.contains('/revisions/')) {
+            online = false;
+            return reply({'version': 2});
           }
           return reply({});
         }
@@ -155,6 +161,35 @@ void main() {
     }
   });
 
+  for (final later in [true, false]) {
+    test(
+      'confirma conflito antes da queda de rede, edição posterior $later',
+      () async {
+        final db = OfflineLibrary(api, 'ack');
+        await fill(db);
+        await db.revise('reg:1', tag: 'Minha');
+        if (later) await db.revise('reg:1', position: 'B2');
+        remoteChange = {
+          'version': 1,
+          'archived': false,
+          'position': 'A1',
+          'tag': 'Outra',
+        };
+        disconnectOnAck = true;
+        online = true;
+        await db.sync();
+        await db.resolveRevision(db.review!, {'tag': false});
+        expect(db.books.single['tag'], 'Outra');
+        await db.shutdown();
+        final reopened = OfflineLibrary(api, 'ack');
+        await reopened.open();
+        expect(reopened.books.single['tag'], 'Outra');
+        expect(reopened.books.single['position'], later ? 'B2' : 'A1');
+        expect(reopened.pending, later ? 1 : 0);
+        await reopened.shutdown();
+      },
+    );
+  }
   for (final sameField in [true, false]) {
     test(
       'duas instalações editam ${sameField ? "a etiqueta" : "etiqueta e posição"}',

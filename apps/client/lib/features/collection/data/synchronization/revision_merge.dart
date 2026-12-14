@@ -59,3 +59,34 @@ class RevisionConflict {
     return mergeRevision(base, chosen, remote);
   }
 }
+
+/// Apply the server acknowledgement, then replay only fields the user changed
+/// later. Replaying a whole queued body would resurrect pre-merge values.
+Map<String, dynamic> confirmedCopy(
+  Map<String, dynamic> copy,
+  String id,
+  Map<String, dynamic> confirmed,
+  Iterable<Map<String, dynamic>> later,
+) {
+  final result = {...copy, ...revisionBase(confirmed)}..remove('digest');
+  var version = (confirmed['version'] as int) + 1;
+  for (final op in later) {
+    final parts = (op['path'] as String).split('/');
+    if (parts.length != 7 ||
+        parts[3] != 'copies' ||
+        parts[4] != id ||
+        parts[5] != 'revisions') {
+      continue;
+    }
+    final base = op['base'];
+    final body = op['body'];
+    for (final field in revisionFields.keys) {
+      if (base == null || base[field] != body[field]) {
+        result[field] = body[field];
+      }
+    }
+    version++;
+  }
+  result['copyVersion'] = version;
+  return result;
+}

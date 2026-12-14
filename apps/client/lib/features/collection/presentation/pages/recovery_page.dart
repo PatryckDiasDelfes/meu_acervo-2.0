@@ -1,7 +1,6 @@
-import '../../../guest_library/data/backup.dart';
+import '../../../guest_library/data/backup_files.dart';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:file_saver/file_saver.dart';
 
 import '../../../guest_library/data/guest_library.dart';
 import '../../../guest_library/data/inventory.dart';
@@ -44,18 +43,16 @@ class RecoveryPage extends StatelessWidget {
             inventory: Inventory.fromJson(c['inventory'] ?? {}),
           ),
       ];
-      final bytes = await exportBackup(copies);
-      await FileSaver.instance.saveFile(
-        name: 'recuperacao-acervo',
-        bytes: bytes,
-        fileExtension: 'json',
-        mimeType: MimeType.json,
-      );
-      messenger.showSnackBar(const SnackBar(content: Text('Cópia exportada.')));
+      final message = await saveBackupFiles('recuperacao-acervo', copies);
+      if (context.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(message)));
+      }
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Falha na exportação. Limite de 5 MB por arquivo.'),
+          content: Text(
+            'Não foi possível preparar os dados da cópia de recuperação.',
+          ),
         ),
       );
     }

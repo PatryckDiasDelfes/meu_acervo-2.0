@@ -38,26 +38,44 @@ class LibraryVault extends GeneratedDatabase {
   );
   // Temporary data belongs to this account's vault and is never backed up.
   Future<void> _prepareDownloads() => customStatement(
-    'CREATE TABLE IF NOT EXISTS downloads (seq INTEGER PRIMARY KEY, payload BLOB NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS download_pages (library TEXT NOT NULL, seq INTEGER NOT NULL, payload BLOB NOT NULL, PRIMARY KEY(library,seq))',
   );
 
-  Future<void> stagePage(String scope, int seq, Document page) async {
-    final encrypted = await _seal('download:$scope:$seq', jsonEncode(page));
+  Future<void> stagePage(
+    ({String collection, String revision}) scope,
+    int seq,
+    Document page,
+  ) async {
+    final encrypted = await _seal(
+      'download:${scope.collection}:${scope.revision}:$seq',
+      jsonEncode(page),
+    );
     await _prepareDownloads();
     await transaction(() async {
-      if (seq == 0) await customStatement('DELETE FROM downloads');
-      await customStatement('INSERT OR REPLACE INTO downloads VALUES (?,?)', [
-        seq,
-        encrypted,
-      ]);
+      final library = _signature(scope.collection);
+      if (seq == 0) {
+        await customStatement('DELETE FROM download_pages WHERE library=?', [
+          library,
+        ]);
+      }
+      await customStatement(
+        'INSERT OR REPLACE INTO download_pages VALUES (?,?,?)',
+        [library, seq, encrypted],
+      );
     });
   }
 
-  Future<Document?> stagedPage(String scope, int seq) async {
+  Future<Document?> stagedPage(
+    ({String collection, String revision}) scope,
+    int seq,
+  ) async {
     if (seq == 0) await _prepareDownloads();
     final row = await customSelect(
-      'SELECT payload FROM downloads WHERE seq=?',
-      variables: [Variable.withInt(seq)],
+      'SELECT payload FROM download_pages WHERE library=? AND seq=?',
+      variables: [
+        Variable.withString(_signature(scope.collection)),
+        Variable.withInt(seq),
+      ],
     ).getSingleOrNull();
     if (row == null) return null;
     final box = SecretBox.fromConcatenation(
@@ -68,7 +86,7 @@ class LibraryVault extends GeneratedDatabase {
     final data = await cipher.decrypt(
       box,
       secretKey: key,
-      aad: utf8.encode('download:$scope:$seq'),
+      aad: utf8.encode('download:${scope.collection}:${scope.revision}:$seq'),
     );
     return jsonDecode(utf8.decode(data)) as Document;
   }
@@ -234,6 +252,7 @@ class LibraryVault extends GeneratedDatabase {
     if (updates.isEmpty && removed.isEmpty) return;
     await transaction(() async {
       await customStatement('DROP TABLE IF EXISTS downloads');
+      await customStatement('DROP TABLE IF EXISTS download_pages');
       await batch((b) {
         for (final id in removed) {
           b.customStatement('DELETE FROM records WHERE id=?', [id]);
@@ -263,6 +282,7 @@ class LibraryVault extends GeneratedDatabase {
       await customStatement('DELETE FROM recovery');
       await customStatement('DROP TABLE IF EXISTS covers');
       await customStatement('DROP TABLE IF EXISTS downloads');
+      await customStatement('DROP TABLE IF EXISTS download_pages');
     });
     _previous.clear();
   }
