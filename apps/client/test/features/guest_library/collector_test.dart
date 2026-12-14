@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/guest_library/data/backup.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -14,6 +16,12 @@ void main() {
       'livros.csv',
       utf8.encode('Título;Autor;ISBN;Estante\nTeste;Ana;080442957X;Sala'),
     ));
+    final backup = await exportBackup(books);
+    expect(parseSheet(('copia.json', backup)).single.title, 'Teste');
+    final broken = utf8.encode(
+      utf8.decode(backup).replaceFirst('Teste', 'Outro'),
+    );
+    expect(() => parseSheet(('copia.json', broken)), throwsFormatException);
     expect(books.single.isbn, '080442957X');
     final box = await Hive.openBox<String>('collector', bytes: Uint8List(0));
     addTearDown(box.close);

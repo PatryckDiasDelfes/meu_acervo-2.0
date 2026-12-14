@@ -1,3 +1,5 @@
+import 'backup.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -14,17 +16,19 @@ const invalidSheet = FormatException(
 );
 List<GuestCopy> parseSheet((String, Uint8List) input) {
   final (name, bytes) = input;
-  if (bytes.length > 5000000) throw invalidSheet;
+  if (bytes.length > maxBackupBytes) throw invalidSheet;
   if (name.endsWith('.json')) {
     final data = jsonDecode(utf8.decode(bytes));
     if (data['format'] != 'meu-acervo-visitante' || data['version'] != 1) {
       throw invalidSheet;
     }
-    final items = (data['copies'] as List)
-        .map((e) => GuestCopy.fromJson(e))
-        .toList();
-    if (items.any((e) => e.title.trim().isEmpty || e.id.isEmpty) ||
-        items.length > 50000) {
+    final copies = data['copies'] as List;
+    if (copies.length > maxBackupCopies) throw invalidSheet;
+    if (data.containsKey('sha256') && data['sha256'] != backupDigest(copies)) {
+      throw const FormatException('O conteúdo do backup foi alterado.');
+    }
+    final items = copies.map((e) => GuestCopy.fromJson(e)).toList();
+    if (items.any((e) => e.title.trim().isEmpty || e.id.isEmpty)) {
       throw invalidSheet;
     }
     return items;

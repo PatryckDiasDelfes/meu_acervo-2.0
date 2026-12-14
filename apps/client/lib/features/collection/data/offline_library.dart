@@ -70,6 +70,12 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   final bool background;
   final Future<void> Function(String owner)? schedule;
   LibraryVault? _vault;
+
+  Future<Uint8List?> readCover(String id) async => _vault?.readCover(id);
+  Future<void> storeCover(String id, Uint8List? bytes) async {
+    await _vault?.storeCover(id, bytes);
+  }
+
   final AcervoApi remote;
   final String owner;
   late final Future<Box<String>> _storage = Hive.openBox<String>(

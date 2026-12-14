@@ -36,6 +36,53 @@ class LibraryVault extends GeneratedDatabase {
       );
     },
   );
+  Future<void> _ensureCovers() => customStatement(
+    'CREATE TABLE IF NOT EXISTS covers (id TEXT PRIMARY KEY, payload BLOB NOT NULL, saved INTEGER NOT NULL)',
+  );
+
+  Future<void> storeCover(String id, Uint8List? bytes) async {
+    await _ensureCovers();
+    if (bytes == null || bytes.isEmpty || bytes.length > 256 * 1024) {
+      await customStatement('DELETE FROM covers WHERE id = ?', [id]);
+      return;
+    }
+    final box = await cipher.encrypt(
+      bytes,
+      secretKey: key,
+      aad: utf8.encode('cover:$id'),
+    );
+    await transaction(() async {
+      await customStatement('INSERT OR REPLACE INTO covers VALUES (?,?,?)', [
+        id,
+        box.concatenation(),
+        DateTime.now().millisecondsSinceEpoch,
+      ]);
+      await customStatement(
+        'DELETE FROM covers WHERE rowid IN (SELECT rowid FROM covers ORDER BY saved DESC, rowid DESC LIMIT -1 OFFSET 32)',
+      );
+    });
+  }
+
+  Future<Uint8List?> readCover(String id) async {
+    await _ensureCovers();
+    final cutoff = DateTime.now()
+        .subtract(const Duration(days: 7))
+        .millisecondsSinceEpoch;
+    final row = await customSelect(
+      'SELECT payload FROM covers WHERE id = ? AND saved >= ?',
+      variables: [Variable.withString(id), Variable.withInt(cutoff)],
+    ).getSingleOrNull();
+    if (row == null) return null;
+    final box = SecretBox.fromConcatenation(
+      row.read<Uint8List>('payload'),
+      nonceLength: 12,
+      macLength: 16,
+    );
+    return Uint8List.fromList(
+      await cipher.decrypt(box, secretKey: key, aad: utf8.encode('cover:$id')),
+    );
+  }
+
   static const groups = ['collections', 'copies', 'editions', 'shelves'];
   Future<Uint8List> _seal(String id, String value) async {
     final box = await cipher.encrypt(
@@ -161,6 +208,7 @@ class LibraryVault extends GeneratedDatabase {
     await transaction(() async {
       await customStatement('DELETE FROM records');
       await customStatement('DELETE FROM recovery');
+      await customStatement('DROP TABLE IF EXISTS covers');
     });
     _previous.clear();
   }

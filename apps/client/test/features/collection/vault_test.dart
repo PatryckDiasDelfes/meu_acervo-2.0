@@ -3,7 +3,26 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meu_acervo/features/collection/data/local/vault.dart';
 
+import 'dart:typed_data';
+
 void main() {
+  test('capas limitadas e isoladas dos backups', () async {
+    final vault = LibraryVault(
+      NativeDatabase.memory(),
+      await AesGcm.with256bits().newSecretKey(),
+    );
+    addTearDown(vault.close);
+    for (var i = 0; i < 33; i++) {
+      await vault.storeCover('$i', Uint8List.fromList([i]));
+    }
+    expect(await vault.readCover('0'), isNull);
+    expect(await vault.readCover('32'), [32]);
+    expect(await vault.read(), isNull);
+    await vault.storeCover('32', Uint8List(262145));
+    expect(await vault.readCover('32'), isNull);
+    await vault.clear();
+    expect(await vault.readCover('31'), isNull);
+  });
   test('SQLite protege títulos e preserva a fila e a versão anterior', () async {
     final vault = LibraryVault(
       NativeDatabase.memory(),

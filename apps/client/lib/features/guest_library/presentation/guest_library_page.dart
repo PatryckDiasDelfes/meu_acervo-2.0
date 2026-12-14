@@ -4,8 +4,7 @@ import 'pages/organize_page.dart';
 import '../../catalog/presentation/pages/scan_page.dart';
 import '../../catalog/data/book_lookup.dart';
 
-import 'dart:convert';
-import 'dart:typed_data';
+import '../data/backup.dart';
 
 import 'package:file_saver/file_saver.dart';
 import 'package:material_ui/material_ui.dart';
@@ -257,9 +256,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
     try {
       await FileSaver.instance.saveFile(
         name: 'meu-acervo-visitante',
-        bytes: Uint8List.fromList(
-          utf8.encode(widget.library.export(c.copies!)),
-        ),
+        bytes: await exportBackup(c.copies!),
         fileExtension: 'json',
         mimeType: MimeType.json,
       );
@@ -268,10 +265,16 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
           const SnackBar(content: Text('Acervo exportado em JSON.')),
         );
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Não foi possível exportar o acervo.')),
+          SnackBar(
+            content: Text(
+              error is FormatException
+                  ? error.message
+                  : 'Não foi possível exportar o acervo.',
+            ),
+          ),
         );
       }
     }

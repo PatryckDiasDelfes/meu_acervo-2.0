@@ -195,8 +195,16 @@ GoRouter createAppRouter({
                           },
                         ),
                         ChangeNotifierProvider(
-                          create: (_) =>
-                              CoverPreviewsController(RestCoverRepository(api)),
+                          create: (scope) {
+                            final library = scope.read<OfflineLibrary>();
+                            return CoverPreviewsController(
+                              RestCoverRepository(
+                                api,
+                                readCover: library.readCover,
+                                storeCover: library.storeCover,
+                              ),
+                            );
+                          },
                         ),
                       ],
                       child: const WorkspacePage(),

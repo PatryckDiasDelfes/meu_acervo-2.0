@@ -1,4 +1,4 @@
-import 'dart:convert';
+import '../../../guest_library/data/backup.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:file_saver/file_saver.dart';
@@ -44,8 +44,7 @@ class RecoveryPage extends StatelessWidget {
             inventory: Inventory.fromJson(c['inventory'] ?? {}),
           ),
       ];
-      final bytes = utf8.encode(GuestLibrary.local().export(copies));
-      if (bytes.length > 5000000) throw const FormatException();
+      final bytes = await exportBackup(copies);
       await FileSaver.instance.saveFile(
         name: 'recuperacao-acervo',
         bytes: bytes,

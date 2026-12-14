@@ -31,6 +31,8 @@ class _CollectorPageState extends State<CollectorPage> {
   final query = TextEditingController();
   String mode = 'Todos';
   bool busy = false;
+  bool parsing = false;
+  bool cancelled = false;
   List<GuestCopy> visible = [];
   @override
   void initState() {
@@ -67,6 +69,7 @@ class _CollectorPageState extends State<CollectorPage> {
     } finally {
       if (mounted) {
         busy = false;
+        parsing = false;
         refresh();
       }
     }
@@ -162,11 +165,17 @@ class _CollectorPageState extends State<CollectorPage> {
     );
     if (file == null) return;
     if (await file.length() > 5000000) throw invalidSheet;
-    final rows = await compute(parseSheet, (
-      file.name.toLowerCase(),
-      await file.readAsBytes(),
-    ));
-    if (!mounted || rows.isEmpty) return;
+    if (!mounted) return;
+    cancelled = false;
+    setState(() => parsing = true);
+    final rows =
+        await compute(parseSheet, (
+          file.name.toLowerCase(),
+          await file.readAsBytes(),
+        )).whenComplete(() {
+          if (mounted) setState(() => parsing = false);
+        });
+    if (!mounted || cancelled || rows.isEmpty) return;
     final duplicates = rows
         .where((b) => c.index.containsKey(barcode(b.isbn)))
         .length;
@@ -310,6 +319,11 @@ class _CollectorPageState extends State<CollectorPage> {
         child: Column(
           children: [
             if (busy) const LinearProgressIndicator(),
+            if (parsing && !cancelled)
+              TextButton(
+                onPressed: () => setState(() => cancelled = true),
+                child: const Text('Cancelar importação'),
+              ),
             Padding(
               padding: const EdgeInsets.all(12),
               child: TextField(

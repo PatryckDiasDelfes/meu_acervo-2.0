@@ -9,7 +9,16 @@ class CoverPreviewsController extends ChangeNotifier {
 
   Future<Uint8List?> load(String editionId) {
     final cached = _covers.remove(editionId);
-    final request = cached ?? _repository.load(editionId);
+    late final Future<Uint8List?> request;
+    request =
+        cached ??
+        _repository.load(editionId).catchError((
+          Object error,
+          StackTrace stack,
+        ) {
+          if (identical(_covers[editionId], request)) _covers.remove(editionId);
+          Error.throwWithStackTrace(error, stack);
+        });
     _covers[editionId] = request;
     if (_covers.length > 32) {
       _covers.remove(_covers.keys.first);
