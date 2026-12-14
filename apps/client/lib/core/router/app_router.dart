@@ -205,21 +205,13 @@ GoRouter createAppRouter({
                   ? state.uri.replace(path: '/leitura/capitulos').toString()
                   : null,
               builder: (context, _) {
-                final accountId = context
-                    .watch<SessionController>()
-                    .session
-                    ?.user
-                    .id;
-                if (accountId == null) {
-                  return const EpubLibraryPage(
-                    key: ValueKey('guest'),
-                    accountId: 'guest',
-                    offlineMode: true,
-                  );
-                }
+                final currentSession = context.watch<SessionController>().session;
+                final accountId =
+                    currentSession?.user.id ?? 'offline-epub-preview';
                 return EpubLibraryPage(
                   key: ValueKey(accountId),
                   accountId: accountId,
+                  offlineMode: currentSession == null,
                 );
               },
             ),
@@ -233,6 +225,7 @@ GoRouter createAppRouter({
                   context.watch<SessionController>().session == null
                   ? GuestHomePage(
                       onOpenLibrary: () => context.go('/acervo'),
+                      onOpenEpub: () => context.go('/leitura'),
                       onSignIn: () => context.push('/entrar'),
                     )
                   : const SocialPage(home: true),
@@ -302,8 +295,8 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
             GoRoute(
               path: '/leitura',
               builder: (_, _) => const EpubLibraryPage(
-                key: ValueKey('guest'),
-                accountId: 'guest',
+                key: ValueKey('offline-epub-preview'),
+                accountId: 'offline-epub-preview',
                 offlineMode: true,
               ),
             ),
