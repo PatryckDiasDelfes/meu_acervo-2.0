@@ -139,6 +139,16 @@ class LibraryVault extends GeneratedDatabase {
     _previous.addAll(next);
   }
 
+  /// Removes an incomplete migration so the preserved Hive document can
+  /// be retried as the source of truth on the next open.
+  Future<void> clear() async {
+    await transaction(() async {
+      await customStatement('DELETE FROM records');
+      await customStatement('DELETE FROM recovery');
+    });
+    _previous.clear();
+  }
+
   Future<void> checkpoint() async {
     await transaction(() async {
       await customStatement('DELETE FROM recovery');

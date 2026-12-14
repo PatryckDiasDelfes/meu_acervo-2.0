@@ -13,6 +13,44 @@ import '../../../core/network/acervo_api.dart';
 
 typedef _Row = Map<String, dynamic>;
 
+/// Compara o documento completo antes de descartar a cópia legada do Hive.
+/// A ordem das linhas não é significativa; a ordem da fila de operações é.
+bool isEquivalentLibraryDocument(
+  Map<String, dynamic> actual,
+  Map<String, dynamic> expected,
+) {
+  const groups = ['collections', 'copies', 'editions', 'shelves'];
+  for (final group in groups) {
+    final left = _rowSignatures(actual[group]);
+    final right = _rowSignatures(expected[group]);
+    if (left == null || right == null || !listEquals(left, right)) {
+      return false;
+    }
+  }
+  if (jsonEncode(actual['queue']) != jsonEncode(expected['queue'])) {
+    return false;
+  }
+  for (final key in ['collector', 'device']) {
+    if (jsonEncode(actual[key]) != jsonEncode(expected[key])) return false;
+  }
+  return true;
+}
+
+List<String>? _rowSignatures(Object? value) {
+  if (value == null) return <String>[];
+  if (value is! List) return null;
+  try {
+    final signatures = value.map((row) {
+      if (row is! Map) throw const FormatException('Linha inválida');
+      return jsonEncode(row);
+    }).toList();
+    signatures.sort();
+    return signatures;
+  } catch (_) {
+    return null;
+  }
+}
+
 String _encode(_Row data) => jsonEncode(data);
 _Row _decode(String data) => jsonDecode(data) as _Row;
 
@@ -183,14 +221,22 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
             ? await compute<String, Document>(_decode, raw)
             : _decode(raw);
         if (_vault != null && state.isNotEmpty) {
-          await _vault!.write(state);
-          final verified = await _vault!.read();
-          if (verified == null ||
-              verified['copies'].length != state['copies'].length ||
-              jsonEncode(verified['queue']) != jsonEncode(state['queue'])) {
-            throw const FormatException();
+          try {
+            await _vault!.write(state);
+            final verified = await _vault!.read();
+            if (verified == null ||
+                !isEquivalentLibraryDocument(verified, state)) {
+              throw const FormatException(
+                'A cópia protegida não corresponde ao acervo legado.',
+              );
+            }
+            await box.delete('state');
+          } catch (_) {
+            // Never leave a partial vault that could hide the preserved Hive
+            // document on the next startup.
+            await _vault!.clear();
+            rethrow;
           }
-          await box.delete('state');
         }
       }
       collector = state['collector'];
