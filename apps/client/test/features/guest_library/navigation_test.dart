@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'package:meu_acervo/core/router/app_router.dart';
-
 import 'dart:typed_data';
+
+import 'package:meu_acervo/core/router/app_router.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
