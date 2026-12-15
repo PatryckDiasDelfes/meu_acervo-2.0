@@ -113,7 +113,7 @@ class SettingsPage extends StatelessWidget {
                         leading: const Icon(LucideIcons.library),
                         title: const Text('Incorporar acervo local'),
                         subtitle: const Text(
-                          'Adicionar seus exemplares locais à biblioteca da conta.',
+                          'Revise as edições e possíveis correspondências antes de incorporar. Seus dados locais não são apagados.',
                         ),
                         trailing: const Icon(LucideIcons.chevronRight),
                         onTap: () => context.push('/incorporar-acervo'),
