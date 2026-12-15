@@ -6,6 +6,7 @@ import { CommentsPage } from './dto/comments-page.dto.js';
 import { Decision } from './dto/decision.dto.js';
 import { Feed } from './dto/feed.dto.js';
 import { FeedQuery } from './dto/feed-query.dto.js';
+import { FeaturedWorksInput } from './dto/featured-works-input.dto.js';
 import { PostInput } from './dto/post-input.dto.js';
 import { Preferences } from './dto/preferences.dto.js';
 import { QueueItem } from './dto/queue-item.dto.js';
@@ -24,6 +25,22 @@ export class SocialController {
   @Get('feed') @ApiOkResponse({ type: Feed })
   feed(@Req() req: AccountRequest, @Query() query: SocialFeedQuery) {
     return this.social.feed(req.accountId,query);
+  }
+  @Get('posts/mine') @ApiOkResponse({ type: Feed })
+  ownPosts(@Req() req: AccountRequest, @Query() query: FeedQuery) {
+    return this.social.ownPosts(req.accountId,query.offset);
+  }
+  @Get('profile/featured')
+  featuredWorks(@Req() req: AccountRequest) {
+    return this.social.featuredWorks(req.accountId);
+  }
+  @Get('profile/featured/candidates')
+  featuredCandidates(@Req() req: AccountRequest) {
+    return this.social.featuredCandidates(req.accountId);
+  }
+  @Put('profile/featured')
+  replaceFeaturedWorks(@Req() req: AccountRequest,@Body() input: FeaturedWorksInput) {
+    return this.social.replaceFeaturedWorks(req.accountId,input.workIds);
   }
   @Get('posts/:id/comments') @ApiOkResponse({ type: CommentsPage })
   comments(@Req() req: AccountRequest,@Param('id',ParseUUIDPipe) id: string,@Query() page: FeedQuery) {
