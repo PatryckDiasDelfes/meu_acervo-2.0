@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsInt,
+  IsDateString,
   IsOptional,
   IsString,
   IsUUID,
@@ -12,6 +13,7 @@ import {
   Min,
   ValidateNested,
   Matches,
+  ValidateIf,
 } from 'class-validator';
 
 export class TransferInventory {
@@ -33,8 +35,10 @@ export class TransferInventory {
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(120)
   source?: string;
 
-  @ApiProperty({ required: false }) @IsOptional() @IsString()
-  @Matches(/^$|^\\d{4}-\\d{2}-\\d{2}$/)
+  @ApiProperty({ required: false })
+  @ValidateIf((_, value) => value !== undefined && value !== '')
+  @IsString() @Matches(/^\\d{4}-\\d{2}-\\d{2}$/)
+  @IsDateString({ strict: true })
   date?: string;
 
   @ApiProperty({ required: false, type: [String], maxItems: 1000 })
