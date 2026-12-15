@@ -37,7 +37,7 @@ export class TransferInventory {
 
   @ApiProperty({ required: false })
   @ValidateIf((_, value) => value !== undefined && value !== '')
-  @IsString() @Matches(/^\\d{4}-\\d{2}-\\d{2}$/)
+  @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/)
   @IsDateString({ strict: true })
   date?: string;
 
