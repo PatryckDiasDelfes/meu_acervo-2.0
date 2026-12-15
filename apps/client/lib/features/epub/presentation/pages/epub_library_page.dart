@@ -47,6 +47,19 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   static const _layoutKey = '__layout';
   late final Future<Box<dynamic>> _boxFuture = _openLibrary();
   _ReadingStatus? _filter;
+  List<Map<String, dynamic>>? _cachedBooks;
+
+  List<Map<String, dynamic>> _allBooks(Box<dynamic> box) {
+    return _cachedBooks ??= box.values
+        .whereType<Map>()
+        .map(Map<String, dynamic>.from)
+        .toList()
+      ..sort(
+        (a, b) => (b['addedAt'] as String? ?? '').compareTo(
+          a['addedAt'] as String? ?? '',
+        ),
+      );
+  }
 
   Future<Box<dynamic>> _openLibrary() async {
     final box = await Hive.openBox<dynamic>('epub_library_${widget.accountId}');
@@ -95,7 +108,10 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       }
       updated = true;
     }
-    if (updated && mounted) setState(() {});
+    if (updated && mounted) {
+      _cachedBooks = null;
+      setState(() {});
+    }
   }
 
   bool _importing = false;
@@ -163,7 +179,10 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         'progress': 0.0,
         'addedAt': DateTime.now().toIso8601String(),
       });
-      if (mounted) setState(() {});
+      if (mounted) {
+        _cachedBooks = null;
+        setState(() {});
+      }
     } on FormatException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (error) {
@@ -197,6 +216,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     );
     if (confirmed != true) return;
     await box.delete(id);
+    _cachedBooks = null;
     if (mounted) setState(() {});
   }
 
@@ -247,6 +267,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       );
     } finally {
       _openingBook = false;
+      _cachedBooks = null;
       if (mounted) setState(() {});
     }
   }
@@ -264,6 +285,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       ...current,
       'finished': _status(current) != _ReadingStatus.finished,
     });
+    _cachedBooks = null;
     if (mounted) setState(() {});
   }
 
@@ -369,17 +391,12 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
           }
           final box = snapshot.data!;
           final grid = box.get(_layoutKey) != 'list';
-          final books =
-              box.values
-                  .whereType<Map>()
-                  .map(Map<String, dynamic>.from)
-                  .where((book) => _filter == null || _status(book) == _filter)
-                  .toList()
-                ..sort(
-                  (a, b) => (b['addedAt'] as String? ?? '').compareTo(
-                    a['addedAt'] as String? ?? '',
-                  ),
-                );
+          final allBooks = _allBooks(box);
+          final books = _filter == null
+              ? allBooks
+              : allBooks
+                    .where((book) => _status(book) == _filter)
+                    .toList(growable: false);
 
           return CustomScrollView(
             slivers: [
