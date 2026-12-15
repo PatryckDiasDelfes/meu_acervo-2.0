@@ -17,6 +17,7 @@ type MergeRow = {
   known: boolean;
   existing: string | null;
   existingCopyId: string | null;
+  originCopyId: string | null;
   possible: boolean;
 };
 
@@ -48,7 +49,7 @@ export class Portability {
                   'date',coalesce(a.acquired_at::text,''),
                   'paid',coalesce((a.paid_value*100)::bigint,0),
                   'value',coalesce((v.avg_value*100)::bigint,0),
-                  'history','[]'::json
+                  'history',coalesce(p.payload->'inventory'->'history','[]'::json)
                 ) inventory
            from collection.copies c
            join collection.registrations r on r.id=c.registration_id
@@ -64,6 +65,8 @@ export class Portability {
              select * from collection.item_condition_history
              where copy_id=c.id order by recorded_at desc limit 1
            ) h on true
+           left join collection.imported_copy_payloads p
+             on p.owner_id=c.owner_id and p.acervo_id=$1 and p.copy_id=c.id
            left join lateral (
              select * from collection.item_valuations
              where copy_id=c.id and status='ok'
@@ -108,6 +111,7 @@ export class Portability {
          select i.source,i.edition,e.id is not null known,
            coalesce(direct.edition_id,imported.edition_id) existing,
            coalesce(direct.id,imported.id) "existingCopyId",
+           imported.id "originCopyId",
            exists(
              select 1 from local_copies candidate
              where candidate.edition_id=i.edition
@@ -185,7 +189,7 @@ export class Portability {
         // Older imports may have a valid origin map but no preserved payload.
         // A retry can enrich those rows once, without overwriting newer data.
         for (const row of rows) {
-          if (row.existing === null || !row.existingCopyId) continue;
+          if (row.existing === null || !row.originCopyId) continue;
           const item = itemsById.get(row.source.toLowerCase());
           if (!item) continue;
           await this.persistGuestMetadata(
@@ -193,7 +197,7 @@ export class Portability {
             owner,
             acervoId,
             row.source,
-            row.existingCopyId,
+            row.originCopyId,
             item,
           );
         }
