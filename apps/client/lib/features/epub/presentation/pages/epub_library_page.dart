@@ -247,7 +247,11 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
           _bookBytes(current['bytes'] as List),
         );
         current = {...current, 'sha256': hash};
-        await box.put(id, current);
+        try {
+          await box.put(id, current);
+        } catch (_) {
+          // A falta de espaço não deve impedir a leitura deste EPUB.
+        }
       }
 
       try {
