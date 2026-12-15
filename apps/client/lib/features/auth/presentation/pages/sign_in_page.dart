@@ -85,8 +85,7 @@ class _SignInPageState extends State<SignInPage> {
     } on AuthException catch (_) {
       if (mounted) {
         setState(
-          () => _message =
-              'Login Google indisponível. Verifique a configuração OAuth do projeto.',
+          () => _message = 'Login Google indisponível. Verifique a configuração OAuth do projeto.',
         );
       }
     } catch (_) {
@@ -122,8 +121,8 @@ class _SignInPageState extends State<SignInPage> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _message =
-              'Não foi possível solicitar o link. Tente novamente.',
+          () =>
+              _message = 'Não foi possível solicitar o link. Tente novamente.',
         );
       }
     } finally {
