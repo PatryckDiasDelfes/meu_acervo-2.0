@@ -74,7 +74,6 @@ class _WorkspacePageState extends State<WorkspacePage>
 
   final _filter = TextEditingController();
   final _query = TextEditingController();
-  bool _showCatalog = false;
   bool _catalogStarted = false;
   void _ensureCatalog(LibraryController library) {
     if (_catalogStarted) return;
@@ -419,14 +418,13 @@ class _WorkspacePageState extends State<WorkspacePage>
     );
     if (mounted && added == true) {
       _filter.clear();
-      setState(() => _showCatalog = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${edition.title} salvo em ${acervo.name}.'),
           action: SnackBarAction(
             label: 'Adicionar outro',
             onPressed: () {
-              if (mounted) setState(() => _showCatalog = true);
+              if (mounted) _openCatalog(library);
             },
           ),
         ),
@@ -703,61 +701,20 @@ class _WorkspacePageState extends State<WorkspacePage>
         ],
       ),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final desktop = constraints.maxWidth >= 960;
-            if (desktop || _showCatalog) _ensureCatalog(library);
-            final acervo = desktop || !_showCatalog
-                ? _acervoPanel(library)
-                : const SizedBox.shrink();
-            final catalog = desktop || _showCatalog
-                ? _catalogPanel(library)
-                : const SizedBox.shrink();
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1240),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: desktop ? 24 : 12,
-                    vertical: 12,
-                  ),
-                  child: Column(
-                    children: [
-                      if (!desktop)
-                        SegmentedButton<bool>(
-                          selected: {_showCatalog},
-                          segments: const [
-                            ButtonSegment(value: false, label: Text('Acervo')),
-                            ButtonSegment(
-                              value: true,
-                              label: Text('Adicionar livro'),
-                            ),
-                          ],
-                          onSelectionChanged: (values) =>
-                              setState(() => _showCatalog = values.single),
-                        ),
-                      if (!desktop) const SizedBox(height: 12),
-                      Expanded(
-                        child: desktop
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Expanded(child: acervo),
-                                  const SizedBox(width: 20),
-                                  Expanded(child: catalog),
-                                ],
-                              )
-                            : _showCatalog
-                            ? catalog
-                            : acervo,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              child: _acervoPanel(library),
+            ),
+          ),
         ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: library.selected == null ? null : () => _openCatalog(library),
+        icon: const Icon(Icons.add),
+        label: const Text('Adicionar livro'),
       ),
     );
   }
@@ -1173,6 +1130,36 @@ class _WorkspacePageState extends State<WorkspacePage>
       }
     }
     if (mounted) await library.loadCopies();
+  }
+
+  Future<void> _openCatalog(LibraryController library) async {
+    _ensureCatalog(library);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog.fullscreen(
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Adicionar livro'),
+            leading: IconButton(
+              tooltip: 'Fechar catálogo',
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.pop(dialogContext),
+            ),
+          ),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: _catalogPanel(library),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _catalogPanel(LibraryController library) {
