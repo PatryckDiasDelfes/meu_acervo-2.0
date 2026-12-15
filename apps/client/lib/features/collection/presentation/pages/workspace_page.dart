@@ -714,7 +714,11 @@ class _WorkspacePageState extends State<WorkspacePage>
       floatingActionButton: FloatingActionButton.extended(
         onPressed: library.selected == null ? null : () => _openCatalog(library),
         icon: const Icon(Icons.add),
-        label: const Text('Adicionar livro'),
+        label: Text(
+          library.collection?.items.isEmpty == true
+              ? 'Adicionar primeiro livro'
+              : 'Adicionar livro',
+        ),
       ),
     );
   }

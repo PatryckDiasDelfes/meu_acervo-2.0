@@ -283,7 +283,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
     final groups = c.visible;
     return Scaffold(
       appBar: AppBar(
-        title: Text(c.selected.name),
+        title: const Text('Acervo'),
         actions: [
           PopupMenuButton<String>(
             enabled: canEdit,
