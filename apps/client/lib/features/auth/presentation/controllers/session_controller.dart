@@ -7,11 +7,14 @@ import 'package:meu_acervo/core/config/app_config.dart';
 
 class SessionController extends ChangeNotifier {
   SessionController(this._auth) {
-    _subscription = _auth.onAuthStateChange.listen((state) {
-      if (state.event == AuthChangeEvent.passwordRecovery) recovering = true;
-      if (state.event == AuthChangeEvent.signedOut) recovering = false;
-      notifyListeners();
-    }, onError: (Object _) {});
+    _subscription = _auth.onAuthStateChange.listen(
+      (state) {
+        if (state.event == AuthChangeEvent.passwordRecovery) recovering = true;
+        if (state.event == AuthChangeEvent.signedOut) recovering = false;
+        notifyListeners();
+      },
+      onError: (Object _) {},
+    ),
   }
 
   final GoTrueClient _auth;
