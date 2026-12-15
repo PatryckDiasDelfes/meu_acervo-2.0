@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -346,6 +347,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
 
   Future<void> _importBook() async {
     if (_importing) return;
+    final trace = developer.TimelineTask()
+      ..start('epub.import.batch');
     _cancelImportRequested = false;
     setState(() {
       _importing = true;
@@ -415,6 +418,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         });
       }
     } finally {
+      trace.finish();
       _cancelImportRequested = false;
       if (mounted) {
         setState(() {
@@ -454,6 +458,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
 
   Future<void> _openBook(Box<dynamic> box, Map<String, dynamic> book) async {
     if (_openingBook) return;
+    final trace = developer.TimelineTask()
+      ..start('epub.open');
     _openingBook = true;
     if (mounted) setState(() {});
     try {
@@ -501,6 +507,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         ),
       );
     } finally {
+      trace.finish();
       _openingBook = false;
       _cachedBooks = null;
       if (mounted) setState(() {});
