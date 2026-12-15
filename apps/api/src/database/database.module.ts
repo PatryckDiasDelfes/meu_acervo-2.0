@@ -117,9 +117,6 @@ export class Database implements OnModuleDestroy {
       } catch {
         discard = true;
       }
-      if (process.env.TEST_LIVE_AUTH === '1') {
-        console.error('Database operation failed during live integration test:', error);
-      }
       if (phase !== 'operation' && !(error instanceof UnauthorizedException)) {
         throw this.unavailable(phase, error);
       }
