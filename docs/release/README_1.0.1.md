@@ -1,0 +1,74 @@
+# Preparação de lançamento — Meu Acervo 1.0.1
+
+**Data da revisão:** 15/12/2026  
+**Branch:** `fix/v1.0.1-estabilidade-performance`  
+**PR:** [#37](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/pull/37)  
+**Plataformas desta entrega:** Android e Web.
+
+## Alterações preparatórias incluídas
+
+- Versão do cliente alinhada para `1.0.1+11` (`versionName=1.0.1`, `versionCode=11`).
+- CI compila APK Debug, Android App Bundle Release e Flutter Web Release.
+- A compilação Release da CI é intencionalmente **sem assinatura**.
+- A configuração Gradle não usa mais a chave pública de debug para assinar artefatos Release.
+- A assinatura Release só é ativada quando os quatro valores abaixo estão presentes no ambiente de build:
+  - `ANDROID_KEYSTORE_PATH`
+  - `ANDROID_KEYSTORE_PASSWORD`
+  - `ANDROID_KEY_ALIAS`
+  - `ANDROID_KEY_PASSWORD`
+- Se parte das variáveis estiver configurada e outra parte faltar, o build falha explicitamente. O keystore não deve ser commitado no repositório.
+
+## Checklist de pré-publicação
+
+### Código e CI
+
+- [ ] CI verde no commit que será publicado.
+- [ ] Build Android App Bundle Release concluído.
+- [ ] Build Web Release concluído e publicado em ambiente de homologação.
+- [ ] Dependências revisadas; auditoria de dependências da API aprovada.
+- [ ] OpenAPI regenerado e consistente com a API.
+- [ ] Migrações revisadas em ordem e testadas em banco descartável.
+- [ ] Segredos verificados no histórico do Git.
+
+### Banco e API hospedados
+
+- [ ] Aplicar a migration `20261215003300_imported_copy_payloads.sql` no Supabase hospedado.
+- [ ] Verificar RLS, políticas, grants e isolamento entre duas contas reais de teste.
+- [ ] Confirmar que a API passa no readiness check depois da migration.
+- [ ] Executar smoke tests autenticados para catálogo, acervo, sincronização, exportação e incorporação de acervo visitante.
+- [ ] Só então implantar a versão da API compatível com a migration.
+
+**Estado desta revisão:** a migration passou na validação do Supabase descartável da CI, mas sua aplicação no Supabase hospedado não foi executada por esta alteração. O deploy da API permanece bloqueado até a verificação acima.
+
+### Android físico
+
+- [ ] Instalar em aparelho sem versão anterior e validar primeiro acesso.
+- [ ] Atualizar uma instalação existente sem perder banco local, arquivos EPUB, capas, preferências e sessão.
+- [ ] Testar modo offline, retorno da rede, retomada de sincronização e recuperação de backup.
+- [ ] Testar leitor EPUB, câmera/ISBN, seleção de arquivos, notificações e links de recuperação.
+- [ ] Medir memória, fluidez, aquecimento e bateria em uso prolongado.
+- [ ] Repetir em um segundo aparelho com versão diferente do Android.
+- [ ] Gerar e verificar AAB assinado com o keystore de produção fora do repositório.
+
+### Web real
+
+- [ ] Validar carregamento, login/recuperação e rotas após atualização.
+- [ ] Validar acervo, busca, catálogo, capas, social, empréstimos e responsividade.
+- [ ] Validar EPUB com iframe, seleção, sumário, notas, paginação e rolagem.
+- [ ] Confirmar hospedagem com HTTPS, base path correto e política de cache adequada.
+
+### Operação e privacidade
+
+- [ ] Confirmar URLs e chaves públicas de produção; nenhuma chave administrativa no cliente.
+- [ ] Confirmar política de backup e procedimento de restauração do banco.
+- [ ] Confirmar monitoramento de erros da API e alertas operacionais.
+- [ ] Validar exclusão, bloqueio, privacidade e isolamento de dados entre contas.
+- [ ] Preparar notas de versão e procedimento de rollback compatível com migrations aditivas.
+
+## Estado conhecido no início desta preparação
+
+- PR #37 continua aberta em Draft; não foi mesclada.
+- CI anterior `49570349349` concluiu com sucesso antes das alterações desta preparação.
+- Build Release assinado ainda depende do keystore e dos segredos de produção.
+- A aplicação da migration hospedada, os testes em dois aparelhos físicos e a homologação Web real continuam pendentes.
+- Não considerar o produto pronto para publicação apenas porque a CI está verde.
