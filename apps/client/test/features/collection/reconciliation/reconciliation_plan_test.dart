@@ -72,8 +72,10 @@ void main() {
 
       expect(plan.needsReview, 1);
       expect(plan.alreadyImported, 0);
-      expect(plan.decisions.single.candidates.single.reason,
-          ReconciliationMatchReason.isbn);
+      expect(
+        plan.decisions.single.candidates.single.reason,
+        ReconciliationMatchReason.isbn,
+      );
     });
 
     test('two local physical copies of the same edition remain two decisions', () {
@@ -95,8 +97,10 @@ void main() {
 
       expect(plan.decisions, hasLength(2));
       expect(plan.newCopies, 2);
-      expect(plan.decisions.map((item) => item.localCopyId).toSet(),
-          {'local-1', 'local-2'});
+      expect(
+        plan.decisions.map((item) => item.localCopyId).toSet(),
+        {'local-1', 'local-2'},
+      );
     });
 
     test('uses edition identity as a candidate when ISBN is unavailable', () {
@@ -120,8 +124,10 @@ void main() {
       );
 
       expect(plan.needsReview, 1);
-      expect(plan.decisions.single.candidates.single.reason,
-          ReconciliationMatchReason.editionId);
+      expect(
+        plan.decisions.single.candidates.single.reason,
+        ReconciliationMatchReason.editionId,
+      );
     });
 
     test('rejects repeated IDs in either snapshot', () {
