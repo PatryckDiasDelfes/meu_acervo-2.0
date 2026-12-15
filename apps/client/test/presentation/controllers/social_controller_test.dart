@@ -90,4 +90,72 @@ void main() {
       verify(repository.loadComments('post-1', 0)).called(3);
     },
   );
+
+  test('carrega publicações próprias por páginas sem depender do feed comunitário', () async {
+    final repository = MockSocialRepository();
+    final first = SocialPost(
+      id: 'post-1',
+      author: 'Eu',
+      authorId: 'account-1',
+      caption: 'Primeira publicação',
+      kind: 'manual',
+      visibility: 'community',
+      own: true,
+      liked: false,
+      likeCount: 0,
+      commentCount: 0,
+      following: false,
+    );
+    final second = SocialPost(
+      id: 'post-2',
+      author: 'Eu',
+      authorId: 'account-1',
+      caption: 'Segunda publicação',
+      kind: 'manual',
+      visibility: 'private',
+      own: true,
+      liked: false,
+      likeCount: 0,
+      commentCount: 0,
+      following: false,
+    );
+    when(repository.loadOwnPosts(0)).thenAnswer((_) async =>
+      SocialFeedPage(items: [first], nextOffset: 30));
+    when(repository.loadOwnPosts(30)).thenAnswer((_) async =>
+      SocialFeedPage(items: [second]));
+    final controller = SocialController(repository);
+    addTearDown(controller.dispose);
+
+    await controller.loadOwnPosts();
+    expect(controller.ownPosts.map((post) => post.id), ['post-1']);
+    expect(controller.ownPostsNextOffset, 30);
+    await controller.loadOwnPosts(append: true);
+    expect(controller.ownPosts.map((post) => post.id), ['post-1', 'post-2']);
+    expect(controller.ownPostsNextOffset, isNull);
+    expect(controller.ownPostsBusy, isFalse);
+  });
+
+  test('carrega e salva até quatro livros em destaque', () async {
+    final repository = MockSocialRepository();
+    const featured = FeaturedWork(
+      id: 'work-1',
+      title: 'Livro em destaque',
+      author: 'Autoria',
+      position: 0,
+    );
+    when(repository.loadFeaturedWorks()).thenAnswer((_) async => [featured]);
+    when(repository.loadFeaturedCandidates()).thenAnswer((_) async => [featured]);
+    when(repository.saveFeaturedWorks(['work-1'])).thenAnswer((_) async => [featured]);
+    final controller = SocialController(repository);
+    addTearDown(controller.dispose);
+
+    await controller.loadFeaturedProfile(loadCandidates: true);
+    expect(controller.featuredWorks.single.id, 'work-1');
+    expect(controller.featuredCandidates.single.id, 'work-1');
+    await controller.saveFeaturedWorks(['work-1']);
+    expect(controller.featuredWorks.single.title, 'Livro em destaque');
+    expect(controller.featuredBusy, isFalse);
+    verify(repository.saveFeaturedWorks(['work-1'])).called(1);
+  });
+
 }
