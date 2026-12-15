@@ -70,7 +70,6 @@ void main() {
     tester,
   ) async {
     final first = _epubBytes('Primeiro livro');
-    final second = _epubBytes('Segundo livro');
     await tester.pumpWidget(
       MaterialApp(
         home: EpubLibraryPage(
