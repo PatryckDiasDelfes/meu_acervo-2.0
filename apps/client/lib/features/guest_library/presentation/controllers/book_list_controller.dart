@@ -1,9 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' show compute;
 
 import '../../../collection/presentation/controllers/organizer.dart';
-
-import 'dart:typed_data';
-
 import '../../data/guest_library.dart';
 
 class BookListController implements Organizer {
