@@ -356,11 +356,16 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.deepEqual(repeated.body.possibleMatchItems, []);
     const importedCopies = (await request(`${otherAcervo}/copies`, two)).body.items;
     assert.equal(importedCopies.length, 4);
-    const importedInventory = await request(
-      `${otherAcervo}/copies/${importedCopies.find(copy => copy.id !== (await request(`${otherAcervo}/copies`, two)).body.items[0].id)?.id}/inventory`,
-      two,
-    );
-    assert.equal(importedInventory.status, 200);
+    let importedInventory;
+    for (const copy of importedCopies) {
+      const result = await request(`${otherAcervo}/copies/${copy.id}/inventory`, two);
+      if (result.status === 200 && result.body.history?.length) {
+        importedInventory = result;
+        break;
+      }
+    }
+    assert.ok(importedInventory);
+    assert.deepEqual(importedInventory.body.history, ['2026-12-01 · Compra original']);
 
     const moderator = await createToken(randomUUID(), { app_metadata: {
       meu_acervo_catalog_moderator: true, meu_acervo_social_moderator: true,
