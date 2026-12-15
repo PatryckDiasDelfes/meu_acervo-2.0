@@ -67,6 +67,9 @@ jobs:
             lib/features/auth/presentation/pages/sign_in_page.dart \
             test/features/auth/sign_in_page_test.dart \
             lib/features/collection/presentation/pages/workspace_page.dart \
+            lib/features/epub/presentation/pages/epub_library_page.dart \
+            lib/features/guest_library/presentation/controllers/book_list_controller.dart \
+            test/features/epub/epub_library_page_test.dart \
             test/core/theme/theme_controller_test.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
