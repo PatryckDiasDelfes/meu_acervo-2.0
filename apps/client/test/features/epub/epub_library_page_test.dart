@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -70,6 +71,7 @@ void main() {
     tester,
   ) async {
     final first = _epubBytes('Primeiro livro');
+    final completed = Completer<void>();
     await Hive.openBox<dynamic>('epub_library_batch');
     await Hive.openBox<dynamic>('epub_import_queue_batch');
     await tester.pumpWidget(
@@ -77,6 +79,9 @@ void main() {
         home: EpubLibraryPage(
           accountId: 'batch',
           epubInspector: inspectEpubBook,
+          onImportCycleFinished: () {
+            if (!completed.isCompleted) completed.complete();
+          },
           filePicker: () async => [
             for (var index = 0; index < 40; index++)
               XFile.fromData(
@@ -97,10 +102,11 @@ void main() {
 
     await tester.ensureVisible(find.text('Importar EPUBs'));
     await tester.tap(find.text('Importar EPUBs'));
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 100),
-      timeout: const Duration(seconds: 30),
+    await tester.pump();
+    await tester.runAsync(
+      () => completed.future.timeout(const Duration(seconds: 20)),
     );
+    await tester.pump();
 
     final box = Hive.box<dynamic>('epub_library_batch');
     final books = box.values.whereType<Map>().where(
@@ -114,6 +120,7 @@ void main() {
 
   testWidgets('retoma EPUB preparado após recriar a tela', (tester) async {
     final bytes = _epubBytes('Livro retomado');
+    final resumed = Completer<void>();
     await Hive.openBox<dynamic>('epub_library_resume');
     final queue = await Hive.openBox<dynamic>('epub_import_queue_resume');
     await queue.put('pending-1', {
@@ -128,13 +135,17 @@ void main() {
         home: EpubLibraryPage(
           accountId: 'resume',
           epubInspector: inspectEpubBook,
+          onImportCycleFinished: () {
+            if (!resumed.isCompleted) resumed.complete();
+          },
         ),
       ),
     );
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 100),
-      timeout: const Duration(seconds: 30),
+    await tester.pump();
+    await tester.runAsync(
+      () => resumed.future.timeout(const Duration(seconds: 20)),
     );
+    await tester.pump();
 
     final library = Hive.box<dynamic>('epub_library_resume');
     final saved = library.values.whereType<Map>().where(
