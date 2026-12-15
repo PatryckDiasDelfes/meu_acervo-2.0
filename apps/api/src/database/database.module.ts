@@ -52,6 +52,8 @@ export class Database implements OnModuleDestroy {
             has_table_privilege('collection.copy_revisions','INSERT') and
             has_table_privilege('collection.batch_receipts','INSERT') and
             has_table_privilege('collection.batch_receipts','SELECT') and
+            has_table_privilege('collection.imported_copy_payloads','SELECT') and
+            has_table_privilege('collection.imported_copy_payloads','INSERT') and
             has_table_privilege('system.account_cover_cleanup', 'SELECT') as ready
         `);
         if (!row.ready) throw Object.assign(new Error('Missing grants'), { code: '42501' });
