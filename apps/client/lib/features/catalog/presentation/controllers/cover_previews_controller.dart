@@ -6,6 +6,10 @@ class CoverPreviewsController extends ChangeNotifier {
 
   final CoverRepository _repository;
   final _covers = <String, Future<Uint8List?>>{};
+  final _revisions = <String, ValueNotifier<int>>{};
+
+  ValueListenable<int> revisionFor(String editionId) =>
+      _revisions.putIfAbsent(editionId, () => ValueNotifier(0));
 
   Future<Uint8List?> load(String editionId) {
     final cached = _covers.remove(editionId);
@@ -28,6 +32,17 @@ class CoverPreviewsController extends ChangeNotifier {
 
   void invalidate(String editionId) {
     _covers.remove(editionId);
-    notifyListeners();
+    final revision = _revisions[editionId];
+    if (revision != null) revision.value++;
+  }
+
+  @override
+  void dispose() {
+    for (final revision in _revisions.values) {
+      revision.dispose();
+    }
+    _revisions.clear();
+    _covers.clear();
+    super.dispose();
   }
 }
