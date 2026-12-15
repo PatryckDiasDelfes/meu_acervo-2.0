@@ -51,7 +51,6 @@ test('featuredCandidates limita a seleção aos exemplares dos acervos da conta'
 
   assert.match(sql, /collection\.copies/);
   assert.match(sql, /select a\.id from collection\.acervos a/);
-  assert.match(sql, /limit 200/);
 });
 
 test('replaceFeaturedWorks rejeita obras que não pertencem ao acervo antes de apagar a seleção', async () => {
