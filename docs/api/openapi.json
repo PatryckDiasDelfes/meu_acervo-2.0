@@ -2180,6 +2180,7 @@
     "/social/profile/featured": {
       "get": {
         "operationId": "SocialController_featuredWorks",
+        "parameters": [],
         "responses": {
           "200": {
             "description": "",
@@ -2199,11 +2200,11 @@
         ],
         "tags": [
           "Social"
-        ],
-        "parameters": []
+        ]
       },
       "put": {
         "operationId": "SocialController_replaceFeaturedWorks",
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -2233,13 +2234,13 @@
         ],
         "tags": [
           "Social"
-        ],
-        "parameters": []
+        ]
       }
     },
     "/social/profile/featured/candidates": {
       "get": {
         "operationId": "SocialController_featuredCandidates",
+        "parameters": [],
         "responses": {
           "200": {
             "description": "",
@@ -2259,8 +2260,7 @@
         ],
         "tags": [
           "Social"
-        ],
-        "parameters": []
+        ]
       }
     },
     "/social/posts/{id}/comments": {
