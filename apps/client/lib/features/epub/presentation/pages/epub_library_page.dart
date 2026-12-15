@@ -294,6 +294,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   }
 
   Future<void> _resumePendingImports(Box<dynamic> library) async {
+    var started = false;
     try {
       final queue = await _importQueueFuture;
       if (!mounted || !queue.isOpen || queue.isEmpty || _importing) return;
@@ -302,6 +303,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         _importProgress = 0;
         _importProgressLabel = 'Retomando importação interrompida…';
       });
+      started = true;
       final result = await _processPendingQueue(library, queue);
       if (!mounted) return;
       setState(() {
@@ -328,7 +330,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         });
       }
     } finally {
-      if (mounted) {
+      if (started && mounted) {
         setState(() {
           _importing = false;
           _importProgress = null;
