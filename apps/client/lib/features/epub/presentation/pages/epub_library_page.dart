@@ -55,15 +55,13 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     final cached = _cachedBooks;
     if (cached != null) return cached;
 
-    final books = box.values
-        .whereType<Map>()
-        .map(Map<String, dynamic>.from)
-        .toList()
-      ..sort(
-        (a, b) => (b['addedAt'] as String? ?? '').compareTo(
-          a['addedAt'] as String? ?? '',
-        ),
-      );
+    final books =
+        box.values.whereType<Map>().map(Map<String, dynamic>.from).toList()
+          ..sort(
+            (a, b) => (b['addedAt'] as String? ?? '').compareTo(
+              a['addedAt'] as String? ?? '',
+            ),
+          );
     _cachedBooks = books;
     return books;
   }
@@ -143,23 +141,39 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   ) async {
     final name = file.name.trim();
     if (!name.toLowerCase().endsWith('.epub')) {
-      return (imported: false, duplicate: false, error: '$name: extensão inválida.');
+      return (
+        imported: false,
+        duplicate: false,
+        error: '$name: extensão inválida.',
+      );
     }
 
     try {
       if (await file.length() > epubImportLimit) {
-        return (imported: false, duplicate: false, error: '$name: excede 25 MiB.');
+        return (
+          imported: false,
+          duplicate: false,
+          error: '$name: excede 25 MiB.',
+        );
       }
       final content = BytesBuilder(copy: false);
       await for (final chunk in file.openRead()) {
         if (content.length + chunk.length > epubImportLimit) {
-          return (imported: false, duplicate: false, error: '$name: excede 25 MiB.');
+          return (
+            imported: false,
+            duplicate: false,
+            error: '$name: excede 25 MiB.',
+          );
         }
         content.add(chunk);
       }
       final bytes = content.takeBytes();
       if (bytes.isEmpty) {
-        return (imported: false, duplicate: false, error: '$name: arquivo vazio.');
+        return (
+          imported: false,
+          duplicate: false,
+          error: '$name: arquivo vazio.',
+        );
       }
 
       // ZIP/XML e SHA-256 são processados fora da thread de interface.
@@ -184,7 +198,11 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       });
       return (imported: true, duplicate: false, error: null);
     } on FormatException catch (error) {
-      return (imported: false, duplicate: false, error: '$name: ${error.message}');
+      return (
+        imported: false,
+        duplicate: false,
+        error: '$name: ${error.message}',
+      );
     } catch (_) {
       return (
         imported: false,
@@ -205,12 +223,13 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
 
     try {
       // openFiles permite selecionar vários EPUBs na mesma janela.
-      final files = await (widget.filePicker ??
-          () => openFiles(
-            acceptedTypeGroups: const [
-              XTypeGroup(label: 'Livros EPUB', extensions: ['epub']),
-            ],
-          ))();
+      final files =
+          await (widget.filePicker ??
+              () => openFiles(
+                acceptedTypeGroups: const [
+                  XTypeGroup(label: 'Livros EPUB', extensions: ['epub']),
+                ],
+              ))();
       if (files.isEmpty || !mounted) return;
 
       final box = await _boxFuture;
@@ -255,14 +274,14 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         if (failures.isNotEmpty) '${failures.length} com falha',
       ].join(' · ');
       if (summary.isNotEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(summary)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(summary)));
       }
     } catch (_) {
       if (mounted) {
         setState(() {
-          _error = 'Não foi possível abrir ou acessar os arquivos selecionados.';
+          _error =
+              'Não foi possível abrir ou acessar os arquivos selecionados.';
         });
       }
     } finally {
