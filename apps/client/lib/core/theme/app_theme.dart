@@ -11,11 +11,12 @@ abstract final class AppTheme {
   static ThemeData claro() => _build(Brightness.light, pureWhite: true);
   static ThemeData snapchat() => _build(Brightness.dark, snapchat: true);
 
-  static ThemeData forAppearance(AppearanceTheme appearance) => switch (appearance) {
-    AppearanceTheme.snapchat => snapchat(),
-    AppearanceTheme.instagram2016 => instagram2016(),
-    AppearanceTheme.claro => claro(),
-  };
+  static ThemeData forAppearance(AppearanceTheme appearance) =>
+      switch (appearance) {
+        AppearanceTheme.snapchat => snapchat(),
+        AppearanceTheme.instagram2016 => instagram2016(),
+        AppearanceTheme.claro => claro(),
+      };
 
   static ThemeData _build(
     Brightness brightness, {
@@ -40,8 +41,7 @@ abstract final class AppTheme {
         : AppColors.surfaceHigh;
     final ink = dark ? const Color(0xFFFFFFFF) : AppColors.onCanvas;
 
-    final colors =
-        ColorScheme.fromSeed(
+    final colors = ColorScheme.fromSeed(
           seedColor: dark ? const Color(0xFFFFFC00) : AppColors.primary,
           brightness: brightness,
         ).copyWith(
