@@ -3810,7 +3810,7 @@
             "type": "string"
           },
           "history": {
-            "maxItems": 8000,
+            "maxItems": 1000,
             "type": "array",
             "items": {
               "type": "string"
