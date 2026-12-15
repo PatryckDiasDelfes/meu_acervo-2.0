@@ -8,6 +8,7 @@ create table collection.imported_copy_payloads (
   payload jsonb not null check (jsonb_typeof(payload) = 'object'),
   imported_at timestamptz not null default now(),
   primary key (owner_id, acervo_id, original_id),
+  unique (copy_id),
   foreign key (owner_id, acervo_id, original_id)
     references collection.imported_copy_origins(owner_id, acervo_id, original_id)
     on delete cascade,
