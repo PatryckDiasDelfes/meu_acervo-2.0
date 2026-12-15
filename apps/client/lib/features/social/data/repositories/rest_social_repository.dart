@@ -69,7 +69,6 @@ class RestSocialRepository implements SocialRepository {
       id: work['id'] as String,
       title: work['title'] as String,
       author: work['author'] as String? ?? '',
-      cover: work['cover'] as String?,
       position: (work['position'] as num?)?.toInt(),
     );
   }).toList();
