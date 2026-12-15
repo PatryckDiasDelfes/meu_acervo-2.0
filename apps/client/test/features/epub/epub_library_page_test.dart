@@ -101,9 +101,10 @@ void main() {
       final library = Hive.box<dynamic>('epub_library_batch');
       final queue = Hive.box<dynamic>('epub_import_queue_batch');
       for (var attempt = 0; attempt < 1000; attempt++) {
-        final count = library.values.whereType<Map>().where(
-          (book) => book['bytes'] is Uint8List,
-        ).length;
+        final count = library.values
+            .whereType<Map>()
+            .where((book) => book['bytes'] is Uint8List)
+            .length;
         if (count == 20 && queue.isEmpty) return;
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
