@@ -64,18 +64,16 @@ void main() {
   testWidgets('permite revelar e ocultar a senha', (tester) async {
     await mount(tester);
 
-    final field = tester.widget<TextFormField>(
-      find.widgetWithText(TextFormField, 'Senha'),
+    final passwordField = find.descendant(
+      of: find.widgetWithText(TextFormField, 'Senha'),
+      matching: find.byType(TextField),
     );
-    expect(field.obscureText, isTrue);
+    expect(tester.widget<TextField>(passwordField).obscureText, isTrue);
 
     await tester.tap(find.byTooltip('Mostrar senha'));
     await tester.pumpAndSettle();
 
-    final visibleField = tester.widget<TextFormField>(
-      find.widgetWithText(TextFormField, 'Senha'),
-    );
-    expect(visibleField.obscureText, isFalse);
+    expect(tester.widget<TextField>(passwordField).obscureText, isFalse);
     expect(find.byTooltip('Ocultar senha'), findsOneWidget);
   });
 }
