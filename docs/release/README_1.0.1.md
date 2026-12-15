@@ -32,13 +32,13 @@
 
 ### Banco e API hospedados
 
-- [ ] Aplicar a migration `20261215003300_imported_copy_payloads.sql` no Supabase hospedado.
+- [ ] Aplicar, em ordem, as migrations `20261215003300_imported_copy_payloads.sql` e `20261215003400_social_featured_works.sql` no Supabase hospedado.
 - [ ] Verificar RLS, políticas, grants e isolamento entre duas contas reais de teste.
 - [ ] Confirmar que a API passa no readiness check depois da migration.
 - [ ] Executar smoke tests autenticados para catálogo, acervo, sincronização, exportação e incorporação de acervo visitante.
 - [ ] Só então implantar a versão da API compatível com a migration.
 
-**Estado desta revisão:** a migration passou na validação do Supabase descartável da CI, mas sua aplicação no Supabase hospedado não foi executada por esta alteração. O deploy da API permanece bloqueado até a verificação acima.
+**Estado desta revisão:** as migrations `03300` e `03400` precisam ser aplicadas e verificadas no Supabase hospedado; nenhuma foi aplicada por esta alteração. O deploy da API permanece bloqueado até a verificação acima.
 
 ### Android físico
 
@@ -68,7 +68,7 @@
 ## Estado conhecido no início desta preparação
 
 - PR #37 continua aberta em Draft; não foi mesclada.
-- CI anterior `49570349349` concluiu com sucesso antes das alterações desta preparação.
+- A execução `49583191349` passou em API, Flutter tests, integração de catálogo/acervo, Supabase e secrets, mas falhou no AAB Release por classes de scripts ML Kit ausentes no R8. A dependência nativa dos quatro pacotes de scripts foi adicionada; a nova execução ainda precisa confirmar a correção.
 - Build Release assinado ainda depende do keystore e dos segredos de produção.
 - A aplicação da migration hospedada, os testes em dois aparelhos físicos e a homologação Web real continuam pendentes.
 - Não considerar o produto pronto para publicação apenas porque a CI está verde.
