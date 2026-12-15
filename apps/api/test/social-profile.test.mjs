@@ -33,7 +33,8 @@ test('ownPosts consulta exclusivamente as publicações da conta e mantém curso
 
   const page = await social.ownPosts('account-a', 30);
 
-  assert.match(sql, /left join social\.follows f on f\.followed_id=a\.owner_id and f\.owner_id=\$1/);\n  assert.match(sql, /where a\.owner_id=\$1/);
+  assert.match(sql, /left join social\.follows f on f\.followed_id=a\.owner_id and f\.owner_id=\$1/);
+  assert.match(sql, /where a\.owner_id=\$1/);
   assert.deepEqual(params, ['account-a', 30]);
   assert.equal(page.items.length, 30);
   assert.equal(page.nextOffset, 60);
