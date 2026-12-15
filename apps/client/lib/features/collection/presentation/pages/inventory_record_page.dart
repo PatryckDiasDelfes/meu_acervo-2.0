@@ -66,6 +66,20 @@ class _InventoryRecordPageState extends State<InventoryRecordPage> {
                 onPressed: busy ? null : save,
                 child: const Text('Registrar atualização'),
               ),
+              if ((widget.data['history'] as List? ?? const []).isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text(
+                  'Histórico importado do acervo local',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                for (final item in widget.data['history'] as List)
+                  if (item is String && item.trim().isNotEmpty)
+                    ListTile(
+                      leading: const Icon(Icons.history),
+                      dense: true,
+                      title: Text(item),
+                    ),
+              ],
               for (final row in widget.data['events'])
                 ListTile(
                   title: Text(
