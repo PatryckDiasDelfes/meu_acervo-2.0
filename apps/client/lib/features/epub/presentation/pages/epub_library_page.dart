@@ -208,9 +208,10 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       final bytes = rawBytes is Uint8List
           ? rawBytes
           : Uint8List.fromList(rawBytes);
-      final details =
-          widget.epubInspector?.call(bytes) ??
-          await compute(inspectEpubBook, bytes);
+      final inspector = widget.epubInspector;
+      final EpubDetails details = inspector != null
+          ? inspector(bytes)
+          : await compute(inspectEpubBook, bytes);
       final existing = findImportedEpub(library.values, bytes, details.hash);
       if (existing != null) {
         return (
