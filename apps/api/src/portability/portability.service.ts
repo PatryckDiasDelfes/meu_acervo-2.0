@@ -100,20 +100,29 @@ export class Portability {
 
       const { rows } = await db.query<MergeRow>(
         `with supplied as (
-           select * from unnest($2::uuid[],$3::uuid[]) as i(source,edition)
+           select i.source,i.edition,e.id is not null known,
+             e.isbn,w.title,e.author
+           from unnest($2::uuid[],$3::uuid[]) as i(source,edition)
+           left join catalog.editions e on e.id=i.edition
+           left join catalog.works w on w.id=e.work_id
          ),
-         local_copies as (
-           select c.id,r.edition_id
+         account_copies as (
+           select c.id,coalesce(c.destination_id,r.acervo_id) acervo_id,
+             r.edition_id,e.isbn,w.title,e.author
            from collection.copies c
            join collection.registrations r on r.id=c.registration_id
-           where coalesce(c.destination_id,r.acervo_id)=$1
+           join catalog.editions e on e.id=r.edition_id
+           join catalog.works w on w.id=e.work_id
+         ),
+         local_copies as (
+           select * from account_copies where acervo_id=$1
          )
-         select i.source,i.edition,e.id is not null known,
+         select i.source,i.edition,i.known,
            coalesce(direct.edition_id,imported_registration.edition_id) existing,
            imported_copy.id "originCopyId",
            exists(
              select 1 from account_copies candidate
-             where candidate.id <> coalesce(direct.id,imported.id)
+             where candidate.id <> coalesce(direct.id,imported_copy.id)
                and (
                  candidate.edition_id=i.edition
                  or (
@@ -130,7 +139,6 @@ export class Portability {
                )
            ) possible
          from supplied i
-         left join catalog.editions e on e.id=i.edition
          left join collection.imported_copy_origins o
            on o.acervo_id=$1 and o.original_id=i.source
          left join local_copies direct on direct.id=i.source
