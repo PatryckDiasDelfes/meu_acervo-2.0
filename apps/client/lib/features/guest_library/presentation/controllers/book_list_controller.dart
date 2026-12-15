@@ -83,8 +83,9 @@ class BookListController implements Organizer {
       if (shelf != null && copy.location != shelf) continue;
       final key = copy.editionKey;
       if (normalizedFilter.isEmpty ||
-          (_searchIndex[copy.id] ?? _searchableText(copy))
-              .contains(normalizedFilter)) {
+          (_searchIndex[copy.id] ?? _searchableText(copy)).contains(
+            normalizedFilter,
+          )) {
         (result[key] ??= []).add(copy);
       }
     }
