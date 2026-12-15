@@ -17,7 +17,13 @@ type MergeRow = {
   known: boolean;
   existing: string | null;
   originCopyId: string | null;
-  possible: boolean;
+  matches: Array<{
+    copyId: string;
+    title: string;
+    editionId: string;
+    isbn: string | null;
+    acervoId: string;
+  }>;
 };
 
 @Injectable()
@@ -120,8 +126,15 @@ export class Portability {
          select i.source,i.edition,i.known,
            coalesce(direct.edition_id,imported_registration.edition_id) existing,
            imported_copy.id "originCopyId",
-           exists(
-             select 1 from account_copies candidate
+           coalesce((
+             select json_agg(json_build_object(
+               'copyId',candidate.id,
+               'title',candidate.title,
+               'editionId',candidate.edition_id,
+               'isbn',candidate.isbn,
+               'acervoId',candidate.acervo_id
+             ) order by candidate.title,candidate.id)
+             from account_copies candidate
              where candidate.id is distinct from coalesce(direct.id,imported_copy.id)
                and (
                  candidate.edition_id=i.edition
@@ -137,7 +150,7 @@ export class Portability {
                    and lower(btrim(coalesce(candidate.author,'')))=lower(btrim(i.author))
                  )
                )
-           ) possible
+           ),'[]'::json) matches
          from supplied i
          left join collection.imported_copy_origins o
            on o.acervo_id=$1 and o.original_id=i.source
@@ -162,9 +175,16 @@ export class Portability {
       }
 
       const additions = rows.filter((row) => row.existing === null);
-      const possibleMatches = rows.filter(
-        (row) => row.existing === null && row.possible,
-      ).length;
+      const possibleMatchItems = rows
+        .filter((row) => row.existing === null && row.matches.length > 0)
+        .map((row) => ({
+          sourceId: row.source,
+          sourceTitle: file.items.find(
+            (item) => item.id.toLowerCase() === row.source.toLowerCase(),
+          )?.title ?? 'Exemplar local',
+          candidates: row.matches,
+        }));
+      const possibleMatches = possibleMatchItems.length;
 
       if (!preview) {
         const itemsById = new Map(
@@ -229,6 +249,7 @@ export class Portability {
         newItems: additions.length,
         existingItems: rows.length - additions.length,
         possibleMatches,
+        possibleMatchItems,
       };
     });
   }
