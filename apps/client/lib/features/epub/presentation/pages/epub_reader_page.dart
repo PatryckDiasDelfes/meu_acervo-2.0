@@ -101,7 +101,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         systemBrightness: () => Theme.of(context).brightness,
         onFlowChanged: _rebuildViewerForFlowChange,
         onChanged: () {
-          if (mounted) setState(() {});
+          if (mounted) _footerRevision.value++;
         },
       );
   late final EpubReaderAnnotationController _annotationController =
@@ -148,6 +148,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   List<EpubChapter> _chapters = const [];
   EpubTextSelection? _selectedText;
   DateTime _clockNow = DateTime.now();
+  final ValueNotifier<int> _footerRevision = ValueNotifier(0);
   Timer? _clockTimer;
   late final EpubReaderAudioController _audioController =
       EpubReaderAudioController(
@@ -681,7 +682,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     unawaited(_loadSettings());
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted && _readerController.preferences.showClock) {
-        setState(() => _clockNow = DateTime.now());
+        _clockNow = DateTime.now();
+        _footerRevision.value++;
       }
     });
   }
@@ -716,6 +718,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     WidgetsBinding.instance.removeObserver(this);
     _active = false;
     _locationNotifier.dispose();
+    _footerRevision.dispose();
     if (widget.readerViewOverride == null &&
         !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.android) {
@@ -740,24 +743,27 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       '${_clockNow.hour.toString().padLeft(2, '0')}:${_clockNow.minute.toString().padLeft(2, '0')}';
 
   Widget _readerFooter() {
-    return ValueListenableBuilder<EpubLocation?>(
-      valueListenable: _locationNotifier,
-      builder: (context, location, _) => EpubReaderFooter(
-        backgroundColor: _backgroundColor,
-        foregroundColor: _foregroundColor,
-        progress: location?.progress ?? _progress(widget.book),
-        progressDisplay: _readerController.preferences.progressDisplay,
-        locationReady: _locationReady,
-        ttsSpeaking: _audioController.isSpeaking,
-        spokenWord: _audioController.spokenWord,
-        estimatedRemainingLabel: _sessionController.estimatedRemainingLabel(
-          location?.progress,
+    return ValueListenableBuilder<int>(
+      valueListenable: _footerRevision,
+      builder: (context, _, _) => ValueListenableBuilder<EpubLocation?>(
+        valueListenable: _locationNotifier,
+        builder: (context, location, _) => EpubReaderFooter(
+          backgroundColor: _backgroundColor,
+          foregroundColor: _foregroundColor,
+          progress: location?.progress ?? _progress(widget.book),
+          progressDisplay: _readerController.preferences.progressDisplay,
+          locationReady: _locationReady,
+          ttsSpeaking: _audioController.isSpeaking,
+          spokenWord: _audioController.spokenWord,
+          estimatedRemainingLabel: _sessionController.estimatedRemainingLabel(
+            location?.progress,
+          ),
+          showClock: _readerController.preferences.showClock,
+          clockLabel: _clockLabel,
+          failed: _failed,
+          onPrevious: _readerController.engine.prev,
+          onNext: _readerController.engine.next,
         ),
-        showClock: _readerController.preferences.showClock,
-        clockLabel: _clockLabel,
-        failed: _failed,
-        onPrevious: _readerController.engine.prev,
-        onNext: _readerController.engine.next,
       ),
     );
   }
