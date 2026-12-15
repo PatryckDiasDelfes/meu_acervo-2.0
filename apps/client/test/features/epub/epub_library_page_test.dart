@@ -8,6 +8,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:meu_acervo/features/epub/data/epub_import.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
