@@ -43,8 +43,8 @@ services:
       - ../../supabase/migrations/20261212002900_offline_batches.sql:/docker-entrypoint-initdb.d/047-offline-batches.sql:ro
       - ../../supabase/migrations/20261213003000_catalog_search.sql:/docker-entrypoint-initdb.d/048-search.sql:ro
       - ../../supabase/migrations/20261213003100_copy_revisions.sql:/docker-entrypoint-initdb.d/049-revisions.sql:ro
-      - ../../supabase/migrations/20261215003300_imported_copy_payloads.sql:/docker-entrypoint-initdb.d/050-imported-copy-payloads.sql:ro
-      - ../../supabase/migrations/20261215003400_social_featured_works.sql:/docker-entrypoint-initdb.d/051-social-featured-works.sql:ro
+      - ../../supabase/migrations/20261215174248_imported_copy_payloads.sql:/docker-entrypoint-initdb.d/050-imported-copy-payloads.sql:ro
+      - ../../supabase/migrations/20261215174253_social_featured_works.sql:/docker-entrypoint-initdb.d/051-social-featured-works.sql:ro
       - ./init-roles.sh:/docker-entrypoint-initdb.d/040-roles.sh:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
