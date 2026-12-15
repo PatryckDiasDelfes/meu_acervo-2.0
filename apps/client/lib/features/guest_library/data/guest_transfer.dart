@@ -71,7 +71,9 @@ class GuestTransfer {
       possibleMatches += result['possibleMatches'] as int? ?? 0;
       final candidates = result['possibleMatchItems'] as List? ?? const [];
       possibleMatchItems.addAll(
-        candidates.whereType<Map>().map((item) => Map<String, dynamic>.from(item)),
+        candidates.whereType<Map>().map(
+          (item) => Map<String, dynamic>.from(item),
+        ),
       );
     }
 

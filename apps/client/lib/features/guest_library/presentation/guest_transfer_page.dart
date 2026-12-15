@@ -121,18 +121,21 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
     );
     if (!mounted) return;
 
-    final matchReview = counts.possibleMatchItems.map((match) {
-      final candidates = (match['candidates'] as List? ?? const [])
-          .whereType<Map>()
-          .map((candidate) {
-            final title = candidate['title']?.toString() ?? 'Título indisponível';
-            final copyId = candidate['copyId']?.toString() ?? '';
-            return '  • $title${copyId.isEmpty ? '' : ' (exemplar $copyId)'}';
-          })
-          .join('\n');
-      return '• ${match['sourceTitle'] ?? 'Exemplar local'}\n'
-          '${candidates.isEmpty ? '  Sem detalhes disponíveis.' : candidates}';
-    }).join('\n\n');
+    final matchReview = counts.possibleMatchItems
+        .map((match) {
+          final candidates = (match['candidates'] as List? ?? const [])
+              .whereType<Map>()
+              .map((candidate) {
+                final title =
+                    candidate['title']?.toString() ?? 'Título indisponível';
+                final copyId = candidate['copyId']?.toString() ?? '';
+                return '  • $title${copyId.isEmpty ? '' : ' (exemplar $copyId)'}';
+              })
+              .join('\n');
+          return '• ${match['sourceTitle'] ?? 'Exemplar local'}\n'
+              '${candidates.isEmpty ? '  Sem detalhes disponíveis.' : candidates}';
+        })
+        .join('\n\n');
 
     final confirmed = await showDialog<bool>(
       context: context,
