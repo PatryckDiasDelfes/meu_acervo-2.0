@@ -3785,6 +3785,39 @@
           "rewardId"
         ]
       },
+      "TransferInventory": {
+        "type": "object",
+        "properties": {
+          "series": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "value": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000
+          }
+        }
+      },
       "TransferItem": {
         "type": "object",
         "properties": {
@@ -4341,38 +4374,6 @@
         "required": [
           "confirmation"
         ]
-      },
-      "TransferInventory": {
-        "type": "object",
-        "properties": {
-          "series": {
-            "type": "string"
-          },
-          "volume": {
-            "type": "number"
-          },
-          "total": {
-            "type": "number"
-          },
-          "paid": {
-            "type": "number"
-          },
-          "value": {
-            "type": "number"
-          },
-          "source": {
-            "type": "string"
-          },
-          "date": {
-            "type": "string"
-          },
-          "history": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
       }
     }
   }
