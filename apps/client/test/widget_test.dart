@@ -14,7 +14,7 @@ import 'package:meu_acervo/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class _TestPreferences extends Fake implements SharedPreferencesAsync {}
+class _TestPreferences extends Fake implements SharedPreferences {}
 
 ThemeController _testAppearance() =>
     ThemeController(_TestPreferences(), AppearanceTheme.snapchat);
