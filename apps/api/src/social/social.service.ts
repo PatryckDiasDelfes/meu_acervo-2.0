@@ -56,8 +56,6 @@ export class Social {
         `select fw.work_id id,w.title,
            coalesce((select string_agg(distinct e.author,' · ' order by e.author)
              from catalog.editions e where e.work_id=w.id and nullif(btrim(e.author),'') is not null),'') author,
-           (select e.external_cover from catalog.editions e
-             where e.work_id=w.id and e.external_cover is not null order by e.id limit 1) cover,
            fw.position
          from social.featured_works fw join catalog.works w on w.id=fw.work_id
          order by fw.position`,
@@ -72,7 +70,6 @@ export class Social {
         `select w.id,w.title,
            coalesce(string_agg(distinct e.author,' · ' order by e.author)
              filter (where nullif(btrim(e.author),'') is not null),'') author,
-           max(e.external_cover) cover
          from collection.copies c
          join collection.registrations r on r.id=c.registration_id
          join catalog.editions e on e.id=r.edition_id
