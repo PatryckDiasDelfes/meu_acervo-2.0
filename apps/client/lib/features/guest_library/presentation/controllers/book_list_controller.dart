@@ -50,6 +50,7 @@ class BookListController implements Organizer {
   List<String> locations = [];
   List<GuestCopy>? _source;
   List<GuestCopy> _sorted = [];
+  Map<String, String> _searchIndex = {};
   (String, String?, bool)? _selection;
   Map<String, List<GuestCopy>> _groups = {};
   List<List<GuestCopy>> _visible = [];
@@ -70,6 +71,9 @@ class BookListController implements Organizer {
       _sorted = [
         ...?copies,
       ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+      _searchIndex = {
+        for (final copy in _sorted) copy.id: _searchableText(copy),
+      };
     }
     final selection = (filter, shelf, descending);
     if (_selection == selection) return;
@@ -78,14 +82,10 @@ class BookListController implements Organizer {
     for (final copy in descending ? _sorted.reversed : _sorted) {
       if (shelf != null && copy.location != shelf) continue;
       final key = copy.editionKey;
-      if (filter.isEmpty ||
-          [
-            copy.title,
-            copy.author,
-            copy.location,
-            copy.isbn,
-            key,
-          ].any((v) => v.toLowerCase().contains(filter))) {
+      final normalizedFilter = filter.trim().toLowerCase();
+      if (normalizedFilter.isEmpty ||
+          (_searchIndex[copy.id] ?? _searchableText(copy))
+              .contains(normalizedFilter)) {
         (result[key] ??= []).add(copy);
       }
     }
@@ -114,7 +114,20 @@ class BookListController implements Organizer {
     }
   }
 
-  static (List<GuestCopy>, List<GuestCopy>, Map<String, List<GuestCopy>>)
+  static String _searchableText(GuestCopy copy) => [
+    copy.title,
+    copy.author,
+    copy.location,
+    copy.isbn,
+    copy.editionKey,
+  ].join(' ').toLowerCase();
+
+  static (
+    List<GuestCopy>,
+    List<GuestCopy>,
+    Map<String, List<GuestCopy>>,
+    Map<String, String>,
+  )
   _prepare(List<GuestCopy> rows) {
     final sorted = [...rows]
       ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
@@ -122,15 +135,22 @@ class BookListController implements Organizer {
     for (final book in sorted) {
       (grouped[book.editionKey] ??= []).add(book);
     }
-    return (rows, sorted, grouped);
+    final searchIndex = {
+      for (final book in sorted) book.id: _searchableText(book),
+    };
+    return (rows, sorted, grouped, searchIndex);
   }
 
   Future<void> _replace(List<GuestCopy> rows) async {
     if (rows.length >= 1000) {
-      final (source, sorted, grouped) = await compute(_prepare, rows);
+      final (source, sorted, grouped, searchIndex) = await compute(
+        _prepare,
+        rows,
+      );
       _source = source;
       copies = source;
       _sorted = sorted;
+      _searchIndex = searchIndex;
       _groups = grouped;
       _visible = grouped.values.toList(growable: false);
       _selection = ('', null, false);
