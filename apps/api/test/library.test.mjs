@@ -321,19 +321,19 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal((await request(`${acervo}/transfer/json`, two)).status, 404);
     assert.match((await request(`${acervo}/transfer/csv`, one)).body, /^exemplar_id,edicao_id/);
     assert.deepEqual((await request(`${acervo}/transfer/preview`, one, file.body)).body, {
-      newItems: 0, existingItems: 3,
+      newItems: 0, existingItems: 3, possibleMatches: 0,
     });
     const otherAcervo = `/collection/acervos/${randomUUID()}`;
     assert.equal((await request(otherAcervo, two, { name: 'Importado' })).status, 200);
     assert.deepEqual((await request(`${otherAcervo}/transfer/preview`, two, file.body)).body, {
-      newItems: 3, existingItems: 0,
+      newItems: 3, existingItems: 0, possibleMatches: 0,
     });
     assert.equal((await request(`${otherAcervo}/copies`, two)).body.items.length, 0);
     assert.deepEqual((await request(`${otherAcervo}/transfer/merge`, two, file.body)).body, {
       newItems: 3, existingItems: 0,
     });
     assert.deepEqual((await request(`${otherAcervo}/transfer/merge`, two, file.body)).body, {
-      newItems: 0, existingItems: 3,
+      newItems: 0, existingItems: 3, possibleMatches: 0,
     });
     assert.equal((await request(`${otherAcervo}/copies`, two)).body.items.length, 3);
 
