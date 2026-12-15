@@ -103,10 +103,10 @@ void main() {
 
         expect(plan.decisions, hasLength(2));
         expect(plan.newCopies, 2);
-        expect(
-          plan.decisions.map((item) => item.localCopyId).toSet(),
-          {'local-1', 'local-2'},
-        );
+        expect(plan.decisions.map((item) => item.localCopyId).toSet(), {
+          'local-1',
+          'local-2',
+        });
       },
     );
 
