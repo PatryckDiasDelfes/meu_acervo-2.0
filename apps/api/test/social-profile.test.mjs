@@ -9,6 +9,18 @@ function createDatabase(query) {
   };
 }
 
+test('feed seguindo considera apenas relações de seguimento da conta autenticada', async () => {
+  let sql = '';
+  const social = new Social(createDatabase(async statement => {
+    sql = statement;
+    return { rows: [] };
+  }));
+
+  await social.feed('account-a', { offset: 0, scope: 'following' });
+
+  assert.match(sql, /left join social\\.follows f on f\\.followed_id=a\\.owner_id and f\\.owner_id=\\$1/);
+});
+
 test('ownPosts consulta exclusivamente as publicações da conta e mantém cursor', async () => {
   let sql = '';
   let params = [];
