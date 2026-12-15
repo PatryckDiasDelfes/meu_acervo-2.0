@@ -71,7 +71,8 @@ class ReconciliationPlan {
 
   int get alreadyImported => decisions
       .where(
-        (item) => item.disposition == ReconciliationDisposition.alreadyImported,
+        (item) =>
+            item.disposition == ReconciliationDisposition.alreadyImported,
       )
       .length;
   int get needsReview => decisions
@@ -82,12 +83,14 @@ class ReconciliationPlan {
       .length;
   int get newCopies => decisions
       .where(
-        (item) => item.disposition == ReconciliationDisposition.importNew,
+        (item) =>
+            item.disposition == ReconciliationDisposition.importNew,
       )
       .length;
   int get originConflicts => decisions
       .where(
-        (item) => item.disposition == ReconciliationDisposition.originConflict,
+        (item) =>
+            item.disposition == ReconciliationDisposition.originConflict,
       )
       .length;
 }
