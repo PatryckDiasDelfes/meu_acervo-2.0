@@ -73,13 +73,22 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     if (widget.accountId == 'offline-epub-preview') {
       await EpubLegacyLibraryMigration.migrate(box);
     }
-    unawaited(_loadOlderBookCovers(box));
+    // Migrações antigas não competem com o primeiro acesso à biblioteca.
+    unawaited(
+      Future<void>.delayed(
+        const Duration(seconds: 2),
+        () => _loadOlderBookCovers(box),
+      ),
+    );
     return box;
   }
 
   Future<void> _loadOlderBookCovers(Box<dynamic> box) async {
     var updated = false;
     for (final key in box.keys.toList()) {
+      while (mounted && (_importing || _openingBook)) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
       if (!mounted || !box.isOpen) return;
       final book = box.get(key);
       if (book is! Map ||
@@ -114,6 +123,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         continue;
       }
       updated = true;
+      // Entrega tempo de CPU e I/O à navegação/leitura entre registros legados.
+      await Future<void>.delayed(const Duration(milliseconds: 35));
     }
     if (updated && mounted) {
       _cachedBooks = null;
