@@ -366,7 +366,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                   XTypeGroup(label: 'Livros EPUB', extensions: ['epub']),
                 ],
               ))();
-      if (files.isEmpty || !mounted) return;
+      if (!mounted) return;
 
       final library = await _boxFuture;
       final queue = await _importQueueFuture;
