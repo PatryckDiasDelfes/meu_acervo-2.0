@@ -32,13 +32,14 @@
 
 ### Banco e API hospedados
 
-- [ ] Aplicar, em ordem, as migrations `20261215003300_imported_copy_payloads.sql` e `20261215003400_social_featured_works.sql` no Supabase hospedado.
-- [ ] Verificar RLS, políticas, grants e isolamento entre duas contas reais de teste.
+- [x] Aplicar no Supabase hospedado as migrations `20261215174248_imported_copy_payloads.sql` e `20261215174253_social_featured_works.sql` (versões registradas pelo Supabase).
+- [x] Verificar existência das tabelas, chaves estrangeiras, RLS habilitado, políticas e grants para `meu_acervo_api`.
+- [ ] Validar isolamento efetivo entre duas contas de teste usando a role `meu_acervo_api`; a inspeção estrutural não substitui o teste comportamental.
 - [ ] Confirmar que a API passa no readiness check depois da migration.
 - [ ] Executar smoke tests autenticados para catálogo, acervo, sincronização, exportação e incorporação de acervo visitante.
 - [ ] Só então implantar a versão da API compatível com a migration.
 
-**Estado desta revisão:** as migrations `03300` e `03400` precisam ser aplicadas e verificadas no Supabase hospedado; nenhuma foi aplicada por esta alteração. O deploy da API permanece bloqueado até a verificação acima.
+**Estado desta revisão:** as duas migrations foram aplicadas no projeto Supabase `meu_acervo` da organização `meu_acervo_v2`. Os arquivos locais foram renomeados para corresponder às versões efetivamente registradas no histórico remoto, evitando reaplicação acidental por `db push`. A estrutura, as políticas RLS e os grants foram conferidos. O teste de isolamento entre duas contas, readiness check e smoke tests autenticados ainda estão pendentes; o deploy da API permanece bloqueado até a conclusão dessas validações.
 
 ### Android físico
 
