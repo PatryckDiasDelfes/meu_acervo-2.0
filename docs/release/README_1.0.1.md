@@ -9,7 +9,7 @@
 
 - Versão do cliente alinhada para `1.0.1+11` (`versionName=1.0.1`, `versionCode=11`).
 - CI compila APK Debug, Android App Bundle Release e Flutter Web Release.
-- O APK Debug de homologação é publicado como artefato do workflow por 14 dias, com o nome `meu-acervo-1.0.1-debug-apk`; usar somente para instalação de teste, não como pacote de distribuição.
+- O APK Debug de homologação é publicado como artefato do workflow por 14 dias, com o nome `meu-acervo-1.0.1-debug-apk`, somente depois de testes e builds aprovados; usar apenas para instalação de teste, não como pacote de distribuição.
 - A compilação Release da CI é intencionalmente **sem assinatura**.
 - A configuração Gradle não usa mais a chave pública de debug para assinar artefatos Release.
 - A assinatura Release só é ativada quando os quatro valores abaixo estão presentes no ambiente de build:
