@@ -76,9 +76,12 @@ void main() {
         home: EpubLibraryPage(
           accountId: 'batch',
           filePicker: () async => [
-            XFile.fromData(first, name: 'primeiro.epub'),
-            XFile.fromData(second, name: 'segundo.epub'),
-            XFile.fromData(first, name: 'copia-primeiro.epub'),
+            for (var index = 0; index < 40; index++)
+              XFile.fromData(
+                index < 20 ? (index == 0 ? first : _epubBytes('Livro $index')) :
+                    (index == 20 ? first : _epubBytes('Livro ${index - 20}')),
+                name: 'livro-$index.epub',
+              ),
           ],
         ),
       ),
@@ -94,13 +97,35 @@ void main() {
     final books = box.values.whereType<Map>().where(
       (book) => book['bytes'] is Uint8List,
     );
-    expect(books, hasLength(2));
-    expect(books.map((book) => book['title']).toSet(), {
-      'Primeiro livro',
-      'Segundo livro',
+    expect(books, hasLength(20));
+    expect(books.map((book) => book['sha256']).toSet(), hasLength(20));
+    expect(find.textContaining('20 importado(s)'), findsOneWidget);
+    expect(find.textContaining('20 duplicado(s)'), findsOneWidget);
+  });
+
+  testWidgets('retoma EPUB preparado após recriar a tela', (tester) async {
+    final bytes = _epubBytes('Livro retomado');
+    final queue = await Hive.openBox<dynamic>('epub_import_queue_resume');
+    await queue.put('pending-1', {
+      'id': 'pending-1',
+      'name': 'retomado.epub',
+      'bytes': bytes,
+      'queuedAt': DateTime.now().toIso8601String(),
     });
-    expect(find.textContaining('2 importado(s)'), findsOneWidget);
-    expect(find.textContaining('1 duplicado(s)'), findsOneWidget);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: EpubLibraryPage(accountId: 'resume')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final library = Hive.box<dynamic>('epub_library_resume');
+    final saved = library.values.whereType<Map>().where(
+      (book) => book['title'] == 'Livro retomado',
+    );
+    expect(saved, hasLength(1));
+    expect(queue, isEmpty);
   });
 
   testWidgets('após trocar de conta, exibe somente os livros da conta ativa', (
