@@ -70,6 +70,8 @@ void main() {
     tester,
   ) async {
     final first = _epubBytes('Primeiro livro');
+    await Hive.openBox<dynamic>('epub_library_batch');
+    await Hive.openBox<dynamic>('epub_import_queue_batch');
     await tester.pumpWidget(
       MaterialApp(
         home: EpubLibraryPage(
@@ -87,7 +89,10 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('Importar EPUBs'));
     await tester.tap(find.text('Importar EPUBs'));
@@ -117,6 +122,7 @@ void main() {
 
   testWidgets('retoma EPUB preparado após recriar a tela', (tester) async {
     final bytes = _epubBytes('Livro retomado');
+    await Hive.openBox<dynamic>('epub_library_resume');
     final queue = await Hive.openBox<dynamic>('epub_import_queue_resume');
     await queue.put('pending-1', {
       'id': 'pending-1',
