@@ -52,7 +52,9 @@ void main() {
   ) async {
     await mount(tester);
 
-    await tester.tap(find.text('Ainda não tenho conta · Criar conta'));
+    final createAccountLink = find.text('Ainda não tenho conta · Criar conta');
+    await tester.ensureVisible(createAccountLink);
+    await tester.tap(createAccountLink);
     await tester.pumpAndSettle();
 
     expect(find.text('Crie seu espaço literário'), findsOneWidget);
