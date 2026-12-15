@@ -121,6 +121,19 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
     );
     if (!mounted) return;
 
+    final matchReview = counts.possibleMatchItems.map((match) {
+      final candidates = (match['candidates'] as List? ?? const [])
+          .whereType<Map>()
+          .map((candidate) {
+            final title = candidate['title']?.toString() ?? 'Título indisponível';
+            final copyId = candidate['copyId']?.toString() ?? '';
+            return '  • $title${copyId.isEmpty ? '' : ' (exemplar $copyId)'}';
+          })
+          .join('\\n');
+      return '• ${match['sourceTitle'] ?? 'Exemplar local'}\\n'
+          '${candidates.isEmpty ? '  Sem detalhes disponíveis.' : candidates}';
+    }).join('\\n\\n');
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -134,7 +147,8 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
           'Possíveis correspondências não serão descartadas: cada exemplar físico '
           'será preservado separadamente. A origem local continua intacta; '
           'localização, conservação e inventário selecionados serão copiados '
-          'para o acervo da conta.',
+          'para o acervo da conta.'
+          ${matchReview.isEmpty ? '' : '\\n\\nCandidatos encontrados para revisão:\\n$matchReview'}',
         ),
         actions: [
           TextButton(
