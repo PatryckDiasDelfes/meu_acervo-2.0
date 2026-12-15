@@ -71,7 +71,7 @@ Priorizar fluidez percebida e estabilidade de frame. A conclusão do CI não sub
 
 - A inicialização aguarda `Workmanager.initialize` no Android antes de chamar `runApp`; isso pode alongar a apresentação do primeiro frame em instalações frias. A inicialização do Supabase também ocorre antes do primeiro frame. Medir separadamente o tempo de bootstrap e, se necessário, apresentar uma tela de inicialização leve enquanto serviços são preparados.
 - A migração de capas/metadados de EPUBs antigos percorre os registros e inspeciona arquivos sequencialmente em isolates. Embora não bloqueie diretamente o primeiro frame, pode competir por CPU e I/O enquanto o usuário navega. Medir seu impacto antes de redesenhar o processamento.
-- `CoverThumbnail` observa o `CoverPreviewsController` inteiro. Uma invalidação de capa notifica todos os thumbnails visíveis, embora apenas uma edição tenha mudado. Evoluir para notificações por edição ou listenables locais, preservando atualização imediata da capa correspondente.
+- `CoverThumbnail` observava o `CoverPreviewsController` inteiro. Uma invalidação de capa notificava todos os thumbnails visíveis, embora apenas uma edição tivesse mudado. **Correção aplicada:** listenables por edição, invalidação seletiva e retenção limitada de revisões sem listeners; a atualização da capa correspondente permanece imediata.
 - Importação, hashing, ZIP/XML e leitura de capas precisam permanecer fora da thread de UI.
 - Não usar caches sem limite para bytes de capas ou documentos; validar pressão de memória em sessões longas.
 
