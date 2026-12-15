@@ -124,12 +124,6 @@ ReconciliationPlan planGuestReconciliation({
             ? ReconciliationDisposition.alreadyImported
             : ReconciliationDisposition.originConflict,
         remoteCopyId: mappedId,
-        candidates: valid
-            ? const [ReconciliationCandidate(
-                copyId: '',
-                reason: ReconciliationMatchReason.originMapping,
-              )]
-            : const [],
       ));
       continue;
     }
