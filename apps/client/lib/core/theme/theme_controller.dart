@@ -1,11 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum AppearanceTheme {
-  snapchat,
-  instagram2016,
-  claro,
-}
+enum AppearanceTheme { snapchat, instagram2016, claro }
 
 class ThemeController extends ChangeNotifier {
   ThemeController(this._preferences, this._selected);
