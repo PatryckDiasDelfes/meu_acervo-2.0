@@ -88,7 +88,13 @@ test('prévia identifica correspondências sem fundir exemplares físicos', asyn
       existing: null,
       existingCopyId: null,
       originCopyId: null,
-      possible: true,
+      matches: [{
+        copyId: '00000000-0000-4000-8000-000000000021',
+        title: 'Livro já existente',
+        editionId: transferFile.items[0].editionId,
+        isbn: null,
+        acervoId: '00000000-0000-4000-8000-000000000031',
+      }],
     },
   ]);
 
@@ -103,6 +109,17 @@ test('prévia identifica correspondências sem fundir exemplares físicos', asyn
     newItems: 1,
     existingItems: 0,
     possibleMatches: 1,
+    possibleMatchItems: [{
+      sourceId: transferFile.items[0].id,
+      sourceTitle: 'Livro',
+      candidates: [{
+        copyId: '00000000-0000-4000-8000-000000000021',
+        title: 'Livro já existente',
+        editionId: transferFile.items[0].editionId,
+        isbn: null,
+        acervoId: '00000000-0000-4000-8000-000000000031',
+      }],
+    }],
   });
   assert.equal(
     calls.some((call) => call.sql.includes('insert into collection.copies')),
@@ -119,7 +136,13 @@ test('incorporação persiste origem, payload, inventário, conservação e esta
       existing: null,
       existingCopyId: null,
       originCopyId: null,
-      possible: true,
+      matches: [{
+        copyId: '00000000-0000-4000-8000-000000000021',
+        title: 'Livro já existente',
+        editionId: transferFile.items[0].editionId,
+        isbn: null,
+        acervoId: '00000000-0000-4000-8000-000000000031',
+      }],
     },
   ]);
 
@@ -150,7 +173,7 @@ test('repetir uma origem importada não cria outro exemplar físico', async () =
       existing: transferFile.items[0].editionId,
       existingCopyId: '00000000-0000-4000-8000-000000000021',
       originCopyId: '00000000-0000-4000-8000-000000000021',
-      possible: false,
+      matches: [],
     },
   ]);
 
