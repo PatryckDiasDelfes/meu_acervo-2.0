@@ -1149,30 +1149,30 @@ class _WorkspacePageState extends State<WorkspacePage>
     _ensureCatalog(library);
     try {
       await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog.fullscreen(
-        child: Scaffold(
-          appBar: AppBar(
-            title: const Text('Adicionar livro'),
-            leading: IconButton(
-              tooltip: 'Fechar catálogo',
-              icon: const Icon(Icons.close),
-              onPressed: () => Navigator.pop(dialogContext),
+        context: context,
+        builder: (dialogContext) => Dialog.fullscreen(
+          child: Scaffold(
+            appBar: AppBar(
+              title: const Text('Adicionar livro'),
+              leading: IconButton(
+                tooltip: 'Fechar catálogo',
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(dialogContext),
+              ),
             ),
-          ),
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 760),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: _catalogPanel(library),
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: _catalogPanel(library),
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
       );
     } finally {
       _catalogDialogOpen = false;
