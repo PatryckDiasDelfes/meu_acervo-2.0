@@ -77,8 +77,7 @@ export class Social {
          where coalesce(c.destination_id,r.acervo_id) in
            (select a.id from collection.acervos a)
          group by w.id,w.title
-         order by lower(w.title),w.id
-         limit 200`,
+         order by lower(w.title),w.id`,
       );
       return { items: rows };
     });
