@@ -2833,6 +2833,124 @@
           "Conta e privacidade"
         ]
       }
+    },
+    "/social/posts/mine": {
+      "get": {
+        "operationId": "SocialController_ownPosts",
+        "parameters": [
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feed"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Social"
+        ]
+      }
+    },
+    "/social/profile/featured": {
+      "get": {
+        "operationId": "SocialController_featuredWorks",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeaturedWorks"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Social"
+        ]
+      },
+      "put": {
+        "operationId": "SocialController_replaceFeaturedWorks",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeaturedWorksInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeaturedWorks"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Social"
+        ]
+      }
+    },
+    "/social/profile/featured/candidates": {
+      "get": {
+        "operationId": "SocialController_featuredCandidates",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeaturedWorkCandidates"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Social"
+        ]
+      }
     }
   },
   "info": {
@@ -4430,6 +4548,104 @@
         },
         "required": [
           "confirmation"
+        ]
+      },
+      "FeaturedWork": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "cover": {
+            "type": "string",
+            "nullable": true
+          },
+          "position": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "cover",
+          "position"
+        ]
+      },
+      "FeaturedWorkCandidate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "cover": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "cover"
+        ]
+      },
+      "FeaturedWorks": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeaturedWork"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "FeaturedWorkCandidates": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeaturedWorkCandidate"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "FeaturedWorksInput": {
+        "type": "object",
+        "properties": {
+          "workIds": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "workIds"
         ]
       }
     }
