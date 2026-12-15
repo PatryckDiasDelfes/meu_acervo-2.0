@@ -98,6 +98,7 @@ Priorizar fluidez percebida e estabilidade de frame. A conclusão do CI não sub
 ## Validação adicional da importação em lote
 
 - Teste widget adicionado com três seleções em uma única chamada: dois EPUBs distintos e uma cópia duplicada. O aceite esperado é persistir dois livros e reportar a duplicata sem criar um terceiro registro.
+- O CI também valida `dart format`, análise estática, bateria Flutter e builds Android/Web; a homologação só será considerada aprovada depois que essas etapas passarem.
 - A seleção real por plataforma (Android/Web), lote de 40 arquivos, falha de armazenamento no meio do lote e retomada após fechamento do app ainda precisam ser validados no dispositivo/navegador de destino.
 - A gravação individual por `box.put` é intencional: um erro em um arquivo posterior não desfaz os anteriores. O lote é sequencial para limitar pico de memória; não deve ser convertido em `Future.wait` sem teste de pressão de memória.
 
