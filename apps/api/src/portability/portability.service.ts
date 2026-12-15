@@ -16,7 +16,6 @@ type MergeRow = {
   edition: string;
   known: boolean;
   existing: string | null;
-  existingCopyId: string | null;
   originCopyId: string | null;
   possible: boolean;
 };
@@ -109,9 +108,8 @@ export class Portability {
            where coalesce(c.destination_id,r.acervo_id)=$1
          )
          select i.source,i.edition,e.id is not null known,
-           coalesce(direct.edition_id,imported.edition_id) existing,
-           coalesce(direct.id,imported.id) "existingCopyId",
-           imported.id "originCopyId",
+           coalesce(direct.edition_id,imported_registration.edition_id) existing,
+           imported_copy.id "originCopyId",
            exists(
              select 1 from local_copies candidate
              where candidate.id <> coalesce(direct.id,imported.id)
@@ -135,7 +133,9 @@ export class Portability {
          left join collection.imported_copy_origins o
            on o.acervo_id=$1 and o.original_id=i.source
          left join local_copies direct on direct.id=i.source
-         left join local_copies imported on imported.id=o.copy_id`,
+         left join collection.copies imported_copy on imported_copy.id=o.copy_id
+         left join collection.registrations imported_registration
+           on imported_registration.id=imported_copy.registration_id`,
         [acervoId, ids, file.items.map((item) => item.editionId)],
       );
 
