@@ -49,8 +49,9 @@ class EpubLibraryPage extends StatefulWidget {
 class _EpubLibraryPageState extends State<EpubLibraryPage> {
   static const _layoutKey = '__layout';
   late final Future<Box<dynamic>> _boxFuture = _openLibrary();
-  late final Future<Box<dynamic>> _importQueueFuture =
-      Hive.openBox<dynamic>('epub_import_queue_${widget.accountId}');
+  late final Future<Box<dynamic>> _importQueueFuture = Hive.openBox<dynamic>(
+    'epub_import_queue_${widget.accountId}',
+  );
   static const _maxQueuedImportBytes = 200 * 1024 * 1024;
   _ReadingStatus? _filter;
   List<Map<String, dynamic>>? _cachedBooks;
@@ -151,12 +152,13 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       final length = await file.length();
       if (length == 0) return '$name: arquivo vazio.';
       if (length > epubImportLimit) return '$name: excede 25 MiB.';
-      final queuedBytes = queue.values
-          .whereType<Map>()
-          .fold<int>(0, (sum, item) {
-            final bytes = item['bytes'];
-            return sum + (bytes is Uint8List ? bytes.length : 0);
-          });
+      final queuedBytes = queue.values.whereType<Map>().fold<int>(0, (
+        sum,
+        item,
+      ) {
+        final bytes = item['bytes'];
+        return sum + (bytes is Uint8List ? bytes.length : 0);
+      });
       if (queuedBytes + length > _maxQueuedImportBytes) {
         return '$name: fila temporária excede 200 MiB; conclua os itens pendentes antes de adicionar mais arquivos.';
       }
@@ -184,10 +186,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   }
 
   Future<({bool imported, bool duplicate, bool retryable, String? error})>
-  _importQueuedFile(
-    Box<dynamic> library,
-    Map<String, dynamic> item,
-  ) async {
+  _importQueuedFile(Box<dynamic> library, Map<String, dynamic> item) async {
     final name = item['name'] as String? ?? 'Arquivo EPUB';
     final rawBytes = item['bytes'];
     if (rawBytes is! List<int>) {
@@ -227,12 +226,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         'progress': 0.0,
         'addedAt': DateTime.now().toIso8601String(),
       });
-      return (
-        imported: true,
-        duplicate: false,
-        retryable: false,
-        error: null,
-      );
+      return (imported: true, duplicate: false, retryable: false, error: null);
     } on FormatException catch (error) {
       return (
         imported: false,
@@ -251,17 +245,16 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   }
 
   Future<({int imported, int duplicates, List<String> failures})>
-  _processPendingQueue(
-    Box<dynamic> library,
-    Box<dynamic> queue,
-  ) async {
+  _processPendingQueue(Box<dynamic> library, Box<dynamic> queue) async {
     var imported = 0;
     var duplicates = 0;
     final failures = <String>[];
     final keys = queue.keys.toList(growable: false);
 
     for (var index = 0; index < keys.length; index++) {
-      if (!mounted || !library.isOpen || !queue.isOpen ||
+      if (!mounted ||
+          !library.isOpen ||
+          !queue.isOpen ||
           _cancelImportRequested) {
         break;
       }
@@ -347,8 +340,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
 
   Future<void> _importBook() async {
     if (_importing) return;
-    final trace = developer.TimelineTask()
-      ..start('epub.import.batch');
+    final trace = developer.TimelineTask()..start('epub.import.batch');
     _cancelImportRequested = false;
     setState(() {
       _importing = true;
@@ -358,8 +350,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     });
 
     try {
-      final files = await (widget.filePicker ??
-          () => openFiles(
+      final files =
+          await (widget.filePicker ??
+              () => openFiles(
                 acceptedTypeGroups: const [
                   XTypeGroup(label: 'Livros EPUB', extensions: ['epub']),
                 ],
@@ -458,8 +451,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
 
   Future<void> _openBook(Box<dynamic> box, Map<String, dynamic> book) async {
     if (_openingBook) return;
-    final trace = developer.TimelineTask()
-      ..start('epub.open');
+    final trace = developer.TimelineTask()..start('epub.open');
     _openingBook = true;
     if (mounted) setState(() {});
     try {
