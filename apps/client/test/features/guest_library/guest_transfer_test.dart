@@ -55,29 +55,38 @@ void main() {
       AcervoApi('https://api.example.test', httpClient, () => 'token-ficticio'),
     );
     const editions = {'exemplar-local': 'edicao-remota'};
-    const expectedNew = (
-      newItems: 1,
-      existingItems: 0,
-      possibleMatches: 0,
-      possibleMatchItems: <Map<String, dynamic>>[],
+    final preview = await transfer.send(
+      'acervo-conta',
+      [copy],
+      editions,
+      preview: true,
     );
-    expect(
-      await transfer.send('acervo-conta', [copy], editions, preview: true),
-      expectedNew,
+    expect(preview.newItems, 1);
+    expect(preview.existingItems, 0);
+    expect(preview.possibleMatches, 0);
+    expect(preview.possibleMatchItems, isEmpty);
+
+    final firstMerge = await transfer.send(
+      'acervo-conta',
+      [copy],
+      editions,
+      preview: false,
     );
-    expect(
-      await transfer.send('acervo-conta', [copy], editions, preview: false),
-      expectedNew,
+    expect(firstMerge.newItems, 1);
+    expect(firstMerge.existingItems, 0);
+    expect(firstMerge.possibleMatches, 0);
+    expect(firstMerge.possibleMatchItems, isEmpty);
+
+    final retry = await transfer.send(
+      'acervo-conta',
+      [copy],
+      editions,
+      preview: false,
     );
-    expect(
-      await transfer.send('acervo-conta', [copy], editions, preview: false),
-      (
-        newItems: 0,
-        existingItems: 1,
-        possibleMatches: 0,
-        possibleMatchItems: <Map<String, dynamic>>[],
-      ),
-    );
+    expect(retry.newItems, 0);
+    expect(retry.existingItems, 1);
+    expect(retry.possibleMatches, 0);
+    expect(retry.possibleMatchItems, isEmpty);
     expect(calls, ['preview', 'merge', 'merge']);
   });
 }
