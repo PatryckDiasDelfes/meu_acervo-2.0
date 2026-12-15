@@ -10,7 +10,12 @@ enum ReconciliationDisposition {
   originConflict,
 }
 
-enum ReconciliationMatchReason { originMapping, editionId, isbn, titleAndAuthor }
+enum ReconciliationMatchReason {
+  originMapping,
+  editionId,
+  isbn,
+  titleAndAuthor,
+}
 
 class ReconciliationCopy {
   const ReconciliationCopy({
@@ -71,7 +76,8 @@ class ReconciliationPlan {
       .length;
   int get needsReview => decisions
       .where(
-        (item) => item.disposition == ReconciliationDisposition.candidateForReview,
+        (item) =>
+            item.disposition == ReconciliationDisposition.candidateForReview,
       )
       .length;
   int get newCopies => decisions
