@@ -65,16 +65,24 @@ class ReconciliationPlan {
   final List<ReconciliationDecision> decisions;
 
   int get alreadyImported => decisions
-      .where((item) => item.disposition == ReconciliationDisposition.alreadyImported)
+      .where(
+        (item) => item.disposition == ReconciliationDisposition.alreadyImported,
+      )
       .length;
   int get needsReview => decisions
-      .where((item) => item.disposition == ReconciliationDisposition.candidateForReview)
+      .where(
+        (item) => item.disposition == ReconciliationDisposition.candidateForReview,
+      )
       .length;
   int get newCopies => decisions
-      .where((item) => item.disposition == ReconciliationDisposition.importNew)
+      .where(
+        (item) => item.disposition == ReconciliationDisposition.importNew,
+      )
       .length;
   int get originConflicts => decisions
-      .where((item) => item.disposition == ReconciliationDisposition.originConflict)
+      .where(
+        (item) => item.disposition == ReconciliationDisposition.originConflict,
+      )
       .length;
 }
 
@@ -91,7 +99,11 @@ ReconciliationPlan planGuestReconciliation({
 }) {
   final owner = ownerId.trim();
   if (owner.isEmpty) {
-    throw ArgumentError.value(ownerId, 'ownerId', 'UUID do proprietário obrigatório.');
+    throw ArgumentError.value(
+      ownerId,
+      'ownerId',
+      'UUID do proprietário obrigatório.',
+    );
   }
 
   final local = localCopies.toList(growable: false);
@@ -101,12 +113,16 @@ ReconciliationPlan planGuestReconciliation({
 
   for (final copy in local) {
     if (copy.id.trim().isEmpty || !localIds.add(copy.id)) {
-      throw ArgumentError('O snapshot local contém IDs de exemplar vazios ou repetidos.');
+      throw ArgumentError(
+        'O snapshot local contém IDs de exemplar vazios ou repetidos.',
+      );
     }
   }
   for (final copy in remote) {
     if (copy.id.trim().isEmpty || remoteById.containsKey(copy.id)) {
-      throw ArgumentError('O snapshot da conta contém IDs de exemplar vazios ou repetidos.');
+      throw ArgumentError(
+        'O snapshot da conta contém IDs de exemplar vazios ou repetidos.',
+      );
     }
     remoteById[copy.id] = copy;
   }
@@ -117,14 +133,16 @@ ReconciliationPlan planGuestReconciliation({
     if (mappedId != null) {
       final mapped = remoteById[mappedId];
       final valid = mapped != null && mapped.editionId == copy.editionId;
-      decisions.add(ReconciliationDecision(
-        ownerId: owner,
-        localCopyId: copy.id,
-        disposition: valid
-            ? ReconciliationDisposition.alreadyImported
-            : ReconciliationDisposition.originConflict,
-        remoteCopyId: mappedId,
-      ));
+      decisions.add(
+        ReconciliationDecision(
+          ownerId: owner,
+          localCopyId: copy.id,
+          disposition: valid
+              ? ReconciliationDisposition.alreadyImported
+              : ReconciliationDisposition.originConflict,
+          remoteCopyId: mappedId,
+        ),
+      );
       continue;
     }
 
@@ -132,21 +150,25 @@ ReconciliationPlan planGuestReconciliation({
     for (final existing in remote) {
       final reason = _matchReason(copy, existing);
       if (reason != null) {
-        candidates.add(ReconciliationCandidate(
-          copyId: existing.id,
-          reason: reason,
-        ));
+        candidates.add(
+          ReconciliationCandidate(
+            copyId: existing.id,
+            reason: reason,
+          ),
+        );
       }
     }
 
-    decisions.add(ReconciliationDecision(
-      ownerId: owner,
-      localCopyId: copy.id,
-      disposition: candidates.isEmpty
-          ? ReconciliationDisposition.importNew
-          : ReconciliationDisposition.candidateForReview,
-      candidates: List.unmodifiable(candidates),
-    ));
+    decisions.add(
+      ReconciliationDecision(
+        ownerId: owner,
+        localCopyId: copy.id,
+        disposition: candidates.isEmpty
+            ? ReconciliationDisposition.importNew
+            : ReconciliationDisposition.candidateForReview,
+        candidates: List.unmodifiable(candidates),
+      ),
+    );
   }
 
   return ReconciliationPlan(
@@ -181,7 +203,9 @@ ReconciliationMatchReason? _matchReason(
 }
 
 String? _normalizeIsbn(String? value) {
-  final normalized = (value ?? '').replaceAll(RegExp(r'[^0-9Xx]'), '').toUpperCase();
+  final normalized = (value ?? '')
+      .replaceAll(RegExp(r'[^0-9Xx]'), '')
+      .toUpperCase();
   return normalized.isEmpty ? null : normalized;
 }
 
