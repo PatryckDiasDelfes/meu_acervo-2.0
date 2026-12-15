@@ -182,27 +182,32 @@ class CommentsController extends ChangeNotifier {
   String? error;
   bool _disposed = false;
 
-  Future<void> load({bool append = false}) async {
+  Future<void> _loadPage({bool append = false}) async {
     final offset = append ? nextOffset : 0;
     if (offset == null) return;
-    await _run(() async {
-      final page = await _repository.loadComments(_postId, offset);
-      comments = append ? [...comments, ...page.items] : page.items;
-      nextOffset = page.nextOffset;
-    });
+    final page = await _repository.loadComments(_postId, offset);
+    comments = append ? [...comments, ...page.items] : page.items;
+    nextOffset = page.nextOffset;
+  }
+
+  Future<void> load({bool append = false}) async {
+    if (append && nextOffset == null) return;
+    await _run(() => _loadPage(append: append));
   }
 
   Future<void> addComment(String commentId, String message) async {
     await _run(() async {
       await _repository.addComment(_postId, commentId, message);
-      await load();
+      // Refresh inside the current operation. Calling public load() here would
+      // be ignored because this controller is already busy.
+      await _loadPage();
     });
   }
 
   Future<void> removeComment(String commentId) async {
     await _run(() async {
       await _repository.removeComment(_postId, commentId);
-      await load();
+      await _loadPage();
     });
   }
 
