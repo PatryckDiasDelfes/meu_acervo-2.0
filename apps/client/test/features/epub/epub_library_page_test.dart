@@ -1,11 +1,33 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
+import 'package:file_selector/file_selector.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+
+Uint8List _epubBytes(String chapter) {
+  final archive = Archive();
+  final entries = <String, String>{
+    'mimetype': 'application/epub+zip',
+    'META-INF/container.xml':
+        '<container><rootfiles><rootfile full-path="OPS/book.opf"/>'
+        '</rootfiles></container>',
+    'OPS/book.opf':
+        '<package><manifest><item id="chapter" href="chapter.xhtml"/>'
+        '</manifest><spine><itemref idref="chapter"/></spine></package>',
+    'OPS/chapter.xhtml': '<html><body>$chapter</body></html>',
+  };
+  for (final entry in entries.entries) {
+    archive.addFile(ArchiveFile.string(entry.key, entry.value));
+  }
+  return ZipEncoder().encodeBytes(archive);
+}
 
 void main() {
   late Directory directory;
@@ -43,6 +65,43 @@ void main() {
   tearDown(() async {
     await Hive.close();
     await directory.delete(recursive: true);
+  });
+
+
+  testWidgets('importa vários EPUBs em um lote e ignora duplicatas', (
+    tester,
+  ) async {
+    final first = _epubBytes('Primeiro livro');
+    final second = _epubBytes('Segundo livro');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EpubLibraryPage(
+          accountId: 'batch',
+          filePicker: () async => [
+            XFile.fromData(first, name: 'primeiro.epub'),
+            XFile.fromData(second, name: 'segundo.epub'),
+            XFile.fromData(first, name: 'copia-primeiro.epub'),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    await tester.tap(find.text('Importar EPUBs'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+
+    final box = Hive.box<dynamic>('epub_library_batch');
+    final books = box.values.whereType<Map>().where(
+      (book) => book['bytes'] is Uint8List,
+    );
+    expect(books, hasLength(2));
+    expect(
+      books.map((book) => book['title']).toSet(),
+      {'Primeiro livro', 'Segundo livro'},
+    );
+    expect(find.textContaining('2 importado(s)'), findsOneWidget);
+    expect(find.textContaining('1 duplicado(s)'), findsOneWidget);
   });
 
   testWidgets('após trocar de conta, exibe somente os livros da conta ativa', (
