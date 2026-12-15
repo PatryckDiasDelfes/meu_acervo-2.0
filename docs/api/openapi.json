@@ -3893,12 +3893,19 @@
           "possibleMatches": {
             "type": "number",
             "description": "Exemplares de mesma edição encontrados para revisão; não são descartados."
+          },
+          "possibleMatchItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransferPossibleMatch"
+            }
           }
         },
         "required": [
           "newItems",
           "existingItems",
-          "possibleMatches"
+          "possibleMatches",
+          "possibleMatchItems"
         ]
       },
       "Submission": {
@@ -4373,6 +4380,56 @@
         },
         "required": [
           "confirmation"
+        ]
+      },
+      "TransferCandidate": {
+        "type": "object",
+        "properties": {
+          "copyId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "editionId": {
+            "type": "string"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "acervoId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "copyId",
+          "title",
+          "editionId",
+          "isbn",
+          "acervoId"
+        ]
+      },
+      "TransferPossibleMatch": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string"
+          },
+          "sourceTitle": {
+            "type": "string"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransferCandidate"
+            }
+          }
+        },
+        "required": [
+          "sourceId",
+          "sourceTitle",
+          "candidates"
         ]
       }
     }
