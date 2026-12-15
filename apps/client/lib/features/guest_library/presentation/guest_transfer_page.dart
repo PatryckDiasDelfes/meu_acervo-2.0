@@ -113,7 +113,12 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
     final source = _source!;
     final destination = _destination!;
     final mapping = _editions.map((id, edition) => MapEntry(id, edition.id));
-    final counts = await _transfer.send(destination.id, mapping, preview: true);
+    final counts = await _transfer.send(
+      destination.id,
+      _copies,
+      mapping,
+      preview: true,
+    );
     if (!mounted) return;
 
     final confirmed = await showDialog<bool>(
@@ -124,9 +129,12 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
           'Origem: ${source.name}\nConta: ${widget.account}\n'
           'Destino: ${destination.name}\n\n'
           '${counts.newItems} novos, ${counts.existingItems} já incorporados, '
+          '${counts.possibleMatches} possíveis correspondências para revisão e '
           '${_copies.length - mapping.length} sem edição selecionada.\n\n'
-          'Os dados locais continuam disponíveis. Autor e estante locais '
-          'ficam no acervo deste dispositivo.',
+          'Possíveis correspondências não serão descartadas: cada exemplar físico '
+          'será preservado separadamente. Os dados locais continuam disponíveis. '
+          'Autor e estante ficam registrados na origem e os metadados de inventário '
+          'selecionados também serão enviados à conta.',
         ),
         actions: [
           TextButton(
@@ -143,13 +151,15 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
     if (!mounted || confirmed != true) return;
     final result = await _transfer.send(
       destination.id,
+      _copies,
       mapping,
       preview: false,
     );
     if (mounted) {
       setState(
         () => _message =
-            '${result.newItems} incorporados, ${result.existingItems} já existentes.',
+            '${result.newItems} incorporados, ${result.existingItems} já existentes. '
+            '${result.possibleMatches} possíveis correspondências foram mantidas separadas.',
       );
     }
   });
