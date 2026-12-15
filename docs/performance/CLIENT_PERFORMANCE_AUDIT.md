@@ -26,11 +26,11 @@ Priorizar fluidez percebida e estabilidade de frame. A conclusão do CI não sub
 
 **Teste adicionado:** garante que o controller reutiliza o hash salvo, sem recalculá-lo.
 
-### P1 — reconstrução e ordenação integral da biblioteca EPUB
+### P1 — importação EPUB em lote e reconstrução da biblioteca
 
 **Problema observado:** cada rebuild da biblioteca convertia todos os valores do Hive em mapas e ordenava novamente a coleção, inclusive em mudanças que não alteram a lista (por exemplo, alternar layout ou filtro).
 
-**Correção aplicada:** a lista normalizada e ordenada agora é armazenada em cache. O cache é invalidado quando livros são importados/removidos/alterados, quando o leitor retorna ou quando a migração de metadados termina. Trocar layout ou filtro reutiliza a ordenação.
+**Correção aplicada:** a lista normalizada e ordenada agora é armazenada em cache. O cache é invalidado quando livros são importados/removidos/alterados, quando o leitor retorna ou quando a migração de metadados termina. Trocar layout ou filtro reutiliza a ordenação. A seleção de arquivos agora usa `openFiles`, permitindo escolher vários EPUBs numa operação. O lote processa um arquivo por vez, valida cada ZIP/XML, calcula o hash fora da UI, deduplica por SHA-256 e persiste cada item antes de iniciar o próximo. Falhas individuais não cancelam o restante do lote; a interface informa progresso, importados, duplicados e falhas.
 
 **Validação necessária:** verificar lista e grade, filtro de status, importação, remoção, retorno do leitor e progresso atualizado.
 
@@ -69,7 +69,8 @@ Priorizar fluidez percebida e estabilidade de frame. A conclusão do CI não sub
 
 ### Trabalho de fundo
 
-- A inicialização aguarda `Workmanager.initialize` no Android antes de chamar `runApp`; isso pode alongar a apresentação do primeiro frame em instalações frias. A inicialização do Supabase também ocorre antes do primeiro frame. Medir separadamente o tempo de bootstrap e, se necessário, apresentar uma tela de inicialização leve enquanto serviços são preparados.
+- O registro do Workmanager foi retirado do caminho crítico: agora é agendado após o primeiro frame. A inicialização do Supabase continua antes do `runApp`, pois a sessão autenticada e o cliente são dependências do shell atual; o tempo restante do bootstrap ainda precisa ser medido antes de alterar esse contrato.
+- A migração de metadados/capas de EPUBs legados agora aguarda dois segundos após abrir a biblioteca, pausa enquanto há importação ou abertura do leitor e cede tempo entre os registros. Isso reduz a disputa imediata por CPU/I/O sem abandonar a migração.
 - A migração de capas/metadados de EPUBs antigos percorre os registros e inspeciona arquivos sequencialmente em isolates. Embora não bloqueie diretamente o primeiro frame, pode competir por CPU e I/O enquanto o usuário navega. Medir seu impacto antes de redesenhar o processamento.
 - `CoverThumbnail` observava o `CoverPreviewsController` inteiro. Uma invalidação de capa notificava todos os thumbnails visíveis, embora apenas uma edição tivesse mudado. **Correção aplicada:** listenables por edição, invalidação seletiva e retenção limitada de revisões sem listeners; a atualização da capa correspondente permanece imediata.
 - Importação, hashing, ZIP/XML e leitura de capas precisam permanecer fora da thread de UI.
@@ -93,6 +94,12 @@ Priorizar fluidez percebida e estabilidade de frame. A conclusão do CI não sub
 - Acervo de 20.000 registros deve construir apenas os itens visíveis e manter busca responsiva; medir p50/p95 em vez de presumir aprovação.
 - Abertura de EPUB deve apresentar feedback imediato, não bloquear a UI durante hashing/inspeção e preservar a posição, notas e progresso.
 - Nenhuma otimização pode perder exemplares, alterar IDs, misturar dados de visitante/conta ou descartar posição de leitura.
+
+## Validação adicional da importação em lote
+
+- Teste widget adicionado com três seleções em uma única chamada: dois EPUBs distintos e uma cópia duplicada. O aceite esperado é persistir dois livros e reportar a duplicata sem criar um terceiro registro.
+- A seleção real por plataforma (Android/Web), lote de 40 arquivos, falha de armazenamento no meio do lote e retomada após fechamento do app ainda precisam ser validados no dispositivo/navegador de destino.
+- A gravação individual por `box.put` é intencional: um erro em um arquivo posterior não desfaz os anteriores. O lote é sequencial para limitar pico de memória; não deve ser convertido em `Future.wait` sem teste de pressão de memória.
 
 ## Limites desta revisão
 
