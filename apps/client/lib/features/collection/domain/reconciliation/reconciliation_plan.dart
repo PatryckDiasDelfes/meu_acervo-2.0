@@ -34,10 +34,7 @@ class ReconciliationCopy {
 }
 
 class ReconciliationCandidate {
-  const ReconciliationCandidate({
-    required this.copyId,
-    required this.reason,
-  });
+  const ReconciliationCandidate({required this.copyId, required this.reason});
 
   final String copyId;
   final ReconciliationMatchReason reason;
@@ -61,18 +58,14 @@ class ReconciliationDecision {
 }
 
 class ReconciliationPlan {
-  const ReconciliationPlan({
-    required this.ownerId,
-    required this.decisions,
-  });
+  const ReconciliationPlan({required this.ownerId, required this.decisions});
 
   final String ownerId;
   final List<ReconciliationDecision> decisions;
 
   int get alreadyImported => decisions
       .where(
-        (item) =>
-            item.disposition == ReconciliationDisposition.alreadyImported,
+        (item) => item.disposition == ReconciliationDisposition.alreadyImported,
       )
       .length;
   int get needsReview => decisions
@@ -82,15 +75,11 @@ class ReconciliationPlan {
       )
       .length;
   int get newCopies => decisions
-      .where(
-        (item) =>
-            item.disposition == ReconciliationDisposition.importNew,
-      )
+      .where((item) => item.disposition == ReconciliationDisposition.importNew)
       .length;
   int get originConflicts => decisions
       .where(
-        (item) =>
-            item.disposition == ReconciliationDisposition.originConflict,
+        (item) => item.disposition == ReconciliationDisposition.originConflict,
       )
       .length;
 }
@@ -160,10 +149,7 @@ ReconciliationPlan planGuestReconciliation({
       final reason = _matchReason(copy, existing);
       if (reason != null) {
         candidates.add(
-          ReconciliationCandidate(
-            copyId: existing.id,
-            reason: reason,
-          ),
+          ReconciliationCandidate(copyId: existing.id, reason: reason),
         );
       }
     }
