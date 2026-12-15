@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
+import 'package:meu_acervo/features/social/domain/entities/social.dart';
 import 'package:meu_acervo/features/social/domain/repositories/social_repository.dart';
 import 'package:meu_acervo/features/social/presentation/controllers/social_controller.dart';
 import 'package:meu_acervo/shared/widgets/page_intro.dart';
@@ -13,14 +14,30 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
-    create: (context) =>
-        SocialController(context.read<SocialRepository>())..load(),
+    create: (context) => SocialController(context.read<SocialRepository>())
+      ..load()
+      ..loadOwnPosts()
+      ..loadFeaturedProfile(),
     child: const _ProfileContent(),
   );
 }
 
 class _ProfileContent extends StatelessWidget {
   const _ProfileContent();
+
+  Future<void> _editFeatured(BuildContext context, SocialController social) async {
+    await social.loadFeaturedProfile(loadCandidates: true);
+    if (!context.mounted) return;
+    if (social.featuredMessage != null) return;
+    final selected = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => _FeaturedWorksDialog(
+        candidates: social.featuredCandidates,
+        initialIds: social.featuredWorks.map((work) => work.id).toList(),
+      ),
+    );
+    if (selected != null) await social.saveFeaturedWorks(selected);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,12 +50,12 @@ class _ProfileContent extends StatelessWidget {
         : name;
     final initials = display
         .trim()
-        .split(RegExp(r'\s+'))
+        .split(RegExp(r'\\s+'))
         .where((part) => part.isNotEmpty)
         .take(2)
         .map((part) => part.characters.first.toUpperCase())
         .join();
-    final ownPosts = social.feed.where((post) => post.own);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Meu perfil')),
       body: Center(
@@ -69,10 +86,7 @@ class _ProfileContent extends StatelessWidget {
                           ),
                           const SizedBox(width: 16),
                           Expanded(
-                            child: Text(
-                              display,
-                              style: theme.textTheme.headlineSmall,
-                            ),
+                            child: Text(display, style: theme.textTheme.headlineSmall),
                           ),
                         ],
                       ),
@@ -91,24 +105,71 @@ class _ProfileContent extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              Text('Minhas publicações', style: theme.textTheme.titleLarge),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Livros em destaque', style: theme.textTheme.titleLarge),
+                  ),
+                  IconButton(
+                    tooltip: 'Editar livros em destaque',
+                    onPressed: social.featuredBusy
+                        ? null
+                        : () => _editFeatured(context, social),
+                    icon: const Icon(LucideIcons.pencil),
+                  ),
+                ],
+              ),
+              Text(
+                'Escolha até quatro livros do seu acervo para representar sua identidade de leitor.',
+                style: theme.textTheme.bodyMedium,
+              ),
               const SizedBox(height: 8),
-              if (social.busy) const LinearProgressIndicator(),
-              if (social.message case final message?)
+              if (social.featuredBusy) const LinearProgressIndicator(),
+              if (social.featuredMessage case final message?)
                 ListTile(
                   title: Text(message),
                   trailing: IconButton(
                     tooltip: 'Tentar novamente',
-                    onPressed: social.load,
+                    onPressed: social.featuredBusy ? null : social.loadFeaturedProfile,
                     icon: const Icon(LucideIcons.refreshCw),
                   ),
                 )
-              else if (!social.busy && ownPosts.isEmpty)
+              else if (!social.featuredBusy && social.featuredWorks.isEmpty)
+                const Card(
+                  child: ListTile(
+                    leading: Icon(LucideIcons.bookOpen),
+                    title: Text('Nenhum livro em destaque ainda.'),
+                    subtitle: Text('Adicione até quatro livros que fazem parte do seu acervo.'),
+                  ),
+                )
+              else
+                for (final work in social.featuredWorks)
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(LucideIcons.bookOpen),
+                      title: Text(work.title),
+                      subtitle: work.author.isEmpty ? null : Text(work.author),
+                    ),
+                  ),
+              const SizedBox(height: 24),
+              Text('Minhas publicações', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 8),
+              if (social.ownPostsBusy) const LinearProgressIndicator(),
+              if (social.ownPostsMessage case final message?)
+                ListTile(
+                  title: Text(message),
+                  trailing: IconButton(
+                    tooltip: 'Tentar novamente',
+                    onPressed: social.ownPostsBusy ? null : social.loadOwnPosts,
+                    icon: const Icon(LucideIcons.refreshCw),
+                  ),
+                )
+              else if (!social.ownPostsBusy && social.ownPosts.isEmpty)
                 const ListTile(
                   leading: Icon(LucideIcons.messageSquare),
-                  title: Text('Nenhuma publicação própria no feed carregado.'),
+                  title: Text('Você ainda não publicou na comunidade.'),
                 ),
-              for (final post in ownPosts)
+              for (final post in social.ownPosts)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Card(
@@ -120,11 +181,11 @@ class _ProfileContent extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (social.nextOffset != null)
+              if (social.ownPostsNextOffset != null)
                 TextButton(
-                  onPressed: social.busy
+                  onPressed: social.ownPostsBusy
                       ? null
-                      : () => social.load(append: true),
+                      : () => social.loadOwnPosts(append: true),
                   child: const Text('Carregar mais publicações'),
                 ),
               TextButton.icon(
@@ -138,4 +199,68 @@ class _ProfileContent extends StatelessWidget {
       ),
     );
   }
+}
+
+class _FeaturedWorksDialog extends StatefulWidget {
+  const _FeaturedWorksDialog({
+    required this.candidates,
+    required this.initialIds,
+  });
+
+  final List<FeaturedWork> candidates;
+  final List<String> initialIds;
+
+  @override
+  State<_FeaturedWorksDialog> createState() => _FeaturedWorksDialogState();
+}
+
+class _FeaturedWorksDialogState extends State<_FeaturedWorksDialog> {
+  late final List<String> selectedIds = [...widget.initialIds];
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Livros em destaque'),
+    content: SizedBox(
+      width: 480,
+      height: 420,
+      child: widget.candidates.isEmpty
+          ? const Center(child: Text('Nenhum livro encontrado no seu acervo.'))
+          : ListView(
+              children: [
+                for (final work in widget.candidates)
+                  CheckboxListTile(
+                    value: selectedIds.contains(work.id),
+                    title: Text(work.title),
+                    subtitle: work.author.isEmpty ? null : Text(work.author),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    onChanged: (checked) {
+                      setState(() {
+                        if (checked == true) {
+                          if (selectedIds.length >= 4) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Você pode destacar no máximo quatro livros.')),
+                            );
+                            return;
+                          }
+                          selectedIds.add(work.id);
+                        } else {
+                          selectedIds.remove(work.id);
+                        }
+                      });
+                    },
+                  ),
+              ],
+            ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, selectedIds),
+        child: const Text('Salvar seleção'),
+      ),
+    ],
+  );
 }
