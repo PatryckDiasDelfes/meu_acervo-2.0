@@ -44,6 +44,20 @@ class SessionController extends ChangeNotifier {
     await _auth.signInWithPassword(email: email, password: password);
   }
 
+  /// Starts Google OAuth through Supabase Auth.
+  ///
+  /// The Supabase Google provider and redirect allow-list must be configured
+  /// before this action can complete successfully in a deployed environment.
+  Future<bool> signInWithGoogle() {
+    final redirect = kIsWeb
+        ? Uri.base.origin
+        : AppConfig.authGoogleRedirect;
+    return _auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: redirect,
+    );
+  }
+
   Future<bool> signUp(String email, String password) async {
     final response = await _auth.signUp(email: email, password: password);
     return response.session != null;
