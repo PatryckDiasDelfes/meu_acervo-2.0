@@ -2,6 +2,10 @@ import 'package:meu_acervo/features/social/domain/entities/social.dart';
 
 abstract interface class SocialRepository {
   Future<SocialFeedPage> loadFeed(int offset, {bool followingOnly = false});
+  Future<SocialFeedPage> loadOwnPosts(int offset);
+  Future<List<FeaturedWork>> loadFeaturedWorks();
+  Future<List<FeaturedWork>> loadFeaturedCandidates();
+  Future<List<FeaturedWork>> saveFeaturedWorks(List<String> workIds);
   Future<SocialPreferences> loadPreferences();
   Future<List<String>> loadBlocks();
   Future<List<SocialFollowedAccount>> loadFollowing();
