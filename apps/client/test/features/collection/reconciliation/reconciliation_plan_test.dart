@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:meu_acervo/features/collection/domain/reconciliation/reconciliation_plan.dart';
+import 'package:meu_acervo/features/collection/domain/reconciliation/'
+    'reconciliation_plan.dart';
 
 void main() {
   const local = ReconciliationCopy(
