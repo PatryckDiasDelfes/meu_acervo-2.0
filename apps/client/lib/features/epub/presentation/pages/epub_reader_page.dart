@@ -101,7 +101,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         systemBrightness: () => Theme.of(context).brightness,
         onFlowChanged: _rebuildViewerForFlowChange,
         onChanged: () {
-          if (mounted) _footerRevision.value++;
+          if (mounted) setState(() {});
         },
       );
   late final EpubReaderAnnotationController _annotationController =
