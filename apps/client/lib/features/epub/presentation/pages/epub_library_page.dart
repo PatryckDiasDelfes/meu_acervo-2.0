@@ -50,15 +50,16 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   List<Map<String, dynamic>>? _cachedBooks;
 
   List<Map<String, dynamic>> _allBooks(Box<dynamic> box) {
-    return _cachedBooks ??= box.values
+    final books = _cachedBooks ??= box.values
         .whereType<Map>()
         .map(Map<String, dynamic>.from)
-        .toList()
-      ..sort(
-        (a, b) => (b['addedAt'] as String? ?? '').compareTo(
-          a['addedAt'] as String? ?? '',
-        ),
-      );
+        .toList();
+    books.sort(
+      (a, b) => (b['addedAt'] as String? ?? '').compareTo(
+        a['addedAt'] as String? ?? '',
+      ),
+    );
+    return books;
   }
 
   Future<Box<dynamic>> _openLibrary() async {
