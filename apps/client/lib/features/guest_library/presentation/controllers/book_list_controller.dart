@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart' show compute;
 
@@ -160,9 +161,14 @@ class BookListController implements Organizer {
   }
 
   Future<void> load() async {
-    collections = await library.collections();
-    await _replace(await library.load(collectionId: selected.id));
-    locations = await library.shelves(selected.id, loaded: copies);
+    final trace = developer.TimelineTask()..start('guest-library.load');
+    try {
+      collections = await library.collections();
+      await _replace(await library.load(collectionId: selected.id));
+      locations = await library.shelves(selected.id, loaded: copies);
+    } finally {
+      trace.finish();
+    }
   }
 
   Future<void> select(GuestCollection item) async {
