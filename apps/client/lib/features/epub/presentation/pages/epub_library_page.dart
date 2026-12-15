@@ -230,6 +230,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   Future<void> _openBook(Box<dynamic> box, Map<String, dynamic> book) async {
     if (_openingBook) return;
     _openingBook = true;
+    if (mounted) setState(() {});
     try {
       final id = book['id'] as String;
       final saved = box.get(id);
@@ -455,6 +456,12 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                         const SizedBox(height: 12),
                         const LinearProgressIndicator(
                           semanticsLabel: 'Importando EPUB',
+                        ),
+                      ],
+                      if (_openingBook) ...[
+                        const SizedBox(height: 8),
+                        const LinearProgressIndicator(
+                          semanticsLabel: 'Preparando abertura do EPUB',
                         ),
                       ],
                       if (_error case final error?) ...[
