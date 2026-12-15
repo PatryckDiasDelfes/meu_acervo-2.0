@@ -109,6 +109,16 @@ class SettingsPage extends StatelessWidget {
                 Card(
                   child: Column(
                     children: [
+                      ListTile(
+                        leading: const Icon(LucideIcons.library),
+                        title: const Text('Incorporar acervo local'),
+                        subtitle: const Text(
+                          'Adicionar seus exemplares locais à biblioteca da conta.',
+                        ),
+                        trailing: const Icon(LucideIcons.chevronRight),
+                        onTap: () => context.push('/incorporar-acervo'),
+                      ),
+                      const Divider(height: 1),
                       for (final link in [
                         (
                           icon: LucideIcons.shield,
