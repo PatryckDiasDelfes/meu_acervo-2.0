@@ -77,8 +77,9 @@ void main() {
           filePicker: () async => [
             for (var index = 0; index < 40; index++)
               XFile.fromData(
-                index < 20 ? (index == 0 ? first : _epubBytes('Livro $index')) :
-                    (index == 20 ? first : _epubBytes('Livro ${index - 20}')),
+                index < 20
+                    ? (index == 0 ? first : _epubBytes('Livro $index'))
+                    : (index == 20 ? first : _epubBytes('Livro ${index - 20}')),
                 name: 'livro-$index.epub',
               ),
           ],
