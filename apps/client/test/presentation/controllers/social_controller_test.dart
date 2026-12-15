@@ -164,5 +164,4 @@ void main() {
     expect(controller.featuredBusy, isFalse);
     verify(repository.saveFeaturedWorks(selectedIds)).called(1);
   });
-
 }
