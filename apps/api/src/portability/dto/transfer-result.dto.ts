@@ -1,5 +1,20 @@
 import { ApiProperty } from '@nestjs/swagger';
 
+export class TransferCandidate {
+  @ApiProperty() declare copyId: string;
+  @ApiProperty() declare title: string;
+  @ApiProperty() declare editionId: string;
+  @ApiProperty({ nullable: true }) declare isbn: string | null;
+  @ApiProperty() declare acervoId: string;
+}
+
+export class TransferPossibleMatch {
+  @ApiProperty() declare sourceId: string;
+  @ApiProperty() declare sourceTitle: string;
+  @ApiProperty({ type: [TransferCandidate] })
+  declare candidates: TransferCandidate[];
+}
+
 export class TransferResult {
   @ApiProperty() declare newItems: number;
   @ApiProperty() declare existingItems: number;
@@ -7,4 +22,6 @@ export class TransferResult {
     description: 'Exemplares de mesma edição encontrados para revisão; não são descartados.',
   })
   declare possibleMatches: number;
+  @ApiProperty({ type: [TransferPossibleMatch] })
+  declare possibleMatchItems: TransferPossibleMatch[];
 }
