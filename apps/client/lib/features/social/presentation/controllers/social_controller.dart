@@ -9,6 +9,14 @@ class SocialController extends ChangeNotifier {
   final SocialRepository _repository;
 
   List<SocialPost> feed = [];
+  List<SocialPost> ownPosts = [];
+  int? ownPostsNextOffset;
+  bool ownPostsBusy = false;
+  String? ownPostsMessage;
+  List<FeaturedWork> featuredWorks = [];
+  List<FeaturedWork> featuredCandidates = [];
+  bool featuredBusy = false;
+  String? featuredMessage;
   List<String> blocks = [];
   List<SocialFollowedAccount> following = [];
   List<ModerationReport> reports = [];
@@ -31,6 +39,70 @@ class SocialController extends ChangeNotifier {
       message = f.message;
     } finally {
       busy = false;
+      _safeNotify();
+    }
+  }
+
+  Future<void> loadOwnPosts({bool append = false}) async {
+    if (ownPostsBusy) return;
+    final offset = append ? ownPostsNextOffset : 0;
+    if (offset == null) return;
+    ownPostsBusy = true;
+    ownPostsMessage = null;
+    _safeNotify();
+    try {
+      final page = await _repository.loadOwnPosts(offset);
+      final combined = append ? [...ownPosts, ...page.items] : page.items;
+      final unique = <String, SocialPost>{};
+      for (final post in combined) {
+        unique[post.id] = post;
+      }
+      ownPosts = unique.values.toList(growable: false);
+      ownPostsNextOffset = page.nextOffset;
+    } on AppFailure catch (failure) {
+      ownPostsMessage = failure.message;
+    } finally {
+      ownPostsBusy = false;
+      _safeNotify();
+    }
+  }
+
+  Future<void> loadFeaturedProfile({bool loadCandidates = false}) async {
+    if (featuredBusy) return;
+    featuredBusy = true;
+    featuredMessage = null;
+    _safeNotify();
+    try {
+      final results = await Future.wait([
+        _repository.loadFeaturedWorks(),
+        if (loadCandidates) _repository.loadFeaturedCandidates(),
+      ]);
+      featuredWorks = results.first;
+      if (loadCandidates) featuredCandidates = results[1];
+    } on AppFailure catch (failure) {
+      featuredMessage = failure.message;
+    } finally {
+      featuredBusy = false;
+      _safeNotify();
+    }
+  }
+
+  Future<void> saveFeaturedWorks(List<String> workIds) async {
+    if (featuredBusy) return;
+    if (workIds.length > 4 || workIds.toSet().length != workIds.length) {
+      featuredMessage = 'Escolha até quatro livros diferentes.';
+      _safeNotify();
+      return;
+    }
+    featuredBusy = true;
+    featuredMessage = null;
+    _safeNotify();
+    try {
+      featuredWorks = await _repository.saveFeaturedWorks(workIds);
+    } on AppFailure catch (failure) {
+      featuredMessage = failure.message;
+    } finally {
+      featuredBusy = false;
       _safeNotify();
     }
   }
