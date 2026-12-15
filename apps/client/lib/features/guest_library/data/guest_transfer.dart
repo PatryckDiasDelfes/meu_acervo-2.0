@@ -7,6 +7,7 @@ typedef GuestTransferCount = ({
   int newItems,
   int existingItems,
   int possibleMatches,
+  List<Map<String, dynamic>> possibleMatchItems,
 });
 
 class GuestTransfer {
@@ -57,6 +58,7 @@ class GuestTransfer {
     var newItems = 0;
     var existingItems = 0;
     var possibleMatches = 0;
+    final possibleMatchItems = <Map<String, dynamic>>[];
     final action = preview ? 'preview' : 'merge';
 
     for (final batch in batches) {
@@ -67,12 +69,17 @@ class GuestTransfer {
       newItems += result['newItems'] as int;
       existingItems += result['existingItems'] as int;
       possibleMatches += result['possibleMatches'] as int? ?? 0;
+      final candidates = result['possibleMatchItems'] as List? ?? const [];
+      possibleMatchItems.addAll(
+        candidates.whereType<Map>().map((item) => Map<String, dynamic>.from(item)),
+      );
     }
 
     return (
       newItems: newItems,
       existingItems: existingItems,
       possibleMatches: possibleMatches,
+      possibleMatchItems: possibleMatchItems,
     );
   }
 }
