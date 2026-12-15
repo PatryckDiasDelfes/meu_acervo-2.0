@@ -116,3 +116,20 @@ Executar testes unitários, integração API/PostgreSQL/RLS, cenários de falha/
 - Falhas antes/depois de cada etapa podem ser retomadas sem duplicar nem perder dados.
 - Backup e restauração do formato visitante v1 continuam funcionando.
 - Nenhuma alteração visual do App Shell é necessária para esta camada de domínio.
+
+## Implementação entregue nesta branch
+
+- A API de transferência aceita os metadados do exemplar visitante: título/autor de origem, localização, conservação e inventário (série, volume, total, aquisição, avaliação e histórico textual).
+- O payload original completo é guardado em `collection.imported_copy_payloads`, com RLS e chave composta por proprietário, destino e ID de origem. Isso preserva campos de origem para auditoria e reexportação.
+- Os campos estruturados compatíveis são materializados nas tabelas atuais de estantes/localização, aquisição, conservação e avaliação.
+- A prévia sinaliza candidatos por ID de edição, ISBN normalizado ou título+autor normalizados. A busca considera os acervos da mesma conta. A sinalização nunca elimina nem funde exemplares.
+- A incorporação é executada em transação por lote, com chave de origem persistente. O cliente limita cada lote por quantidade e tamanho aproximado; se a rede falhar entre lotes, repetir a operação reconhece os lotes já persistidos.
+- A tabela de payloads é protegida por RLS e a prontidão da API verifica seus privilégios. O banco de desenvolvimento local também aplica a nova migração.
+- A incorporação continua explícita na tela existente. Login, logout e troca de conta não disparam merge em background; a origem visitante permanece intacta.
+
+### Limitações ainda deliberadas
+
+- A prévia atual apresenta a quantidade de correspondências potenciais, não uma lista interativa de cada candidato. O comportamento seguro é manter os exemplares separados.
+- O histórico textual original é preservado no payload JSONB, mas ainda não foi convertido em eventos estruturados navegáveis na tela de inventário.
+- A reconciliação automática durante login permanece desativada até existir uma experiência de revisão por exemplar e cobertura de integração completa para interrupções, troca de conta e restauração.
+
