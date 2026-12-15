@@ -86,6 +86,17 @@ Priorizar fluidez percebida e estabilidade de frame. A conclusão do CI não sub
 6. Verificar se as páginas de perfil, social, configurações e leitura fazem requisições redundantes ao voltar à aba; manter cache com invalidação explícita, sem dados fictícios.
 7. Criar um benchmark reproduzível com dataset sintético, registrando tamanho de dados, dispositivo, versão do Flutter, modo de build e percentis p50/p95.
 
+## Instrumentação disponível para a homologação
+
+Os eventos abaixo aparecem no timeline do Flutter DevTools, sem enviar dados de uso para serviços externos:
+
+- `app.bootstrap`: inicialização até o primeiro frame, incluindo inicialização local, preferências e sessão Supabase.
+- `guest-library.load`: leitura, ordenação, agrupamento e indexação do acervo visitante.
+- `epub.import.batch`: ciclo completo da seleção, preparação, fila e persistência de um lote.
+- `epub.open`: preparação e navegação até o leitor EPUB.
+
+A homologação deve registrar dispositivo, versão do Android/Flutter, modo profile ou release, tamanho do acervo/livro e percentis p50/p95. Os traces instrumentam os caminhos críticos, mas não substituem medições em aparelho físico nem provam, sozinhos, os limites de desempenho propostos.
+
 ## Critérios propostos de aceite
 
 - Troca entre abas já visitadas: p95 abaixo de 100 ms no aparelho de referência, sem frame travado perceptível.
