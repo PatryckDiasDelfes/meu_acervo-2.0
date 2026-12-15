@@ -87,6 +87,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
           ...current,
           'title': ?details?.title,
           'cover': ?details?.cover,
+          'sha256': ?details?.hash,
           'metadataLoaded': true,
         });
       } catch (_) {
@@ -210,18 +211,23 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       if (saved is! Map) return;
       var current = Map<String, dynamic>.from(saved);
       EpubPositionSync? sync;
+
+      // Old records may not have a content hash. Calculate it off the UI
+      // isolate for both guest and account libraries, then persist it once.
+      var hash = (current['sha256'] as String?)?.trim();
+      if (hash == null || hash.isEmpty) {
+        hash = await compute<Uint8List, String>(
+          _epubHash,
+          _bookBytes(current['bytes'] as List),
+        );
+        current = {...current, 'sha256': hash};
+        await box.put(id, current);
+      }
+
       try {
         final client = Supabase.instance.client;
         if (client.auth.currentUser?.id == widget.accountId) {
-          final hash =
-              (current['sha256'] as String?) ??
-              await compute<Uint8List, String>(
-                _epubHash,
-                _bookBytes(current['bytes'] as List),
-              );
           sync = EpubPositionSync(client, widget.accountId, hash);
-          current = {...current, 'sha256': hash};
-          await box.put(id, current);
         }
       } catch (_) {
         // Local reading never depends on the cloud session or connectivity.
