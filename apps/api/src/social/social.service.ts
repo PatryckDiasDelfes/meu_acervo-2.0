@@ -27,7 +27,7 @@ export class Social {
            f.followed_id is not null following,
            (select count(*)::float8 from social.likes l where l.activity_id=a.id) "likeCount",
            (select count(*)::float8 from social.comments c where c.activity_id=a.id) "commentCount"
-         from social.activities a left join social.follows f on f.followed_id=a.owner_id
+         from social.activities a left join social.follows f on f.followed_id=a.owner_id and f.owner_id=$1
          where (not $3::boolean or f.followed_id is not null or a.owner_id=$1)
          order by a.created_at desc,a.id limit 31 offset $2`, [owner,query.offset,query.scope === 'following']);
       return { items: rows.slice(0,30), nextOffset: rows.length > 30 ? query.offset + 30 : null };
@@ -43,7 +43,7 @@ export class Social {
            f.followed_id is not null following,
            (select count(*)::float8 from social.likes l where l.activity_id=a.id) "likeCount",
            (select count(*)::float8 from social.comments c where c.activity_id=a.id) "commentCount"
-         from social.activities a left join social.follows f on f.followed_id=a.owner_id
+         from social.activities a left join social.follows f on f.followed_id=a.owner_id and f.owner_id=$1
          where a.owner_id=$1
          order by a.created_at desc,a.id limit 31 offset $2`, [owner,offset]);
       return { items: rows.slice(0,30), nextOffset: rows.length > 30 ? offset + 30 : null };
