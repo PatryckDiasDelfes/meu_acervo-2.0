@@ -69,7 +69,7 @@ export class Social {
       const { rows } = await db.query(
         `select w.id,w.title,
            coalesce(string_agg(distinct e.author,' · ' order by e.author)
-             filter (where nullif(btrim(e.author),'') is not null),'') author,
+             filter (where nullif(btrim(e.author),'') is not null),'') author
          from collection.copies c
          join collection.registrations r on r.id=c.registration_id
          join catalog.editions e on e.id=r.edition_id
