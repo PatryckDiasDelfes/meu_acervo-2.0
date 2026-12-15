@@ -46,16 +46,17 @@ void main() {
     test(
       'flags a broken origin mapping instead of silently importing again',
       () {
-      final plan = planGuestReconciliation(
-        ownerId: 'owner-a',
-        localCopies: const [local],
-        accountCopies: const [],
-        importedOrigins: const {'local-1': 'missing-remote'},
-      );
+        final plan = planGuestReconciliation(
+          ownerId: 'owner-a',
+          localCopies: const [local],
+          accountCopies: const [],
+          importedOrigins: const {'local-1': 'missing-remote'},
+        );
 
-      expect(plan.originConflicts, 1);
-      expect(plan.alreadyImported, 0);
-    });
+        expect(plan.originConflicts, 1);
+        expect(plan.alreadyImported, 0);
+      },
+    );
 
     test('same ISBN is a review candidate, never an automatic duplicate', () {
       final plan = planGuestReconciliation(
@@ -84,29 +85,30 @@ void main() {
     test(
       'two local physical copies of the same edition remain two decisions',
       () {
-      final plan = planGuestReconciliation(
-        ownerId: 'owner-a',
-        localCopies: const [
-          local,
-          ReconciliationCopy(
-            id: 'local-2',
-            editionId: 'edition-a',
-            isbn: '9788500000001',
-            title: 'Livro',
-            author: 'Autora',
-          ),
-        ],
-        accountCopies: const [],
-        importedOrigins: const {},
-      );
+        final plan = planGuestReconciliation(
+          ownerId: 'owner-a',
+          localCopies: const [
+            local,
+            ReconciliationCopy(
+              id: 'local-2',
+              editionId: 'edition-a',
+              isbn: '9788500000001',
+              title: 'Livro',
+              author: 'Autora',
+            ),
+          ],
+          accountCopies: const [],
+          importedOrigins: const {},
+        );
 
-      expect(plan.decisions, hasLength(2));
-      expect(plan.newCopies, 2);
-      expect(
-        plan.decisions.map((item) => item.localCopyId).toSet(),
-        {'local-1', 'local-2'},
-      );
-    });
+        expect(plan.decisions, hasLength(2));
+        expect(plan.newCopies, 2);
+        expect(
+          plan.decisions.map((item) => item.localCopyId).toSet(),
+          {'local-1', 'local-2'},
+        );
+      },
+    );
 
     test('uses edition identity as a candidate when ISBN is unavailable', () {
       final plan = planGuestReconciliation(
