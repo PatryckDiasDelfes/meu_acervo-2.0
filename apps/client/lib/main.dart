@@ -51,7 +51,9 @@ Future<void> main() async {
 
   // O registro do worker não é requisito para o primeiro frame.
   // O app permanece utilizável enquanto o Android prepara a sincronização.
-  unawaited(startSyncWorker());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(startSyncWorker());
+  });
 }
 
 class MeuAcervoApp extends StatefulWidget {
