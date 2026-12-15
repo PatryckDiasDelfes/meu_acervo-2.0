@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:meu_acervo/core/router/app_router.dart';
 
 import 'dart:typed_data';
@@ -44,6 +45,36 @@ void main() {
     expect(opens, before);
   });
 
+  test('prepara índice de busca em isolate para acervos grandes', () async {
+    final box = await Hive.openBox<String>(
+      'large-search-index',
+      bytes: Uint8List(0),
+    );
+    addTearDown(box.close);
+    final rows = [
+      for (var i = 0; i < 1200; i++)
+        GuestCopy(
+          id: 'copy-$i',
+          title: 'Livro ${i.toString().padLeft(4, '0')}',
+          author: 'Autor $i',
+          location: i.isEven ? 'Estante A' : 'Estante B',
+        ).toJson(),
+    ];
+    await box.put(
+      'snapshot',
+      jsonEncode({
+        'format': 'meu-acervo-visitante',
+        'version': 1,
+        'copies': rows,
+      }),
+    );
+
+    final controller = BookListController(GuestLibrary(() async => box));
+    await controller.load();
+    controller.filter = 'LIVRO 1199';
+
+    expect(controller.visible.single.single.title, 'Livro 1199');
+  });
   test('reutiliza grupos e invalida a busca e a ordenação', () {
     final c = BookListController(
       GuestLibrary(() async => throw UnimplementedError()),
