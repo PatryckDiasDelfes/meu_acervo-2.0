@@ -65,22 +65,22 @@ abstract final class AppTheme {
           surface: canvas,
           onSurface: ink,
           surfaceContainerLowest: dark
-              ? const Color(0xFF100F00)
+              ? const Color(0xFF0A0A0A)
               : AppColors.surfaceLowest,
           surfaceContainerLow: panel,
           surfaceContainer: dark
-              ? const Color(0xFF222101)
+              ? const Color(0xFF181818)
               : AppColors.surfaceContainer,
           surfaceContainerHigh: control,
           surfaceContainerHighest: dark
-              ? const Color(0xFF373612)
+              ? const Color(0xFF2A2A2A)
               : AppColors.surfaceHighest,
           onSurfaceVariant: dark
-              ? const Color(0xFFC6C8B0)
+              ? const Color(0xFFBDBDBD)
               : AppColors.onSurfaceVariant,
-          outline: dark ? const Color(0xFF90937C) : AppColors.outline,
+          outline: dark ? const Color(0xFF777777) : AppColors.outline,
           outlineVariant: dark
-              ? const Color(0xFF464836)
+              ? const Color(0xFF424242)
               : AppColors.outlineVariant,
         );
 
@@ -272,7 +272,9 @@ abstract final class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: dark ? AppColors.darkControl : AppColors.onCanvas,
+        backgroundColor: dark
+            ? const Color(0xFF242424)
+            : AppColors.onCanvas,
         contentTextStyle: const TextStyle(color: Colors.white),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
