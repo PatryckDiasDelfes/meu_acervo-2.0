@@ -30,6 +30,7 @@ class EpubLibraryPage extends StatefulWidget {
     this.offlineMode = false,
     this.readerViewOverride,
     this.readerPageOverride,
+    this.filePicker,
   });
 
   final String accountId;
@@ -38,6 +39,7 @@ class EpubLibraryPage extends StatefulWidget {
 
   /// Substitui a página de leitura em testes de navegação da biblioteca.
   final Widget? readerPageOverride;
+  final Future<List<XFile>> Function()? filePicker;
 
   @override
   State<EpubLibraryPage> createState() => _EpubLibraryPageState();
@@ -192,11 +194,12 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
 
     try {
       // openFiles permite selecionar vários EPUBs na mesma janela.
-      final files = await openFiles(
-        acceptedTypeGroups: const [
-          XTypeGroup(label: 'Livros EPUB', extensions: ['epub']),
-        ],
-      );
+      final files = await (widget.filePicker ??
+          () => openFiles(
+            acceptedTypeGroups: const [
+              XTypeGroup(label: 'Livros EPUB', extensions: ['epub']),
+            ],
+          ))();
       if (files.isEmpty || !mounted) return;
 
       final box = await _boxFuture;
