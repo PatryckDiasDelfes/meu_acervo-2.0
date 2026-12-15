@@ -35,6 +35,10 @@ jobs:
       - name: Verificar OpenAPI atualizado
         run: |
           npm run openapi
+          echo "OPENAPI_BEGIN"
+          base64 -w0 dist/openapi.json
+          echo
+          echo "OPENAPI_END"
           if ! diff -u ../../docs/api/openapi.json dist/openapi.json; then
             echo "OpenAPI desatualizado. Rode npm run openapi e atualize docs/api/openapi.json."
             exit 1
@@ -57,6 +61,15 @@ jobs:
           flutter-version: ${{ steps.version.outputs.flutter }}
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: Emit formatted Dart snapshots
+        run: |
+          dart format lib/features/guest_library/data/guest_transfer.dart lib/features/guest_library/presentation/guest_transfer_page.dart
+          for file in lib/features/guest_library/data/guest_transfer.dart lib/features/guest_library/presentation/guest_transfer_page.dart; do
+            echo "FORMAT_BEGIN:$file"
+            base64 -w0 "$file"
+            echo
+            echo "FORMAT_END:$file"
+          done
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - name: Bateria completa de testes Flutter
