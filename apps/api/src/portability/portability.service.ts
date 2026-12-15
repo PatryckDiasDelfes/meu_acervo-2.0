@@ -114,8 +114,21 @@ export class Portability {
            imported.id "originCopyId",
            exists(
              select 1 from local_copies candidate
-             where candidate.edition_id=i.edition
-               and candidate.id <> coalesce(direct.id,imported.id)
+             where candidate.id <> coalesce(direct.id,imported.id)
+               and (
+                 candidate.edition_id=i.edition
+                 or (
+                   nullif(regexp_replace(coalesce(i.isbn,''),'[^0-9Xx]','','g'),'') is not null
+                   and upper(regexp_replace(coalesce(candidate.isbn,''),'[^0-9Xx]','','g'))
+                     = upper(regexp_replace(i.isbn,'[^0-9Xx]','','g'))
+                 )
+                 or (
+                   lower(btrim(coalesce(i.title,''))) <> ''
+                   and lower(btrim(coalesce(i.author,''))) <> ''
+                   and lower(btrim(candidate.title))=lower(btrim(i.title))
+                   and lower(btrim(coalesce(candidate.author,'')))=lower(btrim(i.author))
+                 )
+               )
            ) possible
          from supplied i
          left join catalog.editions e on e.id=i.edition
