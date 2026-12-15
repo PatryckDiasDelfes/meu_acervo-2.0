@@ -48,6 +48,9 @@ class EpubLibraryPage extends StatefulWidget {
 class _EpubLibraryPageState extends State<EpubLibraryPage> {
   static const _layoutKey = '__layout';
   late final Future<Box<dynamic>> _boxFuture = _openLibrary();
+  late final Future<Box<dynamic>> _importQueueFuture =
+      Hive.openBox<dynamic>('epub_import_queue_${widget.accountId}');
+  static const _maxQueuedImportBytes = 200 * 1024 * 1024;
   _ReadingStatus? _filter;
   List<Map<String, dynamic>>? _cachedBooks;
   Timer? _legacyMigrationTimer;
@@ -78,6 +81,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       const Duration(seconds: 2),
       () => unawaited(_loadOlderBookCovers(box)),
     );
+    unawaited(_resumePendingImports(box));
     return box;
   }
 
@@ -131,60 +135,86 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   }
 
   bool _importing = false;
+  bool _cancelImportRequested = false;
   String? _error;
   String? _importProgressLabel;
   double? _importProgress;
 
-  Future<({bool imported, bool duplicate, String? error})> _importSingleFile(
-    Box<dynamic> box,
-    XFile file,
-  ) async {
+  Future<String?> _stageFile(Box<dynamic> queue, XFile file) async {
     final name = file.name.trim();
     if (!name.toLowerCase().endsWith('.epub')) {
-      return (
-        imported: false,
-        duplicate: false,
-        error: '$name: extensão inválida.',
-      );
+      return '$name: extensão inválida.';
     }
 
     try {
-      if (await file.length() > epubImportLimit) {
-        return (
-          imported: false,
-          duplicate: false,
-          error: '$name: excede 25 MiB.',
-        );
+      final length = await file.length();
+      if (length == 0) return '$name: arquivo vazio.';
+      if (length > epubImportLimit) return '$name: excede 25 MiB.';
+      final queuedBytes = queue.values
+          .whereType<Map>()
+          .fold<int>(0, (sum, item) {
+            final bytes = item['bytes'];
+            return sum + (bytes is Uint8List ? bytes.length : 0);
+          });
+      if (queuedBytes + length > _maxQueuedImportBytes) {
+        return '$name: fila temporária excede 200 MiB; conclua os itens pendentes antes de adicionar mais arquivos.';
       }
+
       final content = BytesBuilder(copy: false);
       await for (final chunk in file.openRead()) {
         if (content.length + chunk.length > epubImportLimit) {
-          return (
-            imported: false,
-            duplicate: false,
-            error: '$name: excede 25 MiB.',
-          );
+          return '$name: excede 25 MiB.';
         }
         content.add(chunk);
       }
       final bytes = content.takeBytes();
-      if (bytes.isEmpty) {
+      if (bytes.isEmpty) return '$name: arquivo vazio.';
+      final id = const Uuid().v4();
+      await queue.put(id, {
+        'id': id,
+        'name': name,
+        'bytes': bytes,
+        'queuedAt': DateTime.now().toIso8601String(),
+      });
+      return null;
+    } catch (_) {
+      return '$name: não foi possível preparar o arquivo para importação.';
+    }
+  }
+
+  Future<({bool imported, bool duplicate, bool retryable, String? error})>
+  _importQueuedFile(
+    Box<dynamic> library,
+    Map<String, dynamic> item,
+  ) async {
+    final name = item['name'] as String? ?? 'Arquivo EPUB';
+    final rawBytes = item['bytes'];
+    if (rawBytes is! List<int>) {
+      return (
+        imported: false,
+        duplicate: false,
+        retryable: false,
+        error: '$name: item temporário inválido.',
+      );
+    }
+
+    try {
+      final bytes = rawBytes is Uint8List
+          ? rawBytes
+          : Uint8List.fromList(rawBytes);
+      final details = await compute(inspectEpubBook, bytes);
+      final existing = findImportedEpub(library.values, bytes, details.hash);
+      if (existing != null) {
         return (
           imported: false,
-          duplicate: false,
-          error: '$name: arquivo vazio.',
+          duplicate: true,
+          retryable: false,
+          error: null,
         );
       }
 
-      // ZIP/XML e SHA-256 são processados fora da thread de interface.
-      final details = await compute(inspectEpubBook, bytes);
-      final existing = findImportedEpub(box.values, bytes, details.hash);
-      if (existing != null) {
-        return (imported: false, duplicate: true, error: null);
-      }
-
       final id = const Uuid().v4();
-      await box.put(id, <String, dynamic>{
+      await library.put(id, <String, dynamic>{
         'id': id,
         'name': name,
         'bytes': bytes,
@@ -196,24 +226,125 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         'progress': 0.0,
         'addedAt': DateTime.now().toIso8601String(),
       });
-      return (imported: true, duplicate: false, error: null);
+      return (
+        imported: true,
+        duplicate: false,
+        retryable: false,
+        error: null,
+      );
     } on FormatException catch (error) {
       return (
         imported: false,
         duplicate: false,
+        retryable: false,
         error: '$name: ${error.message}',
       );
     } catch (_) {
       return (
         imported: false,
         duplicate: false,
-        error: '$name: não foi possível ler ou salvar o arquivo.',
+        retryable: true,
+        error: '$name: falha ao salvar; ficará pendente para nova tentativa.',
       );
     }
   }
 
+  Future<({int imported, int duplicates, List<String> failures})>
+  _processPendingQueue(
+    Box<dynamic> library,
+    Box<dynamic> queue,
+  ) async {
+    var imported = 0;
+    var duplicates = 0;
+    final failures = <String>[];
+    final keys = queue.keys.toList(growable: false);
+
+    for (var index = 0; index < keys.length; index++) {
+      if (!mounted || !library.isOpen || !queue.isOpen ||
+          _cancelImportRequested) {
+        break;
+      }
+      final key = keys[index];
+      final raw = queue.get(key);
+      if (raw is! Map) {
+        await queue.delete(key);
+        continue;
+      }
+      setState(() {
+        _importProgress = keys.isEmpty ? 1 : index / keys.length;
+        _importProgressLabel =
+            'Processando ${index + 1} de ${keys.length}: ${raw['name'] ?? 'EPUB'}';
+      });
+
+      final item = Map<String, dynamic>.from(raw);
+      final result = await _importQueuedFile(library, item);
+      if (result.imported) {
+        imported++;
+        _cachedBooks = null;
+        await queue.delete(key);
+      } else if (result.duplicate) {
+        duplicates++;
+        await queue.delete(key);
+      } else {
+        if (result.error != null) failures.add(result.error!);
+        if (!result.retryable) await queue.delete(key);
+      }
+    }
+    return (imported: imported, duplicates: duplicates, failures: failures);
+  }
+
+  Future<void> _resumePendingImports(Box<dynamic> library) async {
+    try {
+      final queue = await _importQueueFuture;
+      if (!mounted || !queue.isOpen || queue.isEmpty || _importing) return;
+      setState(() {
+        _importing = true;
+        _importProgress = 0;
+        _importProgressLabel = 'Retomando importação interrompida…';
+      });
+      final result = await _processPendingQueue(library, queue);
+      if (!mounted) return;
+      setState(() {
+        _cachedBooks = null;
+        _error = result.failures.isEmpty
+            ? null
+            : result.failures.take(3).join(' ');
+      });
+      final count = result.imported + result.duplicates;
+      if (count > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Importação retomada: ${result.imported} importado(s) · '
+              '${result.duplicates} duplicado(s).',
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error = 'Não foi possível retomar a fila de importação EPUB.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _importing = false;
+          _importProgress = null;
+          _importProgressLabel = null;
+        });
+      }
+    }
+  }
+
+  void _cancelImport() {
+    _cancelImportRequested = true;
+  }
+
   Future<void> _importBook() async {
     if (_importing) return;
+    _cancelImportRequested = false;
     setState(() {
       _importing = true;
       _error = null;
@@ -222,56 +353,53 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     });
 
     try {
-      // openFiles permite selecionar vários EPUBs na mesma janela.
-      final files =
-          await (widget.filePicker ??
-              () => openFiles(
+      final files = await (widget.filePicker ??
+          () => openFiles(
                 acceptedTypeGroups: const [
                   XTypeGroup(label: 'Livros EPUB', extensions: ['epub']),
                 ],
               ))();
       if (files.isEmpty || !mounted) return;
 
-      final box = await _boxFuture;
-      var imported = 0;
-      var duplicates = 0;
+      final library = await _boxFuture;
+      final queue = await _importQueueFuture;
       final failures = <String>[];
-
       for (var index = 0; index < files.length; index++) {
-        if (!mounted || !box.isOpen) break;
+        if (!mounted || _cancelImportRequested) break;
         setState(() {
           _importProgress = index / files.length;
           _importProgressLabel =
-              'Importando ${index + 1} de ${files.length}: ${files[index].name}';
+              'Preparando ${index + 1} de ${files.length}: ${files[index].name}';
         });
-
-        // Um arquivo por vez limita o pico de memória; cada put é durável
-        // antes de iniciar o próximo item do lote.
-        final result = await _importSingleFile(box, files[index]);
-        if (result.imported) {
-          imported++;
-          _cachedBooks = null;
-        } else if (result.duplicate) {
-          duplicates++;
-        } else if (result.error != null) {
-          failures.add(result.error!);
-        }
+        final error = await _stageFile(queue, files[index]);
+        if (error != null) failures.add(error);
       }
 
+      if (!mounted || _cancelImportRequested) {
+        if (mounted) {
+          setState(() {
+            _error = failures.isEmpty
+                ? 'Importação pausada. Os arquivos preparados continuam salvos para retomada.'
+                : failures.take(3).join(' ');
+          });
+        }
+        return;
+      }
+
+      final result = await _processPendingQueue(library, queue);
+      failures.addAll(result.failures);
       if (!mounted) return;
       setState(() {
         _cachedBooks = null;
         _importProgress = 1;
         _importProgressLabel = null;
-        _error = failures.isEmpty
-            ? null
-            : 'Falha em ${failures.length} arquivo(s): ${failures.take(3).join(' ')}';
+        _error = failures.isEmpty ? null : failures.take(3).join(' ');
       });
 
       final summary = [
-        if (imported > 0) '$imported importado(s)',
-        if (duplicates > 0) '$duplicates duplicado(s)',
-        if (failures.isNotEmpty) '${failures.length} com falha',
+        if (result.imported > 0) '${result.imported} importado(s)',
+        if (result.duplicates > 0) '${result.duplicates} duplicado(s)',
+        if (failures.isNotEmpty) '${failures.length} com falha/pendência',
       ].join(' · ');
       if (summary.isNotEmpty) {
         ScaffoldMessenger.of(context)
@@ -285,6 +413,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         });
       }
     } finally {
+      _cancelImportRequested = false;
       if (mounted) {
         setState(() {
           _importing = false;
@@ -531,6 +660,12 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                             icon: const Icon(Icons.file_upload_outlined),
                             label: const Text('Importar EPUBs'),
                           ),
+                          if (_importing)
+                            TextButton.icon(
+                              onPressed: _cancelImport,
+                              icon: const Icon(Icons.pause_circle_outline),
+                              label: const Text('Pausar importação'),
+                            ),
                           if (!widget.offlineMode)
                             OutlinedButton.icon(
                               onPressed: () => context.push('/paginometro'),
