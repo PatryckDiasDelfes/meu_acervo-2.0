@@ -33,6 +33,7 @@ class EpubLibraryPage extends StatefulWidget {
     this.readerPageOverride,
     this.filePicker,
     this.epubInspector,
+    this.onImportCycleFinished,
   });
 
   final String accountId;
@@ -45,6 +46,7 @@ class EpubLibraryPage extends StatefulWidget {
 
   /// Permite validar o fluxo de fila sem criar isolates dentro do widget test.
   final EpubDetails Function(Uint8List bytes)? epubInspector;
+  final VoidCallback? onImportCycleFinished;
 
   @override
   State<EpubLibraryPage> createState() => _EpubLibraryPageState();
@@ -336,6 +338,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
           _importProgress = null;
           _importProgressLabel = null;
         });
+        widget.onImportCycleFinished?.call();
       }
     }
   }
@@ -426,6 +429,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
           _importProgressLabel = null;
         });
       }
+      widget.onImportCycleFinished?.call();
     }
   }
 
