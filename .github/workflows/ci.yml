@@ -65,6 +65,7 @@ jobs:
             lib/core/theme/app_theme.dart \
             lib/features/auth/presentation/controllers/session_controller.dart \
             lib/features/auth/presentation/pages/sign_in_page.dart \
+            test/features/auth/sign_in_page_test.dart \
             lib/features/collection/presentation/pages/workspace_page.dart \
             test/core/theme/theme_controller_test.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
