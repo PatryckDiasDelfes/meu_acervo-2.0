@@ -325,17 +325,22 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     });
     const otherAcervo = `/collection/acervos/${randomUUID()}`;
     assert.equal((await request(otherAcervo, two, { name: 'Importado' })).status, 200);
+    const existingRegistration = `${otherAcervo}/registrations/${randomUUID()}`;
+    assert.equal(
+      (await request(existingRegistration, two, { editionId, quantity: 1 })).status,
+      200,
+    );
+    assert.equal((await request(`${otherAcervo}/copies`, two)).body.items.length, 1);
     assert.deepEqual((await request(`${otherAcervo}/transfer/preview`, two, file.body)).body, {
-      newItems: 3, existingItems: 0, possibleMatches: 0,
+      newItems: 3, existingItems: 0, possibleMatches: 3,
     });
-    assert.equal((await request(`${otherAcervo}/copies`, two)).body.items.length, 0);
     assert.deepEqual((await request(`${otherAcervo}/transfer/merge`, two, file.body)).body, {
-      newItems: 3, existingItems: 0, possibleMatches: 0,
+      newItems: 3, existingItems: 0, possibleMatches: 3,
     });
     assert.deepEqual((await request(`${otherAcervo}/transfer/merge`, two, file.body)).body, {
       newItems: 0, existingItems: 3, possibleMatches: 0,
     });
-    assert.equal((await request(`${otherAcervo}/copies`, two)).body.items.length, 3);
+    assert.equal((await request(`${otherAcervo}/copies`, two)).body.items.length, 4);
 
     const moderator = await createToken(randomUUID(), { app_metadata: {
       meu_acervo_catalog_moderator: true, meu_acervo_social_moderator: true,
