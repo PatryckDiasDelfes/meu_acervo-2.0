@@ -58,6 +58,16 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib test
+      - name: Diagnosticar diferenças do formatador Dart
+        if: failure()
+        run: |
+          for file in \
+            lib/core/theme/app_theme.dart \
+            lib/features/collection/presentation/pages/workspace_page.dart \
+            test/core/theme/theme_controller_test.dart; do
+            dart format --output=show "$file" > /tmp/formatted.dart
+            diff -u "$file" /tmp/formatted.dart || true
+          done
       - run: flutter analyze
       - name: Bateria completa de testes Flutter
         run: flutter test --concurrency=1 --reporter expanded --timeout 2m test
