@@ -25,7 +25,10 @@ class ProfilePage extends StatelessWidget {
 class _ProfileContent extends StatelessWidget {
   const _ProfileContent();
 
-  Future<void> _editFeatured(BuildContext context, SocialController social) async {
+  Future<void> _editFeatured(
+    BuildContext context,
+    SocialController social,
+  ) async {
     await social.loadFeaturedProfile(loadCandidates: true);
     if (!context.mounted) return;
     if (social.featuredMessage != null) return;
@@ -86,7 +89,10 @@ class _ProfileContent extends StatelessWidget {
                           ),
                           const SizedBox(width: 16),
                           Expanded(
-                            child: Text(display, style: theme.textTheme.headlineSmall),
+                            child: Text(
+                              display,
+                              style: theme.textTheme.headlineSmall,
+                            ),
                           ),
                         ],
                       ),
@@ -108,7 +114,10 @@ class _ProfileContent extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text('Livros em destaque', style: theme.textTheme.titleLarge),
+                    child: Text(
+                      'Livros em destaque',
+                      style: theme.textTheme.titleLarge,
+                    ),
                   ),
                   IconButton(
                     tooltip: 'Editar livros em destaque',
@@ -130,7 +139,9 @@ class _ProfileContent extends StatelessWidget {
                   title: Text(message),
                   trailing: IconButton(
                     tooltip: 'Tentar novamente',
-                    onPressed: social.featuredBusy ? null : social.loadFeaturedProfile,
+                    onPressed: social.featuredBusy
+                        ? null
+                        : social.loadFeaturedProfile,
                     icon: const Icon(LucideIcons.refreshCw),
                   ),
                 )
@@ -139,7 +150,9 @@ class _ProfileContent extends StatelessWidget {
                   child: ListTile(
                     leading: Icon(LucideIcons.bookOpen),
                     title: Text('Nenhum livro em destaque ainda.'),
-                    subtitle: Text('Adicione até quatro livros que fazem parte do seu acervo.'),
+                    subtitle: Text(
+                      'Adicione até quatro livros que fazem parte do seu acervo.',
+                    ),
                   ),
                 )
               else
@@ -236,7 +249,11 @@ class _FeaturedWorksDialogState extends State<_FeaturedWorksDialog> {
                     onChanged: (checked) {
                       if (checked == true && selectedIds.length >= 4) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Você pode destacar no máximo quatro livros.')),
+                          const SnackBar(
+                            content: Text(
+                              'Você pode destacar no máximo quatro livros.',
+                            ),
+                          ),
                         );
                         return;
                       }
