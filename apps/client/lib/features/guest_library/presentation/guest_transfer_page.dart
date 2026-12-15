@@ -129,10 +129,10 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
             final copyId = candidate['copyId']?.toString() ?? '';
             return '  • $title${copyId.isEmpty ? '' : ' (exemplar $copyId)'}';
           })
-          .join('\\n');
-      return '• ${match['sourceTitle'] ?? 'Exemplar local'}\\n'
+          .join('\n');
+      return '• ${match['sourceTitle'] ?? 'Exemplar local'}\n'
           '${candidates.isEmpty ? '  Sem detalhes disponíveis.' : candidates}';
-    }).join('\\n\\n');
+    }).join('\n\n');
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -148,7 +148,7 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
           'será preservado separadamente. A origem local continua intacta; '
           'localização, conservação e inventário selecionados serão copiados '
           'para o acervo da conta.'
-          ${matchReview.isEmpty ? '' : '\\n\\nCandidatos encontrados para revisão:\\n$matchReview'}',
+          '${matchReview.isEmpty ? '' : '\n\nCandidatos encontrados para revisão:\n$matchReview'}',
         ),
         actions: [
           TextButton(
