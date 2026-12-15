@@ -55,11 +55,7 @@ void main() {
       AcervoApi('https://api.example.test', httpClient, () => 'token-ficticio'),
     );
     const editions = {'exemplar-local': 'edicao-remota'};
-    const expectedNew = (
-      newItems: 1,
-      existingItems: 0,
-      possibleMatches: 0,
-    );
+    const expectedNew = (newItems: 1, existingItems: 0, possibleMatches: 0);
     expect(
       await transfer.send('acervo-conta', [copy], editions, preview: true),
       expectedNew,
