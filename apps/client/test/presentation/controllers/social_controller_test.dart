@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:meu_acervo/core/errors/app_failure.dart';
+import 'package:meu_acervo/features/social/domain/entities/social.dart';
 import 'package:meu_acervo/features/social/domain/repositories/social_repository.dart';
 import 'package:meu_acervo/features/social/presentation/controllers/social_controller.dart';
 
@@ -13,12 +14,82 @@ void main() {
     final repository = MockSocialRepository();
     final controller = SocialController(repository);
     addTearDown(controller.dispose);
-    when(repository.loadFeed(0, followingOnly: false))
-        .thenThrow(const NetworkFailure());
+    when(
+      repository.loadFeed(0, followingOnly: false),
+    ).thenThrow(const NetworkFailure());
 
     await controller.load();
 
     expect(controller.message, const NetworkFailure().message);
     expect(controller.busy, isFalse);
+  });
+
+  test('atualiza comentários após adicionar e remover sem operação aninhada', () async {
+    final repository = MockSocialRepository();
+    var page = const SocialCommentPage(
+      items: [
+        SocialComment(
+          id: 'comment-1',
+          author: 'Leitora',
+          message: 'Comentário inicial',
+          own: false,
+        ),
+      ],
+    );
+    when(
+      repository.loadComments('post-1', 0),
+    ).thenAnswer((_) async => page);
+    when(
+      repository.addComment('post-1', 'comment-2', 'Novo comentário'),
+    ).thenAnswer((_) async {});
+    when(
+      repository.removeComment('post-1', 'comment-1'),
+    ).thenAnswer((_) async {});
+
+    final controller = CommentsController(repository, 'post-1');
+    addTearDown(controller.dispose);
+
+    await controller.load();
+    expect(controller.comments.map((item) => item.id), ['comment-1']);
+
+    page = const SocialCommentPage(
+      items: [
+        SocialComment(
+          id: 'comment-1',
+          author: 'Leitora',
+          message: 'Comentário inicial',
+          own: false,
+        ),
+        SocialComment(
+          id: 'comment-2',
+          author: 'Eu',
+          message: 'Novo comentário',
+          own: true,
+        ),
+      ],
+    );
+    await controller.addComment('comment-2', 'Novo comentário');
+
+    expect(controller.comments.map((item) => item.id), [
+      'comment-1',
+      'comment-2',
+    ]);
+    expect(controller.busy, isFalse);
+
+    page = const SocialCommentPage(
+      items: [
+        SocialComment(
+          id: 'comment-2',
+          author: 'Eu',
+          message: 'Novo comentário',
+          own: true,
+        ),
+      ],
+    );
+    await controller.removeComment('comment-1');
+
+    expect(controller.comments.map((item) => item.id), ['comment-2']);
+    expect(controller.busy, isFalse);
+    verify(repository.loadComments('post-1', 0)).called(3);
   });
 }
