@@ -42,7 +42,6 @@ class EpubLibraryPage extends StatefulWidget {
   final Widget? readerPageOverride;
   final Future<List<XFile>> Function()? filePicker;
 
-
   @override
   State<EpubLibraryPage> createState() => _EpubLibraryPageState();
 }
