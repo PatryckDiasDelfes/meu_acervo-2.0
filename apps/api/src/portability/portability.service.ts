@@ -112,7 +112,7 @@ export class Portability {
            coalesce(direct.edition_id,imported_registration.edition_id) existing,
            imported_copy.id "originCopyId",
            exists(
-             select 1 from local_copies candidate
+             select 1 from account_copies candidate
              where candidate.id <> coalesce(direct.id,imported.id)
                and (
                  candidate.edition_id=i.edition
