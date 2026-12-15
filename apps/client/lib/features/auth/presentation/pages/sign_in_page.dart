@@ -45,13 +45,15 @@ class _SignInPageState extends State<SignInPage> {
       }
     } on AuthException catch (error) {
       if (mounted) {
-        setState(() => _message = switch (error.code) {
-          'invalid_credentials' => 'E-mail ou senha inválidos.',
-          'email_not_confirmed' => 'Confirme seu e-mail antes de entrar.',
-          'user_already_exists' => 'Já existe uma conta com este e-mail.',
-          'weak_password' => 'Use uma senha mais forte.',
-          _ => 'Não foi possível acessar sua conta. Tente novamente.',
-        });
+        setState(
+          () => _message = switch (error.code) {
+            'invalid_credentials' => 'E-mail ou senha inválidos.',
+            'email_not_confirmed' => 'Confirme seu e-mail antes de entrar.',
+            'user_already_exists' => 'Já existe uma conta com este e-mail.',
+            'weak_password' => 'Use uma senha mais forte.',
+            _ => 'Não foi possível acessar sua conta. Tente novamente.',
+          },
+        );
       }
     } catch (_) {
       if (mounted) {
@@ -120,7 +122,8 @@ class _SignInPageState extends State<SignInPage> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _message = 'Não foi possível solicitar o link. Tente novamente.',
+          () => _message =
+              'Não foi possível solicitar o link. Tente novamente.',
         );
       }
     } finally {
@@ -193,9 +196,13 @@ class _SignInPageState extends State<SignInPage> {
                           const SizedBox(height: 20),
                           Row(
                             children: [
-                              Expanded(child: Divider(color: colors.outlineVariant)),
+                              Expanded(
+                                child: Divider(color: colors.outlineVariant),
+                              ),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
                                 child: Text(
                                   'ou use seu e-mail',
                                   style: Theme.of(context).textTheme.bodySmall,
@@ -234,7 +241,8 @@ class _SignInPageState extends State<SignInPage> {
                                 onPressed: _loading
                                     ? null
                                     : () => setState(
-                                        () => _obscurePassword = !_obscurePassword,
+                                        () => _obscurePassword =
+                                            !_obscurePassword,
                                       ),
                                 icon: Icon(
                                   _obscurePassword
