@@ -191,7 +191,17 @@ export class CollectionService {
          where copy_id=$1 order by recorded_at desc limit 100`,
         [copy],
       );
-      return { ...rows[0], events: history.rows };
+      const imported = await db.query<{ history: string[] }>(
+        `select coalesce(payload->'inventory'->'history','[]'::jsonb) as history
+         from collection.imported_copy_payloads
+         where owner_id=$1 and copy_id=$2`,
+        [owner, copy],
+      );
+      return {
+        ...rows[0],
+        events: history.rows,
+        history: imported.rows[0]?.history ?? [],
+      };
     });
   }
 
