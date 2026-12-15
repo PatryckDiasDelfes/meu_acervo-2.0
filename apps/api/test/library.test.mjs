@@ -349,6 +349,16 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal(imported.body.existingItems, 0);
     assert.equal(imported.body.possibleMatches, 3);
     assert.equal(imported.body.possibleMatchItems.length, 3);
+
+    const importingAccount = decodeJwt(two).sub;
+    const unrelatedAccount = decodeJwt(one).sub;
+    const storedPayloads = await app.get(Database).asUser(importingAccount, db =>
+      db.query('select count(*)::int count from collection.imported_copy_payloads'));
+    assert.equal(storedPayloads.rows[0].count, 3);
+    const hiddenPayloads = await app.get(Database).asUser(unrelatedAccount, db =>
+      db.query('select count(*)::int count from collection.imported_copy_payloads'));
+    assert.equal(hiddenPayloads.rows[0].count, 0);
+
     const repeated = await request(`${otherAcervo}/transfer/merge`, two, file.body);
     assert.equal(repeated.body.newItems, 0);
     assert.equal(repeated.body.existingItems, 3);
@@ -397,6 +407,35 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal((await request(`${acervo}/registrations/${randomUUID()}`, one, {
       editionId: manual.editionId, quantity: 1,
     })).status, 200);
+
+    if (process.env.TEST_LIVE_AUTH === '1') {
+      const outsiderWorkId = randomUUID();
+      const outsiderEditionId = randomUUID();
+      const outsiderManual = {
+        editionId: outsiderEditionId, title: `Privado de B ${outsiderWorkId}`,
+        author: 'Autora externa', category: 'book', label: '1ª edição',
+      };
+      assert.equal((await request(`${submissions}/${outsiderWorkId}`, two, outsiderManual)).status, 200);
+      const featuredAcervo = `/collection/acervos/${randomUUID()}`;
+      assert.equal((await request(featuredAcervo, two, { name: 'Acervo privado B' })).status, 200);
+      assert.equal((await request(`${featuredAcervo}/registrations/${randomUUID()}`, two, {
+        editionId: outsiderEditionId, quantity: 1,
+      })).status, 200);
+
+      const featured = '/social/profile/featured';
+      const ownCandidates = (await request(featured + '/candidates', one)).body.items;
+      const otherCandidates = (await request(featured + '/candidates', two)).body.items;
+      assert.ok(ownCandidates.some(item => item.id === workId));
+      assert.ok(!ownCandidates.some(item => item.id === outsiderWorkId));
+      assert.ok(otherCandidates.some(item => item.id === outsiderWorkId));
+      assert.equal((await request(featured, one, { workIds: [workId] })).status, 200);
+      assert.deepEqual((await request(featured, two)).body.items, []);
+      assert.equal((await request(featured, one, { workIds: [outsiderWorkId] })).status, 400);
+      assert.deepEqual((await request(featured, one)).body.items.map(item => item.id), [workId]);
+      assert.equal((await request(featured, two, { workIds: [outsiderWorkId] })).status, 200);
+      assert.deepEqual((await request(featured, two)).body.items.map(item => item.id), [outsiderWorkId]);
+    }
+
     assert.equal((await request(`${submissions}/${workId}/publication`, two, {})).status, 404);
     assert.deepEqual((await request(`${submissions}/${workId}/publication`, one, {})).body, { status: 'pending' });
     assert.equal((await request(`${submissions}/moderation`, fakeModerator)).status, 403);
