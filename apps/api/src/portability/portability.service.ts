@@ -175,22 +175,19 @@ export class Portability {
       }
 
       const additions = rows.filter((row) => row.existing === null);
+      const itemsById = new Map(
+        file.items.map((item) => [item.id.toLowerCase(), item]),
+      );
       const possibleMatchItems = rows
         .filter((row) => row.existing === null && row.matches.length > 0)
         .map((row) => ({
           sourceId: row.source,
-          sourceTitle: file.items.find(
-            (item) => item.id.toLowerCase() === row.source.toLowerCase(),
-          )?.title ?? 'Exemplar local',
+          sourceTitle: itemsById.get(row.source.toLowerCase())?.title ?? 'Exemplar local',
           candidates: row.matches,
         }));
       const possibleMatches = possibleMatchItems.length;
 
       if (!preview) {
-        const itemsById = new Map(
-          file.items.map((item) => [item.id.toLowerCase(), item]),
-        );
-
         for (const row of additions) {
           const item = itemsById.get(row.source.toLowerCase());
           if (!item) {
