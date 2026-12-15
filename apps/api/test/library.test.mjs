@@ -357,15 +357,24 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     const importedCopies = (await request(`${otherAcervo}/copies`, two)).body.items;
     assert.equal(importedCopies.length, 4);
     let importedInventory;
+    let importedHistoryCopyId;
     for (const copy of importedCopies) {
       const result = await request(`${otherAcervo}/copies/${copy.id}/inventory`, two);
       if (result.status === 200 && result.body.history?.length) {
         importedInventory = result;
+        importedHistoryCopyId = copy.id;
         break;
       }
     }
     assert.ok(importedInventory);
     assert.deepEqual(importedInventory.body.history, ['2026-12-01 · Compra original']);
+    const movedAcervoId = randomUUID();
+    assert.equal((await request(`/collection/acervos/${movedAcervoId}`, two, { name: 'Após mudança' })).status, 200);
+    assert.equal((await request(`${otherAcervo}/copies/${importedHistoryCopyId}/destination/${movedAcervoId}`, two, {})).status, 200);
+    const movedInventory = await request(`/collection/acervos/${movedAcervoId}/copies/${importedHistoryCopyId}/inventory`, two);
+    assert.deepEqual(movedInventory.body.history, ['2026-12-01 · Compra original']);
+    const movedExport = await request(`/collection/acervos/${movedAcervoId}/transfer/json`, two);
+    assert.deepEqual(movedExport.body.items.find(item => item.id === importedHistoryCopyId).inventory.history, ['2026-12-01 · Compra original']);
 
     const moderator = await createToken(randomUUID(), { app_metadata: {
       meu_acervo_catalog_moderator: true, meu_acervo_social_moderator: true,
