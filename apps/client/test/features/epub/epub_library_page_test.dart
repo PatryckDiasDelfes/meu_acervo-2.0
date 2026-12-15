@@ -10,7 +10,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-
 Uint8List _epubBytes(String chapter) {
   final archive = Archive();
   final entries = <String, String>{
@@ -67,7 +66,6 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-
   testWidgets('importa vários EPUBs em um lote e ignora duplicatas', (
     tester,
   ) async {
@@ -96,10 +94,10 @@ void main() {
       (book) => book['bytes'] is Uint8List,
     );
     expect(books, hasLength(2));
-    expect(
-      books.map((book) => book['title']).toSet(),
-      {'Primeiro livro', 'Segundo livro'},
-    );
+    expect(books.map((book) => book['title']).toSet(), {
+      'Primeiro livro',
+      'Segundo livro',
+    });
     expect(find.textContaining('2 importado(s)'), findsOneWidget);
     expect(find.textContaining('1 duplicado(s)'), findsOneWidget);
   });
