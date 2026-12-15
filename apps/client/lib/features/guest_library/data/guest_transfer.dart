@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 
@@ -12,36 +14,65 @@ class GuestTransfer {
 
   final AcervoApi api;
 
+  static const _maxBatchItems = 100;
+  static const _maxBatchBytes = 4 * 1024 * 1024;
+
   Future<GuestTransferCount> send(
     String destination,
     List<GuestCopy> copies,
     Map<String, String> editions, {
     required bool preview,
   }) async {
+    final selected = [
+      for (final copy in copies)
+        if (editions.containsKey(copy.id))
+          {
+            'id': copy.id,
+            'editionId': editions[copy.id],
+            'title': copy.title,
+            'author': copy.author,
+            'location': copy.location,
+            'condition': copy.condition,
+            'inventory': copy.inventory.toJson(),
+          },
+    ];
+
+    final batches = <List<Map<String, dynamic>>>[];
+    var current = <Map<String, dynamic>>[];
+    var currentBytes = 2;
+    for (final item in selected) {
+      final itemBytes = utf8.encode(jsonEncode(item)).length + 1;
+      if (current.isNotEmpty &&
+          (current.length >= _maxBatchItems ||
+              currentBytes + itemBytes > _maxBatchBytes)) {
+        batches.add(current);
+        current = <Map<String, dynamic>>[];
+        currentBytes = 2;
+      }
+      current.add(item);
+      currentBytes += itemBytes;
+    }
+    if (current.isNotEmpty) batches.add(current);
+
+    var newItems = 0;
+    var existingItems = 0;
+    var possibleMatches = 0;
     final action = preview ? 'preview' : 'merge';
-    final selected = copies.where((copy) => editions.containsKey(copy.id));
-    final result = await api.request(
-      'collection/acervos/$destination/transfer/$action',
-      body: {
-        'version': 1,
-        'items': [
-          for (final copy in selected)
-            {
-              'id': copy.id,
-              'editionId': editions[copy.id],
-              'title': copy.title,
-              'author': copy.author,
-              'location': copy.location,
-              'condition': copy.condition,
-              'inventory': copy.inventory.toJson(),
-            },
-        ],
-      },
-    ) as Map<String, dynamic>;
+
+    for (final batch in batches) {
+      final result = await api.request(
+        'collection/acervos/$destination/transfer/$action',
+        body: {'version': 1, 'items': batch},
+      ) as Map<String, dynamic>;
+      newItems += result['newItems'] as int;
+      existingItems += result['existingItems'] as int;
+      possibleMatches += result['possibleMatches'] as int? ?? 0;
+    }
+
     return (
-      newItems: result['newItems'] as int,
-      existingItems: result['existingItems'] as int,
-      possibleMatches: result['possibleMatches'] as int? ?? 0,
+      newItems: newItems,
+      existingItems: existingItems,
+      possibleMatches: possibleMatches,
     );
   }
 }
