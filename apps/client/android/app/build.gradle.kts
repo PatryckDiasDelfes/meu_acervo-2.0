@@ -72,3 +72,12 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // The Flutter ML Kit bridge references all script option classes. Include
+    // their bundled models explicitly so R8 can resolve them in Release builds.
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
+    implementation("com.google.mlkit:text-recognition-japanese:16.0.1")
+    implementation("com.google.mlkit:text-recognition-korean:16.0.1")
+}
