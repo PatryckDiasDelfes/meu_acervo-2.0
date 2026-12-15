@@ -79,10 +79,10 @@ class BookListController implements Organizer {
     if (_selection == selection) return;
     _selection = selection;
     final result = <String, List<GuestCopy>>{};
+    final normalizedFilter = filter.trim().toLowerCase();
     for (final copy in descending ? _sorted.reversed : _sorted) {
       if (shelf != null && copy.location != shelf) continue;
       final key = copy.editionKey;
-      final normalizedFilter = filter.trim().toLowerCase();
       if (normalizedFilter.isEmpty ||
           (_searchIndex[copy.id] ?? _searchableText(copy))
               .contains(normalizedFilter)) {
