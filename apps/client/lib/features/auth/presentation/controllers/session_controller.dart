@@ -14,7 +14,7 @@ class SessionController extends ChangeNotifier {
         notifyListeners();
       },
       onError: (Object _) {},
-    ),
+    );
   }
 
   final GoTrueClient _auth;
