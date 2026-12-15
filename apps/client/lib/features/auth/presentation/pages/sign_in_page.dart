@@ -208,7 +208,9 @@ class _SignInPageState extends State<SignInPage> {
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ),
-                              Expanded(child: Divider(color: colors.outlineVariant)),
+                              Expanded(
+                                child: Divider(color: colors.outlineVariant),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 20),
