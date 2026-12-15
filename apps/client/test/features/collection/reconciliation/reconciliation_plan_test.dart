@@ -42,7 +42,9 @@ void main() {
       expect(plan.decisions.single.remoteCopyId, 'remote-1');
     });
 
-    test('flags a broken origin mapping instead of silently importing again', () {
+    test(
+      'flags a broken origin mapping instead of silently importing again',
+      () {
       final plan = planGuestReconciliation(
         ownerId: 'owner-a',
         localCopies: const [local],
@@ -78,7 +80,9 @@ void main() {
       );
     });
 
-    test('two local physical copies of the same edition remain two decisions', () {
+    test(
+      'two local physical copies of the same edition remain two decisions',
+      () {
       final plan = planGuestReconciliation(
         ownerId: 'owner-a',
         localCopies: const [
