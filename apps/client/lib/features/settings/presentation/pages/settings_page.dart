@@ -46,8 +46,14 @@ class SettingsPage extends StatelessWidget {
                         runSpacing: 4,
                         children: [
                           for (final choice in const [
-                            (theme: AppearanceTheme.snapchat, label: 'Snapchat'),
-                            (theme: AppearanceTheme.instagram2016, label: 'Instagram 2016'),
+                            (
+                              theme: AppearanceTheme.snapchat,
+                              label: 'Snapchat',
+                            ),
+                            (
+                              theme: AppearanceTheme.instagram2016,
+                              label: 'Instagram 2016',
+                            ),
                             (theme: AppearanceTheme.claro, label: 'Claro'),
                           ])
                             ChoiceChip(
