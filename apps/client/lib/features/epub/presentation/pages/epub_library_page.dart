@@ -52,7 +52,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   late final Future<Box<dynamic>> _importQueueFuture = Hive.openBox<dynamic>(
     'epub_import_queue_${widget.accountId}',
   );
-  static const _maxQueuedImportBytes = 200 * 1024 * 1024;
+  static const _maxQueuedImportBytes = 100 * 1024 * 1024;
   _ReadingStatus? _filter;
   List<Map<String, dynamic>>? _cachedBooks;
   Timer? _legacyMigrationTimer;
@@ -160,7 +160,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         return sum + (bytes is Uint8List ? bytes.length : 0);
       });
       if (queuedBytes + length > _maxQueuedImportBytes) {
-        return '$name: fila temporária excede 200 MiB; conclua os itens pendentes antes de adicionar mais arquivos.';
+        return '$name: fila temporária excede 100 MiB; conclua os itens pendentes antes de adicionar mais arquivos.';
       }
 
       final content = BytesBuilder(copy: false);
