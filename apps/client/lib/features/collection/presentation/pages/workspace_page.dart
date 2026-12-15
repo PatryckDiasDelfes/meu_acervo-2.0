@@ -155,7 +155,7 @@ class _WorkspacePageState extends State<WorkspacePage>
   }
 
   bool _grid = false;
-  int _preferredColumns = 6;
+  int _preferredColumns = 3;
 
   String get _viewKey =>
       'collection_grid_${context.read<SessionController>().session?.user.id}';
@@ -169,7 +169,7 @@ class _WorkspacePageState extends State<WorkspacePage>
       if (!mounted) return;
       setState(() {
         _grid = grid ?? _grid;
-        _preferredColumns = columns?.clamp(3, 6) ?? _preferredColumns;
+        _preferredColumns = columns?.clamp(2, 4) ?? _preferredColumns;
       });
     } catch (_) {
       // Keep the default if local preferences are unavailable.
@@ -502,7 +502,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     final library = context.watch<LibraryController>();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Acervo'),
+        title: Text(library.selected?.name ?? 'Meu Acervo'),
         bottom: store == null
             ? null
             : PreferredSize(
@@ -980,7 +980,7 @@ class _WorkspacePageState extends State<WorkspacePage>
                 child: DropdownButton<int>(
                   value: _preferredColumns,
                   items: [
-                    for (final columns in [3, 4, 5, 6])
+                    for (final columns in [2, 3, 4])
                       DropdownMenuItem(
                         value: columns,
                         child: Text('$columns colunas'),
