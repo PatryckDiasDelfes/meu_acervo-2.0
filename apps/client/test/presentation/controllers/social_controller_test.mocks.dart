@@ -217,13 +217,10 @@ class MockSocialRepository extends _i1.Mock implements _i3.SocialRepository {
       ) as _i4.Future<_i2.SocialFeedPage>);
 
   @override
-  _i4.Future<List<_i2.FeaturedWork>> loadFeaturedWorks() =>
-      (super.noSuchMethod(
-        Invocation.method(#loadFeaturedWorks, []),
-        returnValue: _i4.Future<List<_i2.FeaturedWork>>.value(
-          <_i2.FeaturedWork>[],
-        ),
-      ) as _i4.Future<List<_i2.FeaturedWork>>);
+  _i4.Future<List<_i2.FeaturedWork>> loadFeaturedWorks() => (super.noSuchMethod(
+    Invocation.method(#loadFeaturedWorks, []),
+    returnValue: _i4.Future<List<_i2.FeaturedWork>>.value(<_i2.FeaturedWork>[]),
+  ) as _i4.Future<List<_i2.FeaturedWork>>);
 
   @override
   _i4.Future<List<_i2.FeaturedWork>> loadFeaturedCandidates() =>
@@ -235,13 +232,12 @@ class MockSocialRepository extends _i1.Mock implements _i3.SocialRepository {
       ) as _i4.Future<List<_i2.FeaturedWork>>);
 
   @override
-  _i4.Future<List<_i2.FeaturedWork>> saveFeaturedWorks(
-    List<String>? workIds,
-  ) => (super.noSuchMethod(
-    Invocation.method(#saveFeaturedWorks, [workIds]),
-    returnValue: _i4.Future<List<_i2.FeaturedWork>>.value(
-      <_i2.FeaturedWork>[],
-    ),
-  ) as _i4.Future<List<_i2.FeaturedWork>>);
+  _i4.Future<List<_i2.FeaturedWork>> saveFeaturedWorks(List<String>? workIds) =>
+      (super.noSuchMethod(
+        Invocation.method(#saveFeaturedWorks, [workIds]),
+        returnValue: _i4.Future<List<_i2.FeaturedWork>>.value(
+          <_i2.FeaturedWork>[],
+        ),
+      ) as _i4.Future<List<_i2.FeaturedWork>>);
 
 }
