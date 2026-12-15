@@ -14,9 +14,8 @@ void main() {
     final repository = MockSocialRepository();
     final controller = SocialController(repository);
     addTearDown(controller.dispose);
-    when(
-      repository.loadFeed(0, followingOnly: false),
-    ).thenThrow(const NetworkFailure());
+    when(repository.loadFeed(0, followingOnly: false))
+        .thenThrow(const NetworkFailure());
 
     await controller.load();
 
@@ -39,12 +38,10 @@ void main() {
         ],
       );
       when(repository.loadComments('post-1', 0)).thenAnswer((_) async => page);
-      when(
-        repository.addComment('post-1', 'comment-2', 'Novo comentário'),
-      ).thenAnswer((_) async {});
-      when(
-        repository.removeComment('post-1', 'comment-1'),
-      ).thenAnswer((_) async {});
+      when(repository.addComment('post-1', 'comment-2', 'Novo comentário'))
+          .thenAnswer((_) async {});
+      when(repository.removeComment('post-1', 'comment-1'))
+          .thenAnswer((_) async {});
 
       final controller = CommentsController(repository, 'post-1');
       addTearDown(controller.dispose);
