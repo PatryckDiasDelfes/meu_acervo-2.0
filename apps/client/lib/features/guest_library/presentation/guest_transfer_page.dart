@@ -132,9 +132,9 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
           '${counts.possibleMatches} possíveis correspondências para revisão e '
           '${_copies.length - mapping.length} sem edição selecionada.\n\n'
           'Possíveis correspondências não serão descartadas: cada exemplar físico '
-          'será preservado separadamente. Os dados locais continuam disponíveis. '
-          'Autor e estante ficam registrados na origem e os metadados de inventário '
-          'selecionados também serão enviados à conta.',
+          'será preservado separadamente. A origem local continua intacta; '
+          'localização, conservação e inventário selecionados serão copiados '
+          'para o acervo da conta.',
         ),
         actions: [
           TextButton(
