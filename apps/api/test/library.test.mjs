@@ -330,7 +330,7 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     });
     assert.equal((await request(`${otherAcervo}/copies`, two)).body.items.length, 0);
     assert.deepEqual((await request(`${otherAcervo}/transfer/merge`, two, file.body)).body, {
-      newItems: 3, existingItems: 0,
+      newItems: 3, existingItems: 0, possibleMatches: 0,
     });
     assert.deepEqual((await request(`${otherAcervo}/transfer/merge`, two, file.body)).body, {
       newItems: 0, existingItems: 3, possibleMatches: 0,
