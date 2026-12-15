@@ -50,7 +50,7 @@ class _ProfileContent extends StatelessWidget {
         : name;
     final initials = display
         .trim()
-        .split(RegExp(r'\\s+'))
+        .split(RegExp(r'\s+'))
         .where((part) => part.isNotEmpty)
         .take(2)
         .map((part) => part.characters.first.toUpperCase())
@@ -234,14 +234,14 @@ class _FeaturedWorksDialogState extends State<_FeaturedWorksDialog> {
                     subtitle: work.author.isEmpty ? null : Text(work.author),
                     controlAffinity: ListTileControlAffinity.leading,
                     onChanged: (checked) {
+                      if (checked == true && selectedIds.length >= 4) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Você pode destacar no máximo quatro livros.')),
+                        );
+                        return;
+                      }
                       setState(() {
                         if (checked == true) {
-                          if (selectedIds.length >= 4) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Você pode destacar no máximo quatro livros.')),
-                            );
-                            return;
-                          }
                           selectedIds.add(work.id);
                         } else {
                           selectedIds.remove(work.id);
