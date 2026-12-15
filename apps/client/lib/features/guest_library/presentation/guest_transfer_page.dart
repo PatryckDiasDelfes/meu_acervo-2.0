@@ -138,6 +138,7 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Confirmar incorporação'),
+        scrollable: true,
         content: Text(
           'Origem: ${source.name}\nConta: ${widget.account}\n'
           'Destino: ${destination.name}\n\n'
