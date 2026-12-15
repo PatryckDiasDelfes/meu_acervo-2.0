@@ -145,17 +145,18 @@ void main() {
     );
     when(repository.loadFeaturedWorks()).thenAnswer((_) async => [featured]);
     when(repository.loadFeaturedCandidates()).thenAnswer((_) async => [featured]);
-    when(repository.saveFeaturedWorks(['work-1'])).thenAnswer((_) async => [featured]);
+    final selectedIds = ['work-1'];
+    when(repository.saveFeaturedWorks(selectedIds)).thenAnswer((_) async => [featured]);
     final controller = SocialController(repository);
     addTearDown(controller.dispose);
 
     await controller.loadFeaturedProfile(loadCandidates: true);
     expect(controller.featuredWorks.single.id, 'work-1');
     expect(controller.featuredCandidates.single.id, 'work-1');
-    await controller.saveFeaturedWorks(['work-1']);
+    await controller.saveFeaturedWorks(selectedIds);
     expect(controller.featuredWorks.single.title, 'Livro em destaque');
     expect(controller.featuredBusy, isFalse);
-    verify(repository.saveFeaturedWorks(['work-1'])).called(1);
+    verify(repository.saveFeaturedWorks(selectedIds)).called(1);
   });
 
 }
