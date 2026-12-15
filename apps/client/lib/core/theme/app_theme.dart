@@ -42,47 +42,47 @@ abstract final class AppTheme {
     final ink = dark ? const Color(0xFFFFFFFF) : AppColors.onCanvas;
 
     final colors = ColorScheme.fromSeed(
-          seedColor: dark ? const Color(0xFFFFFC00) : AppColors.primary,
-          brightness: brightness,
-        ).copyWith(
-          primary: dark ? const Color(0xFFFFFC00) : AppColors.primary,
-          onPrimary: dark ? const Color(0xFF000000) : AppColors.onPrimary,
-          primaryContainer: dark
-              ? const Color(0xFFFFFC00)
-              : AppColors.primaryContainer,
-          onPrimaryContainer: dark
-              ? const Color(0xFF000000)
-              : AppColors.onPrimaryContainer,
-          secondary: dark ? const Color(0xFFE5E5E5) : AppColors.secondary,
-          onSecondary: dark ? const Color(0xFF000000) : AppColors.onSecondary,
-          secondaryContainer: dark
-              ? const Color(0xFF292929)
-              : AppColors.secondaryContainer,
-          onSecondaryContainer: dark
-              ? const Color(0xFFFFFFFF)
-              : AppColors.onSecondaryContainer,
-          error: dark ? const Color(0xFFFFB4AB) : AppColors.error,
-          surface: canvas,
-          onSurface: ink,
-          surfaceContainerLowest: dark
-              ? const Color(0xFF0A0A0A)
-              : AppColors.surfaceLowest,
-          surfaceContainerLow: panel,
-          surfaceContainer: dark
-              ? const Color(0xFF181818)
-              : AppColors.surfaceContainer,
-          surfaceContainerHigh: control,
-          surfaceContainerHighest: dark
-              ? const Color(0xFF2A2A2A)
-              : AppColors.surfaceHighest,
-          onSurfaceVariant: dark
-              ? const Color(0xFFBDBDBD)
-              : AppColors.onSurfaceVariant,
-          outline: dark ? const Color(0xFF777777) : AppColors.outline,
-          outlineVariant: dark
-              ? const Color(0xFF424242)
-              : AppColors.outlineVariant,
-        );
+      seedColor: dark ? const Color(0xFFFFFC00) : AppColors.primary,
+      brightness: brightness,
+    ).copyWith(
+      primary: dark ? const Color(0xFFFFFC00) : AppColors.primary,
+      onPrimary: dark ? const Color(0xFF000000) : AppColors.onPrimary,
+      primaryContainer: dark
+          ? const Color(0xFFFFFC00)
+          : AppColors.primaryContainer,
+      onPrimaryContainer: dark
+          ? const Color(0xFF000000)
+          : AppColors.onPrimaryContainer,
+      secondary: dark ? const Color(0xFFE5E5E5) : AppColors.secondary,
+      onSecondary: dark ? const Color(0xFF000000) : AppColors.onSecondary,
+      secondaryContainer: dark
+          ? const Color(0xFF292929)
+          : AppColors.secondaryContainer,
+      onSecondaryContainer: dark
+          ? const Color(0xFFFFFFFF)
+          : AppColors.onSecondaryContainer,
+      error: dark ? const Color(0xFFFFB4AB) : AppColors.error,
+      surface: canvas,
+      onSurface: ink,
+      surfaceContainerLowest: dark
+          ? const Color(0xFF0A0A0A)
+          : AppColors.surfaceLowest,
+      surfaceContainerLow: panel,
+      surfaceContainer: dark
+          ? const Color(0xFF181818)
+          : AppColors.surfaceContainer,
+      surfaceContainerHigh: control,
+      surfaceContainerHighest: dark
+          ? const Color(0xFF2A2A2A)
+          : AppColors.surfaceHighest,
+      onSurfaceVariant: dark
+          ? const Color(0xFFBDBDBD)
+          : AppColors.onSurfaceVariant,
+      outline: dark ? const Color(0xFF777777) : AppColors.outline,
+      outlineVariant: dark
+          ? const Color(0xFF424242)
+          : AppColors.outlineVariant,
+    );
 
     final base = ThemeData(
       colorScheme: colors,

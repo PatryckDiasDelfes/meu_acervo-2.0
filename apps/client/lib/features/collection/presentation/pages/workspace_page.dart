@@ -75,6 +75,7 @@ class _WorkspacePageState extends State<WorkspacePage>
   final _filter = TextEditingController();
   final _query = TextEditingController();
   bool _catalogStarted = false;
+  bool _catalogDialogOpen = false;
   void _ensureCatalog(LibraryController library) {
     if (_catalogStarted) return;
     _catalogStarted = true;
@@ -418,6 +419,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     );
     if (mounted && added == true) {
       _filter.clear();
+      if (_catalogDialogOpen) Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${edition.title} salvo em ${acervo.name}.'),
@@ -705,14 +707,19 @@ class _WorkspacePageState extends State<WorkspacePage>
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
               child: _acervoPanel(library),
             ),
           ),
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: library.selected == null ? null : () => _openCatalog(library),
+        onPressed: library.selected == null
+            ? null
+            : () => _openCatalog(library),
         icon: const Icon(Icons.add),
         label: Text(
           library.collection?.items.isEmpty == true
@@ -1137,8 +1144,11 @@ class _WorkspacePageState extends State<WorkspacePage>
   }
 
   Future<void> _openCatalog(LibraryController library) async {
+    if (_catalogDialogOpen) return;
+    _catalogDialogOpen = true;
     _ensureCatalog(library);
-    await showDialog<void>(
+    try {
+      await showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog.fullscreen(
         child: Scaffold(
@@ -1163,7 +1173,10 @@ class _WorkspacePageState extends State<WorkspacePage>
           ),
         ),
       ),
-    );
+      );
+    } finally {
+      _catalogDialogOpen = false;
+    }
   }
 
   Widget _catalogPanel(LibraryController library) {
