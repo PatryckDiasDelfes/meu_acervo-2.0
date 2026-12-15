@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:meu_acervo/features/collection/data/background.dart';
 import 'package:meu_acervo/core/router/app_router.dart';
@@ -29,10 +30,14 @@ import 'package:meu_acervo/features/social/data/repositories/rest_social_reposit
 import 'package:meu_acervo/features/social/domain/repositories/social_repository.dart';
 
 Future<void> main() async {
+  final startupTrace = developer.TimelineTask()..start('app.bootstrap');
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
   if (!AppConfig.isConfigured) {
     runApp(SetupRequiredApp(appearance: await ThemeController.load()));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      startupTrace.finish();
+    });
     return;
   }
 
@@ -52,6 +57,7 @@ Future<void> main() async {
   // O registro do worker não é requisito para o primeiro frame.
   // O app permanece utilizável enquanto o Android prepara a sincronização.
   WidgetsBinding.instance.addPostFrameCallback((_) {
+    startupTrace.finish();
     unawaited(startSyncWorker());
   });
 }
