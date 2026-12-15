@@ -38,9 +38,7 @@ void main() {
           ),
         ],
       );
-      when(
-        repository.loadComments('post-1', 0),
-      ).thenAnswer((_) async => page);
+      when(repository.loadComments('post-1', 0)).thenAnswer((_) async => page);
       when(
         repository.addComment('post-1', 'comment-2', 'Novo comentário'),
       ).thenAnswer((_) async {});
