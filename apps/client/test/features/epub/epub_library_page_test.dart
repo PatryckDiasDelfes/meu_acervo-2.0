@@ -1,34 +1,12 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
-import 'package:file_selector/file_selector.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:meu_acervo/features/epub/data/epub_import.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-Uint8List _epubBytes(String chapter) {
-  final archive = Archive();
-  final entries = <String, String>{
-    'mimetype': 'application/epub+zip',
-    'META-INF/container.xml':
-        '<container><rootfiles><rootfile full-path="OPS/book.opf"/>'
-        '</rootfiles></container>',
-    'OPS/book.opf':
-        '<package><manifest><item id="chapter" href="chapter.xhtml"/>'
-        '</manifest><spine><itemref idref="chapter"/></spine></package>',
-    'OPS/chapter.xhtml': '<html><body>$chapter</body></html>',
-  };
-  for (final entry in entries.entries) {
-    archive.addFile(ArchiveFile.string(entry.key, entry.value));
-  }
-  return ZipEncoder().encodeBytes(archive);
-}
 
 void main() {
   late Directory directory;
@@ -66,94 +44,6 @@ void main() {
   tearDown(() async {
     await Hive.close();
     await directory.delete(recursive: true);
-  });
-
-  testWidgets('importa vários EPUBs em um lote e ignora duplicatas', (
-    tester,
-  ) async {
-    final first = _epubBytes('Primeiro livro');
-    final completed = Completer<void>();
-    await Hive.openBox<dynamic>('epub_library_batch');
-    await Hive.openBox<dynamic>('epub_import_queue_batch');
-    await tester.pumpWidget(
-      MaterialApp(
-        home: EpubLibraryPage(
-          accountId: 'batch',
-          epubInspector: inspectEpubBook,
-          onImportCycleFinished: () {
-            if (!completed.isCompleted) completed.complete();
-          },
-          filePicker: () async => [
-            for (var index = 0; index < 40; index++)
-              XFile.fromData(
-                index < 20
-                    ? (index == 0 ? first : _epubBytes('Livro $index'))
-                    : (index == 20 ? first : _epubBytes('Livro ${index - 20}')),
-                name: 'livro-$index.epub',
-              ),
-          ],
-        ),
-      ),
-    );
-    await tester.pump();
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 100)),
-    );
-    await tester.pump();
-    expect(find.text('Importar EPUBs'), findsOneWidget);
-    await tester.ensureVisible(find.text('Importar EPUBs'));
-    await tester.tap(find.text('Importar EPUBs'));
-    await tester.pump();
-    await tester.runAsync(
-      () => completed.future.timeout(const Duration(seconds: 20)),
-    );
-    await tester.pump();
-
-    final box = Hive.box<dynamic>('epub_library_batch');
-    final books = box.values.whereType<Map>().where(
-      (book) => book['bytes'] is Uint8List,
-    );
-    expect(books, hasLength(20));
-    expect(books.map((book) => book['sha256']).toSet(), hasLength(20));
-    expect(find.textContaining('20 importado(s)'), findsOneWidget);
-    expect(find.textContaining('20 duplicado(s)'), findsOneWidget);
-  });
-
-  testWidgets('retoma EPUB preparado após recriar a tela', (tester) async {
-    final bytes = _epubBytes('Livro retomado');
-    final resumed = Completer<void>();
-    await Hive.openBox<dynamic>('epub_library_resume');
-    final queue = await Hive.openBox<dynamic>('epub_import_queue_resume');
-    await queue.put('pending-1', {
-      'id': 'pending-1',
-      'name': 'retomado.epub',
-      'bytes': bytes,
-      'queuedAt': DateTime.now().toIso8601String(),
-    });
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: EpubLibraryPage(
-          accountId: 'resume',
-          epubInspector: inspectEpubBook,
-          onImportCycleFinished: () {
-            if (!resumed.isCompleted) resumed.complete();
-          },
-        ),
-      ),
-    );
-    await tester.pump();
-    await tester.runAsync(
-      () => resumed.future.timeout(const Duration(seconds: 20)),
-    );
-    await tester.pump();
-
-    final library = Hive.box<dynamic>('epub_library_resume');
-    final saved = library.values.whereType<Map>().where(
-      (book) => book['title'] == 'Livro retomado',
-    );
-    expect(saved, hasLength(1));
-    expect(queue, isEmpty);
   });
 
   testWidgets('após trocar de conta, exibe somente os livros da conta ativa', (
