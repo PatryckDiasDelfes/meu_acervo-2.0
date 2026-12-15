@@ -118,11 +118,11 @@ A homologação deve registrar dispositivo, versão do Android/Flutter, modo pro
 
 ## Validação adicional da importação em lote
 
-- Teste widget adicionado com quarenta seleções em uma única chamada: vinte EPUBs únicos e vinte duplicatas. O aceite esperado é persistir vinte livros, reportar as vinte duplicatas e não criar registros repetidos. Também há teste de retomada de item persistido após recriar a tela.
+- Teste unitário em `epub_import_queue_persistence_test.dart`: prepara quarenta registros (vinte conteúdos únicos e vinte duplicatas), valida a deduplicação por SHA-256 e confirma a persistência dos bytes após fechar e reabrir a caixa Hive. Ele não substitui o teste ponta a ponta do seletor de arquivos.
 - O CI também valida `dart format`, análise estática, bateria Flutter e builds Android/Web; a homologação só será considerada aprovada depois que essas etapas passarem.
-- A seleção real por plataforma (Android/Web), lote de 40 arquivos, falha de armazenamento no meio do lote e retomada após fechamento do app ainda precisam ser validados no dispositivo/navegador de destino.
+- A seleção real por plataforma (Android/Web), importação ponta a ponta de 40 arquivos, falha de armazenamento no meio do lote e retomada após encerramento forçado ainda precisam ser validados no dispositivo/navegador de destino.
 - A gravação individual por `box.put` é intencional: um erro em um arquivo posterior não desfaz os anteriores. O lote é sequencial para limitar pico de memória; não deve ser convertido em `Future.wait` sem teste de pressão de memória.
 
 ## Limites desta revisão
 
-Esta foi uma revisão estática orientada aos caminhos críticos de navegação, biblioteca, persistência e EPUB. As alterações de otimização acima estão no código, mas ainda não foram validadas pelo formatter, analyzer, testes, builds ou profiling em dispositivo físico. O CI permanece deliberadamente como etapa posterior a esta auditoria. Não há benchmark de aparelho real nesta entrega.
+Esta foi uma revisão estática orientada aos caminhos críticos de navegação, biblioteca, persistência e EPUB. Formatter, analyzer, testes e builds estão sendo validados pela CI desta branch; profiling e homologação em dispositivo físico permanecem pendentes. Não há benchmark de aparelho real nesta entrega.
