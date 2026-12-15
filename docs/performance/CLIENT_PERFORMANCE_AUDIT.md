@@ -109,7 +109,7 @@ A homologação deve registrar dispositivo, versão do Android/Flutter, modo pro
 ## Fila persistente de importação EPUB
 
 - A seleção é preparada em uma fila Hive separada por identidade de biblioteca, sem misturar visitante e contas.
-- Cada arquivo é validado por extensão/tamanho e gravado na fila antes do processamento. A fila é limitada a 200 MiB no total e 25 MiB por EPUB para evitar crescimento ilimitado do armazenamento local.
+- Cada arquivo é validado por extensão/tamanho e gravado na fila antes do processamento. A fila é limitada a 100 MiB no total e 25 MiB por EPUB para evitar crescimento ilimitado do armazenamento local.
 - O processamento é sequencial e remove o item da fila somente depois de persistir o livro ou confirmar duplicidade/arquivo inválido. Falhas de armazenamento permanecem pendentes para nova tentativa.
 - Ao abrir a biblioteca, itens pendentes são retomados automaticamente. O usuário pode pausar o lote; itens já preparados permanecem salvos e serão retomados na próxima abertura ou operação de importação.
 - O livro é gravado antes da remoção do item temporário. Se o processo for encerrado entre essas duas operações, o SHA-256 impede a criação de uma cópia ao retomar.
