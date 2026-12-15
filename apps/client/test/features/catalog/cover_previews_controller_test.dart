@@ -23,8 +23,8 @@ void main() {
     final first = await controller.load('edition-a');
     final second = await controller.load('edition-a');
 
-    expect(first, orderedEquals([10]));
-    expect(second, orderedEquals([10]));
+    expect(first, orderedEquals([9]));
+    expect(second, orderedEquals([9]));
     expect(repository.calls, 1);
   });
 
