@@ -32,6 +32,7 @@ class EpubLibraryPage extends StatefulWidget {
     this.readerViewOverride,
     this.readerPageOverride,
     this.filePicker,
+    this.epubInspector,
   });
 
   final String accountId;
@@ -41,6 +42,9 @@ class EpubLibraryPage extends StatefulWidget {
   /// Substitui a página de leitura em testes de navegação da biblioteca.
   final Widget? readerPageOverride;
   final Future<List<XFile>> Function()? filePicker;
+
+  /// Permite validar o fluxo de fila sem criar isolates dentro do widget test.
+  final EpubDetails Function(Uint8List bytes)? epubInspector;
 
   @override
   State<EpubLibraryPage> createState() => _EpubLibraryPageState();
@@ -202,7 +206,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       final bytes = rawBytes is Uint8List
           ? rawBytes
           : Uint8List.fromList(rawBytes);
-      final details = await compute(inspectEpubBook, bytes);
+      final details =
+          widget.epubInspector?.call(bytes) ??
+          await compute(inspectEpubBook, bytes);
       final existing = findImportedEpub(library.values, bytes, details.hash);
       if (existing != null) {
         return (
