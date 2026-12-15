@@ -3799,11 +3799,23 @@
           "title": {
             "type": "string"
           },
+          "author": {
+            "type": "string"
+          },
           "edition": {
             "type": "string"
           },
           "category": {
             "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "inventory": {
+            "$ref": "#/components/schemas/TransferInventory"
           }
         },
         "required": [
@@ -3844,11 +3856,16 @@
           },
           "existingItems": {
             "type": "number"
+          },
+          "possibleMatches": {
+            "type": "number",
+            "description": "Exemplares de mesma edição encontrados para revisão; não são descartados."
           }
         },
         "required": [
           "newItems",
-          "existingItems"
+          "existingItems",
+          "possibleMatches"
         ]
       },
       "Submission": {
@@ -4324,6 +4341,38 @@
         "required": [
           "confirmation"
         ]
+      },
+      "TransferInventory": {
+        "type": "object",
+        "properties": {
+          "series": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "value": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       }
     }
   }
