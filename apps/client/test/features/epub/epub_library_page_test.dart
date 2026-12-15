@@ -91,7 +91,19 @@ void main() {
 
     await tester.ensureVisible(find.text('Importar EPUBs'));
     await tester.tap(find.text('Importar EPUBs'));
-    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.pump();
+    await tester.runAsync(() async {
+      final library = Hive.box<dynamic>('epub_library_batch');
+      final queue = Hive.box<dynamic>('epub_import_queue_batch');
+      for (var attempt = 0; attempt < 1000; attempt++) {
+        final count = library.values.whereType<Map>().where(
+          (book) => book['bytes'] is Uint8List,
+        ).length;
+        if (count == 20 && queue.isEmpty) return;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    });
+    await tester.pumpAndSettle();
 
     final box = Hive.box<dynamic>('epub_library_batch');
     final books = box.values.whereType<Map>().where(
@@ -117,8 +129,17 @@ void main() {
       const MaterialApp(home: EpubLibraryPage(accountId: 'resume')),
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.runAsync(() async {
+      final library = Hive.box<dynamic>('epub_library_resume');
+      for (var attempt = 0; attempt < 300; attempt++) {
+        final found = library.values.whereType<Map>().any(
+          (book) => book['title'] == 'Livro retomado',
+        );
+        if (found && queue.isEmpty) return;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    });
+    await tester.pump();
 
     final library = Hive.box<dynamic>('epub_library_resume');
     final saved = library.values.whereType<Map>().where(
@@ -205,7 +226,11 @@ void main() {
 
     await tester.ensureVisible(find.text('Livro em tela integral'));
     await tester.tap(find.text('Livro em tela integral'));
-    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 350)),
+    );
+    await tester.pumpAndSettle();
 
     expect(find.text('LEITOR DE TESTE'), findsOneWidget);
     expect(find.text('NAVEGAÇÃO GLOBAL').hitTestable(), findsNothing);
