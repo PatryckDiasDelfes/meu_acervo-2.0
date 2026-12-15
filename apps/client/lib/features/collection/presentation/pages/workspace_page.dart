@@ -1110,6 +1110,15 @@ class _WorkspacePageState extends State<WorkspacePage>
           }
         case EditionAction.edit:
           await _openCopy(library, choice.copy);
+        case EditionAction.reading:
+          final uri = Uri(
+            path: '/leitura/capitulos',
+            queryParameters: {
+              'obra': edition.workId,
+              'titulo': edition.title,
+            },
+          );
+          if (mounted) context.push(uri.toString());
       }
     } on LibraryFailure catch (e) {
       if (mounted) {
