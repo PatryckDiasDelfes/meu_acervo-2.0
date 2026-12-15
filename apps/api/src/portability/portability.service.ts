@@ -122,7 +122,7 @@ export class Portability {
            imported_copy.id "originCopyId",
            exists(
              select 1 from account_copies candidate
-             where candidate.id <> coalesce(direct.id,imported_copy.id)
+             where candidate.id is distinct from coalesce(direct.id,imported_copy.id)
                and (
                  candidate.edition_id=i.edition
                  or (
