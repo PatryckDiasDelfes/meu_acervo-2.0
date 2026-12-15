@@ -49,7 +49,7 @@ export class Portability {
                   'date',coalesce(a.acquired_at::text,''),
                   'paid',coalesce((a.paid_value*100)::bigint,0),
                   'value',coalesce((v.avg_value*100)::bigint,0),
-                  'history',coalesce(p.payload->'inventory'->'history','[]'::json)
+                  'history',coalesce(p.payload->'inventory'->'history','[]'::jsonb)
                 ) inventory
            from collection.copies c
            join collection.registrations r on r.id=c.registration_id
