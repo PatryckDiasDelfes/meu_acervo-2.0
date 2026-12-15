@@ -50,6 +50,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   late final Future<Box<dynamic>> _boxFuture = _openLibrary();
   _ReadingStatus? _filter;
   List<Map<String, dynamic>>? _cachedBooks;
+  Timer? _legacyMigrationTimer;
 
   List<Map<String, dynamic>> _allBooks(Box<dynamic> box) {
     final cached = _cachedBooks;
@@ -72,11 +73,10 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       await EpubLegacyLibraryMigration.migrate(box);
     }
     // Migrações antigas não competem com o primeiro acesso à biblioteca.
-    unawaited(
-      Future<void>.delayed(
-        const Duration(seconds: 2),
-        () => _loadOlderBookCovers(box),
-      ),
+    _legacyMigrationTimer?.cancel();
+    _legacyMigrationTimer = Timer(
+      const Duration(seconds: 2),
+      () => unawaited(_loadOlderBookCovers(box)),
     );
     return box;
   }
@@ -474,6 +474,12 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
               trailing: menu,
             ),
     );
+  }
+
+  @override
+  void dispose() {
+    _legacyMigrationTimer?.cancel();
+    super.dispose();
   }
 
   @override
