@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
+import 'package:meu_acervo/features/auth/presentation/controllers/'
+    'session_controller.dart';
 import 'package:meu_acervo/features/auth/presentation/pages/sign_in_page.dart';
 
 void main() {
