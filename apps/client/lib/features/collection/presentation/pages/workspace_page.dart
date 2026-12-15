@@ -1113,10 +1113,7 @@ class _WorkspacePageState extends State<WorkspacePage>
         case EditionAction.reading:
           final uri = Uri(
             path: '/leitura/capitulos',
-            queryParameters: {
-              'obra': edition.workId,
-              'titulo': edition.title,
-            },
+            queryParameters: {'obra': edition.workId, 'titulo': edition.title},
           );
           if (mounted) context.push(uri.toString());
       }
