@@ -38,8 +38,9 @@ export class Portability {
       const acervo = await this.name(db, acervoId);
       const { rows } = await db.query<TransferItem>(
         `select c.id,r.edition_id "editionId",w.title,e.label edition,w.category,
-                e.author,s.name location,
-                coalesce(h.condition,'') condition,
+                coalesce(e.author,nullif(p.payload->>'author',''),'') author,
+                coalesce(s.name,nullif(p.payload->>'location',''),'') location,
+                coalesce(h.condition,nullif(p.payload->>'condition',''),'') condition,
                 json_build_object(
                   'series',coalesce(a.series,''),
                   'volume',coalesce(a.volume,0),
