@@ -82,13 +82,11 @@ class FeaturedWork {
     required this.id,
     required this.title,
     required this.author,
-    this.cover,
     this.position,
   });
 
   final String id;
   final String title;
   final String author;
-  final String? cover;
   final int? position;
 }
