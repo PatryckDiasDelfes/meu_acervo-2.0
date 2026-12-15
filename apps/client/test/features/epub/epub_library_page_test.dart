@@ -35,6 +35,7 @@ void main() {
       'title': 'Livro em tela integral',
       'name': 'Livro em tela integral.epub',
       'bytes': Uint8List(0),
+      'sha256': 'hash-teste',
       'metadataLoaded': true,
       'progress': 0.0,
     });
@@ -123,9 +124,6 @@ void main() {
     await tester.ensureVisible(find.text('Livro em tela integral'));
     await tester.tap(find.text('Livro em tela integral'));
     await tester.pump();
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 350)),
-    );
     await tester.pump(const Duration(milliseconds: 350));
 
     expect(find.text('LEITOR DE TESTE'), findsOneWidget);
