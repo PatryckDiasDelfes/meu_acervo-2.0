@@ -157,7 +157,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         preferences: () => _readerController.preferences,
         isActive: () => mounted && _active,
         onChanged: () {
-          if (mounted) setState(() {});
+          if (mounted) _footerRevision.value++;
         },
       );
 
