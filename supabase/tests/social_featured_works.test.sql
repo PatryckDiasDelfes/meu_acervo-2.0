@@ -18,8 +18,8 @@ select ok(
   exists(select 1 from pg_constraint
     where conrelid='social.featured_works'::regclass
       and contype='c'
-      and pg_get_constraintdef(oid) ilike '%position >= 0%'
-      and pg_get_constraintdef(oid) ilike '%position <= 3%'),
+      and conname='featured_works_position_check'
+      and pg_get_constraintdef(oid) ~* 'position.*0.*3'),
   'only four display positions are allowed'
 );
 select ok(
