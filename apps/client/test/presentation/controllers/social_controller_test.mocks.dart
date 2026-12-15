@@ -239,5 +239,4 @@ class MockSocialRepository extends _i1.Mock implements _i3.SocialRepository {
           <_i2.FeaturedWork>[],
         ),
       ) as _i4.Future<List<_i2.FeaturedWork>>);
-
 }
