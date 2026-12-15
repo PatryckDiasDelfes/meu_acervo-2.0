@@ -95,9 +95,19 @@ Priorizar fluidez percebida e estabilidade de frame. A conclusão do CI não sub
 - Abertura de EPUB deve apresentar feedback imediato, não bloquear a UI durante hashing/inspeção e preservar a posição, notas e progresso.
 - Nenhuma otimização pode perder exemplares, alterar IDs, misturar dados de visitante/conta ou descartar posição de leitura.
 
+## Fila persistente de importação EPUB
+
+- A seleção é preparada em uma fila Hive separada por identidade de biblioteca, sem misturar visitante e contas.
+- Cada arquivo é validado por extensão/tamanho e gravado na fila antes do processamento. A fila é limitada a 200 MiB no total e 25 MiB por EPUB para evitar crescimento ilimitado do armazenamento local.
+- O processamento é sequencial e remove o item da fila somente depois de persistir o livro ou confirmar duplicidade/arquivo inválido. Falhas de armazenamento permanecem pendentes para nova tentativa.
+- Ao abrir a biblioteca, itens pendentes são retomados automaticamente. O usuário pode pausar o lote; itens já preparados permanecem salvos e serão retomados na próxima abertura ou operação de importação.
+- O livro é gravado antes da remoção do item temporário. Se o processo for encerrado entre essas duas operações, o SHA-256 impede a criação de uma cópia ao retomar.
+- Limite conhecido: se o aplicativo for encerrado enquanto ainda está copiando um arquivo selecionado para a fila, esse arquivo específico ainda não está persistido; os itens já preparados estão protegidos. A seleção original do sistema operacional não pode ser garantida após encerramento forçado.
+- A fila temporária ocupa espaço local adicional até a conclusão. A interface deve mostrar falhas de espaço e não descartar itens pendentes silenciosamente.
+
 ## Validação adicional da importação em lote
 
-- Teste widget adicionado com três seleções em uma única chamada: dois EPUBs distintos e uma cópia duplicada. O aceite esperado é persistir dois livros e reportar a duplicata sem criar um terceiro registro.
+- Teste widget adicionado com quarenta seleções em uma única chamada: vinte EPUBs únicos e vinte duplicatas. O aceite esperado é persistir vinte livros, reportar as vinte duplicatas e não criar registros repetidos. Também há teste de retomada de item persistido após recriar a tela.
 - O CI também valida `dart format`, análise estática, bateria Flutter e builds Android/Web; a homologação só será considerada aprovada depois que essas etapas passarem.
 - A seleção real por plataforma (Android/Web), lote de 40 arquivos, falha de armazenamento no meio do lote e retomada após fechamento do app ainda precisam ser validados no dispositivo/navegador de destino.
 - A gravação individual por `box.put` é intencional: um erro em um arquivo posterior não desfaz os anteriores. O lote é sequencial para limitar pico de memória; não deve ser convertido em `Future.wait` sem teste de pressão de memória.
