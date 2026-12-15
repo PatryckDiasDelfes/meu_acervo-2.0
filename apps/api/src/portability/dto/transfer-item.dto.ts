@@ -41,8 +41,8 @@ export class TransferInventory {
   @IsDateString({ strict: true })
   date?: string;
 
-  @ApiProperty({ required: false, type: [String], maxItems: 1000 })
-  @IsOptional() @IsArray() @ArrayMaxSize(1000) @IsString({ each: true })
+  @ApiProperty({ required: false, type: [String], maxItems: 8000 })
+  @IsOptional() @IsArray() @ArrayMaxSize(8000) @IsString({ each: true })
   @MaxLength(500, { each: true })
   history?: string[];
 }
