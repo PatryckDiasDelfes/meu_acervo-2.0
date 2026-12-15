@@ -46,18 +46,12 @@ void main() {
       snapchat.colorScheme.surfaceContainerLowest,
       const Color(0xFF0A0A0A),
     );
-    expect(
-      snapchat.colorScheme.surfaceContainer,
-      const Color(0xFF181818),
-    );
+    expect(snapchat.colorScheme.surfaceContainer, const Color(0xFF181818));
     expect(
       snapchat.colorScheme.surfaceContainerHighest,
       const Color(0xFF2A2A2A),
     );
-    expect(
-      snapchat.colorScheme.outlineVariant,
-      const Color(0xFF424242),
-    );
+    expect(snapchat.colorScheme.outlineVariant, const Color(0xFF424242));
     expect(instagram.scaffoldBackgroundColor, const Color(0xFFFFFBD3));
     expect(claro.scaffoldBackgroundColor, const Color(0xFFFFFFFF));
   });

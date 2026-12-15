@@ -707,10 +707,7 @@ class _WorkspacePageState extends State<WorkspacePage>
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               child: _acervoPanel(library),
             ),
           ),
