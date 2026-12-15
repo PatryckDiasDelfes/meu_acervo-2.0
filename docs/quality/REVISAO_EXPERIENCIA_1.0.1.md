@@ -13,10 +13,10 @@
 
 ## Perfil
 
-- A tela atual exibe nome de apresentação, iniciais, quantidade de contas seguidas, publicações próprias presentes no feed carregado e atalhos para conta/comunidade.
-- **Lacuna de produto:** a tela ainda não oferece a seção “Livros em destaque” com seleção manual de até quatro livros, prevista na especificação do produto.
-- A tela não deve ser considerada perfil de colecionador concluído até existir contrato de persistência para os livros destacados, estado vazio, edição e testes de isolamento por conta.
-- O perfil hoje depende da primeira carga do feed social para obter publicações próprias; a paginação permite carregar mais, mas não substitui uma consulta específica de publicações do usuário.
+- O perfil agora oferece “Livros em destaque”, com seleção manual de até quatro obras presentes em algum acervo da conta.
+- A seleção é persistida em `social.featured_works`, com RLS por conta, posições limitadas a quatro e validação server-side de propriedade antes da substituição transacional.
+- A lista de publicações próprias usa endpoint dedicado e paginação própria; não depende de as publicações aparecerem no feed comunitário carregado.
+- A seleção de destaque tem estado vazio, edição, limite visual de quatro itens e testes de controller/API/estrutura SQL adicionados. A aprovação da CI no HEAD atual ainda precisa ser confirmada.
 
 ## Social
 
