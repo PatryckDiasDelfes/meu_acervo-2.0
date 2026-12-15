@@ -1,38 +1,65 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
+import 'theme_controller.dart';
 
 abstract final class AppTheme {
-  static ThemeData light() => _build(Brightness.light);
-  static ThemeData dark() => _build(Brightness.dark);
+  static ThemeData light() => instagram2016();
+  static ThemeData dark() => snapchat();
 
-  static ThemeData _build(Brightness brightness) {
-    final dark = brightness == Brightness.dark;
-    final canvas = dark ? AppColors.darkCanvas : AppColors.canvas;
-    final panel = dark ? AppColors.darkPanel : AppColors.surfaceLow;
-    final control = dark ? AppColors.darkControl : AppColors.surfaceHigh;
-    final ink = dark ? AppColors.darkInk : AppColors.onCanvas;
+  static ThemeData instagram2016() => _build(Brightness.light);
+  static ThemeData claro() => _build(Brightness.light, pureWhite: true);
+  static ThemeData snapchat() => _build(Brightness.dark, snapchat: true);
+
+  static ThemeData forAppearance(AppearanceTheme appearance) => switch (appearance) {
+    AppearanceTheme.snapchat => snapchat(),
+    AppearanceTheme.instagram2016 => instagram2016(),
+    AppearanceTheme.claro => claro(),
+  };
+
+  static ThemeData _build(
+    Brightness brightness, {
+    bool pureWhite = false,
+    bool snapchat = false,
+  }) {
+    final dark = snapchat;
+    final canvas = dark
+        ? const Color(0xFF000000)
+        : pureWhite
+        ? const Color(0xFFFFFFFF)
+        : AppColors.canvas;
+    final panel = dark
+        ? const Color(0xFF101010)
+        : pureWhite
+        ? const Color(0xFFF7F7F7)
+        : AppColors.surfaceLow;
+    final control = dark
+        ? const Color(0xFF1D1D1D)
+        : pureWhite
+        ? const Color(0xFFF0F0F0)
+        : AppColors.surfaceHigh;
+    final ink = dark ? const Color(0xFFFFFFFF) : AppColors.onCanvas;
 
     final colors =
         ColorScheme.fromSeed(
-          seedColor: AppColors.primary,
+          seedColor: dark ? const Color(0xFFFFFC00) : AppColors.primary,
           brightness: brightness,
         ).copyWith(
-          primary: dark ? const Color(0xFFB8D23C) : AppColors.primary,
-          onPrimary: dark ? AppColors.darkCanvas : AppColors.onPrimary,
+          primary: dark ? const Color(0xFFFFFC00) : AppColors.primary,
+          onPrimary: dark ? const Color(0xFF000000) : AppColors.onPrimary,
           primaryContainer: dark
-              ? const Color(0xFF8EA604)
+              ? const Color(0xFFFFFC00)
               : AppColors.primaryContainer,
           onPrimaryContainer: dark
-              ? AppColors.onPrimaryContainer
+              ? const Color(0xFF000000)
               : AppColors.onPrimaryContainer,
-          secondary: dark ? AppColors.darkBlue : AppColors.secondary,
-          onSecondary: dark ? AppColors.darkCanvas : AppColors.onSecondary,
+          secondary: dark ? const Color(0xFFE5E5E5) : AppColors.secondary,
+          onSecondary: dark ? const Color(0xFF000000) : AppColors.onSecondary,
           secondaryContainer: dark
-              ? const Color(0xFF323E9F)
+              ? const Color(0xFF292929)
               : AppColors.secondaryContainer,
           onSecondaryContainer: dark
-              ? const Color(0xFFABB3FF)
+              ? const Color(0xFFFFFFFF)
               : AppColors.onSecondaryContainer,
           error: dark ? const Color(0xFFFFB4AB) : AppColors.error,
           surface: canvas,

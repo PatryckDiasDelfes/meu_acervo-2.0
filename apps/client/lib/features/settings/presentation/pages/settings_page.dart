@@ -46,16 +46,16 @@ class SettingsPage extends StatelessWidget {
                         runSpacing: 4,
                         children: [
                           for (final choice in const [
-                            (mode: ThemeMode.light, label: 'Claro'),
-                            (mode: ThemeMode.dark, label: 'Escuro'),
-                            (mode: ThemeMode.system, label: 'Automático'),
+                            (theme: AppearanceTheme.snapchat, label: 'Snapchat'),
+                            (theme: AppearanceTheme.instagram2016, label: 'Instagram 2016'),
+                            (theme: AppearanceTheme.claro, label: 'Claro'),
                           ])
                             ChoiceChip(
                               label: Text(choice.label),
-                              selected: theme.mode == choice.mode,
+                              selected: theme.selected == choice.theme,
                               onSelected: (_) async {
                                 try {
-                                  await theme.select(choice.mode);
+                                  await theme.select(choice.theme);
                                 } catch (_) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
