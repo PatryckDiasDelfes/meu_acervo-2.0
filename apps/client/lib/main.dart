@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:meu_acervo/features/collection/data/background.dart';
 import 'package:meu_acervo/core/router/app_router.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
@@ -34,7 +36,7 @@ Future<void> main() async {
     return;
   }
 
-  await startSyncWorker();
+  final appearance = await ThemeController.load();
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabasePublishableKey,
@@ -43,9 +45,13 @@ Future<void> main() async {
     MeuAcervoApp(
       auth: Supabase.instance.client.auth,
       apiUrl: AppConfig.apiBaseUrl,
-      appearance: await ThemeController.load(),
+      appearance: appearance,
     ),
   );
+
+  // O registro do worker não é requisito para o primeiro frame.
+  // O app permanece utilizável enquanto o Android prepara a sincronização.
+  unawaited(startSyncWorker());
 }
 
 class MeuAcervoApp extends StatefulWidget {
