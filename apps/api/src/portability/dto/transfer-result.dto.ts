@@ -4,7 +4,7 @@ export class TransferCandidate {
   @ApiProperty() declare copyId: string;
   @ApiProperty() declare title: string;
   @ApiProperty() declare editionId: string;
-  @ApiProperty({ nullable: true }) declare isbn: string | null;
+  @ApiProperty({ type: String, nullable: true }) declare isbn: string | null;
   @ApiProperty() declare acervoId: string;
 }
 
