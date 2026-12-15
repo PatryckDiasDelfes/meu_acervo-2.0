@@ -86,6 +86,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
+    await tester.ensureVisible(find.text('Importar EPUBs'));
     await tester.tap(find.text('Importar EPUBs'));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
 
@@ -177,9 +178,9 @@ void main() {
       reason: 'O item deve estar visível sem rolagem animada no teste.',
     );
 
+    await tester.ensureVisible(find.text('Livro em tela integral'));
     await tester.tap(find.text('Livro em tela integral'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
 
     expect(find.text('LEITOR DE TESTE'), findsOneWidget);
     expect(find.text('NAVEGAÇÃO GLOBAL').hitTestable(), findsNothing);
@@ -201,7 +202,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(SliverGrid), findsOneWidget);
     expect(find.text('Em andamento'), findsOneWidget);
-    expect(find.text('Importar EPUB'), findsOneWidget);
+    expect(find.text('Importar EPUBs'), findsOneWidget);
     expect(find.text('Paginômetro'), findsOneWidget);
 
     await tester.runAsync(() async {
