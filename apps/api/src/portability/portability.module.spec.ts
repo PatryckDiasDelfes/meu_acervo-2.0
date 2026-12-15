@@ -129,16 +129,16 @@ test('incorporação persiste origem, payload, inventário, conservação e esta
     transferFile,
     false,
   );
-  const sql = calls.map((call) => call.sql).join('\\n');
+  const sql = calls.map((call) => call.sql).join('\n');
 
   assert.equal(result.newItems, 1);
   assert.equal(result.possibleMatches, 1);
-  assert.match(sql, /insert into collection\\.imported_copy_origins/);
-  assert.match(sql, /insert into collection\\.imported_copy_payloads/);
-  assert.match(sql, /insert into collection\\.acquisition_history/);
-  assert.match(sql, /insert into collection\\.item_valuations/);
-  assert.match(sql, /insert into collection\\.item_condition_history/);
-  assert.match(sql, /insert into collection\\.copy_locations/);
+  assert.match(sql, /insert into collection\.imported_copy_origins/);
+  assert.match(sql, /insert into collection\.imported_copy_payloads/);
+  assert.match(sql, /insert into collection\.acquisition_history/);
+  assert.match(sql, /insert into collection\.item_valuations/);
+  assert.match(sql, /insert into collection\.item_condition_history/);
+  assert.match(sql, /insert into collection\.copy_locations/);
 });
 
 test('repetir uma origem importada não cria outro exemplar físico', async () => {
