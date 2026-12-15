@@ -17,7 +17,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class _TestPreferences extends Fake implements SharedPreferencesAsync {}
 
 ThemeController _testAppearance() =>
-    ThemeController(_TestPreferences(), ThemeMode.system);
+    ThemeController(_TestPreferences(), AppearanceTheme.snapchat);
 
 Future<void> _pumpRoute(WidgetTester tester) async {
   await tester.pump();
