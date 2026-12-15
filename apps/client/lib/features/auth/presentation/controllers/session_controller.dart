@@ -7,14 +7,11 @@ import 'package:meu_acervo/core/config/app_config.dart';
 
 class SessionController extends ChangeNotifier {
   SessionController(this._auth) {
-    _subscription = _auth.onAuthStateChange.listen(
-      (state) {
-        if (state.event == AuthChangeEvent.passwordRecovery) recovering = true;
-        if (state.event == AuthChangeEvent.signedOut) recovering = false;
-        notifyListeners();
-      },
-      onError: (Object _) {},
-    );
+    _subscription = _auth.onAuthStateChange.listen((state) {
+      if (state.event == AuthChangeEvent.passwordRecovery) recovering = true;
+      if (state.event == AuthChangeEvent.signedOut) recovering = false;
+      notifyListeners();
+    }, onError: (Object _) {});
   }
 
   final GoTrueClient _auth;
@@ -52,13 +49,8 @@ class SessionController extends ChangeNotifier {
   /// The Supabase Google provider and redirect allow-list must be configured
   /// before this action can complete successfully in a deployed environment.
   Future<bool> signInWithGoogle() {
-    final redirect = kIsWeb
-        ? Uri.base.origin
-        : AppConfig.authGoogleRedirect;
-    return _auth.signInWithOAuth(
-      OAuthProvider.google,
-      redirectTo: redirect,
-    );
+    final redirect = kIsWeb ? Uri.base.origin : AppConfig.authGoogleRedirect;
+    return _auth.signInWithOAuth(OAuthProvider.google, redirectTo: redirect);
   }
 
   Future<bool> signUp(String email, String password) async {
