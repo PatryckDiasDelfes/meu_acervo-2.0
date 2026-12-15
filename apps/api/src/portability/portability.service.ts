@@ -66,7 +66,7 @@ export class Portability {
              where copy_id=c.id order by recorded_at desc limit 1
            ) h on true
            left join collection.imported_copy_payloads p
-             on p.owner_id=c.owner_id and p.acervo_id=$1 and p.copy_id=c.id
+             on p.owner_id=c.owner_id and p.copy_id=c.id
            left join lateral (
              select * from collection.item_valuations
              where copy_id=c.id and status='ok'
