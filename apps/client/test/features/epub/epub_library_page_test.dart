@@ -99,8 +99,8 @@ void main() {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
-    await tester.pumpAndSettle();
-
+    await tester.pump();
+    expect(find.text('Importar EPUBs'), findsOneWidget);
     await tester.ensureVisible(find.text('Importar EPUBs'));
     await tester.tap(find.text('Importar EPUBs'));
     await tester.pump();
