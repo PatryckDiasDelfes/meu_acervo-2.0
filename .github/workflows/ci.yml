@@ -57,10 +57,6 @@ jobs:
           flutter-version: ${{ steps.version.outputs.flutter }}
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - name: Diagnóstico temporário do formatador Dart
-        run: |
-          dart format test/presentation/controllers/social_controller_test.dart
-          cat test/presentation/controllers/social_controller_test.dart
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - name: Bateria completa de testes Flutter
