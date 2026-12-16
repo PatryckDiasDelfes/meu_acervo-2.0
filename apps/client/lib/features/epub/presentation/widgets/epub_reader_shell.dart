@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Estrutura visual comum da experiência de leitura EPUB.
+/// Estrutura imersiva do leitor EPUB.
 ///
-/// A página mantém o estado e os callbacks; este widget apenas organiza
-/// AppBar, viewer, régua de leitura e rodapé dentro do Scaffold.
+/// As barras são sobrepostas ao documento: sua abertura/fechamento não altera
+/// a área de layout do WebView e, portanto, não provoca reflow ou paginação.
 class EpubReaderShell extends StatelessWidget {
   const EpubReaderShell({
     super.key,
@@ -26,16 +26,19 @@ class EpubReaderShell extends StatelessWidget {
   final bool showFooter;
   final Widget footer;
 
+  static const _controlsDuration = Duration(milliseconds: 180);
+  static const _controlsCurve = Curves.easeOutCubic;
+
   @override
   Widget build(BuildContext context) {
+    final topVisible = appBar != null;
     return Scaffold(
       backgroundColor: backgroundColor,
-      appBar: appBar,
       body: SafeArea(
         child: Stack(
           fit: StackFit.expand,
           children: [
-            reader,
+            Positioned.fill(child: reader),
             if (showRuler)
               Center(
                 child: IgnorePointer(
@@ -54,10 +57,48 @@ class EpubReaderShell extends StatelessWidget {
                   ),
                 ),
               ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: appBar?.preferredSize.height ?? kToolbarHeight,
+              child: IgnorePointer(
+                ignoring: !topVisible,
+                child: AnimatedSlide(
+                  duration: _controlsDuration,
+                  curve: _controlsCurve,
+                  offset: topVisible ? Offset.zero : const Offset(0, -0.12),
+                  child: AnimatedOpacity(
+                    duration: _controlsDuration,
+                    curve: _controlsCurve,
+                    opacity: topVisible ? 1 : 0,
+                    child: appBar ?? const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                ignoring: !showFooter,
+                child: AnimatedSlide(
+                  duration: _controlsDuration,
+                  curve: _controlsCurve,
+                  offset: showFooter ? Offset.zero : const Offset(0, 0.12),
+                  child: AnimatedOpacity(
+                    duration: _controlsDuration,
+                    curve: _controlsCurve,
+                    opacity: showFooter ? 1 : 0,
+                    child: footer,
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
-      bottomNavigationBar: showFooter ? footer : null,
     );
   }
 }
