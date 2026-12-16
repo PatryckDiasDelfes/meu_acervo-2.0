@@ -112,3 +112,30 @@ with sync_playwright() as pw:
     assert p.evaluate("events.map(x=>JSON.parse(x).visible).filter(Boolean).at(-1).end>0")
     assert 'Tela' in host.locator('#chapter').inner_text()
     print('Paginação e intervalo válidos após troca de fonte')
+    # Exercise the chunked Android transport, including the legacy decoder.
+    for legacy in (False, True):
+        p.evaluate("""([html,b64,legacy])=>{
+            window.sameBytes=false
+            window.events=[]
+            const f=document.querySelector('iframe')
+            f.onload=()=>{
+                const w=f.contentWindow
+                const Original=w.File
+                w.File=class extends Original {
+                    constructor(parts,...args){
+                        super(parts,...args)
+                        this.arrayBuffer().then(data=>{
+                            window.sameBytes=btoa(String.fromCharCode(...new Uint8Array(data)))===b64
+                        })
+                    }
+                }
+                if(legacy) w.Uint8Array.fromBase64=undefined
+                for(let i=0;i<b64.length;i+=256) w.part(b64.slice(i,i+256))
+                w.start(null)
+            }
+            f.srcdoc=html
+        }""",[html,base64.b64encode(data.getvalue()).decode(),legacy])
+        p.wait_for_function("events.some(e=>JSON.parse(e).ready)",timeout=5000)
+        assert p.evaluate("events.some(e=>JSON.parse(e).visible?.end>0)")
+        assert p.evaluate("window.sameBytes")
+    print('EPUB aberto pelos dois decodificadores em blocos')

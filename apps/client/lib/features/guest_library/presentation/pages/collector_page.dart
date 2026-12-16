@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../widgets/collection_views.dart';
 
 import 'package:file_selector/file_selector.dart';
@@ -34,6 +36,10 @@ class _CollectorPageState extends State<CollectorPage> {
   bool parsing = false;
   bool cancelled = false;
   List<GuestCopy> visible = [];
+  Timer? _typing;
+  int total = 0, paid = 0;
+  Widget? _review;
+
   @override
   void initState() {
     super.initState();
@@ -45,12 +51,26 @@ class _CollectorPageState extends State<CollectorPage> {
 
   @override
   void dispose() {
+    _typing?.cancel();
     query.dispose();
     super.dispose();
   }
 
   void refresh() {
-    if (mounted) setState(() => visible = c.matches(query.text, mode));
+    _typing?.cancel();
+    if (!mounted) return;
+    final rows = c.matches(query.text, mode);
+    int value = 0, cost = 0;
+    for (final b in rows) {
+      value += b.inventory.value;
+      cost += b.inventory.paid;
+    }
+    setState(() {
+      visible = rows;
+      total = value;
+      paid = cost;
+      _review = mode == 'Aquisições' ? AcquisitionReview(rows) : null;
+    });
   }
 
   void notify(String text) {
@@ -238,8 +258,6 @@ class _CollectorPageState extends State<CollectorPage> {
 
   @override
   Widget build(BuildContext context) {
-    final total = visible.fold<int>(0, (v, b) => v + b.inventory.value);
-    final paid = visible.fold<int>(0, (v, b) => v + b.inventory.paid);
     final wishes = c.wishes;
     return Scaffold(
       appBar: AppBar(
@@ -332,7 +350,14 @@ class _CollectorPageState extends State<CollectorPage> {
               padding: const EdgeInsets.all(12),
               child: TextField(
                 controller: query,
-                onChanged: (_) => refresh(),
+                onChanged: (value) {
+                  _typing?.cancel();
+                  if (c.books.length < 1000 || value.isEmpty) {
+                    refresh();
+                  } else {
+                    _typing = Timer(const Duration(milliseconds: 150), refresh);
+                  }
+                },
                 decoration: InputDecoration(
                   hintText: 'Título, etiqueta ou estante',
                   prefixIcon: const Icon(Icons.search),
@@ -396,7 +421,7 @@ class _CollectorPageState extends State<CollectorPage> {
                   : mode == 'Estante'
                   ? VirtualShelf(visible, c)
                   : mode == 'Aquisições'
-                  ? AcquisitionReview(visible)
+                  ? _review ?? const SizedBox.shrink()
                   : mode == 'Minha ordem'
                   ? ReorderableListView.builder(
                       itemCount: visible.length,

@@ -19,14 +19,25 @@ class EpubMeter {
   Future<bool> record(String hash, ReadingSpan span, DateTime at) async {
     final key = '$hash/${span.section}';
     final previous = box.get(key) as Map?;
-    final ranges = List<int>.from(previous?['ranges'] ?? []);
+    final saved = previous?['ranges'] as List? ?? const <int>[];
     int start = span.start, end = span.end;
     if (start < 0 || end <= start || span.section < 0) return false;
     var fresh = end - start;
-    var i = 0;
-    while (i < ranges.length && ranges[i + 1] < start) {
-      i += 2;
+    // Find the first touching interval before allocating a writable copy.
+    var low = 0, high = saved.length ~/ 2;
+    while (low < high) {
+      final mid = (low + high) ~/ 2;
+      if (saved[2 * mid + 1] < start) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
     }
+    final i = low * 2;
+    if (i < saved.length && saved[i] <= start && saved[i + 1] >= end) {
+      return false;
+    }
+    final ranges = List<int>.from(saved);
     var j = i;
     while (j < ranges.length && ranges[j] <= end) {
       final a = ranges[j], b = ranges[j + 1];

@@ -1,3 +1,4 @@
+import 'local/copy_pages.dart' show CopyPages;
 import 'synchronization/revision_merge.dart';
 import 'synchronization/copy_download.dart';
 import 'local/stub.dart' if (dart.library.io) 'local/native.dart';
@@ -242,20 +243,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       if (c['archived'] != true)
         {...c, 'library': _collections[c['collection']]?['name']},
   ];
-  // The organizer requests consecutive pages. Keep only the most recent
-  // collection's index; a write invalidates it before the next read.
-  List<_Row> _activeRows(String collection) {
-    if (_indexedCollection != collection) {
-      _inventoryRows = _copies.values
-          .where((c) => c['collection'] == collection && c['archived'] != true)
-          .toList(growable: false);
-      _indexedCollection = collection;
-    }
-    return _inventoryRows;
-  }
-
-  String? _indexedCollection;
-  List<_Row> _inventoryRows = const [];
+  final _pages = CopyPages();
   int _failures = 0;
   int? retrySeconds;
   static const root = 'collection/acervos';
@@ -331,6 +319,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       await vault?.close();
       _opening = null;
       _queue.clear();
+      _pages.clear();
       _copies.clear();
       _editions.clear();
       _collections.clear();
@@ -348,8 +337,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   }
 
   Future<void> _save([Document? patch, Document? snapshot]) async {
-    _inventoryRows = const [];
-    _indexedCollection = null;
+    _pages.clear();
     try {
       if (patch != null && _vault != null) {
         await _vault!.patch({...patch, 'queue': _queue, 'device': device});
@@ -530,6 +518,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
             await _save(patch);
             if (previous.isNotEmpty) revision++;
           } catch (_) {
+            _pages.clear();
             _copies.addAll(previous);
             _queue.insert(0, op);
             rethrow;
@@ -655,8 +644,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           'collector': collector,
           'device': device,
         });
-        _indexedCollection = null;
-        _inventoryRows = const [];
+        _pages.clear();
         _collections = collections;
         _copies = fresh;
         _shelves = shelves;
@@ -967,6 +955,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           }
           await _save(patch);
         } catch (_) {
+          _pages.clear();
           _queue.removeRange(queueLength, _queue.length);
           _shelves
             ..clear()
@@ -1014,9 +1003,13 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         'events': c['events'] ?? [],
       };
       if (parts.length == 4) {
-        return _activeRows(parts[2])
-            .skip(int.parse(query?['offset'] ?? '0'))
-            .take(200)
+        return _pages
+            .read(
+              _copies.values,
+              parts[2],
+              int.parse(query?['offset'] ?? '0'),
+              200,
+            )
             .map(inventory)
             .toList();
       }
@@ -1062,42 +1055,27 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
     }
     final q = query?['q']?.toLowerCase() ?? '';
     final offset = int.parse(query?['offset'] ?? '0');
-    // A list can skip directly to an offset without scanning earlier pages.
-    if (!catalog &&
-        (offset > 0 || _indexedCollection == parts[2]) &&
-        q.isEmpty &&
-        query?['editionId'] == null &&
-        query?['category'] == null) {
-      final active = _activeRows(parts[2]);
-      return {
-        'items': active.skip(offset).take(50).toList(),
-        'nextOffset': active.length > offset + 50 ? offset + 50 : null,
-      };
-    }
-    final rows = (catalog ? _editions.values : _copies.values)
-        .where((r) {
-          if (!catalog &&
-              (r['archived'] == true || r['collection'] != parts[2])) {
-            return false;
-          }
-          final e = catalog ? r : r['edition'] as _Row;
-          return (query?['editionId'] == null ||
-                  query?['editionId'] == e['id']) &&
-              (query?['category'] == null ||
-                  query?['category'] == e['category']) &&
-              (q.isEmpty ||
-                  [
-                    e['title'],
-                    e['author'],
-                    e['publisher'],
-                    e['isbn'],
-                    e['label'],
-                    r['shelf'],
-                  ].whereType<String>().join(' ').toLowerCase().contains(q));
-        })
-        .skip(offset)
-        .take(51)
-        .toList();
+    final edition = query?['editionId'], category = query?['category'];
+    final rows = catalog
+        ? _editions.values
+              .where(
+                (e) =>
+                    (edition == null || e['id'] == edition) &&
+                    (category == null || e['category'] == category) &&
+                    (q.isEmpty || CopyPages.matchesText(e, e['shelf'], q)),
+              )
+              .skip(offset)
+              .take(51)
+              .toList()
+        : _pages.read(
+            _copies.values,
+            parts[2],
+            offset,
+            51,
+            term: q,
+            edition: edition,
+            category: category,
+          );
     return {
       'items': rows.take(50).toList(),
       'nextOffset': rows.length > 50 ? offset + 50 : null,

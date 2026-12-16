@@ -48,7 +48,7 @@ class LibraryVault extends GeneratedDatabase {
   ) async {
     final encrypted = await _seal(
       'download:${scope.collection}:${scope.revision}:$seq',
-      jsonEncode(page),
+      utf8.encode(jsonEncode(page)),
     );
     await _prepareDownloads();
     await transaction(() async {
@@ -154,9 +154,9 @@ class LibraryVault extends GeneratedDatabase {
   }
 
   static const groups = ['collections', 'copies', 'editions', 'shelves'];
-  Future<Uint8List> _seal(String id, String value) async {
+  Future<Uint8List> _seal(String id, List<int> value) async {
     final box = await cipher.encrypt(
-      utf8.encode(value),
+      value,
       secretKey: key,
       aad: utf8.encode(id),
     );
@@ -187,11 +187,14 @@ class LibraryVault extends GeneratedDatabase {
             nonceLength: 12,
             macLength: 16,
           );
-          final value = utf8.decode(
-            await cipher.decrypt(box, secretKey: key, aad: utf8.encode(id)),
+          final bytes = await cipher.decrypt(
+            box,
+            secretKey: key,
+            aad: utf8.encode(id),
           );
+          final value = utf8.decode(bytes);
           cursor = id;
-          if (!backup) previous[id] = _signature(value);
+          if (!backup) previous[id] = sha256.convert(bytes).toString();
           if (id == 'queue' || id == 'collector' || id == 'device') {
             state[id] = jsonDecode(value);
           } else {
@@ -216,15 +219,21 @@ class LibraryVault extends GeneratedDatabase {
       sha256.convert(utf8.encode(value)).toString();
 
   Future<void> write(Document state) async {
-    final next = {
-      'queue': jsonEncode(state['queue']),
-      if (state['device'] != null) 'device': jsonEncode(state['device']),
-      if (state['collector'] != null)
-        'collector': jsonEncode(state['collector']),
-      for (final g in groups)
-        for (final item in state[g]) '$g:${item['id']}': jsonEncode(item),
-    };
-    await _commit(next, replace: true);
+    // Encode one record at a time, keeping only signatures and encrypted changes.
+    Iterable<MapEntry<String, dynamic>> records() sync* {
+      for (final key in ['queue', 'device', 'collector']) {
+        if (key == 'queue' || state[key] != null) {
+          yield MapEntry(key, state[key]);
+        }
+      }
+      for (final group in groups) {
+        for (final item in state[group]) {
+          yield MapEntry('$group:${item['id']}', item);
+        }
+      }
+    }
+
+    await _commit(records(), replace: true);
   }
 
   // Queue acknowledgement and dependent copy IDs must be durable together.
@@ -232,33 +241,31 @@ class LibraryVault extends GeneratedDatabase {
     if (_previous.isEmpty) {
       throw StateError('Carregue o acervo antes de atualizar.');
     }
-    await _commit(
-      changes.map((id, value) => MapEntry(id, jsonEncode(value))),
-      replace: false,
-    );
+    await _commit(changes.entries, replace: false);
   }
 
   Future<void> _commit(
-    Map<String, String> next, {
+    Iterable<MapEntry<String, dynamic>> next, {
     required bool replace,
   }) async {
     final updates = <String, Uint8List>{};
     final signatures = <String, String>{};
     final slice = Stopwatch()..start();
-    for (final e in next.entries) {
+    for (final e in next) {
       if (slice.elapsedMilliseconds >= 5) {
         await Future<void>.delayed(Duration.zero);
         slice.reset();
       }
-      final signature = _signature(e.value);
+      final bytes = utf8.encode(jsonEncode(e.value));
+      final signature = sha256.convert(bytes).toString();
       signatures[e.key] = signature;
       if (_previous[e.key] != signature) {
-        updates[e.key] = await _seal(e.key, e.value);
+        updates[e.key] = await _seal(e.key, bytes);
       }
     }
     final removed = !replace
         ? <String>[]
-        : _previous.keys.where((id) => !next.containsKey(id)).toList();
+        : _previous.keys.where((id) => !signatures.containsKey(id)).toList();
     if (updates.isEmpty && removed.isEmpty) return;
     await transaction(() async {
       await customStatement('DROP TABLE IF EXISTS downloads');

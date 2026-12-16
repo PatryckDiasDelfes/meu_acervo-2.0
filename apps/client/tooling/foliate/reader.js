@@ -4,9 +4,13 @@ import './view.js'
 const view = document.querySelector('foliate-view')
 const status = document.querySelector('output')
 const chapter = document.querySelector('#chapter')
-let span
+let span, lastSpan
 function visibility(){
-    notify({visible:document.hidden || document.querySelector('#tools').open ? null : span})
+    const visible=document.hidden || document.querySelector('#tools').open ? null : span
+    const key=visible ? [visible.section,visible.start,visible.end].join(':') : null
+    if(key===lastSpan)return
+    lastSpan=key
+    notify({visible})
 }
 document.addEventListener('visibilitychange',visibility)
 new MutationObserver(visibility).observe(document.querySelector('#tools'),{attributes:true,attributeFilter:['open']})
@@ -20,8 +24,8 @@ view.addEventListener('external-link', event => event.preventDefault())
 view.addEventListener('relocate', ({detail}) => {
     const {cfi, fraction, tocItem} = detail
     const labels=pagination(detail,view.renderer)
-    chapter.textContent=labels[0]
-    status.textContent=labels[1]
+    if(chapter.textContent!==labels[0])chapter.textContent=labels[0]
+    if(status.textContent!==labels[1])status.textContent=labels[1]
     span=contentSpan(detail,view.renderer)
     visibility()
     if(cfi && cfi !== lastCfi) {lastCfi = cfi; notify({cfi,progress:fraction})}
@@ -29,7 +33,17 @@ view.addEventListener('relocate', ({detail}) => {
 const appearance=controls(view,notify)
 const parts = []
 let started = false
-window.part = string => parts.push(Uint8Array.from(atob(string),c=>c.charCodeAt(0)))
+window.part = string => {
+    if (started) return
+    if (Uint8Array.fromBase64) {
+        parts.push(Uint8Array.fromBase64(string))
+        return
+    }
+    const data = atob(string)
+    const bytes = new Uint8Array(data.length)
+    for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i)
+    parts.push(bytes)
+}
 window.start = async (cfi, bytes) => {
     if (started) return
     started = true

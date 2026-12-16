@@ -132,12 +132,26 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
     unawaited(load());
   }
 
+  // Share only immutable assets. Never cache account state or EPUB bytes.
+  static String? _template;
+  static Future<String> template() async {
+    if (_template case final String cached) return cached;
+    final (js, shell) = await (
+      rootBundle.loadString('assets/foliate/reader.js'),
+      rootBundle.loadString('assets/foliate/shell.html'),
+    ).wait;
+    return _template = shell
+        .replaceFirst(
+          'HASH',
+          base64Encode(sha256.convert(utf8.encode(js)).bytes),
+        )
+        .replaceFirst('SOURCE', js);
+  }
+
   Future<void> load() async {
     try {
       final resume = widget.store.resume(widget.position);
-      final js = await rootBundle.loadString('assets/foliate/reader.js');
-      final shell = await rootBundle.loadString('assets/foliate/shell.html');
-      final position = await resume;
+      final (shell, position) = await (template(), resume).wait;
       if (!mounted) return;
       final accent = Theme.of(context).colorScheme.primary
           .toARGB32()
@@ -145,12 +159,7 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
           .padLeft(8, '0')
           .substring(2);
       final html = shell
-          .replaceFirst(
-            'HASH',
-            base64Encode(sha256.convert(utf8.encode(js)).bytes),
-          )
           .replaceFirst('ACCENT', '#$accent')
-          .replaceFirst('SOURCE', js)
           .replaceFirst(
             'id="state"></script>',
             'id="state">${jsonEncode(widget.store.settings).replaceAll("<", r"\u003c")}</script>',
