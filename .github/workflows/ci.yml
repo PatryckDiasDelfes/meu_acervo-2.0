@@ -67,9 +67,22 @@ jobs:
             lib/features/auth/presentation/pages/sign_in_page.dart \
             test/features/auth/sign_in_page_test.dart \
             lib/features/collection/presentation/pages/workspace_page.dart \
+            lib/core/router/app_router.dart \
+            lib/features/epub/data/epub_binary_store.dart \
+            lib/features/epub/data/epub_binary_store_io.dart \
             lib/features/epub/presentation/pages/epub_library_page.dart \
+            lib/features/epub/presentation/pages/epub_reader_page.dart \
+            lib/features/epub/presentation/widgets/epub_reader_font_settings_tab.dart \
+            lib/features/epub/presentation/widgets/epub_reader_footer.dart \
+            lib/features/epub/presentation/widgets/epub_reader_settings_sheet.dart \
+            lib/features/epub/presentation/widgets/epub_reader_shell.dart \
+            lib/features/epub/presentation/widgets/epub_reader_slider_control.dart \
             lib/features/guest_library/presentation/controllers/book_list_controller.dart \
+            lib/features/settings/presentation/pages/settings_page.dart \
+            lib/main.dart \
+            test/features/epub/epub_import_test.dart \
             test/features/epub/epub_library_page_test.dart \
+            test/features/epub/epub_reader_footer_test.dart \
             test/core/theme/theme_controller_test.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
