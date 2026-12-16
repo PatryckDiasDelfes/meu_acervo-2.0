@@ -59,7 +59,9 @@ abstract final class AppTheme {
           primaryContainer: dark
               ? (snapchat ? const Color(0xFF344B16) : const Color(0xFF293C66))
               : AppColors.primaryContainer,
-          onPrimaryContainer: dark ? const Color(0xFFEAF2E4) : AppColors.onPrimaryContainer,
+          onPrimaryContainer: dark
+              ? const Color(0xFFEAF2E4)
+              : AppColors.onPrimaryContainer,
           secondary: dark ? const Color(0xFFB7C8B5) : AppColors.secondary,
           onSecondary: dark ? const Color(0xFF172019) : AppColors.onSecondary,
           secondaryContainer: dark
