@@ -283,77 +283,80 @@ GoRouter createAppRouter({
   ],
 );
 
-GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) => GoRouter(
-  initialLocation: '/',
-  redirect: (_, state) =>
-      const {
-        '/',
-        '/acervo',
-        '/leitura',
-        '/perfil',
-        '/configuracoes',
-      }.contains(state.matchedLocation)
-      ? null
-      : '/',
-  routes: [
-    StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) =>
-          AcervoNavigation(location: state.uri.path, child: navigationShell),
-      branches: [
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/acervo',
-              builder: (_, _) => GuestLibraryPage(library: library),
+GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) =>
+    GoRouter(
+      initialLocation: '/',
+      redirect: (_, state) =>
+          const {
+            '/',
+            '/acervo',
+            '/leitura',
+            '/perfil',
+            '/configuracoes',
+          }.contains(state.matchedLocation)
+          ? null
+          : '/',
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, navigationShell) => AcervoNavigation(
+            location: state.uri.path,
+            child: navigationShell,
+          ),
+          branches: [
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/acervo',
+                  builder: (_, _) => GuestLibraryPage(library: library),
+                ),
+              ],
             ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/leitura',
-              builder: (_, _) => const EpubLibraryPage(
-                key: ValueKey('offline-epub-preview'),
-                accountId: 'offline-epub-preview',
-                offlineMode: true,
-              ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/leitura',
+                  builder: (_, _) => const EpubLibraryPage(
+                    key: ValueKey('offline-epub-preview'),
+                    accountId: 'offline-epub-preview',
+                    offlineMode: true,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/',
-              builder: (context, _) => GuestHomePage(
-                onOpenLibrary: () => context.go('/acervo'),
-                onOpenEpub: () => context.go('/leitura'),
-                notice: notice ??
-                    'Modo local: seus exemplares ficam neste dispositivo. A configuração da API e do Supabase habilita os recursos conectados.',
-              ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/',
+                  builder: (context, _) => GuestHomePage(
+                    onOpenLibrary: () => context.go('/acervo'),
+                    onOpenEpub: () => context.go('/leitura'),
+                    notice: notice ??
+                        'Modo local: seus exemplares ficam neste dispositivo. A configuração da API e do Supabase habilita os recursos conectados.',
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/perfil',
-              builder: (_, _) => const GuestAccessPage(
-                title: 'Perfil',
-                description: 'O perfil e a identidade literária estarão disponíveis quando a conta estiver configurada.',
-                onSignIn: null,
-              ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/perfil',
+                  builder: (_, _) => const GuestAccessPage(
+                    title: 'Perfil',
+                    description: 'O perfil e a identidade literária estarão disponíveis quando a conta estiver configurada.',
+                    onSignIn: null,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/configuracoes',
-              builder: (_, _) => const SettingsPage(offlineMode: true),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/configuracoes',
+                  builder: (_, _) => const SettingsPage(offlineMode: true),
+                ),
+              ],
             ),
           ],
         ),
       ],
-    ),
-  ],
-);
+    );
