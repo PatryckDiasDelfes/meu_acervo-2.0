@@ -523,7 +523,8 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                 min: 0.05,
                 max: 0.8,
                 divisions: 15,
-                onChanged: (v) => update(
+                onChanged: (_) {},
+                onChangeEnd: (v) => update(
                   () => widget.bindings.updatePreferences(
                     widget.bindings.preferences.copyWith(rulerOpacity: v),
                   ),
@@ -536,7 +537,8 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                 min: 20,
                 max: 100,
                 divisions: 16,
-                onChanged: (v) => update(
+                onChanged: (_) {},
+                onChangeEnd: (v) => update(
                   () => widget.bindings.updatePreferences(
                     widget.bindings.preferences.copyWith(rulerHeight: v),
                   ),
@@ -690,14 +692,15 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
               trailing: const Icon(Icons.record_voice_over_outlined),
               onTap: widget.bindings.chooseTtsVoice,
             ),
-            Slider(
-              value: widget.bindings.preferences.speechRate.clamp(0.25, 1.0),
+            EpubReaderSliderControl(
+              label: 'Velocidade',
+              value: '${(widget.bindings.preferences.speechRate * 100).round()}%',
+              current: widget.bindings.preferences.speechRate,
               min: 0.25,
               max: 1.0,
               divisions: 15,
-              label:
-                  '${(widget.bindings.preferences.speechRate * 100).round()}%',
-              onChanged: (value) => update(
+              onChanged: (_) {},
+              onChangeEnd: (value) => update(
                 () => widget.bindings.updatePreferences(
                   widget.bindings.preferences.copyWith(speechRate: value),
                 ),
@@ -786,17 +789,16 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                             ),
                           ],
                         ),
-                        Slider(
-                          value: widget.bindings.preferences.screenBrightness
-                              .clamp(0.0, 1.0),
+                        EpubReaderSliderControl(
+                          label: 'Nível',
+                          value: '${(widget.bindings.preferences.screenBrightness * 100).round()}%',
+                          current: widget.bindings.preferences.screenBrightness,
                           min: 0,
                           max: 1,
                           divisions: 20,
-                          label:
-                              '${(widget.bindings.preferences.screenBrightness * 100).round()}%',
-                          onChanged: (value) => update(
-                            () =>
-                                widget.bindings.setApplicationBrightness(value),
+                          onChanged: (_) {},
+                          onChangeEnd: (value) => update(
+                            () => widget.bindings.setApplicationBrightness(value),
                           ),
                         ),
                       ],
