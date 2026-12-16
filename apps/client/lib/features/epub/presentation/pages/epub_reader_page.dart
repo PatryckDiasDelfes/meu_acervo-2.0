@@ -753,9 +753,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           progress: location?.progress ?? _progress(widget.book),
           progressDisplay: _readerController.preferences.progressDisplay,
           locationReady: _locationReady,
-          pageLabel: location?.chapterPage != null &&
-                  location?.chapterTotalPages != null
-              ? 'Página ${location!.chapterPage} de ${location.chapterTotalPages} do capítulo'
+          pageLabel: location != null &&
+                  location.chapterPage != null &&
+                  location.chapterTotalPages != null
+              ? 'Página ${location.chapterPage} de ${location.chapterTotalPages} do capítulo'
               : null,
           ttsSpeaking: _audioController.isSpeaking,
           spokenWord: _audioController.spokenWord,
