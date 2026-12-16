@@ -4,9 +4,18 @@ import 'package:material_ui/material_ui.dart';
 
 /// Capa reutilizável de um arquivo EPUB armazenado localmente.
 class EpubBookCover extends StatelessWidget {
-  const EpubBookCover({super.key, required this.bytes});
+  const EpubBookCover({
+    super.key,
+    required this.bytes,
+    this.rotation = 0,
+    this.scale = 1,
+    this.alignment = Alignment.center,
+  });
 
   final Uint8List? bytes;
+  final int rotation;
+  final double scale;
+  final Alignment alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -19,13 +28,21 @@ class EpubBookCover extends StatelessWidget {
     );
     final cover = bytes;
     if (cover == null || cover.isEmpty) return placeholder;
-    return Image.memory(
-      cover,
-      fit: BoxFit.cover,
-      alignment: Alignment.center,
-      cacheWidth: 360,
-      excludeFromSemantics: true,
-      errorBuilder: (_, _, _) => placeholder,
+    return ClipRect(
+      child: RotatedBox(
+        quarterTurns: rotation % 4,
+        child: Transform.scale(
+          scale: scale.clamp(1.0, 2.5),
+          child: Image.memory(
+            cover,
+            fit: BoxFit.cover,
+            alignment: alignment,
+            cacheWidth: 360,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => placeholder,
+          ),
+        ),
+      ),
     );
   }
 }
