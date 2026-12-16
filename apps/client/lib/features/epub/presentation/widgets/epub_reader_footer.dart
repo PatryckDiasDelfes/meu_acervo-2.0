@@ -96,7 +96,10 @@ class EpubReaderFooter extends StatelessWidget {
                                   : 'Calculando progresso…',
                           },
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: foregroundColor, fontSize: 12),
+                          style: TextStyle(
+                            color: foregroundColor,
+                            fontSize: 12,
+                          ),
                         ),
                         if (pageLabel != null)
                           Text(
