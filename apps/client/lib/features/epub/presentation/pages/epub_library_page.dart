@@ -230,6 +230,14 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
           error: null,
         );
       }
+      if (_allBooks(library).length >= _maxEpubBooks) {
+        return (
+          imported: false,
+          duplicate: false,
+          retryable: false,
+          error: 'Limite de $_maxEpubBooks EPUBs atingido. Remova um livro para importar outro.',
+        );
+      }
 
       final id = const Uuid().v4();
       binaryPath = await saveEpubBinary(id, bytes);
@@ -604,9 +612,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     final current = box.get(id);
     if (current is! Map) return;
     var rotation = ((current['coverRotation'] as num?)?.toInt() ?? 0) % 4;
-    var scale = ((current['coverScale'] as num?)?.toDouble() ?? 1.0).clamp(1.0, 2.5);
-    var x = ((current['coverX'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0);
-    var y = ((current['coverY'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0);
+    var scale = ((current['coverScale'] as num?)?.toDouble() ?? 1.0).clamp(1.0, 2.5).toDouble();
+    var x = ((current['coverX'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0).toDouble();
+    var y = ((current['coverY'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0).toDouble();
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
