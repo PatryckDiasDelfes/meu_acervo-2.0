@@ -14,7 +14,7 @@ Priorizar fluidez percebida e estabilidade de frame. A conclusão do CI não sub
 
 **Problema observado:** o callback de progresso do `FlutterTts` atualizava a página inteira por `setState`. O callback pode ocorrer várias vezes durante a fala. A página raiz constrói novamente a árvore que contém o `EpubViewer`, embora a mudança necessária seja apenas no rodapé (palavra atual/estado da fala). O timer do relógio também fazia `setState` na página inteira.
 
-**Correção aplicada:** as atualizações de TTS e do relógio agora incrementam um `ValueNotifier` dedicado ao rodapé. O `ValueListenableBuilder` reconstrói apenas os controles inferiores; a árvore do viewer não precisa ser reconstruída por cada palavra pronunciada ou atualização do relógio.
+**Correção aplicada:** as atualizações de TTS e do relógio agora incrementam um `ValueNotifier` dedicado ao rodapé. O `ValueListenableBuilder` reconstrói apenas os controles inferiores; a árvore do viewer não precisa ser reconstruída por cada palavra pronunciada ou atualização do relógio. Nesta branch, as barras superior e inferior também passaram a ser overlays com animação de opacidade/deslocamento, sem entrar e sair do layout do viewer.
 
 **Validação necessária:** executar leitura TTS contínua e observar no Flutter DevTools que o viewer não reconstrói a cada callback; conferir paginação e seleção de texto durante TTS.
 
@@ -30,7 +30,7 @@ Priorizar fluidez percebida e estabilidade de frame. A conclusão do CI não sub
 
 **Problema observado:** cada rebuild da biblioteca convertia todos os valores do Hive em mapas e ordenava novamente a coleção, inclusive em mudanças que não alteram a lista (por exemplo, alternar layout ou filtro).
 
-**Correção aplicada:** a lista normalizada e ordenada agora é armazenada em cache. O cache é invalidado quando livros são importados/removidos/alterados, quando o leitor retorna ou quando a migração de metadados termina. Trocar layout ou filtro reutiliza a ordenação. A seleção de arquivos agora usa `openFiles`, permitindo escolher vários EPUBs numa operação. O lote processa um arquivo por vez, valida cada ZIP/XML, calcula o hash fora da UI, deduplica por SHA-256 e persiste cada item antes de iniciar o próximo. Falhas individuais não cancelam o restante do lote; a interface informa progresso, importados, duplicados e falhas.
+**Correção aplicada:** a lista normalizada e ordenada agora é armazenada em cache. O cache é invalidado quando livros são importados/removidos/alterados, quando o leitor retorna ou quando a migração de metadados termina. Trocar layout ou filtro reutiliza a ordenação. A seleção de arquivos agora usa `openFiles`, permitindo escolher vários EPUBs numa operação. Nesta branch, cada EPUB é gravado temporariamente e processado imediatamente antes de preparar o próximo; o lote não acumula os bytes de todos os arquivos na fila Hive. A inspeção ZIP/XML e o hash continuam fora da UI; duplicatas são identificadas por SHA-256. Falhas individuais não cancelam o restante do lote; falhas de persistência permanecem pendentes para retomada.
 
 **Validação necessária:** verificar lista e grade, filtro de status, importação, remoção, retorno do leitor e progresso atualizado.
 
@@ -48,7 +48,7 @@ Priorizar fluidez percebida e estabilidade de frame. A conclusão do CI não sub
 
 - O projeto já utiliza `StatefulShellRoute.indexedStack`, a estratégia correta para preservar o estado das abas e evitar reconstrução completa a cada troca.
 - A navegação global é relativamente enxuta e mantém a shell persistente.
-- A lentidão de troca de abas deve ser investigada junto ao custo de build da página de destino, trabalho assíncrono disparado ao entrar nela e tarefas de fundo concorrentes; não há evidência para atribuir o problema apenas ao roteador.
+- A lentidão de troca de abas deve ser investigada junto ao custo de build da página de destino, trabalho assíncrono disparado ao entrar nela e tarefas de fundo concorrentes; não há evidência para atribuir o problema apenas ao roteador. Esta branch ainda não contém medição de p50/p95 em aparelho físico.
 - O acervo autenticado usa paginação de 50 itens e `LibraryView` usa slivers lazy, o que reduz o número de cards construídos.
 - A biblioteca visitante carrega e agrupa dados localmente. A indexação aplicada reduz custo repetido de busca, mas filtros de dezenas de milhares de exemplares ainda precisam de profiling real.
 
