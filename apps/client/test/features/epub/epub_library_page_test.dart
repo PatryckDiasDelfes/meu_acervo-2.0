@@ -121,10 +121,16 @@ void main() {
       reason: 'O item deve estar visível sem rolagem animada no teste.',
     );
 
-    await tester.ensureVisible(find.text('Livro em tela integral'));
-    await tester.tap(find.text('Livro em tela integral'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
+    await tester.ensureVisible(bookTile);
+    expect(bookTile.hitTestable(), findsOneWidget);
+    await tester.tap(bookTile);
+    // Allow the async open operation and the MaterialPageRoute transition to
+    // complete independently; a single fixed frame can race the route push.
+    for (var frame = 0;
+        frame < 20 && find.text('LEITOR DE TESTE').evaluate().isEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
     expect(find.text('LEITOR DE TESTE'), findsOneWidget);
     expect(find.text('NAVEGAÇÃO GLOBAL').hitTestable(), findsNothing);
