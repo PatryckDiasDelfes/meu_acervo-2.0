@@ -11,6 +11,7 @@ class EpubReaderFooter extends StatelessWidget {
     required this.progress,
     required this.progressDisplay,
     required this.locationReady,
+    required this.pageLabel,
     required this.ttsSpeaking,
     required this.spokenWord,
     required this.estimatedRemainingLabel,
@@ -26,6 +27,7 @@ class EpubReaderFooter extends StatelessWidget {
   final double progress;
   final EpubReaderProgressDisplay progressDisplay;
   final bool locationReady;
+  final String? pageLabel;
   final bool ttsSpeaking;
   final String? spokenWord;
   final String? estimatedRemainingLabel;
@@ -80,18 +82,32 @@ class EpubReaderFooter extends StatelessWidget {
                     icon: Icon(Icons.chevron_left, color: foregroundColor),
                   ),
                   Expanded(
-                    child: Text(
-                      switch (progressDisplay) {
-                        EpubReaderProgressDisplay.hidden => '',
-                        EpubReaderProgressDisplay.timeRemaining =>
-                          estimatedRemainingLabel ?? 'Calculando ritmo…',
-                        EpubReaderProgressDisplay.location =>
-                          locationReady
-                              ? '${(safeProgress * 100).round()}% lido'
-                              : 'Calculando progresso…',
-                      },
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: foregroundColor, fontSize: 12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          switch (progressDisplay) {
+                            EpubReaderProgressDisplay.hidden => '',
+                            EpubReaderProgressDisplay.timeRemaining =>
+                              estimatedRemainingLabel ?? 'Calculando ritmo…',
+                            EpubReaderProgressDisplay.location =>
+                              locationReady
+                                  ? '${(safeProgress * 100).round()}% lido'
+                                  : 'Calculando progresso…',
+                          },
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: foregroundColor, fontSize: 12),
+                        ),
+                        if (pageLabel != null)
+                          Text(
+                            pageLabel!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: foregroundColor.withValues(alpha: 0.72),
+                              fontSize: 10,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   if (showClock)
