@@ -21,7 +21,8 @@ class EpubBookCover extends StatelessWidget {
     if (cover == null || cover.isEmpty) return placeholder;
     return Image.memory(
       cover,
-      fit: BoxFit.contain,
+      fit: BoxFit.cover,
+      alignment: Alignment.center,
       cacheWidth: 360,
       excludeFromSemantics: true,
       errorBuilder: (_, _, _) => placeholder,
