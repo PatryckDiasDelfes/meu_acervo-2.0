@@ -126,3 +126,8 @@ A homologação deve registrar dispositivo, versão do Android/Flutter, modo pro
 ## Limites desta revisão
 
 Esta foi uma revisão estática orientada aos caminhos críticos de navegação, biblioteca, persistência e EPUB. Formatter, analyzer, testes e builds estão sendo validados pela CI desta branch; profiling e homologação em dispositivo físico permanecem pendentes. Não há benchmark de aparelho real nesta entrega.
+
+
+### Inicialização offline-first
+
+O bootstrap agora renderiza a experiência local no primeiro frame e inicia `Supabase.initialize` somente após esse frame. Se a inicialização conectada falhar, a biblioteca local permanece disponível e o estado é informado na Home. O worker de sincronização só é iniciado após o cliente conectado ficar pronto. Isso remove a inicialização do Supabase do caminho crítico de apresentação, mas ainda não comprova o tempo total em dispositivo: medir cold start e warm start em Android físico continua obrigatório.
