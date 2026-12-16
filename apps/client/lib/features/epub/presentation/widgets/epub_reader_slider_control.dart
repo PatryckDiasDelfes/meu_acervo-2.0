@@ -49,10 +49,11 @@ class _EpubReaderSliderControlState extends State<EpubReaderSliderControl> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(spacing: 12, runSpacing: 4, children: [
-          Text(widget.label),
-          Text(widget.value),
-        ]),
+        Wrap(
+          spacing: 12,
+          runSpacing: 4,
+          children: [Text(widget.label), Text(widget.value)],
+        ),
         Semantics(
           label: widget.label,
           child: Slider(
