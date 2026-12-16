@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum AppearanceTheme { snapchat, instagram2016, claro }
+enum AppearanceTheme { snapchat, escuro, instagram2016, claro }
 
 class ThemeController extends ChangeNotifier {
   ThemeController(this._preferences, this._selected);
@@ -16,7 +16,8 @@ class ThemeController extends ChangeNotifier {
     var selected = AppearanceTheme.snapchat;
     try {
       selected = switch (preferences.getString(preferenceKey)) {
-        'snapchat' || 'dark' => AppearanceTheme.snapchat,
+        'snapchat' => AppearanceTheme.snapchat,
+        'dark' => AppearanceTheme.escuro,
         'instagram2016' || 'light' => AppearanceTheme.instagram2016,
         'claro' => AppearanceTheme.claro,
         // A configuração automática antiga não deve trocar a identidade visual
