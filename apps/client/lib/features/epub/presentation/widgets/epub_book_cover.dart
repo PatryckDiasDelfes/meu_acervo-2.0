@@ -32,7 +32,7 @@ class EpubBookCover extends StatelessWidget {
       child: RotatedBox(
         quarterTurns: rotation % 4,
         child: Transform.scale(
-          scale: scale.clamp(1.0, 2.5),
+          scale: scale.clamp(1.0, 2.5).toDouble(),
           child: Image.memory(
             cover,
             fit: BoxFit.cover,
