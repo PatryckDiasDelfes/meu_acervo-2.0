@@ -10,5 +10,7 @@ git -C "$tmp/src" checkout --quiet 78914aef4466eb960965702401634c2cb348e9b1
 cp "$tmp/src/LICENSE" assets/foliate/LICENSE
 sed -i 's/allow-same-origin allow-scripts/allow-same-origin/g' "$tmp/src"/{fixed-layout,paginator}.js
 sed -i '90,120c\        const { EPUB } = await import("./epub.js"); book = await new EPUB(loader).init()\n    }' "$tmp/src/view.js"
+# Shorten the native page slide without changing its navigation lock.
+sed -i 's/offset, 300, easeOutQuad/offset, 200, easeOutQuad/' "$tmp/src/paginator.js"
 cp tooling/foliate/{reader,controls}.js "$tmp/src/"
 npx --yes esbuild@0.25.12 "$tmp/src/reader.js" --bundle --minify --format=iife --outfile=assets/foliate/reader.js

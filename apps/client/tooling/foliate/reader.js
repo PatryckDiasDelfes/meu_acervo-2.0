@@ -27,6 +27,26 @@ window.start = async (cfi, bytes) => {
         await view.open(file)
         appearance()
         await view.init({lastLocation:cfi})
+        // Activate only after restoring the book, so opening never slides.
+        const motion = matchMedia('(prefers-reduced-motion: reduce)')
+        const renderer = view.renderer
+        let fade
+        function updateMotion() {
+            renderer.toggleAttribute('animated', !motion.matches)
+            if (motion.matches) fade?.cancel()
+        }
+        updateMotion()
+        motion.addEventListener('change', updateMotion)
+        // Fixed spreads and chapter boundaries replace the document directly.
+        let previous = renderer.index ?? renderer.getContents()[0]?.index
+        renderer.addEventListener('relocate', ({detail:{index}}) => {
+            if (previous !== undefined && previous !== index && !motion.matches) {
+                fade?.cancel()
+                fade = renderer.animate([{opacity: .72}, {opacity: 1}],
+                    {duration: 150, easing: 'ease-out'})
+            }
+            previous = index
+        })
         notify({ready:true})
     } catch {status.textContent='Falha ao abrir';notify({error:true})}
 }

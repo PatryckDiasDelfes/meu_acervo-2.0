@@ -26,8 +26,26 @@ with sync_playwright() as pw:
     }""",[html,base64.b64encode(data.getvalue()).decode()])
     p.wait_for_timeout(1200)
     print(p.evaluate('events'))
-    p.frames[1].locator('#forward').click(timeout=2000)
-    p.wait_for_timeout(700)
+    host=p.frames[1]
+    animated="document.querySelector('foliate-view').renderer.hasAttribute('animated')"
+    assert host.evaluate(animated)
+    host.evaluate('''()=>{
+        const r=document.querySelector('foliate-view').renderer
+        window.offsets=[]
+        r.addEventListener('scroll',()=>offsets.push(r.start))
+    }''')
+    host.locator('#forward').click(timeout=2000)
+    p.wait_for_timeout(500)
+    assert host.evaluate('new Set(offsets).size > 1')
+    p.emulate_media(reduced_motion='reduce')
+    host.wait_for_function('!'+animated,timeout=2000)
+    host.locator('#back').click()
+    p.wait_for_timeout(250)
+    assert p.evaluate("events.map(x=>JSON.parse(x).cfi).filter(Boolean).at(-1)===JSON.parse(events[0]).cfi")
+    p.emulate_media(reduced_motion='no-preference')
+    host.wait_for_function(animated,timeout=2000)
+    host.locator('#forward').click()
+    p.wait_for_timeout(500)
     print(p.evaluate('events'))
     assert p.evaluate("""!events.includes('unsafe') && new Set(events.map(x=>JSON.parse(x).cfi).filter(Boolean)).size>=2""")
     last=p.evaluate("events.map(e=>JSON.parse(e).cfi).filter(Boolean).at(-1)")
