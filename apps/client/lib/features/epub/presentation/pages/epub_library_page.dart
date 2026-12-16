@@ -205,6 +205,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   _importQueuedFile(Box<dynamic> library, Map<String, dynamic> item) async {
     final name = item['name'] as String? ?? 'Arquivo EPUB';
     final rawBytes = item['bytes'];
+    String? binaryPath;
     if (rawBytes is! List<int>) {
       return (
         imported: false,
@@ -230,7 +231,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       }
 
       final id = const Uuid().v4();
-      final binaryPath = await saveEpubBinary(id, bytes);
+      binaryPath = await saveEpubBinary(id, bytes);
       await library.put(id, <String, dynamic>{
         'id': id,
         'name': name,
@@ -252,6 +253,13 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         error: '$name: ${error.message}',
       );
     } catch (_) {
+      if (binaryPath != null) {
+        try {
+          await deleteEpubBinary(binaryPath);
+        } catch (_) {
+          // A limpeza de um arquivo órfão não substitui a falha original.
+        }
+      }
       return (
         imported: false,
         duplicate: false,
@@ -481,7 +489,16 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       ),
     );
     if (confirmed != true) return;
+    final stored = box.get(id);
+    final storagePath = stored is Map ? stored['storagePath'] as String? : null;
     await box.delete(id);
+    if (storagePath != null) {
+      try {
+        await deleteEpubBinary(storagePath);
+      } catch (_) {
+        // A remoção do livro do catálogo não depende da limpeza física imediata.
+      }
+    }
     _cachedBooks = null;
     if (mounted) setState(() {});
   }
