@@ -142,16 +142,19 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   String? _importProgressLabel;
   double? _importProgress;
 
-  Future<String?> _stageFile(Box<dynamic> queue, XFile file) async {
+  Future<({String? id, String? error})> _stageFile(
+    Box<dynamic> queue,
+    XFile file,
+  ) async {
     final name = file.name.trim();
     if (!name.toLowerCase().endsWith('.epub')) {
-      return '$name: extensão inválida.';
+      return (id: null, error: '$name: extensão inválida.');
     }
 
     try {
       final length = await file.length();
-      if (length == 0) return '$name: arquivo vazio.';
-      if (length > epubImportLimit) return '$name: excede 25 MiB.';
+      if (length == 0) return (id: null, error: '$name: arquivo vazio.');
+      if (length > epubImportLimit) return (id: null, error: '$name: excede 25 MiB.');
       final queuedBytes = queue.values.whereType<Map>().fold<int>(0, (
         sum,
         item,
@@ -160,13 +163,13 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         return sum + (bytes is Uint8List ? bytes.length : 0);
       });
       if (queuedBytes + length > _maxQueuedImportBytes) {
-        return '$name: fila temporária excede 100 MiB; conclua os itens pendentes antes de adicionar mais arquivos.';
+        return (id: null, error: '$name: fila temporária excede 100 MiB; conclua os itens pendentes antes de adicionar mais arquivos.');
       }
 
       final bytes = await file.readAsBytes();
-      if (bytes.isEmpty) return '$name: arquivo vazio.';
+      if (bytes.isEmpty) return (id: null, error: '$name: arquivo vazio.');
       if (bytes.length > epubImportLimit) {
-        return '$name: excede 25 MiB.';
+        return (id: null, error: '$name: excede 25 MiB.');
       }
       if (queuedBytes + bytes.length > _maxQueuedImportBytes) {
         return '$name: fila temporária excede 100 MiB; conclua os itens pendentes antes de adicionar mais arquivos.';
@@ -178,9 +181,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         'bytes': bytes,
         'queuedAt': DateTime.now().toIso8601String(),
       });
-      return null;
+      return (id: id, error: null);
     } catch (_) {
-      return '$name: não foi possível preparar o arquivo para importação.';
+      return (id: null, error: '$name: não foi possível preparar o arquivo para importação.');
     }
   }
 
@@ -244,11 +247,17 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   }
 
   Future<({int imported, int duplicates, List<String> failures})>
-  _processPendingQueue(Box<dynamic> library, Box<dynamic> queue) async {
+  _processPendingQueue(
+    Box<dynamic> library,
+    Box<dynamic> queue, {
+    Object? onlyKey,
+  }) async {
     var imported = 0;
     var duplicates = 0;
     final failures = <String>[];
-    final keys = queue.keys.toList(growable: false);
+    final keys = onlyKey == null
+        ? queue.keys.toList(growable: false)
+        : <Object>[onlyKey];
 
     for (var index = 0; index < keys.length; index++) {
       if (!mounted ||
@@ -361,6 +370,12 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       final library = await _boxFuture;
       final queue = await _importQueueFuture;
       final failures = <String>[];
+      var imported = 0;
+      var duplicates = 0;
+
+      // Processa cada arquivo logo após persistir sua entrada na fila.
+      // Assim, um lote de 50 livros não mantém dezenas de EPUBs grandes
+      // simultaneamente na fila Hive em memória.
       for (var index = 0; index < files.length; index++) {
         if (!mounted || _cancelImportRequested) break;
         setState(() {
@@ -368,24 +383,36 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
           _importProgressLabel =
               'Preparando ${index + 1} de ${files.length}: ${files[index].name}';
         });
-        final error = await _stageFile(queue, files[index]);
-        if (error != null) failures.add(error);
+
+        final staged = await _stageFile(queue, files[index]);
+        if (staged.error != null) {
+          failures.add(staged.error!);
+          continue;
+        }
+        final key = staged.id;
+        if (key == null) continue;
+
+        if (!mounted || _cancelImportRequested) break;
+        final result = await _processPendingQueue(
+          library,
+          queue,
+          onlyKey: key,
+        );
+        imported += result.imported;
+        duplicates += result.duplicates;
+        failures.addAll(result.failures);
       }
 
-      if (!mounted || _cancelImportRequested) {
-        if (mounted) {
-          setState(() {
-            _error = failures.isEmpty
-                ? 'Importação pausada. Os arquivos preparados continuam salvos para retomada.'
-                : failures.take(3).join(' ');
-          });
-        }
+      if (!mounted) return;
+      if (_cancelImportRequested) {
+        setState(() {
+          _error = failures.isEmpty
+              ? 'Importação pausada. Os arquivos pendentes continuam salvos para retomada.'
+              : failures.take(3).join(' ');
+        });
         return;
       }
 
-      final result = await _processPendingQueue(library, queue);
-      failures.addAll(result.failures);
-      if (!mounted) return;
       setState(() {
         _cachedBooks = null;
         _importProgress = 1;
@@ -394,8 +421,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       });
 
       final summary = [
-        if (result.imported > 0) '${result.imported} importado(s)',
-        if (result.duplicates > 0) '${result.duplicates} duplicado(s)',
+        if (imported > 0) '${imported} importado(s)',
+        if (duplicates > 0) '${duplicates} duplicado(s)',
         if (failures.isNotEmpty) '${failures.length} com falha/pendência',
       ].join(' · ');
       if (summary.isNotEmpty) {
