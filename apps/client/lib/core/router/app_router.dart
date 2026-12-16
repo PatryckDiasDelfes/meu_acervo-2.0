@@ -283,7 +283,7 @@ GoRouter createAppRouter({
   ],
 );
 
-GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
+GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) => GoRouter(
   initialLocation: '/',
   redirect: (_, state) =>
       const {
@@ -327,7 +327,8 @@ GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
               builder: (context, _) => GuestHomePage(
                 onOpenLibrary: () => context.go('/acervo'),
                 onOpenEpub: () => context.go('/leitura'),
-                notice: 'Modo local: seus exemplares ficam neste dispositivo. A configuração da API e do Supabase habilita os recursos conectados.',
+                notice: notice ??
+                    'Modo local: seus exemplares ficam neste dispositivo. A configuração da API e do Supabase habilita os recursos conectados.',
               ),
             ),
           ],
