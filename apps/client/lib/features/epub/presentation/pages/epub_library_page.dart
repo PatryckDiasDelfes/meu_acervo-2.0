@@ -54,6 +54,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     'epub_import_queue_${widget.accountId}',
   );
   static const _maxQueuedImportBytes = 100 * 1024 * 1024;
+  static const _maxEpubBooks = 10;
   _ReadingStatus? _filter;
   List<Map<String, dynamic>>? _cachedBooks;
   Timer? _legacyMigrationTimer;
@@ -398,10 +399,20 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       var imported = 0;
       var duplicates = 0;
 
-      // Processa cada arquivo logo após persistir sua entrada na fila.
-      // Assim, um lote de 50 livros não mantém dezenas de EPUBs grandes
-      // simultaneamente na fila Hive em memória.
-      for (var index = 0; index < files.length; index++) {
+      // A biblioteca aceita no máximo 10 EPUBs no total. Duplicatas não
+      // consomem vagas; cada novo livro ocupa uma vaga após ser salvo.
+      final existingCount = _allBooks(library).length;
+      if (existingCount >= _maxEpubBooks) {
+        setState(() {
+          _error = 'Limite de $_maxEpubBooks EPUBs atingido. Remova um livro para importar outro.';
+        });
+        return;
+      }
+      for (var index = 0; index < files.length; index++) { 
+        if (_allBooks(library).length >= _maxEpubBooks) {
+          failures.add('Limite de $_maxEpubBooks EPUBs atingido; os arquivos restantes não foram importados.');
+          break;
+        }
         if (!mounted || _cancelImportRequested) break;
         setState(() {
           _importProgress = index / files.length;
@@ -588,6 +599,66 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     }
   }
 
+  Future<void> _editCover(Box<dynamic> box, Map<String, dynamic> book) async {
+    final id = book['id'] as String;
+    final current = box.get(id);
+    if (current is! Map) return;
+    var rotation = ((current['coverRotation'] as num?)?.toInt() ?? 0) % 4;
+    var scale = ((current['coverScale'] as num?)?.toDouble() ?? 1.0).clamp(1.0, 2.5);
+    var x = ((current['coverX'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0);
+    var y = ((current['coverY'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: const Text('Ajustar capa'),
+          content: SizedBox(
+            width: 360,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    height: 260,
+                    width: 190,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: EpubBookCover(
+                        bytes: book['cover'] as Uint8List?,
+                        rotation: rotation,
+                        scale: scale,
+                        alignment: Alignment(x, y),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    const Expanded(child: Text('Zoom / recorte')),
+                    IconButton(onPressed: () => refresh(() => rotation = (rotation + 3) % 4), icon: const Icon(Icons.rotate_left)),
+                    IconButton(onPressed: () => refresh(() => rotation = (rotation + 1) % 4), icon: const Icon(Icons.rotate_right)),
+                  ]),
+                  Slider(value: scale, min: 1, max: 2.5, onChanged: (v) => refresh(() => scale = v)),
+                  const Align(alignment: Alignment.centerLeft, child: Text('Posição horizontal')),
+                  Slider(value: x, min: -1, max: 1, onChanged: (v) => refresh(() => x = v)),
+                  const Align(alignment: Alignment.centerLeft, child: Text('Posição vertical')),
+                  Slider(value: y, min: -1, max: 1, onChanged: (v) => refresh(() => y = v)),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Salvar ajuste')),
+          ],
+        ),
+      ),
+    );
+    if (saved != true || !mounted) return;
+    await box.put(id, {...current, 'coverRotation': rotation, 'coverScale': scale, 'coverX': x, 'coverY': y});
+    _cachedBooks = null;
+    if (mounted) setState(() {});
+  }
+
   Future<void> _bookAction(
     Box<dynamic> box,
     Map<String, dynamic> book,
@@ -609,19 +680,22 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     final title = _title(book);
     final status = _status(book);
     final progress = status == _ReadingStatus.finished ? 1.0 : _progress(book);
-    final menu = PopupMenuButton<bool>(
+    final menu = PopupMenuButton<String>(
       tooltip: 'Opções de $title',
-      onSelected: (remove) => _bookAction(box, book, remove),
+      onSelected: (action) {
+        if (action == 'cover') {
+          unawaited(_editCover(box, book));
+        } else {
+          unawaited(_bookAction(box, book, action == 'remove'));
+        }
+      },
       itemBuilder: (_) => [
+        const PopupMenuItem(value: 'cover', child: Text('Ajustar capa')),
         PopupMenuItem(
-          value: false,
-          child: Text(
-            status == _ReadingStatus.finished
-                ? 'Desmarcar como lido'
-                : 'Marcar como lido',
-          ),
+          value: 'read',
+          child: Text(status == _ReadingStatus.finished ? 'Desmarcar como lido' : 'Marcar como lido'),
         ),
-        const PopupMenuItem(value: true, child: Text('Remover')),
+        const PopupMenuItem(value: 'remove', child: Text('Remover')),
       ],
     );
     final description = '${status.label} · ${(progress * 100).round()}%';
@@ -637,7 +711,15 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        EpubBookCover(bytes: book['cover'] as Uint8List?),
+                        EpubBookCover(
+                          bytes: book['cover'] as Uint8List?,
+                          rotation: (book['coverRotation'] as num?)?.toInt() ?? 0,
+                          scale: (book['coverScale'] as num?)?.toDouble() ?? 1,
+                          alignment: Alignment(
+                            (book['coverX'] as num?)?.toDouble() ?? 0,
+                            (book['coverY'] as num?)?.toDouble() ?? 0,
+                          ),
+                        ),
                         Positioned(
                           right: 2,
                           top: 2,
@@ -678,7 +760,15 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
               leading: SizedBox(
                 width: 40,
                 height: 56,
-                child: EpubBookCover(bytes: book['cover'] as Uint8List?),
+                child: EpubBookCover(
+                  bytes: book['cover'] as Uint8List?,
+                  rotation: (book['coverRotation'] as num?)?.toInt() ?? 0,
+                  scale: (book['coverScale'] as num?)?.toDouble() ?? 1,
+                  alignment: Alignment(
+                    (book['coverX'] as num?)?.toDouble() ?? 0,
+                    (book['coverY'] as num?)?.toDouble() ?? 0,
+                  ),
+                ),
               ),
               title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle: Text(description),
@@ -734,12 +824,13 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                         description: 'Seus arquivos EPUB, progresso e preferências de leitura reunidos em um só lugar.',
                         icon: Icons.auto_stories_outlined,
                       ),
+                      Text('${allBooks.length} de $_maxEpubBooks EPUBs'),
                       Wrap(
                         spacing: 8,
                         runSpacing: 4,
                         children: [
                           FilledButton.icon(
-                            onPressed: _importing ? null : _importBook,
+                            onPressed: _importing || allBooks.length >= _maxEpubBooks ? null : _importBook,
                             icon: const Icon(Icons.file_upload_outlined),
                             label: const Text('Importar EPUBs'),
                           ),
