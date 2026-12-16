@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_import.dart';
+import 'package:meu_acervo/features/epub/data/epub_binary_store.dart';
 import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
 import 'package:meu_acervo/features/epub/data/epub_legacy_library_migration.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_library_statistics_page.dart';
@@ -229,10 +230,11 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       }
 
       final id = const Uuid().v4();
+      final binaryPath = await saveEpubBinary(id, bytes);
       await library.put(id, <String, dynamic>{
         'id': id,
         'name': name,
-        'bytes': bytes,
+        if (binaryPath != null) 'storagePath': binaryPath else 'bytes': bytes,
         'sha256': details.hash,
         'metadataLoaded': true,
         'title': details.title,
@@ -498,6 +500,29 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       var current = Map<String, dynamic>.from(saved);
       EpubPositionSync? sync;
 
+      // Mobile keeps large EPUB binaries in files, not in Hive's in-memory
+      // value cache. Only the book currently being read is loaded into RAM.
+      if (current['bytes'] is! List && current['storagePath'] is String) {
+        final bytes = await readEpubBinary(current['storagePath'] as String);
+        if (bytes == null) {
+          if (mounted) {
+            setState(() {
+              _error = 'O arquivo EPUB não foi encontrado no armazenamento local.';
+            });
+          }
+          return;
+        }
+        current = {...current, 'bytes': bytes};
+      }
+      if (current['bytes'] is! List) {
+        if (mounted) {
+          setState(() {
+            _error = 'Este registro não contém um arquivo EPUB recuperável.';
+          });
+        }
+        return;
+      }
+
       // Old records may not have a content hash. Calculate it off the UI
       // isolate for both guest and account libraries, then persist it once.
       var hash = (current['sha256'] as String?)?.trim();
@@ -508,7 +533,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         );
         current = {...current, 'sha256': hash};
         try {
-          await box.put(id, current);
+          final persisted = Map<String, dynamic>.from(current);
+          if (persisted['storagePath'] is String) persisted.remove('bytes');
+          await box.put(id, persisted);
         } catch (_) {
           // A falta de espaço não deve impedir a leitura deste EPUB.
         }
