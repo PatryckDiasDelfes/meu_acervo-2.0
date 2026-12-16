@@ -22,7 +22,7 @@
 | EPUB carregado como documento único | Implementado | Testar arquivos reais pequenos e grandes, inclusive ZIP64/arquivos incomuns. |
 | Retomada por CFI | Implementado | Testar fechamento forçado, substituição do arquivo e retomada em Android e Web. |
 | Cache de localizações | Implementado | Progresso só é confiável após `onLocationLoaded`; validar livros longos. |
-| Paginação | Implementada | Teste manual de navegação rápida e repetida em aparelho físico. |
+| Paginação | Implementada por capítulo no fluxo paginado | O rodapé apresenta `chapterPage`/`chapterTotalPages` quando a engine fornece esses dados. Não existe total de páginas do livro inteiro; usar progresso global (%) ou tempo estimado para o livro. Testar navegação rápida em aparelho físico. |
 | Rolagem contínua | Disponível na engine | A documentação da engine registra problema conhecido de navegação por capítulo no fluxo rolado; não considerar resolvido sem teste/mitigação. |
 | Sumário e navegação por capítulo | Implementado | Validar sumários aninhados e fluxo rolado. |
 | Temas e tipografia | Implementados no código | Validar CSS editorial, fontes incorporadas, estilos do editor e preservação do CFI após reflow. |
