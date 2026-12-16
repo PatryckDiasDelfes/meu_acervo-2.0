@@ -172,7 +172,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         return (id: null, error: '$name: excede 25 MiB.');
       }
       if (queuedBytes + bytes.length > _maxQueuedImportBytes) {
-        return '$name: fila temporária excede 100 MiB; conclua os itens pendentes antes de adicionar mais arquivos.';
+        return (id: null, error: '$name: fila temporária excede 100 MiB; conclua os itens pendentes antes de adicionar mais arquivos.');
       }
       final id = const Uuid().v4();
       await queue.put(id, {
