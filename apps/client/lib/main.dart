@@ -42,24 +42,100 @@ Future<void> main() async {
   }
 
   final appearance = await ThemeController.load();
-  await Supabase.initialize(
-    url: AppConfig.supabaseUrl,
-    publishableKey: AppConfig.supabasePublishableKey,
-  );
   runApp(
-    MeuAcervoApp(
-      auth: Supabase.instance.client.auth,
-      apiUrl: AppConfig.apiBaseUrl,
+    AppBootstrap(
       appearance: appearance,
+      apiUrl: AppConfig.apiBaseUrl,
+      supabaseUrl: AppConfig.supabaseUrl,
+      publishableKey: AppConfig.supabasePublishableKey,
     ),
   );
 
-  // O registro do worker não é requisito para o primeiro frame.
-  // O app permanece utilizável enquanto o Android prepara a sincronização.
+  // O primeiro frame usa a biblioteca local; Supabase e sincronização iniciam
+  // depois, sem manter o usuário preso à inicialização dos serviços conectados.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     startupTrace.finish();
-    unawaited(startSyncWorker());
   });
+}
+
+class AppBootstrap extends StatefulWidget {
+  const AppBootstrap({
+    super.key,
+    required this.appearance,
+    required this.apiUrl,
+    required this.supabaseUrl,
+    required this.publishableKey,
+  });
+
+  final ThemeController appearance;
+  final String apiUrl;
+  final String supabaseUrl;
+  final String publishableKey;
+
+  @override
+  State<AppBootstrap> createState() => _AppBootstrapState();
+}
+
+class _AppBootstrapState extends State<AppBootstrap> {
+  bool _ready = false;
+  bool _handedOff = false;
+  String? _notice;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_initializeConnectedServices());
+    });
+  }
+
+  Future<void> _initializeConnectedServices() async {
+    try {
+      await Supabase.initialize(
+        url: widget.supabaseUrl,
+        publishableKey: widget.publishableKey,
+      );
+      if (!mounted) return;
+      setState(() {
+        _ready = true;
+        _handedOff = true;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(startSyncWorker());
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _notice =
+            'Os recursos conectados não iniciaram. Seu acervo local continua disponível neste dispositivo.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_ready) {
+      return MeuAcervoApp(
+        auth: Supabase.instance.client.auth,
+        apiUrl: widget.apiUrl,
+        appearance: widget.appearance,
+      );
+    }
+
+    return SetupRequiredApp(
+      key: ValueKey(_notice),
+      appearance: widget.appearance,
+      disposeAppearance: false,
+      notice: _notice ??
+          'Seu acervo local já está disponível enquanto os recursos conectados iniciam.',
+    );
+  }
+
+  @override
+  void dispose() {
+    if (!_handedOff) widget.appearance.dispose();
+    super.dispose();
+  }
 }
 
 class MeuAcervoApp extends StatefulWidget {
@@ -156,16 +232,26 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
 }
 
 class SetupRequiredApp extends StatefulWidget {
-  const SetupRequiredApp({super.key, required this.appearance});
+  const SetupRequiredApp({
+    super.key,
+    required this.appearance,
+    this.disposeAppearance = true,
+    this.notice,
+  });
 
   final ThemeController appearance;
+  final bool disposeAppearance;
+  final String? notice;
 
   @override
   State<SetupRequiredApp> createState() => _SetupRequiredAppState();
 }
 
 class _SetupRequiredAppState extends State<SetupRequiredApp> {
-  late final _router = createOfflineRouter(GuestLibrary.local());
+  late final _router = createOfflineRouter(
+    GuestLibrary.local(),
+    notice: widget.notice,
+  );
 
   @override
   Widget build(BuildContext context) =>
@@ -192,7 +278,7 @@ class _SetupRequiredAppState extends State<SetupRequiredApp> {
   @override
   void dispose() {
     _router.dispose();
-    widget.appearance.dispose();
+    if (widget.disposeAppearance) widget.appearance.dispose();
     super.dispose();
   }
 }
