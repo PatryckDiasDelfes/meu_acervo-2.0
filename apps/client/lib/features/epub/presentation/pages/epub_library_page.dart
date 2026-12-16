@@ -282,7 +282,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         continue;
       }
       setState(() {
-        _importProgress = keys.isEmpty ? 1 : index / keys.length;
+        if (onlyKey == null) {
+          _importProgress = keys.isEmpty ? 1 : index / keys.length;
+        }
         _importProgressLabel =
             'Processando ${index + 1} de ${keys.length}: ${raw['name'] ?? 'EPUB'}';
       });
