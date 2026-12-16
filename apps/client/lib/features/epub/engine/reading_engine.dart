@@ -57,6 +57,7 @@ class FoliateReader implements ReadingEngine {
       /* Visitante offline. */
     }
     return FoliatePage(
+      account: session.account,
       bytes: bytes is Uint8List ? bytes : Uint8List.fromList(bytes.cast<int>()),
       position: session.localPosition,
       store: FoliateStore(

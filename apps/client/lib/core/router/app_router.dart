@@ -139,7 +139,9 @@ GoRouter createAppRouter({
 
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
-        final accountId = context.watch<SessionController>().session?.user.id;
+        final accountId = context.select<SessionController, String?>(
+          (s) => s.session?.user.id,
+        );
         return AcervoNavigation(
           key: ValueKey(accountId),
           location: state.uri.path,
@@ -152,7 +154,9 @@ GoRouter createAppRouter({
             GoRoute(
               path: '/acervo',
               builder: (context, _) =>
-                  context.watch<SessionController>().session == null
+                  context.select<SessionController, bool>(
+                    (s) => s.session == null,
+                  )
                   ? GuestLibraryPage(
                       library: guestLibrary,
                       onSignIn: () => context.push('/entrar'),
@@ -221,15 +225,14 @@ GoRouter createAppRouter({
                   ? state.uri.replace(path: '/leitura/capitulos').toString()
                   : null,
               builder: (context, _) {
-                final currentSession = context
-                    .watch<SessionController>()
-                    .session;
-                final accountId =
-                    currentSession?.user.id ?? 'offline-epub-preview';
+                final userId = context.select<SessionController, String?>(
+                  (s) => s.session?.user.id,
+                );
+                final accountId = userId ?? 'offline-epub-preview';
                 return EpubLibraryPage(
                   key: ValueKey(accountId),
                   accountId: accountId,
-                  offlineMode: currentSession == null,
+                  offlineMode: userId == null,
                 );
               },
             ),
@@ -245,7 +248,10 @@ GoRouter createAppRouter({
               builder: (context, _) => GuestHomePage(
                 onOpenLibrary: () => context.go('/acervo'),
                 onOpenEpub: () => context.go('/leitura'),
-                onSignIn: context.watch<SessionController>().session == null
+                onSignIn:
+                    context.select<SessionController, bool>(
+                      (s) => s.session == null,
+                    )
                     ? () => context.push('/entrar')
                     : null,
               ),
@@ -257,7 +263,9 @@ GoRouter createAppRouter({
             GoRoute(
               path: '/perfil',
               builder: (context, _) =>
-                  context.watch<SessionController>().session == null
+                  context.select<SessionController, bool>(
+                    (s) => s.session == null,
+                  )
                   ? GuestAccessPage(
                       title: 'Perfil',
                       description: 'Crie sua identidade literária, destaque livros da sua coleção e acompanhe suas atividades.',
@@ -272,7 +280,9 @@ GoRouter createAppRouter({
             GoRoute(
               path: '/configuracoes',
               builder: (context, _) =>
-                  context.watch<SessionController>().session == null
+                  context.select<SessionController, bool>(
+                    (s) => s.session == null,
+                  )
                   ? const SettingsPage(offlineMode: true)
                   : const SettingsPage(),
             ),

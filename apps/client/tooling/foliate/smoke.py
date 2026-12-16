@@ -27,6 +27,10 @@ with sync_playwright() as pw:
     p.wait_for_timeout(1200)
     print(p.evaluate('events'))
     host=p.frames[1]
+    first=p.evaluate("events.map(x=>JSON.parse(x).cfi).filter(Boolean).at(-1)")
+    assert 'de' in host.locator('output').inner_text()
+    assert 'Tela' in host.locator('#chapter').inner_text()
+    assert p.evaluate("events.some(x=>JSON.parse(x).visible?.end>0)")
     animated="document.querySelector('foliate-view').renderer.hasAttribute('animated')"
     assert host.evaluate(animated)
     host.evaluate('''()=>{
@@ -41,7 +45,7 @@ with sync_playwright() as pw:
     host.wait_for_function('!'+animated,timeout=2000)
     host.locator('#back').click()
     p.wait_for_timeout(250)
-    assert p.evaluate("events.map(x=>JSON.parse(x).cfi).filter(Boolean).at(-1)===JSON.parse(events[0]).cfi")
+    assert p.evaluate("events.map(x=>JSON.parse(x).cfi).filter(Boolean).at(-1)")==first
     p.emulate_media(reduced_motion='no-preference')
     host.wait_for_function(animated,timeout=2000)
     host.locator('#forward').click()
@@ -101,3 +105,10 @@ with sync_playwright() as pw:
     host.get_by_text('Excluir destaque').click()
     p.wait_for_function("events.some(e=>JSON.parse(e).remove)",timeout=2500)
     print('Destaque restaurado, desenhado e excluído')
+
+    host.locator('#plus').click()
+    p.wait_for_function("events.some(x=>JSON.parse(x).prefs?.size===110)",timeout=3000)
+    p.wait_for_timeout(400)
+    assert p.evaluate("events.map(x=>JSON.parse(x).visible).filter(Boolean).at(-1).end>0")
+    assert 'Tela' in host.locator('#chapter').inner_text()
+    print('Paginação e intervalo válidos após troca de fonte')

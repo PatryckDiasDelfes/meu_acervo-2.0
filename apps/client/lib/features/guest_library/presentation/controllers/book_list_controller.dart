@@ -49,8 +49,8 @@ class BookListController implements Organizer {
   @override
   List<String> locations = [];
   List<GuestCopy>? _source;
-  List<GuestCopy> _sorted = [];
-  Map<String, (String, String)> _searchIndex = {};
+  List<(GuestCopy, String, String)> _sorted = [];
+  List<(GuestCopy, String, String)>? _matches;
   (String, String?, bool)? _selection;
   Map<String, List<GuestCopy>> _groups = {};
   List<List<GuestCopy>> _visible = [];
@@ -68,24 +68,28 @@ class BookListController implements Organizer {
     if (!identical(_source, copies)) {
       _source = copies;
       _selection = null;
-      _sorted = [
-        ...?copies,
-      ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-      _searchIndex = {
-        for (final copy in _sorted) copy.id: _searchableText(copy),
-      };
+      _sorted = _index(copies ?? []);
+      _matches = null;
     }
-    final selection = (filter, shelf, descending);
-    if (_selection == selection) return;
+    final term = filter.trim().toLowerCase();
+    final selection = (term, shelf, descending);
+    final last = _selection;
+    if (last == selection) return;
+    final refine = last != null && last.$2 == shelf && term.startsWith(last.$1);
+    final source = refine ? _matches ?? _sorted : _sorted;
+    final matches = term.isEmpty && shelf == null
+        ? _sorted
+        : [
+            for (final entry in source)
+              if ((shelf == null || entry.$1.location == shelf) &&
+                  entry.$3.contains(term))
+                entry,
+          ];
+    _matches = identical(matches, _sorted) ? null : matches;
     _selection = selection;
     final result = <String, List<GuestCopy>>{};
-    final normalizedFilter = filter.trim().toLowerCase();
-    for (final copy in descending ? _sorted.reversed : _sorted) {
-      if (shelf != null && copy.location != shelf) continue;
-      final (key, text) = _searchIndex[copy.id] ?? _searchableText(copy);
-      if (normalizedFilter.isEmpty || text.contains(normalizedFilter)) {
-        (result[key] ??= []).add(copy);
-      }
+    for (final (copy, key, _) in descending ? matches.reversed : matches) {
+      (result[key] ??= []).add(copy);
     }
     _groups = result;
     _visible = result.values.toList(growable: false);
@@ -112,50 +116,49 @@ class BookListController implements Organizer {
     }
   }
 
-  static (String, String) _searchableText(GuestCopy copy) {
-    final key = copy.editionKey;
-    return (
-      key,
-      [
-        copy.title,
-        copy.author,
-        copy.location,
-        copy.isbn,
-        key,
-      ].join(' ').toLowerCase(),
-    );
+  static List<(GuestCopy, String, String)> _index(List<GuestCopy> books) {
+    final titles = [for (final b in books) (b, b.title.toLowerCase())]
+      ..sort((a, b) => a.$2.compareTo(b.$2));
+    return titles
+        .map((item) {
+          final (book, title) = item;
+          final key = book.editionKey;
+          return (
+            book,
+            key,
+            [
+              title,
+              book.author,
+              book.location,
+              book.isbn,
+              key,
+            ].join(' ').toLowerCase(),
+          );
+        })
+        .toList(growable: false);
   }
 
   static (
     List<GuestCopy>,
-    List<GuestCopy>,
+    List<(GuestCopy, String, String)>,
     Map<String, List<GuestCopy>>,
-    Map<String, (String, String)>,
   )
   _prepare(List<GuestCopy> rows) {
-    final sorted = [...rows]
-      ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    final sorted = _index(rows);
     final grouped = <String, List<GuestCopy>>{};
-
-    final searchIndex = {
-      for (final book in sorted) book.id: _searchableText(book),
-    };
-    for (final book in sorted) {
-      (grouped[searchIndex[book.id]!.$1] ??= []).add(book);
+    for (final (copy, key, _) in sorted) {
+      (grouped[key] ??= []).add(copy);
     }
-    return (rows, sorted, grouped, searchIndex);
+    return (rows, sorted, grouped);
   }
 
   Future<void> _replace(List<GuestCopy> rows) async {
     if (rows.length >= 1000) {
-      final (source, sorted, grouped, searchIndex) = await compute(
-        _prepare,
-        rows,
-      );
+      final (source, sorted, grouped) = await compute(_prepare, rows);
       _source = source;
       copies = source;
       _sorted = sorted;
-      _searchIndex = searchIndex;
+      _matches = null;
       _groups = grouped;
       _visible = grouped.values.toList(growable: false);
       _selection = ('', null, false);

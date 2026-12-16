@@ -32,16 +32,18 @@ import 'package:meu_acervo/features/social/domain/repositories/social_repository
 Future<void> main() async {
   final startupTrace = developer.TimelineTask()..start('app.bootstrap');
   WidgetsFlutterBinding.ensureInitialized();
-  await Hive.initFlutter();
+  final (_, appearance) = await (
+    Hive.initFlutter(),
+    ThemeController.load(),
+  ).wait;
   if (!AppConfig.isConfigured) {
-    runApp(SetupRequiredApp(appearance: await ThemeController.load()));
+    runApp(SetupRequiredApp(appearance: appearance));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       startupTrace.finish();
     });
     return;
   }
 
-  final appearance = await ThemeController.load();
   runApp(
     AppBootstrap(
       appearance: appearance,

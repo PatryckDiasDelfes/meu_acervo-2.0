@@ -1,3 +1,4 @@
+import '../../reading/data/epub_meter.dart';
 import 'foliate_store.dart';
 
 import 'package:flutter_tts/flutter_tts.dart';
@@ -37,17 +38,51 @@ class FoliatePage extends StatefulWidget {
     required this.bytes,
     required this.position,
     required this.store,
+    required this.account,
     this.engine = const PlatformTransport(),
   });
   final Uint8List bytes;
   final String? position;
   final FoliateStore store;
+  final String account;
   final FoliateTransport engine;
   @override
   State<FoliatePage> createState() => _State();
 }
 
-class _State extends State<FoliatePage> {
+class _State extends State<FoliatePage> with WidgetsBindingObserver {
+  late final dwell = ReadingDwell(record);
+  int? pages;
+  late final history = EpubMeter.open(widget.account);
+  Future<void> record([ReadingSpan? span]) async {
+    try {
+      final meter = await history;
+      if (span != null) {
+        final counted = await meter.record(
+          widget.store.hash,
+          span,
+          DateTime.now(),
+        );
+        if (!mounted || !counted) return;
+        if (pages != null) {
+          setState(() => pages = pages! + 1);
+          return;
+        }
+      }
+      if (mounted) setState(() => pages = meter.total(hash: widget.store.hash));
+    } catch (_) {
+      if (mounted) setState(() => saveFailed = true);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    dwell.active(state == AppLifecycleState.resumed);
+    if (state != AppLifecycleState.resumed) {
+      unawaited(flush());
+    }
+  }
+
   Widget? host;
   bool failed = false;
   bool ready = false;
@@ -85,6 +120,11 @@ class _State extends State<FoliatePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    dwell.active(
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+    );
+    unawaited(record());
     timeout = Timer(
       const Duration(seconds: 45),
       () => setState(() => failed = true),
@@ -143,6 +183,21 @@ class _State extends State<FoliatePage> {
           data.containsKey('prefs')) {
         unawaited(change(data));
       }
+      if (data.containsKey('visible')) {
+        final span = data['visible'];
+        dwell.show(
+          span is Map &&
+                  span['section'] is int &&
+                  span['start'] is int &&
+                  span['end'] is int
+              ? (
+                  section: span['section'] as int,
+                  start: span['start'] as int,
+                  end: span['end'] as int,
+                )
+              : null,
+        );
+      }
       if (!ready) return;
       final cfi = data['cfi'];
       if (cfi is String &&
@@ -179,6 +234,8 @@ class _State extends State<FoliatePage> {
     timeout?.cancel();
     unawaited(flush());
     if (speech != null) unawaited(speak(''));
+    WidgetsBinding.instance.removeObserver(this);
+    dwell.dispose();
     super.dispose();
   }
 
@@ -186,6 +243,10 @@ class _State extends State<FoliatePage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(saveFailed ? 'Falha ao salvar' : 'Foliate'),
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(24),
+        child: Text('Paginômetro · ${pages ?? "—"} páginas neste livro'),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, true),

@@ -1,7 +1,15 @@
+import {contentSpan,pagination} from './pagination.js'
 import {controls} from './controls.js'
 import './view.js'
 const view = document.querySelector('foliate-view')
 const status = document.querySelector('output')
+const chapter = document.querySelector('#chapter')
+let span
+function visibility(){
+    notify({visible:document.hidden || document.querySelector('#tools').open ? null : span})
+}
+document.addEventListener('visibilitychange',visibility)
+new MutationObserver(visibility).observe(document.querySelector('#tools'),{attributes:true,attributeFilter:['open']})
 let lastCfi
 const notify = data => {
     const value = JSON.stringify(data)
@@ -11,7 +19,11 @@ const notify = data => {
 view.addEventListener('external-link', event => event.preventDefault())
 view.addEventListener('relocate', ({detail}) => {
     const {cfi, fraction, tocItem} = detail
-    status.textContent = (tocItem?.label ?? '') + (Number.isFinite(fraction) ? ' · '+Math.round(fraction*100)+'%' : '')
+    const labels=pagination(detail,view.renderer)
+    chapter.textContent=labels[0]
+    status.textContent=labels[1]
+    span=contentSpan(detail,view.renderer)
+    visibility()
     if(cfi && cfi !== lastCfi) {lastCfi = cfi; notify({cfi,progress:fraction})}
 })
 const appearance=controls(view,notify)

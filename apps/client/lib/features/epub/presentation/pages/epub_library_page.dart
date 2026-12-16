@@ -642,7 +642,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   Future<void> _openBook(
     Box<dynamic> box,
     Map<String, dynamic> book, {
-    bool foliate = false,
+    bool? foliate,
   }) async {
     if (_openingBook) return;
     final trace = developer.TimelineTask()..start('epub.open');
@@ -707,7 +707,15 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         widget.readerPageOverride,
       );
       final navigator = Navigator.of(context, rootNavigator: true);
-      if (foliate) {
+      final useFoliate =
+          foliate ??
+          ((kIsWeb || defaultTargetPlatform == TargetPlatform.android) &&
+              widget.readerPageOverride == null &&
+              widget.readerViewOverride == null &&
+              (current['foliateHash'] == hash ||
+                  ((current['cfi'] as String?)?.isNotEmpty != true &&
+                      _progress(current) == 0)));
+      if (useFoliate) {
         final complete = await navigator.push<bool>(
           MaterialPageRoute(
             builder: (_) => const FoliateReader().build(session),
@@ -860,7 +868,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     final menu = PopupMenuButton<String>(
       tooltip: 'Opções de $title',
       onSelected: (action) {
-        if (action == 'foliate') {
+        if (action == 'classic') {
+          unawaited(_openBook(box, book, foliate: false));
+        } else if (action == 'foliate') {
           unawaited(_openBook(box, book, foliate: true));
         } else if (action == 'export' || action == 'restore') {
           unawaited(_transfer(box, book, action == 'restore'));
@@ -874,8 +884,10 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         if (kIsWeb || defaultTargetPlatform == TargetPlatform.android)
           const PopupMenuItem(
             value: 'foliate',
-            child: Text('Ler com Foliate (experimental)'),
+            child: Text('Foliate · paginômetro automático'),
           ),
+        if (kIsWeb || defaultTargetPlatform == TargetPlatform.android)
+          const PopupMenuItem(value: 'classic', child: Text('Leitor clássico')),
         const PopupMenuItem(
           value: 'export',
           child: Text('Exportar arquivo EPUB'),
@@ -1191,7 +1203,14 @@ enum _ReadingStatus {
 }
 
 double _progress(Map book) =>
-    ((book['progress'] as num?)?.toDouble() ?? 0).clamp(0.0, 1.0);
+    (((book['foliateHash'] != null && book['foliateHash'] == book['sha256']
+                        ? book['foliateProgress']
+                        : null)
+                    as num?)
+                ?.toDouble() ??
+            (book['progress'] as num?)?.toDouble() ??
+            0)
+        .clamp(0.0, 1.0);
 
 _ReadingStatus _status(Map book) {
   final progress = _progress(book);

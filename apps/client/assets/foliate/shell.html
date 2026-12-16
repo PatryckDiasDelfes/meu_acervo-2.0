@@ -5,7 +5,7 @@
 body{display:flex;flex-direction:column;height:100vh;margin:0;font:16px sans-serif;background:white}
 foliate-view{display:block;flex:1;min-height:0}
 footer{display:flex;align-items:center;padding:4px;gap:4px}
-output{flex:1;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+footer{justify-content:space-evenly}#chapter,output{font-size:13px;padding:2px 6px;text-align:center;overflow:hidden;white-space:normal;text-overflow:ellipsis}
 button{min-width:44px;height:48px;border:0;border-radius:12px;color:white;background:ACCENT;font-size:18px}
 
 nav{display:flex;overflow:auto;gap:5px;padding:5px}
@@ -26,5 +26,5 @@ blockquote{margin:8px;max-height:22vh;overflow:auto}
 <dialog id="tools"><button id="close" aria-label="Fechar">×</button><h2 id="heading"></h2><div id="results"></div></dialog>
 <button id="mark" hidden>Destacar</button>
 <foliate-view></foliate-view>
-<footer><button id="back" aria-label="Anterior">‹</button><button id="minus" aria-label="Diminuir letra">A−</button><output>Carregando…</output><button id="plus" aria-label="Ampliar letra">A+</button><button id="forward" aria-label="Próxima">›</button></footer>
+<div id="chapter"></div><output></output><footer><button id="back" aria-label="Anterior">‹</button><button id="minus" aria-label="Diminuir letra">A−</button><button id="plus" aria-label="Ampliar letra">A+</button><button id="forward" aria-label="Próxima">›</button></footer>
 <script>SOURCE</script></html>

@@ -131,3 +131,17 @@ Esta foi uma revisão estática orientada aos caminhos críticos de navegação,
 ### Inicialização offline-first
 
 O bootstrap agora renderiza a experiência local no primeiro frame e inicia `Supabase.initialize` somente após esse frame. Se a inicialização conectada falhar, a biblioteca local permanece disponível e o estado é informado na Home. O worker de sincronização só é iniciado após o cliente conectado ficar pronto. Isso remove a inicialização do Supabase do caminho crítico de apresentação, mas ainda não comprova o tempo total em dispositivo: medir cold start e warm start em Android físico continua obrigatório.
+
+## Revisão de navegação e leitura no PR 38
+
+O início do app espera Hive e preferências em paralelo. As rotas selecionam só o estado de autenticação ou o identificador da conta. O acervo conectado reutiliza a lista de exemplares ativos na paginação sem filtros após a primeira consulta. Escritas e substituições do acervo invalidam a lista. No acervo visitante, a ordenação prepara títulos em minúsculas uma vez por exemplar e a busca usa os resultados anteriores quando a consulta se torna mais específica na mesma estante.
+
+Em apps/client, flutter test benchmark/navigation_test.dart com 20 mil exemplares registrou 95 ms antes e 54 ms depois no primeiro agrupamento. Cinco buscas progressivas levaram 24.444 e 8.261 microssegundos, respectivamente. Dez leituras do resultado pronto passaram de 298 para 392 microssegundos. São amostras locais de processamento em teste, com atribuição direta da lista. Não medem FPS, memória ou latência de navegação no aparelho.
+
+## Paginação e paginômetro
+
+O Foliate abre por padrão livros novos em Android e Web. Uma posição clássica anterior continua acessível pelo leitor clássico. O menu da biblioteca permite escolher o leitor. A página lógica e o total lógico são localizações do Foliate baseadas no tamanho das seções. O número de telas do capítulo depende da diagramação. A estimativa de tempo é do motor. Nenhum desses números alimenta a contagem.
+
+O paginômetro local do Foliate usa o hash do arquivo, índice da seção e intervalos de texto UTF-16 no corpo do capítulo. Uma página fixa sem intervalo usa a seção como unidade. Por conta e aparelho, o Hive guarda cobertura e totais diários juntos por capítulo. A posição sincronizada não importa contagens. O registro físico manual permanece separado. Outro arquivo, mesmo com título idêntico, tem histórico próprio.
+
+A regra operacional estima leitura após oito segundos contínuos com o leitor ativo e sem diálogo. Trechos já cobertos são descontados. Mais da metade da tela precisa ser inédita para somar uma unidade. A cobertura é consolidada mesmo quando a fração nova é menor. Não há crédito por saltos intermediários ou por períodos incompletos ao encerrar o app. Reabrir recupera os registros já gravados. Permanência é uma aproximação, não prova de atenção. A contagem não é compartilhada entre dispositivos nem realizada no leitor clássico.

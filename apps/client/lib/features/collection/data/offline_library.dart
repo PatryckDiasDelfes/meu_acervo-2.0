@@ -244,6 +244,16 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   ];
   // The organizer requests consecutive pages. Keep only the most recent
   // collection's index; a write invalidates it before the next read.
+  List<_Row> _activeRows(String collection) {
+    if (_indexedCollection != collection) {
+      _inventoryRows = _copies.values
+          .where((c) => c['collection'] == collection && c['archived'] != true)
+          .toList(growable: false);
+      _indexedCollection = collection;
+    }
+    return _inventoryRows;
+  }
+
   String? _indexedCollection;
   List<_Row> _inventoryRows = const [];
   int _failures = 0;
@@ -1004,15 +1014,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         'events': c['events'] ?? [],
       };
       if (parts.length == 4) {
-        if (_indexedCollection != parts[2]) {
-          _inventoryRows = _copies.values
-              .where(
-                (c) => c['collection'] == parts[2] && c['archived'] != true,
-              )
-              .toList(growable: false);
-          _indexedCollection = parts[2];
-        }
-        return _inventoryRows
+        return _activeRows(parts[2])
             .skip(int.parse(query?['offset'] ?? '0'))
             .take(200)
             .map(inventory)
@@ -1060,6 +1062,18 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
     }
     final q = query?['q']?.toLowerCase() ?? '';
     final offset = int.parse(query?['offset'] ?? '0');
+    // A list can skip directly to an offset without scanning earlier pages.
+    if (!catalog &&
+        (offset > 0 || _indexedCollection == parts[2]) &&
+        q.isEmpty &&
+        query?['editionId'] == null &&
+        query?['category'] == null) {
+      final active = _activeRows(parts[2]);
+      return {
+        'items': active.skip(offset).take(50).toList(),
+        'nextOffset': active.length > offset + 50 ? offset + 50 : null,
+      };
+    }
     final rows = (catalog ? _editions.values : _copies.values)
         .where((r) {
           if (!catalog &&

@@ -1,3 +1,5 @@
+import '../../data/epub_meter.dart';
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
 import 'package:go_router/go_router.dart';
@@ -34,6 +36,10 @@ class _ReadingPageState extends State<ReadingPage> {
   Offset? _drag;
 
   late final ReadingController _controller;
+  late final _meter = EpubMeter.open(
+    context.read<SessionController>().session?.user.id ??
+        'offline-epub-preview',
+  );
 
   @override
   void initState() {
@@ -173,6 +179,28 @@ class _ReadingPageState extends State<ReadingPage> {
                         : MaterialLocalizations.of(context)
                               .formatMediumDate(c.selectedDate!),
                   ),
+                ),
+              if (widget.meterOnly)
+                FutureBuilder<EpubMeter>(
+                  future: _meter,
+                  builder: (context, snapshot) {
+                    final meter = snapshot.data;
+                    if (meter == null) {
+                      return snapshot.hasError
+                          ? const Text('Histórico EPUB indisponível')
+                          : const SizedBox.shrink();
+                    }
+                    return Card(
+                      child: ListTile(
+                        title: Text(
+                          'EPUB · ${meter.total(day: c.day)} páginas no dia',
+                        ),
+                        subtitle: Text(
+                          'Foliate neste aparelho · ${meter.total()} páginas acumuladas. Contagem separada dos registros manuais.',
+                        ),
+                      ),
+                    );
+                  },
                 ),
               if (c.pages != null)
                 PageMeter(
