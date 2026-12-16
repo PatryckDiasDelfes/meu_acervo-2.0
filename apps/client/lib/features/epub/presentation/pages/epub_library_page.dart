@@ -442,8 +442,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       });
 
       final summary = [
-        if (imported > 0) '${imported} importado(s)',
-        if (duplicates > 0) '${duplicates} duplicado(s)',
+        if (imported > 0) '$imported importado(s)',
+        if (duplicates > 0) '$duplicates duplicado(s)',
         if (failures.isNotEmpty) '${failures.length} com falha/pendência',
       ].join(' · ');
       if (summary.isNotEmpty) {
