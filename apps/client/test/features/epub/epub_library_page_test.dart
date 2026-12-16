@@ -126,9 +126,11 @@ void main() {
     await tester.tap(bookTile);
     // Allow the async open operation and the MaterialPageRoute transition to
     // complete independently; a single fixed frame can race the route push.
-    for (var frame = 0;
-        frame < 20 && find.text('LEITOR DE TESTE').evaluate().isEmpty;
-        frame++) {
+    for (
+      var frame = 0;
+      frame < 20 && find.text('LEITOR DE TESTE').evaluate().isEmpty;
+      frame++
+    ) {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
