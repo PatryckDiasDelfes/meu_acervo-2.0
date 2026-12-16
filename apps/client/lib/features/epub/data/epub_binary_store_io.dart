@@ -9,9 +9,7 @@ Future<String?> saveEpubBinary(String id, Uint8List bytes) async {
     '${support.path}${Platform.pathSeparator}epub_books',
   );
   await directory.create(recursive: true);
-  final file = File(
-    '${directory.path}${Platform.pathSeparator}$id.epub',
-  );
+  final file = File('${directory.path}${Platform.pathSeparator}$id.epub');
   await file.writeAsBytes(bytes, flush: true);
   return file.path;
 }
