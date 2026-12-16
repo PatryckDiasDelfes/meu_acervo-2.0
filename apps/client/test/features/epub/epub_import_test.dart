@@ -123,14 +123,18 @@ void main() {
       expect(findImportedEpub([current], bytes, hash)?['cfi'], 'posição salva');
       expect(findImportedEpub([old], bytes, hash)?['name'], 'Original.epub');
       expect(
-        findImportedEpub([
-          {
-            'id': 'arquivo-em-disco',
-            'storagePath': '/app/epub_books/arquivo-em-disco.epub',
-            'sha256': hash,
-            'cfi': 'posição em disco',
-          },
-        ], bytes, hash)?['cfi'],
+        findImportedEpub(
+          [
+            {
+              'id': 'arquivo-em-disco',
+              'storagePath': '/app/epub_books/arquivo-em-disco.epub',
+              'sha256': hash,
+              'cfi': 'posição em disco',
+            },
+          ],
+          bytes,
+          hash,
+        )?['cfi'],
         'posição em disco',
       );
       expect(
