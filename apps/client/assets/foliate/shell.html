@@ -7,7 +7,24 @@ foliate-view{display:block;flex:1;min-height:0}
 footer{display:flex;align-items:center;padding:4px;gap:4px}
 output{flex:1;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 button{min-width:44px;height:48px;border:0;border-radius:12px;color:white;background:ACCENT;font-size:18px}
+
+nav{display:flex;overflow:auto;gap:5px;padding:5px}
+nav button,dialog button{height:auto;min-height:44px;min-width:max-content;font-size:15px;padding:8px 12px}
+dialog{width:min(420px,84%);max-height:75vh;border:none;border-radius:16px;font:inherit;color:inherit;background:inherit}
+dialog::backdrop{background:#1118}
+#results{display:grid;gap:8px;overflow-wrap:anywhere}
+#results button{min-width:0;text-align:left}
+input,textarea{width:100%;box-sizing:border-box;padding:10px;font:inherit}
+textarea{min-height:90px}
+#close{float:right}
+#heading{font-size:17px;min-height:40px}
+blockquote{margin:8px;max-height:22vh;overflow:auto}
+#mark{position:fixed;bottom:64px;left:12px;z-index:3}
 </style>
+<script type="application/json" id="state"></script>
+<nav><button id="toc">Sumário</button><button id="find">Buscar</button><button id="notes">Notas</button><button id="theme">Tema</button><button id="speak">Ouvir página</button><button id="stop">Parar</button></nav>
+<dialog id="tools"><button id="close" aria-label="Fechar">×</button><h2 id="heading"></h2><div id="results"></div></dialog>
+<button id="mark" hidden>Destacar</button>
 <foliate-view></foliate-view>
 <footer><button id="back" aria-label="Anterior">‹</button><button id="minus" aria-label="Diminuir letra">A−</button><output>Carregando…</output><button id="plus" aria-label="Ampliar letra">A+</button><button id="forward" aria-label="Próxima">›</button></footer>
 <script>SOURCE</script></html>

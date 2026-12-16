@@ -1,3 +1,5 @@
+import 'foliate_store.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -30,16 +32,6 @@ class ReadingSession {
         : null;
     return value is String && value.startsWith('epubcfi(') ? value : null;
   }
-
-  Future<void> saveLocal(String cfi) async {
-    final id = book['id'];
-    final latest = box.get(id);
-    if (latest is! Map || latest['sha256'] != hash) {
-      throw StateError('Arquivo alterado');
-    }
-    if (latest['foliateCfi'] == cfi && latest['foliateHash'] == hash) return;
-    await box.put(id, {...latest, 'foliateCfi': cfi, 'foliateHash': hash});
-  }
 }
 
 abstract interface class ReadingEngine {
@@ -51,10 +43,28 @@ class FoliateReader implements ReadingEngine {
   @override
   Widget build(ReadingSession session) {
     final bytes = session.book['bytes'] as List;
+    EpubPositionSync? sync;
+    try {
+      final client = Supabase.instance.client;
+      if (client.auth.currentUser?.id == session.account) {
+        sync = EpubPositionSync(
+          client,
+          session.account,
+          FoliateStore.syncKey(session.hash),
+        );
+      }
+    } catch (_) {
+      /* Visitante offline. */
+    }
     return FoliatePage(
       bytes: bytes is Uint8List ? bytes : Uint8List.fromList(bytes.cast<int>()),
       position: session.localPosition,
-      save: session.saveLocal,
+      store: FoliateStore(
+        session.box,
+        session.book['id'] as String,
+        session.hash,
+        sync,
+      ),
     );
   }
 }

@@ -25,3 +25,11 @@ Na biblioteca, use o menu do exemplar e escolha **Ler com Foliate (experimental)
 ReadingSession separa os dados do livro dos adaptadores ClassicReader e FoliateReader. O protótipo oferece paginação e tamanho de fonte. Notas, destaques, TTS, sincronização e as demais ferramentas permanecem no leitor completo. Para Android, a transferência ao WebView usa blocos de 128 KiB. A Web usa iframe e mensagens com origem e janela verificadas. O contêiner executa código local confiável, e os frames internos dos capítulos ficam sem permissão de script. Os arquivos ainda passam inteiros pela memória.
 
 A partir de apps/client, rode bash tooling/foliate/build.sh para regenerar o bundle do commit fixado do Foliate-js com esbuild. O script restringe os formatos a EPUB e retira a permissão de scripts das páginas. As licenças de Foliate e zip.js acompanham o bundle. Rode python tooling/foliate/smoke.py em Linux com Python Playwright e Chromium em /usr/bin/chromium. O teste usa um EPUB sintético, bloqueia um script do capítulo, avança e reabre no mesmo CFI. Não cobre o WebView Android nem o ciclo de vida do aplicativo.
+
+## Segunda etapa do Foliate
+
+O menu experimental oferece busca (até 80 resultados), sumário, tema, escala, voz da página atual em português e destaques com notas editáveis. Os controles de voz ficam na faixa horizontal superior. Notas e aparência são locais, vinculadas ao arquivo. O texto enviado à voz do sistema é limitado a 3.500 caracteres por acionamento.
+
+A posição usa a tabela e a função existentes, com chave SHA-256 de foliate:v1: seguida do hash do livro para manter o histórico clássico separado. O leitor aguarda até 1,5 segundo pela reconciliação ao abrir com conta. Sem rede, usa o registro local e tenta novamente na próxima abertura. A primeira paginação não deve substituir uma posição remota. Testar em dois aparelhos autenticados com o mesmo arquivo e conferir o trecho após leitura offline, reconexão e reabertura. A suíte usa uma implementação simulada do serviço.
+
+O teste no Chromium verifica também a mensagem de voz, a pesquisa, a seleção de parágrafo inteiro e a geometria do destaque restaurado. A reprodução audível, o comportamento em WebView Android e os tempos em aparelho físico ainda exigem homologação. O leitor clássico continua disponível com seus recursos de exportação, perfis e anotações independentes.

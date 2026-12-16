@@ -41,3 +41,45 @@ with sync_playwright() as pw:
     assert p.evaluate("events.some(e=>JSON.parse(e).ready)")
     assert p.evaluate("events.map(e=>JSON.parse(e).cfi).filter(Boolean).at(-1)")==last
     print('Retomada confirmada')
+    host=p.frames[1]
+    host.locator('#speak').click(timeout=3000)
+    p.wait_for_function("events.some(e=>JSON.parse(e).speak?.includes('Capítulo'))",timeout=2500)
+    host.locator('#stop').click()
+    host.evaluate("""()=>{
+        const doc=document.querySelector('foliate-view').renderer.getContents()[0].doc
+        const r=doc.createRange()
+        r.selectNodeContents(doc.querySelectorAll('p')[12])
+        doc.getSelection().removeAllRanges()
+        doc.getSelection().addRange(r)
+    }""")
+    host.locator('#mark').click(timeout=2500)
+    host.locator('textarea').fill('Teste de nota')
+    host.get_by_text('Salvar destaque').click()
+    p.wait_for_function("events.some(e=>JSON.parse(e).mark?.note==='Teste de nota')")
+    host.locator('#notes').click()
+    assert 'Teste de nota' in host.locator('#results').inner_text()
+    host.locator('#close').click()
+    host.locator('#find').click()
+    host.locator('input').fill('Capítulo')
+    host.locator('#results button').click()
+    host.locator('#results button').first.wait_for(timeout=3000)
+    assert 'Capítulo' in host.locator('#results').inner_text()
+    print('Voz solicitada, nota e pesquisa confirmadas')
+    import json
+    mark=p.evaluate("events.map(e=>JSON.parse(e).mark).find(Boolean)")
+    restored=html.replace('id="state"></script>', 'id="state">'+json.dumps({'marks':[mark]})+'</script>')
+    p.evaluate("""([html,b64,cfi])=>{
+       window.events=[]
+       const f=document.querySelector('iframe')
+       f.onload=()=>f.contentWindow.postMessage({bytes:Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),cfi},location.origin)
+       f.srcdoc=html
+    }""",[restored,base64.b64encode(data.getvalue()).decode(),last])
+    p.wait_for_function("events.some(e=>JSON.parse(e).ready)",timeout=4000)
+    host=p.frames[1]
+    assert host.evaluate("document.querySelector('foliate-view').renderer.getContents()[0].overlayer.element.querySelectorAll('rect').length>0")
+    host.locator('#notes').click()
+    assert 'Teste de nota' in host.locator('#results').inner_text()
+    host.get_by_text('Editar nota').click()
+    host.get_by_text('Excluir destaque').click()
+    p.wait_for_function("events.some(e=>JSON.parse(e).remove)",timeout=2500)
+    print('Destaque restaurado, desenhado e excluído')
