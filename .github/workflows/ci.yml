@@ -72,6 +72,7 @@ jobs:
             lib/features/epub/data/epub_binary_store_io.dart \
             lib/features/epub/presentation/pages/epub_library_page.dart \
             lib/features/epub/presentation/pages/epub_reader_page.dart \
+            lib/features/epub/presentation/controller/epub_reader_audio_controller.dart \
             lib/features/epub/presentation/widgets/epub_book_cover.dart \
             lib/features/epub/presentation/widgets/epub_reader_font_settings_tab.dart \
             lib/features/epub/presentation/widgets/epub_reader_footer.dart \
