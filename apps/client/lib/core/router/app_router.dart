@@ -330,8 +330,7 @@ GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) =>
                   builder: (context, _) => GuestHomePage(
                     onOpenLibrary: () => context.go('/acervo'),
                     onOpenEpub: () => context.go('/leitura'),
-                    notice: notice ??
-                        'Modo local: seus exemplares ficam neste dispositivo. A configuração da API e do Supabase habilita os recursos conectados.',
+                    notice: notice ?? 'Modo local: seus exemplares ficam neste dispositivo. A configuração da API e do Supabase habilita os recursos conectados.',
                   ),
                 ),
               ],
