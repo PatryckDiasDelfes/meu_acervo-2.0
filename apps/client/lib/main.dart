@@ -106,8 +106,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _notice =
-            'Os recursos conectados não iniciaram. Seu acervo local continua disponível neste dispositivo.';
+        _notice = 'Os recursos conectados não iniciaram. Seu acervo local continua disponível neste dispositivo.';
       });
     }
   }
@@ -126,8 +125,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
       key: ValueKey(_notice),
       appearance: widget.appearance,
       disposeAppearance: false,
-      notice: _notice ??
-          'Seu acervo local já está disponível enquanto os recursos conectados iniciam.',
+      notice: _notice ?? 'Seu acervo local já está disponível enquanto os recursos conectados iniciam.',
     );
   }
 
