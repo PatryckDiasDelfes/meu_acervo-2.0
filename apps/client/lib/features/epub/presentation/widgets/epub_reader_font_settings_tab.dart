@@ -61,7 +61,8 @@ class EpubReaderFontSettingsTab extends StatelessWidget {
           min: 14,
           max: 40,
           divisions: 26,
-          onChanged: (value) => onFontSizeChanged(value.round()),
+          onChanged: (_) {},
+          onChangeEnd: (value) => onFontSizeChanged(value.round()),
         ),
         EpubReaderSliderControl(
           label: 'Espaçamento entre linhas',
@@ -70,7 +71,8 @@ class EpubReaderFontSettingsTab extends StatelessWidget {
           min: 1,
           max: 2.5,
           divisions: 15,
-          onChanged: onLineHeightChanged,
+          onChanged: (_) {},
+          onChangeEnd: onLineHeightChanged,
         ),
         EpubReaderSliderControl(
           label: 'Espaçamento entre parágrafos',
@@ -79,7 +81,8 @@ class EpubReaderFontSettingsTab extends StatelessWidget {
           min: 0,
           max: 3,
           divisions: 30,
-          onChanged: onParagraphSpacingChanged,
+          onChanged: (_) {},
+          onChangeEnd: onParagraphSpacingChanged,
         ),
         const SizedBox(height: 12),
         Container(
