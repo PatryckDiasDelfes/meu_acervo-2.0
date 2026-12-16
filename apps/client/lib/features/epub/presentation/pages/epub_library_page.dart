@@ -1,11 +1,15 @@
 import 'dart:async';
+
+import 'package:file_saver/file_saver.dart';
+
 import 'dart:developer' as developer;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart'
+    show compute, kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,7 +68,11 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     if (cached != null) return cached;
 
     final books =
-        box.values.whereType<Map>().map(Map<String, dynamic>.from).toList()
+        box.values
+            .whereType<Map>()
+            .where(isEpubRecord)
+            .map(Map<String, dynamic>.from)
+            .toList()
           ..sort(
             (a, b) => (b['addedAt'] as String? ?? '').compareTo(
               a['addedAt'] as String? ?? '',
@@ -235,7 +243,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
           imported: false,
           duplicate: false,
           retryable: true,
-          error: 'Limite de $_maxEpubBooks EPUBs atingido. Remova um livro para importar outro.',
+          error:
+              'Limite de $_maxEpubBooks EPUBs atingido. Remova um livro para importar outro.',
         );
       }
 
@@ -492,6 +501,110 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     }
   }
 
+  Future<void> _transfer(
+    Box<dynamic> box,
+    Map<String, dynamic> book,
+    bool restore,
+  ) async {
+    if (_openingBook || _importing) return;
+    setState(() {
+      _openingBook = true;
+      _error = null;
+    });
+    try {
+      final id = book['id'] as String;
+      if (restore) {
+        final file = await openFile(
+          acceptedTypeGroups: const [
+            XTypeGroup(label: 'EPUB', extensions: ['epub']),
+          ],
+        );
+        if (file == null || !mounted) return;
+        if (await file.length() > epubImportLimit) {
+          throw const FormatException('EPUB acima do limite de importação.');
+        }
+        final data = await file.readAsBytes();
+        if (data.length > epubImportLimit) {
+          throw const FormatException('EPUB acima do limite de importação.');
+        }
+        await restoreEpubFile(
+          book,
+          data,
+          write: (bytes) => saveEpubBinary(const Uuid().v4(), bytes),
+          commit: (updated) async {
+            final latest = box.get(id);
+            if (latest is! Map ||
+                latest['sha256'] != book['sha256'] ||
+                latest['storagePath'] != book['storagePath']) {
+              throw StateError('Registro alterado');
+            }
+            final merged = Map<String, dynamic>.from(latest)
+              ..remove('bytes')
+              ..remove('storagePath');
+            for (final key in ['bytes', 'storagePath']) {
+              if (updated.containsKey(key)) merged[key] = updated[key];
+            }
+            await box.put(id, merged);
+          },
+        );
+        final oldPath = book['storagePath'];
+        if (oldPath is String &&
+            !box.values.whereType<Map>().any(
+              (b) => b['storagePath'] == oldPath,
+            )) {
+          try {
+            await deleteEpubBinary(oldPath);
+          } catch (_) {
+            /* Original already replaced. */
+          }
+        }
+        _cachedBooks = null;
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('EPUB restaurado.')));
+        }
+      } else {
+        final bytes = book['bytes'] is List
+            ? _bookBytes(book['bytes'] as List)
+            : await readEpubBinary(book['storagePath'] as String);
+        if (bytes == null) {
+          throw const FormatException(
+            'Arquivo ausente. Use Restaurar EPUB original.',
+          );
+        }
+        if (book['sha256'] != null &&
+            await compute(_epubHash, bytes) != book['sha256']) {
+          throw const FormatException(
+            'Arquivo alterado. Use Restaurar EPUB original.',
+          );
+        }
+        final name = 'livro-${id.replaceAll(RegExp('[^a-zA-Z0-9-]'), '')}';
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+          await FileSaver.instance.saveAs(
+            name: name,
+            bytes: bytes,
+            fileExtension: 'epub',
+            mimeType: MimeType.epub,
+          );
+        } else {
+          await FileSaver.instance.saveFile(
+            name: name,
+            bytes: bytes,
+            fileExtension: 'epub',
+            mimeType: MimeType.epub,
+          );
+        }
+      }
+    } on FormatException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error =
+          'Não foi possível transferir o EPUB. Verifique o espaço disponível.';
+    } finally {
+      if (mounted) setState(() => _openingBook = false);
+    }
+  }
+
   Future<void> _removeBook(Box<dynamic> box, String id) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -543,11 +656,12 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       // value cache. Only the book currently being read is loaded into RAM.
       if (current['bytes'] is! List && current['storagePath'] is String) {
         final bytes = await readEpubBinary(current['storagePath'] as String);
-        if (bytes == null) {
+        if (bytes == null ||
+            (current['sha256'] is String &&
+                await compute(_epubHash, bytes) != current['sha256'])) {
           if (mounted) {
             setState(() {
-              _error =
-                  'O arquivo EPUB não foi encontrado no armazenamento local.';
+              _error = 'Arquivo ausente ou alterado. No menu do livro, escolha Restaurar EPUB original.';
             });
           }
           return;
@@ -602,6 +716,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
               ),
         ),
       );
+    } catch (_) {
+      _error = 'Falha ao abrir o EPUB. Verifique o arquivo local.';
     } finally {
       trace.finish();
       _openingBook = false;
@@ -743,13 +859,24 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     final menu = PopupMenuButton<String>(
       tooltip: 'Opções de $title',
       onSelected: (action) {
-        if (action == 'cover') {
+        if (action == 'export' || action == 'restore') {
+          unawaited(_transfer(box, book, action == 'restore'));
+        } else if (action == 'cover') {
           unawaited(_editCover(box, book));
         } else {
           unawaited(_bookAction(box, book, action == 'remove'));
         }
       },
       itemBuilder: (_) => [
+        const PopupMenuItem(
+          value: 'export',
+          child: Text('Exportar arquivo EPUB'),
+        ),
+        if (book['storagePath'] is String && book['sha256'] is String)
+          const PopupMenuItem(
+            value: 'restore',
+            child: Text('Restaurar EPUB original'),
+          ),
         const PopupMenuItem(value: 'cover', child: Text('Ajustar capa')),
         PopupMenuItem(
           value: 'read',
@@ -777,7 +904,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                       children: [
                         EpubBookCover(
                           bytes: book['cover'] as Uint8List?,
-                          rotation: (book['coverRotation'] as num?)?.toInt() ?? 0,
+                          rotation:
+                              (book['coverRotation'] as num?)?.toInt() ?? 0,
                           scale: (book['coverScale'] as num?)?.toDouble() ?? 1,
                           alignment: Alignment(
                             (book['coverX'] as num?)?.toDouble() ?? 0,
@@ -882,22 +1010,23 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const PageIntro(
+                      PageIntro(
                         eyebrow: 'Biblioteca digital',
                         title: 'Continue de onde parou',
-                        description: 'Seus arquivos EPUB, progresso e preferências de leitura reunidos em um só lugar.',
+                        description:
+                            '${allBooks.length} de $_maxEpubBooks EPUBs',
                         icon: Icons.auto_stories_outlined,
                       ),
-                      Text('${allBooks.length} de $_maxEpubBooks EPUBs'),
+
                       Wrap(
                         spacing: 8,
                         runSpacing: 4,
                         children: [
                           FilledButton.icon(
                             onPressed:
-                        _importing || allBooks.length >= _maxEpubBooks
-                        ? null
-                        : _importBook,
+                                _importing || allBooks.length >= _maxEpubBooks
+                                ? null
+                                : _importBook,
                             icon: const Icon(Icons.file_upload_outlined),
                             label: const Text('Importar EPUBs'),
                           ),

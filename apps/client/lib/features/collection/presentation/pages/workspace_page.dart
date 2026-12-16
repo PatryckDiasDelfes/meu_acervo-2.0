@@ -1,3 +1,4 @@
+import 'package:meu_acervo/shared/widgets/library_app_bar.dart';
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 
 import '../../../guest_library/presentation/pages/collector_page.dart';
@@ -501,33 +502,33 @@ class _WorkspacePageState extends State<WorkspacePage>
   Widget build(BuildContext context) {
     final library = context.watch<LibraryController>();
     return Scaffold(
-      appBar: AppBar(
-        title: Text(library.selected?.name ?? 'Meu Acervo'),
-        bottom: store == null
-            ? null
-            : PreferredSize(
-                preferredSize: const Size.fromHeight(48),
-                child: ListenableBuilder(
-                  listenable: store!,
-                  builder: (_, _) => TextButton.icon(
-                    onPressed: store!.syncing ? null : _sync,
-                    icon: Icon(store!.offline ? Icons.cloud_off : Icons.sync),
-                    label: Text(
-                      store!.conflict ??
-                          (store!.syncing
-                              ? 'Sincronizando…'
-                              : store!.pending > 0
-                              ? 'Salvo no aparelho · ${store!.pending} pendente(s) · Sincronizar'
-                              : store!.offline
-                              ? 'Sem conexão · Tentar novamente'
-                              : 'Sincronizar acervo'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ),
+      appBar: LibraryAppBar(
+        name: library.selected?.name ?? 'Meu Acervo',
         actions: [
+          if (store != null)
+            ListenableBuilder(
+              listenable: store!,
+              builder: (_, _) {
+                final db = store!;
+                return IconButton(
+                  tooltip:
+                      db.conflict ??
+                      (db.syncing
+                          ? 'Sincronizando…'
+                          : db.offline
+                          ? 'Sem conexão · Tentar novamente'
+                          : db.pending > 0
+                          ? 'Salvo no aparelho · ${db.pending} pendente(s) · Sincronizar'
+                          : 'Sincronizar acervo'),
+                  onPressed: db.syncing ? null : _sync,
+                  icon: Badge(
+                    isLabelVisible: db.pending > 0 || db.conflict != null,
+                    label: Text(db.conflict != null ? '!' : '${db.pending}'),
+                    child: Icon(db.offline ? Icons.cloud_off : Icons.sync),
+                  ),
+                );
+              },
+            ),
           IconButton(
             tooltip: 'Incorporar acervo local',
             icon: const Icon(Icons.playlist_add),

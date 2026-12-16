@@ -1,3 +1,4 @@
+import 'package:meu_acervo/shared/widgets/library_app_bar.dart';
 import 'package:meu_acervo/shared/widgets/library_view.dart';
 
 import 'dart:async';
@@ -282,8 +283,8 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
     final canEdit = c.canEdit;
     final groups = c.visible;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(c.selected.name),
+      appBar: LibraryAppBar(
+        name: c.selected.name,
         actions: [
           PopupMenuButton<String>(
             enabled: canEdit,
