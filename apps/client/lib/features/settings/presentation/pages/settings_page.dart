@@ -51,6 +51,10 @@ class SettingsPage extends StatelessWidget {
                               label: 'Snapchat',
                             ),
                             (
+                              theme: AppearanceTheme.escuro,
+                              label: 'Escuro',
+                            ),
+                            (
                               theme: AppearanceTheme.instagram2016,
                               label: 'Instagram 2016',
                             ),
