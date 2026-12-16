@@ -239,14 +239,16 @@ GoRouter createAppRouter({
           routes: [
             GoRoute(
               path: '/',
-              builder: (context, _) =>
-                  context.watch<SessionController>().session == null
-                  ? GuestHomePage(
-                      onOpenLibrary: () => context.go('/acervo'),
-                      onOpenEpub: () => context.go('/leitura'),
-                      onSignIn: () => context.push('/entrar'),
-                    )
-                  : const SocialPage(home: true),
+              // A Home é a mesma experiência para visitante e conta.
+              // A autenticação libera recursos conectados nas demais áreas,
+              // mas não substitui a tela principal por outro produto visual.
+              builder: (context, _) => GuestHomePage(
+                onOpenLibrary: () => context.go('/acervo'),
+                onOpenEpub: () => context.go('/leitura'),
+                onSignIn: context.watch<SessionController>().session == null
+                    ? () => context.push('/entrar')
+                    : null,
+              ),
             ),
           ],
         ),
