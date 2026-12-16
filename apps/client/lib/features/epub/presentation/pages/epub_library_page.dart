@@ -1,3 +1,4 @@
+import '../../data/range_source.dart';
 import '../../engine/reading_engine.dart';
 
 import 'dart:async';
@@ -645,6 +646,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     bool? foliate,
   }) async {
     if (_openingBook) return;
+    RangeSource? source;
     final trace = developer.TimelineTask()..start('epub.open');
     _openingBook = true;
     if (mounted) setState(() {});
@@ -654,13 +656,26 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       if (saved is! Map) return;
       var current = Map<String, dynamic>.from(saved);
 
-      // Mobile keeps large EPUB binaries in files, not in Hive's in-memory
-      // value cache. Only the book currently being read is loaded into RAM.
-      if (current['bytes'] is! List && current['storagePath'] is String) {
-        final bytes = await readEpubBinary(current['storagePath'] as String);
-        if (bytes == null ||
-            (current['sha256'] is String &&
-                await compute(_epubHash, bytes) != current['sha256'])) {
+      bool preferFoliate(String hash) =>
+          foliate ??
+          ((kIsWeb || defaultTargetPlatform == TargetPlatform.android) &&
+              widget.readerPageOverride == null &&
+              widget.readerViewOverride == null &&
+              (current['foliateHash'] == hash ||
+                  ((current['cfi'] as String?)?.isNotEmpty != true &&
+                      _progress(current) == 0)));
+      final path = current['storagePath'];
+      final digest = current['sha256'];
+      if (!kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.android &&
+          current['bytes'] is! List &&
+          path is String &&
+          digest is String &&
+          digest.isNotEmpty &&
+          preferFoliate(digest)) {
+        try {
+          source = await openVerified(path, digest);
+        } catch (_) {
           if (mounted) {
             setState(() {
               _error = 'Arquivo ausente ou alterado. No menu do livro, escolha Restaurar EPUB original.';
@@ -668,17 +683,33 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
           }
           return;
         }
-        current = {...current, 'bytes': bytes};
       }
-      if (current['bytes'] is! List) {
-        if (mounted) {
-          setState(() {
-            _error = 'Este registro não contém um arquivo EPUB recuperável.';
-          });
+      if (source == null) {
+        // Mobile keeps large EPUB binaries in files, not in Hive's in-memory
+        // value cache. Only the book currently being read is loaded into RAM.
+        if (current['bytes'] is! List && current['storagePath'] is String) {
+          final bytes = await readEpubBinary(current['storagePath'] as String);
+          if (bytes == null ||
+              (current['sha256'] is String &&
+                  await compute(_epubHash, bytes) != current['sha256'])) {
+            if (mounted) {
+              setState(() {
+                _error = 'Arquivo ausente ou alterado. No menu do livro, escolha Restaurar EPUB original.';
+              });
+            }
+            return;
+          }
+          current = {...current, 'bytes': bytes};
         }
-        return;
+        if (current['bytes'] is! List) {
+          if (mounted) {
+            setState(() {
+              _error = 'Este registro não contém um arquivo EPUB recuperável.';
+            });
+          }
+          return;
+        }
       }
-
       // Old records may not have a content hash. Calculate it off the UI
       // isolate for both guest and account libraries, then persist it once.
       var hash = (current['sha256'] as String?)?.trim();
@@ -707,27 +738,32 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         widget.readerPageOverride,
       );
       final navigator = Navigator.of(context, rootNavigator: true);
-      final useFoliate =
-          foliate ??
-          ((kIsWeb || defaultTargetPlatform == TargetPlatform.android) &&
-              widget.readerPageOverride == null &&
-              widget.readerViewOverride == null &&
-              (current['foliateHash'] == hash ||
-                  ((current['cfi'] as String?)?.isNotEmpty != true &&
-                      _progress(current) == 0)));
+      final useFoliate = preferFoliate(hash);
       if (useFoliate) {
+        final activeSource = source;
         final complete = await navigator.push<bool>(
           MaterialPageRoute(
-            builder: (_) => const FoliateReader().build(session),
+            builder: (_) => FoliateReader(activeSource).build(session),
           ),
         );
         if (complete != true || !mounted) return;
+      }
+      if (source != null) {
+        await source.close();
+        source = null;
+        final bytes = await readEpubBinary(path as String);
+        if (bytes == null || await compute(_epubHash, bytes) != hash) {
+          throw const FormatException();
+        }
+        current['bytes'] = bytes;
+        if (!mounted) return;
       }
       final page = const ClassicReader().build(session);
       await navigator.push<void>(MaterialPageRoute(builder: (_) => page));
     } catch (_) {
       _error = 'Falha ao abrir o EPUB. Verifique o arquivo local.';
     } finally {
+      if (source != null) unawaited(source.close());
       trace.finish();
       _openingBook = false;
       _cachedBooks = null;

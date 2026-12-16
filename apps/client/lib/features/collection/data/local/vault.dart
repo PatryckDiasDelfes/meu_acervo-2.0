@@ -163,6 +163,32 @@ class LibraryVault extends GeneratedDatabase {
     return box.concatenation();
   }
 
+  // Connection-local index. Only ordinal positions are sent to SQLite.
+  Future<void> indexCopies(List<int> buckets) async {
+    await transaction(() async {
+      await customStatement(
+        'CREATE TEMP TABLE IF NOT EXISTS copy_order (bucket INTEGER, pos INTEGER, ordinal INTEGER, PRIMARY KEY(bucket,pos)) WITHOUT ROWID',
+      );
+      await customStatement('DELETE FROM copy_order');
+      await customStatement(
+        'INSERT INTO copy_order SELECT value, row_number() OVER (PARTITION BY value ORDER BY key)-1, key FROM json_each(?) WHERE value>=0',
+        [jsonEncode(buckets)],
+      );
+    });
+  }
+
+  Future<List<int>> copyOrdinals(int bucket, int offset, int limit) async {
+    final rows = await customSelect(
+      'SELECT ordinal FROM copy_order WHERE bucket=? AND pos>=? ORDER BY pos LIMIT ?',
+      variables: [
+        Variable.withInt(bucket),
+        Variable.withInt(offset),
+        Variable.withInt(limit),
+      ],
+    ).get();
+    return rows.map((r) => r.read<int>('ordinal')).toList(growable: false);
+  }
+
   Future<Document?> read({bool backup = false}) async {
     return transaction(() async {
       final table = backup ? 'recovery' : 'records';

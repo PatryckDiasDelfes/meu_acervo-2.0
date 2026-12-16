@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 import 'dart:developer' as developer;
 
-import 'package:flutter/foundation.dart' show compute;
+import 'package:meu_acervo/core/performance/worker.dart';
 
 import '../../../collection/presentation/controllers/organizer.dart';
 import '../../data/guest_library.dart';
@@ -152,9 +152,10 @@ class BookListController implements Organizer {
     return (rows, sorted, grouped);
   }
 
+  static final _worker = BurstWorker(_prepare);
   Future<void> _replace(List<GuestCopy> rows) async {
     if (rows.length >= 1000) {
-      final (source, sorted, grouped) = await compute(_prepare, rows);
+      final (source, sorted, grouped) = await _worker.run(rows);
       _source = source;
       copies = source;
       _sorted = sorted;

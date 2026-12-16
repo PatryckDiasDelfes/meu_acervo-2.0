@@ -31,25 +31,39 @@ view.addEventListener('relocate', ({detail}) => {
     if(cfi && cfi !== lastCfi) {lastCfi = cfi; notify({cfi,progress:fraction})}
 })
 const appearance=controls(view,notify)
-const parts = []
 let started = false
-window.part = string => {
-    if (started) return
-    if (Uint8Array.fromBase64) {
-        parts.push(Uint8Array.fromBase64(string))
-        return
+function rangeFile(size) {
+    const rangeReader = {
+        size, initialized:true,
+        async readUint8Array(offset, length) {
+            if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length)
+                || offset<0 || length<0 || offset+length>size) throw Error('Invalid ZIP range')
+            const bytes=new Uint8Array(length)
+            for(let i=0;i<length;i+=131072) {
+                const n=Math.min(131072,length-i)
+                const encoded=await window.flutter_inappwebview.callHandler('range',offset+i,n)
+                if(typeof encoded!=='string') throw Error('Missing ZIP data')
+                if(Uint8Array.fromBase64) {
+                    const block=Uint8Array.fromBase64(encoded)
+                    if(block.length!==n) throw Error('Truncated ZIP')
+                    bytes.set(block,i)
+                } else {
+                    const data=atob(encoded)
+                    if(data.length!==n) throw Error('Truncated ZIP')
+                    for(let j=0;j<n;j++) bytes[i+j]=data.charCodeAt(j)
+                }
+            }
+            return bytes
+        }
     }
-    const data = atob(string)
-    const bytes = new Uint8Array(data.length)
-    for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i)
-    parts.push(bytes)
+    return {size,rangeReader,name:'book.epub',type:'application/epub+zip'}
 }
 window.start = async (cfi, bytes) => {
     if (started) return
     started = true
     try {
-        const file = new File(bytes ? [bytes] : parts, 'book.epub',{type:'application/epub+zip'})
-        parts.length = 0
+        const file = typeof bytes==='number' ? rangeFile(bytes) : new File([bytes], 'book.epub',{type:'application/epub+zip'})
+
         await view.open(file)
         appearance()
         await view.init({lastLocation:cfi})

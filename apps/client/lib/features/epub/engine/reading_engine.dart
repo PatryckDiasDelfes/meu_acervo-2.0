@@ -1,3 +1,4 @@
+import '../data/range_source.dart';
 import 'foliate_store.dart';
 
 import 'dart:typed_data';
@@ -39,10 +40,11 @@ abstract interface class ReadingEngine {
 }
 
 class FoliateReader implements ReadingEngine {
-  const FoliateReader();
+  const FoliateReader([this.source]);
+  final RangeSource? source;
   @override
   Widget build(ReadingSession session) {
-    final bytes = session.book['bytes'] as List;
+    final bytes = source == null ? session.book['bytes'] as List : Uint8List(0);
     EpubPositionSync? sync;
     try {
       final client = Supabase.instance.client;
@@ -57,6 +59,7 @@ class FoliateReader implements ReadingEngine {
       /* Visitante offline. */
     }
     return FoliatePage(
+      engine: PlatformTransport(source),
       account: session.account,
       bytes: bytes is Uint8List ? bytes : Uint8List.fromList(bytes.cast<int>()),
       position: session.localPosition,

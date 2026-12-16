@@ -5,6 +5,72 @@ import 'package:hive_ce/hive.dart';
 import 'package:meu_acervo/features/reading/data/epub_meter.dart';
 
 void main() {
+  test('sincroniza dois aparelhos após falha e reabertura sem somar páginas duplicadas', () async {
+    final dir = await Directory.systemTemp.createTemp('meter-sync');
+    Hive.init(dir.path);
+    addTearDown(() async {
+      await Hive.close();
+      await dir.delete(recursive: true);
+    });
+    final server = <Map>[];
+    Future<List> exchange(int after, List<Map> events) async {
+      for (final e in events) {
+        if (!server.any((s) => s['lo'] == e['lo'] && s['hi'] == e['hi'])) {
+          server.add({...e, 'seq': server.length + 1});
+        }
+      }
+      return server.skip(after).take(100).toList();
+    }
+
+    final a = await EpubMeter.open('one');
+    var b = await EpubMeter.open('two');
+    for (final meter in [a, b]) {
+      await meter.record(
+        'book',
+        (section: 1, start: 0, end: 50),
+        DateTime(2026),
+        enqueue: true,
+      );
+    }
+    await a.reconcile('book', exchange);
+    await expectLater(
+      b.reconcile('book', (after, events) async {
+        await exchange(after, events);
+        throw Exception();
+      }),
+      throwsException,
+    );
+    await b.box.close();
+    b = await EpubMeter.open('two');
+    for (int i = 1; i < 105; i++) {
+      await b.record(
+        'book',
+        (section: 1, start: i * 50, end: i * 50 + 50),
+        DateTime(2026),
+        enqueue: true,
+      );
+    }
+    await b.reconcile('book', exchange);
+    await a.reconcile('book', exchange);
+    expect(server.length, 105);
+    for (final meter in [a, b]) {
+      expect(meter.total(), 105);
+      expect(
+        await meter.record(
+          'book',
+          (section: 1, start: 15, end: 180),
+          DateTime(2026),
+          enqueue: true,
+        ),
+        false,
+      );
+      await meter.reconcile('book', (after, events) async {
+        expect(after, 105);
+        expect(events, isEmpty);
+        return [];
+      });
+    }
+  });
   testWidgets('ignora passagem rápida, segundo plano e interrupções', (
     tester,
   ) async {

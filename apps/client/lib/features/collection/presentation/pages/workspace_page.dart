@@ -70,7 +70,12 @@ class _WorkspacePageState extends State<WorkspacePage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) store?.resume();
+    if (state == AppLifecycleState.resumed) {
+      store?.resume();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      store?.pause();
+    }
   }
 
   final _filter = TextEditingController();

@@ -92,7 +92,14 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   Future<void> _serial = Future.value();
   Timer? _timer;
   DateTime? _lastRefresh;
+  bool _paused = false;
+  void pause() {
+    _paused = true;
+    _timer?.cancel();
+  }
+
   void resume() {
+    _paused = false;
     if (offline ||
         pending > 0 ||
         _lastRefresh == null ||
@@ -244,6 +251,85 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         {...c, 'library': _collections[c['collection']]?['name']},
   ];
   final _pages = CopyPages();
+  int _generation = 0;
+  List<_Row>? _ordered;
+  Map<String, int>? _buckets;
+  Future<void>? _indexing;
+  void _invalidatePages() {
+    _generation++;
+    _ordered = null;
+    _buckets = null;
+    _pages.clear();
+  }
+
+  Future<void> _buildIndex(LibraryVault vault, int generation) async {
+    final ordered = _copies.values.toList(growable: false);
+    final buckets = <String, int>{};
+    final ids = <int>[];
+    final slice = Stopwatch()..start();
+    for (final row in ordered) {
+      ids.add(
+        row['archived'] == true
+            ? -1
+            : buckets.putIfAbsent(row['collection'], () => buckets.length),
+      );
+      if (slice.elapsedMilliseconds >= 4) {
+        await Future<void>.delayed(Duration.zero);
+        if (generation != _generation || _closed) return;
+        slice.reset();
+      }
+    }
+    await vault.indexCopies(ids);
+    if (generation == _generation && !_closed) {
+      _ordered = ordered;
+      _buckets = buckets;
+    }
+  }
+
+  Future<List<_Row>> _copyPage(
+    String collection,
+    int offset,
+    int limit, {
+    String term = '',
+    String? edition,
+    String? category,
+  }) async {
+    final vault = _vault;
+    if (vault != null &&
+        _copies.length >= 2000 &&
+        term.isEmpty &&
+        edition == null &&
+        category == null) {
+      // Keep the first frame independent from SQLite index construction.
+      if (_ordered == null && _indexing == null) {
+        _indexing = _buildIndex(vault, _generation)
+            .catchError((Object _) {
+              debugPrint('Índice temporário indisponível.');
+            })
+            .whenComplete(() {
+              _indexing = null;
+            });
+      }
+      final ordered = _ordered;
+      final bucket = _buckets?[collection];
+      if (ordered != null && bucket != null) {
+        final positions = await vault.copyOrdinals(bucket, offset, limit);
+        if (identical(ordered, _ordered)) {
+          return [for (final i in positions) ordered[i]];
+        }
+      }
+    }
+    return _pages.read(
+      _copies.values,
+      collection,
+      offset,
+      limit,
+      term: term,
+      edition: edition,
+      category: category,
+    );
+  }
+
   int _failures = 0;
   int? retrySeconds;
   static const root = 'collection/acervos';
@@ -319,7 +405,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       await vault?.close();
       _opening = null;
       _queue.clear();
-      _pages.clear();
+      _invalidatePages();
       _copies.clear();
       _editions.clear();
       _collections.clear();
@@ -337,7 +423,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   }
 
   Future<void> _save([Document? patch, Document? snapshot]) async {
-    _pages.clear();
+    _invalidatePages();
     try {
       if (patch != null && _vault != null) {
         await _vault!.patch({...patch, 'queue': _queue, 'device': device});
@@ -380,6 +466,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   }
 
   void _schedule(int seconds) {
+    if (_paused) return;
     if (background) return;
     if (_closed) return;
     _timer?.cancel();
@@ -394,6 +481,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       await _opening;
     } catch (_) {}
     await _serial;
+    await _indexing;
     await _vault?.close();
   }
 
@@ -518,7 +606,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
             await _save(patch);
             if (previous.isNotEmpty) revision++;
           } catch (_) {
-            _pages.clear();
+            _invalidatePages();
             _copies.addAll(previous);
             _queue.insert(0, op);
             rethrow;
@@ -644,7 +732,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           'collector': collector,
           'device': device,
         });
-        _pages.clear();
+        _invalidatePages();
         _collections = collections;
         _copies = fresh;
         _shelves = shelves;
@@ -955,7 +1043,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           }
           await _save(patch);
         } catch (_) {
-          _pages.clear();
+          _invalidatePages();
           _queue.removeRange(queueLength, _queue.length);
           _shelves
             ..clear()
@@ -1003,15 +1091,11 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         'events': c['events'] ?? [],
       };
       if (parts.length == 4) {
-        return _pages
-            .read(
-              _copies.values,
-              parts[2],
-              int.parse(query?['offset'] ?? '0'),
-              200,
-            )
-            .map(inventory)
-            .toList();
+        return (await _copyPage(
+          parts[2],
+          int.parse(query?['offset'] ?? '0'),
+          200,
+        )).map(inventory).toList();
       }
       final c = _copies[parts[4]];
       if (c == null) throw const LibraryFailure('Atualize o exemplar.');
@@ -1067,8 +1151,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
               .skip(offset)
               .take(51)
               .toList()
-        : _pages.read(
-            _copies.values,
+        : await _copyPage(
             parts[2],
             offset,
             51,

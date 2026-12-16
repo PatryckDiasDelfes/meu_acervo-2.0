@@ -10,6 +10,7 @@ with zipfile.ZipFile(data,'w',zipfile.ZIP_DEFLATED) as book:
     book.writestr('META-INF/container.xml','<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
     book.writestr('book.opf','<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Teste</dc:title><dc:language>pt</dc:language></metadata><manifest><item id="s" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="s"/></spine></package>')
     book.writestr('chapter.xhtml','<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Teste</title></head><body><script>top.postMessage("unsafe","*")</script>'+('<p>Capítulo de demonstração.</p>'*150)+'</body></html>')
+    book.writestr('unused.bin',bytes(1024*1024),compress_type=zipfile.ZIP_STORED)
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
     p=b.new_page(viewport={'width':380,'height':700})
@@ -115,27 +116,23 @@ with sync_playwright() as pw:
     # Exercise the chunked Android transport, including the legacy decoder.
     for legacy in (False, True):
         p.evaluate("""([html,b64,legacy])=>{
-            window.sameBytes=false
+            window.transferred=0
             window.events=[]
             const f=document.querySelector('iframe')
             f.onload=()=>{
                 const w=f.contentWindow
-                const Original=w.File
-                w.File=class extends Original {
-                    constructor(parts,...args){
-                        super(parts,...args)
-                        this.arrayBuffer().then(data=>{
-                            window.sameBytes=btoa(String.fromCharCode(...new Uint8Array(data)))===b64
-                        })
-                    }
-                }
+                const raw=atob(b64)
+                w.flutter_inappwebview={callHandler:async (name,offset,length)=>{
+                    if(name!=='range'||length>131072||offset<0||offset+length>raw.length) throw Error()
+                    window.transferred+=length
+                    return btoa(raw.slice(offset,offset+length))
+                }}
                 if(legacy) w.Uint8Array.fromBase64=undefined
-                for(let i=0;i<b64.length;i+=256) w.part(b64.slice(i,i+256))
-                w.start(null)
+                w.start(null,raw.length)
             }
             f.srcdoc=html
         }""",[html,base64.b64encode(data.getvalue()).decode(),legacy])
         p.wait_for_function("events.some(e=>JSON.parse(e).ready)",timeout=5000)
         assert p.evaluate("events.some(e=>JSON.parse(e).visible?.end>0)")
-        assert p.evaluate("window.sameBytes")
+        assert 0 < p.evaluate("window.transferred") < 131072
     print('EPUB aberto pelos dois decodificadores em blocos')

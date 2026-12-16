@@ -1,3 +1,5 @@
+import 'package:meu_acervo/core/performance/thumbnail.dart';
+
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -33,13 +35,16 @@ class EpubBookCover extends StatelessWidget {
         quarterTurns: rotation % 4,
         child: Transform.scale(
           scale: scale.clamp(1.0, 2.5).toDouble(),
-          child: Image.memory(
-            cover,
-            fit: BoxFit.cover,
-            alignment: alignment,
-            cacheWidth: 360,
-            excludeFromSemantics: true,
-            errorBuilder: (_, _, _) => placeholder,
+          child: SizedCover(
+            (width) => Image.memory(
+              cover,
+              fit: BoxFit.cover,
+              alignment: alignment,
+              cacheWidth: width,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => placeholder,
+            ),
+            zoom: scale.clamp(1.0, 2.5).toDouble(),
           ),
         ),
       ),

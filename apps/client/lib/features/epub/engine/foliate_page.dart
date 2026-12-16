@@ -1,3 +1,4 @@
+import '../data/range_source.dart';
 import '../../reading/data/epub_meter.dart';
 import 'foliate_store.dart';
 
@@ -22,14 +23,15 @@ abstract interface class FoliateTransport {
 }
 
 class PlatformTransport implements FoliateTransport {
-  const PlatformTransport();
+  const PlatformTransport([this.source]);
+  final RangeSource? source;
   @override
   Widget render(
     String html,
     Uint8List bytes,
     String? location,
     ValueChanged<String> event,
-  ) => FoliateHost(html, bytes, location, event);
+  ) => FoliateHost(html, bytes, location, event, source: source);
 }
 
 class FoliatePage extends StatefulWidget {
@@ -54,6 +56,35 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
   late final dwell = ReadingDwell(record);
   int? pages;
   late final history = EpubMeter.open(widget.account);
+  Timer? _upload;
+  Future<void> syncMeter() async {
+    _upload?.cancel();
+    _upload = null;
+    final remote = widget.store.sync;
+    if (remote == null) return;
+    final hash = widget.store.hash;
+    try {
+      final meter = await history;
+      await meter.reconcile(hash, (after, events) async {
+        if (remote.client.auth.currentUser?.id != remote.accountId) return [];
+        return await remote.client
+            .rpc<List>(
+              'sync_epub_meter',
+              params: {
+                'p_owner': remote.accountId,
+                'p_book': remote.hash,
+                'p_after': after,
+                'p_events': events,
+              },
+            )
+            .timeout(const Duration(seconds: 6));
+      });
+      if (mounted) setState(() => pages = meter.total(hash: hash));
+    } catch (_) {
+      // Offline or migration pending. Pending spans remain in the local journal.
+    }
+  }
+
   Future<void> record([ReadingSpan? span]) async {
     try {
       final meter = await history;
@@ -62,7 +93,14 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
           widget.store.hash,
           span,
           DateTime.now(),
+          enqueue: widget.store.sync != null,
         );
+        if (mounted && widget.store.sync != null) {
+          _upload ??= Timer(const Duration(minutes: 1), () {
+            _upload = null;
+            unawaited(syncMeter());
+          });
+        }
         if (!mounted || !counted) return;
         if (pages != null) {
           setState(() => pages = pages! + 1);
@@ -80,6 +118,7 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
     dwell.active(state == AppLifecycleState.resumed);
     if (state != AppLifecycleState.resumed) {
       unawaited(flush());
+      if (_upload != null) unawaited(syncMeter());
     }
   }
 
@@ -125,6 +164,7 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
     );
     unawaited(record());
+    unawaited(syncMeter());
     timeout = Timer(
       const Duration(seconds: 45),
       () => setState(() => failed = true),
@@ -242,6 +282,7 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
     timer?.cancel();
     timeout?.cancel();
     unawaited(flush());
+    if (_upload != null) unawaited(syncMeter());
     if (speech != null) unawaited(speak(''));
     WidgetsBinding.instance.removeObserver(this);
     dwell.dispose();

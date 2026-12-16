@@ -1,3 +1,5 @@
+import 'package:meu_acervo/core/performance/thumbnail.dart';
+
 import 'dart:typed_data';
 
 import '../../data/book_lookup.dart';
@@ -42,22 +44,26 @@ class CoverThumbnail extends StatelessWidget {
             future: controller.load(editionId),
             builder: (context, snapshot) {
               if (snapshot.data case final cover?) {
-                return Image.memory(
-                  cover,
-                  cacheWidth: 320,
-                  fit: BoxFit.cover,
-                  semanticLabel: 'Capa de $title',
-                  errorBuilder: (_, _, _) => placeholder,
+                return SizedCover(
+                  (width) => Image.memory(
+                    cover,
+                    cacheWidth: width,
+                    fit: BoxFit.cover,
+                    semanticLabel: 'Capa de $title',
+                    errorBuilder: (_, _, _) => placeholder,
+                  ),
                 );
               }
               final isbn = validIsbn(coverIsbn ?? '');
               if (snapshot.connectionState == ConnectionState.done &&
                   isbn != null) {
-                return Image.network(
-                  'https://covers.openlibrary.org/b/isbn/$isbn-M.jpg?default=false',
-                  cacheWidth: 320,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => placeholder,
+                return SizedCover(
+                  (width) => Image.network(
+                    'https://covers.openlibrary.org/b/isbn/$isbn-M.jpg?default=false',
+                    cacheWidth: width,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => placeholder,
+                  ),
                 );
               }
               return placeholder;

@@ -1,3 +1,5 @@
+import '../data/range_source.dart';
+
 import 'dart:js_interop';
 import 'dart:typed_data';
 
@@ -10,8 +12,10 @@ class FoliateHost extends StatefulWidget {
     this.bytes,
     this.location,
     this.event, {
+    this.source,
     super.key,
   });
+  final RangeSource? source;
   final String html;
   final Uint8List bytes;
   final String? location;

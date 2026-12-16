@@ -1,3 +1,5 @@
+import 'core/performance/frames.dart';
+
 import 'dart:async';
 import 'dart:developer' as developer;
 
@@ -32,6 +34,7 @@ import 'package:meu_acervo/features/social/domain/repositories/social_repository
 Future<void> main() async {
   final startupTrace = developer.TimelineTask()..start('app.bootstrap');
   WidgetsFlutterBinding.ensureInitialized();
+  monitorFrames();
   final (_, appearance) = await (
     Hive.initFlutter(),
     ThemeController.load(),
