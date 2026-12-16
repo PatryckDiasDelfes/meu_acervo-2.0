@@ -1,0 +1,43 @@
+import base64, hashlib, io, zipfile
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+folder = Path('assets/foliate')
+js = (folder/'reader.js').read_text()
+html = (folder/'shell.html').read_text().replace('HASH',base64.b64encode(hashlib.sha256(js.encode()).digest()).decode()).replace('ACCENT','#306030').replace('SOURCE',js)
+data=io.BytesIO()
+with zipfile.ZipFile(data,'w',zipfile.ZIP_DEFLATED) as book:
+    book.writestr('mimetype','application/epub+zip')
+    book.writestr('META-INF/container.xml','<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+    book.writestr('book.opf','<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Teste</dc:title><dc:language>pt</dc:language></metadata><manifest><item id="s" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="s"/></spine></package>')
+    book.writestr('chapter.xhtml','<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Teste</title></head><body><script>top.postMessage("unsafe","*")</script>'+('<p>Capítulo de demonstração.</p>'*150)+'</body></html>')
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+    p=b.new_page(viewport={'width':380,'height':700})
+    p.on('console',lambda msg:print(msg.text[:120]))
+    p.on('pageerror',lambda error:print(error))
+    p.route('https://reader.test/', lambda route: route.fulfill(content_type='text/html',body='<iframe sandbox="allow-scripts allow-same-origin" width="360" height="640"></iframe>'))
+    p.goto('https://reader.test/')
+    p.evaluate("""([html,b64])=>{
+       window.events=[]
+       window.onmessage=e=>events.push(e.data)
+       const f=document.querySelector('iframe')
+       f.onload=()=>f.contentWindow.postMessage({bytes:Uint8Array.from(atob(b64),c=>c.charCodeAt(0))},'*')
+       f.srcdoc=html
+    }""",[html,base64.b64encode(data.getvalue()).decode()])
+    p.wait_for_timeout(1200)
+    print(p.evaluate('events'))
+    p.frames[1].locator('#forward').click(timeout=2000)
+    p.wait_for_timeout(700)
+    print(p.evaluate('events'))
+    assert p.evaluate("""!events.includes('unsafe') && new Set(events.map(x=>JSON.parse(x).cfi).filter(Boolean)).size>=2""")
+    last=p.evaluate("events.map(e=>JSON.parse(e).cfi).filter(Boolean).at(-1)")
+    p.evaluate("""([html,b64,cfi])=>{
+       window.events=[]
+       const f=document.querySelector('iframe')
+       f.onload=()=>f.contentWindow.postMessage({bytes:Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),cfi},location.origin)
+       f.srcdoc=html
+    }""",[html,base64.b64encode(data.getvalue()).decode(),last])
+    p.wait_for_timeout(900)
+    assert p.evaluate("events.some(e=>JSON.parse(e).ready)")
+    assert p.evaluate("events.map(e=>JSON.parse(e).cfi).filter(Boolean).at(-1)")==last
+    print('Retomada confirmada')

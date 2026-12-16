@@ -1,3 +1,5 @@
+import '../../engine/reading_engine.dart';
+
 import 'dart:async';
 
 import 'package:file_saver/file_saver.dart';
@@ -6,7 +8,6 @@ import 'dart:developer' as developer;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart'
     show compute, kIsWeb, defaultTargetPlatform, TargetPlatform;
@@ -17,11 +18,9 @@ import 'package:uuid/uuid.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_import.dart';
 import 'package:meu_acervo/features/epub/data/epub_binary_store.dart';
-import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
 import 'package:meu_acervo/features/epub/data/epub_legacy_library_migration.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_library_statistics_page.dart';
 import 'package:meu_acervo/shared/widgets/page_intro.dart';
-import 'package:meu_acervo/features/epub/presentation/pages/epub_reader_page.dart';
 import 'package:meu_acervo/features/epub/presentation/widgets/epub_book_cover.dart';
 
 /// Biblioteca local de arquivos EPUB.
@@ -640,7 +639,11 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
 
   bool _openingBook = false;
 
-  Future<void> _openBook(Box<dynamic> box, Map<String, dynamic> book) async {
+  Future<void> _openBook(
+    Box<dynamic> box,
+    Map<String, dynamic> book, {
+    bool foliate = false,
+  }) async {
     if (_openingBook) return;
     final trace = developer.TimelineTask()..start('epub.open');
     _openingBook = true;
@@ -650,7 +653,6 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       final saved = box.get(id);
       if (saved is! Map) return;
       var current = Map<String, dynamic>.from(saved);
-      EpubPositionSync? sync;
 
       // Mobile keeps large EPUB binaries in files, not in Hive's in-memory
       // value cache. Only the book currently being read is loaded into RAM.
@@ -695,27 +697,26 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         }
       }
 
-      try {
-        final client = Supabase.instance.client;
-        if (client.auth.currentUser?.id == widget.accountId) {
-          sync = EpubPositionSync(client, widget.accountId, hash);
-        }
-      } catch (_) {
-        // Local reading never depends on the cloud session or connectivity.
-      }
       if (!mounted) return;
-      await Navigator.of(context, rootNavigator: true).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) =>
-              widget.readerPageOverride ??
-              EpubReaderPage(
-                book: current,
-                box: box,
-                positionSync: sync,
-                readerViewOverride: widget.readerViewOverride,
-              ),
-        ),
+      final session = ReadingSession(
+        current,
+        box,
+        hash,
+        widget.accountId,
+        widget.readerViewOverride,
+        widget.readerPageOverride,
       );
+      final navigator = Navigator.of(context, rootNavigator: true);
+      if (foliate) {
+        final complete = await navigator.push<bool>(
+          MaterialPageRoute(
+            builder: (_) => const FoliateReader().build(session),
+          ),
+        );
+        if (complete != true || !mounted) return;
+      }
+      final page = const ClassicReader().build(session);
+      await navigator.push<void>(MaterialPageRoute(builder: (_) => page));
     } catch (_) {
       _error = 'Falha ao abrir o EPUB. Verifique o arquivo local.';
     } finally {
@@ -859,7 +860,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     final menu = PopupMenuButton<String>(
       tooltip: 'Opções de $title',
       onSelected: (action) {
-        if (action == 'export' || action == 'restore') {
+        if (action == 'foliate') {
+          unawaited(_openBook(box, book, foliate: true));
+        } else if (action == 'export' || action == 'restore') {
           unawaited(_transfer(box, book, action == 'restore'));
         } else if (action == 'cover') {
           unawaited(_editCover(box, book));
@@ -868,6 +871,11 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         }
       },
       itemBuilder: (_) => [
+        if (kIsWeb || defaultTargetPlatform == TargetPlatform.android)
+          const PopupMenuItem(
+            value: 'foliate',
+            child: Text('Ler com Foliate (experimental)'),
+          ),
         const PopupMenuItem(
           value: 'export',
           child: Text('Exportar arquivo EPUB'),

@@ -133,6 +133,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool _viewerReady = false;
   bool _remoteReconciliationStarted = false;
   int _viewerGeneration = 0;
+  Widget? _cachedViewer;
   bool _active = true;
   bool _failed = false;
   String? _loadErrorMessage;
@@ -243,6 +244,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     if (!mounted) return;
     setState(() {
       _viewerReady = false;
+      _cachedViewer = null;
       _viewerGeneration++;
     });
   }
@@ -811,6 +813,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                     _failed = false;
                     _loadErrorMessage = null;
                     _viewerReady = false;
+                    _cachedViewer = null;
                     _viewerGeneration++;
                   });
                 },
@@ -842,7 +845,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     return Stack(
       fit: StackFit.expand,
       children: [
-        EpubReaderViewer(
+        _cachedViewer ??= EpubReaderViewer(
           key: ValueKey(_viewerGeneration),
           controller: _readerController.engine,
           source: _readerController.source,

@@ -50,7 +50,7 @@ class BookListController implements Organizer {
   List<String> locations = [];
   List<GuestCopy>? _source;
   List<GuestCopy> _sorted = [];
-  Map<String, String> _searchIndex = {};
+  Map<String, (String, String)> _searchIndex = {};
   (String, String?, bool)? _selection;
   Map<String, List<GuestCopy>> _groups = {};
   List<List<GuestCopy>> _visible = [];
@@ -82,11 +82,8 @@ class BookListController implements Organizer {
     final normalizedFilter = filter.trim().toLowerCase();
     for (final copy in descending ? _sorted.reversed : _sorted) {
       if (shelf != null && copy.location != shelf) continue;
-      final key = copy.editionKey;
-      if (normalizedFilter.isEmpty ||
-          (_searchIndex[copy.id] ?? _searchableText(copy)).contains(
-            normalizedFilter,
-          )) {
+      final (key, text) = _searchIndex[copy.id] ?? _searchableText(copy);
+      if (normalizedFilter.isEmpty || text.contains(normalizedFilter)) {
         (result[key] ??= []).add(copy);
       }
     }
@@ -115,30 +112,37 @@ class BookListController implements Organizer {
     }
   }
 
-  static String _searchableText(GuestCopy copy) => [
-    copy.title,
-    copy.author,
-    copy.location,
-    copy.isbn,
-    copy.editionKey,
-  ].join(' ').toLowerCase();
+  static (String, String) _searchableText(GuestCopy copy) {
+    final key = copy.editionKey;
+    return (
+      key,
+      [
+        copy.title,
+        copy.author,
+        copy.location,
+        copy.isbn,
+        key,
+      ].join(' ').toLowerCase(),
+    );
+  }
 
   static (
     List<GuestCopy>,
     List<GuestCopy>,
     Map<String, List<GuestCopy>>,
-    Map<String, String>,
+    Map<String, (String, String)>,
   )
   _prepare(List<GuestCopy> rows) {
     final sorted = [...rows]
       ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     final grouped = <String, List<GuestCopy>>{};
-    for (final book in sorted) {
-      (grouped[book.editionKey] ??= []).add(book);
-    }
+
     final searchIndex = {
       for (final book in sorted) book.id: _searchableText(book),
     };
+    for (final book in sorted) {
+      (grouped[searchIndex[book.id]!.$1] ??= []).add(book);
+    }
     return (rows, sorted, grouped, searchIndex);
   }
 

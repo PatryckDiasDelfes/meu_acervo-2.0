@@ -1,0 +1,13 @@
+<!doctype html><html lang="pt-BR"><meta charset=utf-8>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HASH'; style-src 'unsafe-inline' blob:; img-src data: blob:; font-src data: blob:; frame-src blob:; media-src blob:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{display:flex;flex-direction:column;height:100vh;margin:0;font:16px sans-serif;background:white}
+foliate-view{display:block;flex:1;min-height:0}
+footer{display:flex;align-items:center;padding:4px;gap:4px}
+output{flex:1;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+button{min-width:44px;height:48px;border:0;border-radius:12px;color:white;background:ACCENT;font-size:18px}
+</style>
+<foliate-view></foliate-view>
+<footer><button id="back" aria-label="Anterior">‹</button><button id="minus" aria-label="Diminuir letra">A−</button><output>Carregando…</output><button id="plus" aria-label="Ampliar letra">A+</button><button id="forward" aria-label="Próxima">›</button></footer>
+<script>SOURCE</script></html>
