@@ -694,7 +694,8 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
             ),
             EpubReaderSliderControl(
               label: 'Velocidade',
-              value: '${(widget.bindings.preferences.speechRate * 100).round()}%',
+              value:
+                  '${(widget.bindings.preferences.speechRate * 100).round()}%',
               current: widget.bindings.preferences.speechRate,
               min: 0.25,
               max: 1.0,
@@ -791,14 +792,16 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                         ),
                         EpubReaderSliderControl(
                           label: 'Nível',
-                          value: '${(widget.bindings.preferences.screenBrightness * 100).round()}%',
+                          value:
+                              '${(widget.bindings.preferences.screenBrightness * 100).round()}%',
                           current: widget.bindings.preferences.screenBrightness,
                           min: 0,
                           max: 1,
                           divisions: 20,
                           onChanged: (_) {},
                           onChangeEnd: (value) => update(
-                            () => widget.bindings.setApplicationBrightness(value),
+                            () =>
+                                widget.bindings.setApplicationBrightness(value),
                           ),
                         ),
                       ],
