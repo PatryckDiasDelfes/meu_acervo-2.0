@@ -524,7 +524,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         if (bytes == null) {
           if (mounted) {
             setState(() {
-              _error = 'O arquivo EPUB não foi encontrado no armazenamento local.';
+              _error =
+                  'O arquivo EPUB não foi encontrado no armazenamento local.';
             });
           }
           return;
