@@ -274,6 +274,15 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
+  void _previewPreferences(EpubReaderPreferences next) {
+    final speechRateChanged =
+        next.speechRate != _readerController.preferences.speechRate;
+    _displayController.previewPreferences(next);
+    if (speechRateChanged && _audioController.isSpeaking) {
+      unawaited(_audioController.updateSpeechRate(next.speechRate));
+    }
+  }
+
   Future<void> _updatePreferences(EpubReaderPreferences next) async {
     final speechRateChanged =
         next.speechRate != _readerController.preferences.speechRate;
@@ -436,6 +445,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           readFailed: () => _failed,
           readIsSpeaking: () => _audioController.isSpeaking,
           readIsPaused: () => _audioController.isPaused,
+          previewPreferences: _previewPreferences,
           updatePreferences: _updatePreferences,
           saveReadingProfile: _saveReadingProfile,
           renameReadingProfile: _renameReadingProfile,
@@ -447,6 +457,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           pauseTts: _pauseTts,
           resumeTts: _resumeTts,
           startOrStopTts: _startOrStopTts,
+          previewApplicationBrightness: (value) {
+            unawaited(_platformAdapter.setBrightness(value));
+          },
           setApplicationBrightness: _setApplicationBrightness,
           resetSettings: _resetSettings,
         ),
