@@ -99,7 +99,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       EpubReaderSessionController();
   late final EpubReaderNavigationController _navigationController =
       EpubReaderNavigationController(
-        search: _readerController.engine.search,
+        search: (query) => _readerController.engine.search(query: query),
         displayCfi: (cfi) => _readerController.engine.display(cfi: cfi),
       );
   late final EpubReaderController _readerController = EpubReaderController(
