@@ -13,7 +13,7 @@ import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/home/presentation/pages/guest_home_page.dart';
 import 'package:meu_acervo/features/home/presentation/pages/guest_access_page.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
-import 'package:meu_acervo/features/guest_library/presentation/guest_transfer_page.dart';
+import 'package:meu_acervo/features/collection/presentation/pages/guest_transfer_page.dart';
 import 'package:meu_acervo/features/account/presentation/pages/account_page.dart';
 import 'package:meu_acervo/features/auth/presentation/pages/recovery_page.dart';
 import 'package:meu_acervo/features/auth/presentation/pages/sign_in_page.dart';
@@ -95,11 +95,13 @@ GoRouter createAppRouter({
       path: '/incorporar-acervo',
       builder: (_, _) {
         final user = session.session!.user;
+        final accountApi = transferApi(user.id);
         return GuestTransferPage(
           key: ValueKey(user.id),
           library: guestLibrary,
           account: user.email ?? user.id,
-          api: transferApi(user.id),
+          api: accountApi,
+          repository: RestLibraryRepository(accountApi),
         );
       },
     ),

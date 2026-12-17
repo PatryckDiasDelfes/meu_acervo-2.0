@@ -1,11 +1,8 @@
+import '../widgets/library_account_menu.dart';
+
 import 'package:meu_acervo/shared/widgets/library_screen.dart';
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 
-import '../../../guest_library/presentation/pages/collector_page.dart';
-import '../../../guest_library/presentation/controllers/collector.dart';
-import '../../../guest_library/data/guest_library.dart';
-import '../../../guest_library/data/inventory.dart';
-import 'sync_page.dart';
 import '../../../loans/data/datasources/organization_remote_datasource.dart';
 import '../../../loans/data/repositories/rest_organization_repository.dart';
 import '../../data/offline_library.dart';
@@ -20,7 +17,6 @@ import '../../../catalog/data/book_lookup.dart';
 import '../../../catalog/presentation/pages/scan_page.dart';
 import 'edition_details_page.dart';
 
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:meu_acervo/shared/widgets/library_view.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +28,6 @@ import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
 import 'package:meu_acervo/features/catalog/data/external_edition.dart';
-import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_dialog.dart';
@@ -43,7 +38,10 @@ import 'package:meu_acervo/features/collection/presentation/controllers/library_
 import 'package:meu_acervo/features/collection/presentation/widgets/copy_actions_dialog.dart';
 import 'package:meu_acervo/features/collection/presentation/widgets/transfer_dialog.dart';
 import 'package:meu_acervo/features/contributions/presentation/pages/contribution_page.dart';
-import 'package:meu_acervo/shared/widgets/page_intro.dart';
+
+import '../widgets/catalog_panel.dart';
+import '../widgets/library_edit_dialog.dart';
+import '../widgets/library_notice.dart';
 
 class WorkspacePage extends StatefulWidget {
   const WorkspacePage({super.key});
@@ -91,7 +89,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     });
   }
 
-  bool _externalBusy = false;
+  final _externalBusy = ValueNotifier(false);
   static const _shortcuts = {
     '/paginometro': 'Paginômetro',
     '/mascote': 'Mascote',
@@ -204,6 +202,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     WidgetsBinding.instance.removeObserver(this);
     store?.removeListener(changed);
 
+    _externalBusy.dispose();
     _query.dispose();
     super.dispose();
   }
@@ -213,7 +212,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     final id = const Uuid().v4();
     await showDialog<bool>(
       context: context,
-      builder: (_) => _EditDialog(
+      builder: (_) => LibraryEditDialog(
         title: 'Novo acervo',
         label: 'Nome do acervo',
         maximumLength: 120,
@@ -258,11 +257,11 @@ class _WorkspacePageState extends State<WorkspacePage>
   }
 
   Future<void> _lookupExternal(LibraryController library, String isbn) async {
-    if (_externalBusy) return;
+    if (_externalBusy.value) return;
     final query = library.query;
     final category = library.searchCategory;
     final api = context.read<AcervoApi>();
-    setState(() => _externalBusy = true);
+    _externalBusy.value = true;
     try {
       final edition = await ExternalEdition.lookup(api, isbn);
       if (!mounted ||
@@ -300,7 +299,7 @@ class _WorkspacePageState extends State<WorkspacePage>
         );
       }
     } finally {
-      if (mounted) setState(() => _externalBusy = false);
+      if (mounted) _externalBusy.value = false;
     }
   }
 
@@ -391,7 +390,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     }
     final added = await showDialog<bool>(
       context: context,
-      builder: (_) => _EditDialog(
+      builder: (_) => LibraryEditDialog(
         title: duplicate ? 'Edição já cadastrada' : 'Adicionar ao acervo',
         subtitle: '${edition.title} · ${edition.label} · ${acervo.name}',
         extra: db == null
@@ -536,187 +535,12 @@ class _WorkspacePageState extends State<WorkspacePage>
             onPressed: () => context.push(route),
             icon: const Icon(Icons.bolt),
           ),
-        PopupMenuButton<String>(
-          tooltip: 'Configurações',
-          onSelected: (value) async {
-            if (value == 'incorporate') {
-              await context.push('/incorporar-acervo');
-              if (mounted) await store?.sync();
-              if (mounted) await library.loadCopies();
-            } else if (value == 'transfer' && library.selected != null) {
-              await _transfer(library.selected!);
-            } else if (value == 'category') {
-              await showModalBottomSheet<void>(
-                context: context,
-                showDragHandle: true,
-                builder: (ctx) => SafeArea(
-                  child: _Categories(
-                    selected: library.collectionCategory,
-                    change: (category) {
-                      Navigator.pop(ctx);
-                      library.collectionCategory = category;
-                      library.loadCopies();
-                    },
-                  ),
-                ),
-              );
-            } else if (value == 'trash') {
-              final db = store!;
-              final copies = db.trash;
-              final id = await showModalBottomSheet<String>(
-                context: context,
-                showDragHandle: true,
-                builder: (ctx) => SafeArea(
-                  child: copies.isEmpty
-                      ? const ListTile(title: Text('A lixeira está vazia.'))
-                      : ListView.builder(
-                          itemCount: copies.length,
-                          itemBuilder: (_, i) => ListTile(
-                            title: Text(copies[i]['edition']['title']),
-                            subtitle: Text('Exemplar ${copies[i]['ordinal']}'),
-                            trailing: TextButton(
-                              onPressed: () =>
-                                  Navigator.pop(ctx, copies[i]['id']),
-                              child: const Text('Restaurar'),
-                            ),
-                          ),
-                        ),
-                ),
-              );
-              if (id != null && context.mounted) {
-                try {
-                  await db.archive(id, false);
-                  await library.loadCopies();
-                } on LibraryFailure catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(SnackBar(content: Text(e.message)));
-                  }
-                }
-              }
-            } else if (value == 'collector') {
-              final db = store!;
-              final all = db.books;
-              final versions = {
-                for (final row in all)
-                  "${row['registrationId']}:${row['ordinal']}":
-                      (row['copyVersion'] ?? 0) as int,
-              };
-              final rows = [
-                for (final row in all)
-                  GuestCopy(
-                    id: "${row['registrationId']}:${row['ordinal']}",
-                    title: row['edition']['title'],
-                    author: row['edition']['author'] ?? '',
-                    isbn: row['edition']['isbn'] ?? '',
-                    location: [
-                      row['library'],
-                      row['shelf'],
-                    ].whereType<String>().join(' • '),
-                    inventory: Inventory.fromJson(row['inventory'] ?? {}),
-                  ),
-              ];
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => CollectorPage(
-                    Collector(
-                      rows,
-                      db.saveCollector,
-                      annotate: (id, tag, position) async {
-                        await db.revise(
-                          id,
-                          tag: tag,
-                          position: position,
-                          expected: versions[id],
-                        );
-                        versions[id] = versions[id]! + 1;
-                      },
-                    ),
-                    () async => db.annotations,
-                  ),
-                ),
-              );
-            } else if (value == 'sync') {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => SyncPage(store!)),
-              );
-            } else if (value == 'exit') {
-              await _signOut();
-            } else if (value == 'local') {
-              await context.push('/acervo-local');
-            } else if (value == 'account') {
-              await context.push('/conta');
-            } else if (value == 'shortcut') {
-              await _editShortcut();
-            } else if (value == 'premium-admin') {
-              await context.push('/admin/premium');
-            } else {
-              final id = context.read<SessionController>().session?.user.id;
-              if (id != null) {
-                await Clipboard.setData(ClipboardData(text: id));
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Código copiado.')),
-                  );
-                }
-              }
-            }
-          },
-          itemBuilder: (_) => [
-            if (store != null)
-              const PopupMenuItem(
-                value: 'incorporate',
-                child: Text('Incorporar acervo local'),
-              ),
-            if (library.selected != null)
-              const PopupMenuItem(
-                value: 'transfer',
-                child: Text('Importar e exportar'),
-              ),
-            const PopupMenuItem(
-              value: 'category',
-              child: Text('Filtrar por categoria'),
-            ),
-            if (store != null)
-              const PopupMenuItem(value: 'trash', child: Text('Lixeira')),
-            if (store != null)
-              const PopupMenuItem(
-                value: 'collector',
-                child: Text('Colecionador'),
-              ),
-            PopupMenuItem<String>(
-              enabled: false,
-              child: Text(
-                context.read<SessionController>().account ?? 'Minha conta',
-              ),
-            ),
-            const PopupMenuItem(
-              value: 'code',
-              child: Text('Copiar código de conta'),
-            ),
-            const PopupMenuItem(
-              value: 'local',
-              child: Text('Acervo neste dispositivo'),
-            ),
-            const PopupMenuItem(
-              value: 'account',
-              child: Text('Conta e privacidade'),
-            ),
-            const PopupMenuItem(
-              value: 'shortcut',
-              child: Text('Personalizar atalho'),
-            ),
-            if (context.read<SessionController>().isPremiumAdmin)
-              const PopupMenuItem(
-                value: 'premium-admin',
-                child: Text('Administração Premium'),
-              ),
-            if (store != null)
-              const PopupMenuItem(value: 'sync', child: Text('Sincronização')),
-            const PopupMenuItem(value: 'exit', child: Text('Sair da conta')),
-          ],
+        LibraryAccountMenu(
+          library: library,
+          store: store,
+          transfer: _transfer,
+          signOut: _signOut,
+          editShortcut: _editShortcut,
         ),
       ],
       view: _acervoPanel(library),
@@ -894,7 +718,7 @@ class _WorkspacePageState extends State<WorkspacePage>
                 ),
               ),
             if (library.acervoError case final message?) ...[
-              _Notice(message: message, retry: library.loadAcervos),
+              LibraryNotice(message: message, retry: library.loadAcervos),
               TextButton.icon(
                 onPressed: () => context.push('/acervo-local'),
                 icon: const Icon(Icons.save_outlined),
@@ -909,7 +733,7 @@ class _WorkspacePageState extends State<WorkspacePage>
       footer: [
         if (library.isLoadingCollection) const LinearProgressIndicator(),
         if (library.collectionError case final message?)
-          _Notice(message: message, retry: library.loadCopies)
+          LibraryNotice(message: message, retry: library.loadCopies)
         else if (library.collection?.nextOffset != null &&
             !library.isLoadingCollection)
           TextButton(
@@ -1069,7 +893,17 @@ class _WorkspacePageState extends State<WorkspacePage>
                   constraints: const BoxConstraints(maxWidth: 760),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
-                    child: _catalogPanel(library),
+                    child: CatalogPanel(
+                      library: library,
+                      query: _query,
+                      busy: _externalBusy,
+                      manual: _addManual,
+                      lookup: _lookupExternal,
+                      cover: _cover,
+                      correct: _correct,
+                      register: _register,
+                      publish: _requestPublication,
+                    ),
                   ),
                 ),
               ),
@@ -1080,413 +914,5 @@ class _WorkspacePageState extends State<WorkspacePage>
     } finally {
       _catalogDialogOpen = false;
     }
-  }
-
-  Widget _catalogPanel(LibraryController library) {
-    void search() {
-      library.query = _query.text;
-      library.search();
-    }
-
-    final isbn = isbnCandidate(library.query);
-    return _Panel(
-      title: 'Catálogo',
-      action: OutlinedButton(
-        onPressed: _addManual,
-        child: const Text('Cadastrar manualmente'),
-      ),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _query,
-                maxLength: 200,
-                decoration: InputDecoration(
-                  suffixIcon: IconButton(
-                    tooltip: 'Ler ISBN',
-                    icon: const Icon(Icons.qr_code_scanner),
-                    onPressed: () async {
-                      final result = await scanBooks(context);
-                      if (!mounted || result == null || result.isEmpty) return;
-                      _query.text = result.first;
-                      library.query = result.first;
-                      await library.search();
-                      if (mounted &&
-                          library.catalogError == null &&
-                          library.catalog?.items.isEmpty == true &&
-                          library.query == result.first) {
-                        await _lookupExternal(library, result.first);
-                      }
-                    },
-                  ),
-                  labelText: 'Título, autor ou ISBN',
-                  counterText: '',
-                ),
-                textInputAction: TextInputAction.search,
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => search(),
-              ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(onPressed: search, child: const Text('Buscar')),
-          ],
-        ),
-        const SizedBox(height: 12),
-        _Categories(
-          selected: library.searchCategory,
-          change: (category) {
-            library.searchCategory = category;
-            search();
-          },
-        ),
-        if (library.selected == null)
-          const _Notice(message: 'Crie um acervo para adicionar exemplares.'),
-        if (library.catalog?.items.isEmpty ?? false)
-          const _Notice(
-            message:
-                'Nenhuma edição encontrada. Tente outro termo ou categoria.',
-          ),
-        if (isbn != null &&
-            isbnCandidate(_query.text) == isbn &&
-            library.catalog?.items.isEmpty == true &&
-            !library.isLoadingCatalog &&
-            library.catalogError == null)
-          OutlinedButton(
-            onPressed: _externalBusy
-                ? null
-                : () => _lookupExternal(library, isbn),
-            child: Text(
-              _externalBusy
-                  ? 'Consultando fontes externas…'
-                  : 'Buscar ISBN nas fontes externas',
-            ),
-          ),
-        for (final edition in library.catalog?.items ?? const <Edition>[])
-          _EditionTile(
-            key: ValueKey(edition.id),
-            edition: edition,
-            cover: () => _cover(edition),
-            correction: edition.isPrivate ? null : () => _correct(edition),
-            open: () => context.push(
-              Uri(
-                path: '/leitura/capitulos',
-                queryParameters: {
-                  'obra': edition.workId,
-                  'titulo': edition.title,
-                },
-              ).toString(),
-            ),
-            add: library.selected == null ? null : () => _register(edition),
-            publication: edition.isPrivate
-                ? () => _requestPublication(edition)
-                : null,
-          ),
-        if (library.isLoadingCatalog) const LinearProgressIndicator(),
-        if (library.catalogError case final message?)
-          _Notice(message: message, retry: library.search)
-        else if (library.catalog?.nextOffset != null &&
-            !library.isLoadingCatalog)
-          TextButton(
-            onPressed: () => library.search(append: true),
-            child: const Text('Carregar mais edições'),
-          ),
-      ],
-    );
-  }
-}
-
-class _Panel extends StatelessWidget {
-  const _Panel({required this.title, this.action, required this.children});
-
-  final String title;
-  final Widget? action;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    clipBehavior: Clip.antiAlias,
-    child: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.headlineSmall),
-            ?action,
-          ],
-        ),
-        const SizedBox(height: 16),
-        ...children,
-      ],
-    ),
-  );
-}
-
-class _Categories extends StatelessWidget {
-  const _Categories({required this.selected, required this.change});
-
-  final Category? selected;
-  final ValueChanged<Category?> change;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Wrap(
-      spacing: 6,
-      runSpacing: 4,
-      children: [
-        ChoiceChip(
-          label: const Text('Todos'),
-          selected: selected == null,
-          onSelected: (_) => change(null),
-        ),
-        for (final category in Category.values)
-          ChoiceChip(
-            label: Text(category.plural),
-            selected: selected == category,
-            onSelected: (_) => change(category),
-          ),
-      ],
-    ),
-  );
-}
-
-class _EditionTile extends StatelessWidget {
-  const _EditionTile({
-    super.key,
-    required this.edition,
-    this.open,
-    this.add,
-    this.publication,
-    this.cover,
-    this.correction,
-  });
-
-  final Edition edition;
-  final VoidCallback? open;
-  final VoidCallback? add;
-  final VoidCallback? publication;
-  final VoidCallback? cover;
-  final VoidCallback? correction;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final metadata = [
-      edition.category.singular,
-      if (edition.isPrivate) 'Privado',
-      edition.label,
-      ?edition.publisher,
-      ?edition.isbn,
-    ].join(' · ');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border.all(color: colors.outlineVariant),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: ListTile(
-          onTap: add ?? open,
-          title: Text(edition.title),
-          subtitle: Text(metadata),
-          trailing:
-              add == null &&
-                  publication == null &&
-                  cover == null &&
-                  correction == null
-              ? null
-              : Wrap(
-                  children: [
-                    if (cover != null ||
-                        correction != null ||
-                        publication != null)
-                      PopupMenuButton<VoidCallback>(
-                        tooltip: 'Opções de ${edition.title}',
-                        onSelected: (action) => action(),
-                        itemBuilder: (_) => [
-                          if (open case final callback?)
-                            PopupMenuItem(
-                              value: callback,
-                              child: const Text('Ver capítulos'),
-                            ),
-                          if (cover case final callback?)
-                            PopupMenuItem(
-                              value: callback,
-                              child: const Text('Capa privada'),
-                            ),
-                          if (correction case final callback?)
-                            PopupMenuItem(
-                              value: callback,
-                              child: const Text('Sugerir correção'),
-                            ),
-                          if (publication case final callback?)
-                            PopupMenuItem(
-                              value: callback,
-                              child: const Text('Solicitar publicação'),
-                            ),
-                        ],
-                      ),
-                    if (add != null)
-                      IconButton(
-                        tooltip: 'Adicionar ${edition.title}',
-                        icon: const Icon(Icons.add),
-                        onPressed: add,
-                      ),
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Notice extends StatelessWidget {
-  const _Notice({required this.message, this.retry});
-
-  final String message;
-  final VoidCallback? retry;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Semantics(
-      liveRegion: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(message),
-          if (retry != null)
-            TextButton(onPressed: retry, child: const Text('Tentar novamente')),
-        ],
-      ),
-    ),
-  );
-}
-
-class _EditDialog extends StatefulWidget {
-  final Widget? extra;
-  const _EditDialog({
-    this.extra,
-    required this.title,
-    this.subtitle,
-    required this.label,
-    this.initialValue = '',
-    this.maximumLength,
-    this.keyboard,
-    required this.button,
-    required this.validate,
-    required this.submit,
-  });
-
-  final String title;
-  final String? subtitle;
-  final String label;
-  final String initialValue;
-  final int? maximumLength;
-  final TextInputType? keyboard;
-  final String button;
-  final String? Function(String) validate;
-  final Future<void> Function(String) submit;
-
-  @override
-  State<_EditDialog> createState() => _EditDialogState();
-}
-
-class _EditDialogState extends State<_EditDialog> {
-  final _form = GlobalKey<FormState>();
-  late final TextEditingController _input = TextEditingController(
-    text: widget.initialValue,
-  );
-  bool _saving = false;
-  String? _error;
-  String? _attemptedValue;
-
-  Future<void> _save() async {
-    if (_saving || !_form.currentState!.validate()) return;
-    final value = _input.text.trim();
-    setState(() {
-      _saving = true;
-      _error = null;
-      _attemptedValue = value;
-    });
-    try {
-      await widget.submit(value);
-      if (mounted) Navigator.of(context).pop(true);
-    } on LibraryFailure catch (error) {
-      if (mounted) setState(() => _error = error.message);
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_saving,
-    child: AlertDialog(
-      title: Text(widget.title),
-      scrollable: true,
-      content: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PageIntro(
-              eyebrow: 'Organização da biblioteca',
-              title: widget.title,
-              description:
-                  widget.subtitle ??
-                  'Preencha os dados para atualizar sua coleção.',
-              icon: Icons.library_books_outlined,
-            ),
-            if (widget.subtitle case final text?) ...[
-              Text(text),
-              const SizedBox(height: 12),
-            ],
-            TextFormField(
-              autofocus: true,
-              enabled: _attemptedValue == null,
-              controller: _input,
-              maxLength: widget.maximumLength,
-              keyboardType: widget.keyboard,
-              decoration: InputDecoration(
-                labelText: widget.label,
-                counterText: '',
-              ),
-              validator: (value) => widget.validate((value ?? '').trim()),
-              onFieldSubmitted: (_) => _save(),
-            ),
-            if (widget.extra != null)
-              IgnorePointer(ignoring: _saving, child: widget.extra!),
-            if (_error case final message?) ...[
-              const SizedBox(height: 12),
-              Semantics(liveRegion: true, child: Text(message)),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Fechar'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(_saving ? 'Salvando…' : widget.button),
-        ),
-      ],
-    ),
-  );
-
-  @override
-  void dispose() {
-    _input.dispose();
-    super.dispose();
   }
 }

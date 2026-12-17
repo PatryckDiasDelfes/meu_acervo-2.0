@@ -1,3 +1,5 @@
+import 'epub_status.dart';
+
 /// Métricas locais derivadas dos livros importados na biblioteca EPUB.
 class EpubLibraryStatistics {
   const EpubLibraryStatistics({
@@ -35,23 +37,14 @@ class EpubLibraryStatistics {
         continue;
       }
       total++;
-      final active =
-          value['sha256'] != null && value['foliateHash'] == value['sha256'];
-      final rawProgress = active ? value['foliateProgress'] : value['progress'];
-      final progress = rawProgress is num
-          ? rawProgress.toDouble().clamp(0.0, 1.0).toDouble()
-          : 0.0;
-      progressSum += progress;
-      final isFinished =
-          value['finished'] == true ||
-          (value['finished'] == null && progress >= 1);
-      if (isFinished) {
-        finished++;
-      } else if (progress > 0 ||
-          value['cfi'] is String && (value['cfi'] as String).isNotEmpty) {
-        reading++;
-      } else {
-        unread++;
+      progressSum += epubProgress(value);
+      switch (epubStatus(value)) {
+        case EpubReadingStatus.finished:
+          finished++;
+        case EpubReadingStatus.reading:
+          reading++;
+        case EpubReadingStatus.unread:
+          unread++;
       }
       final state = value['foliateState'];
       annotations += _validEntries(

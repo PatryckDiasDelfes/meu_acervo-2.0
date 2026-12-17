@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/guest_library.dart';
 import '../../data/inventory.dart';
 import '../controllers/inventory_controller.dart';
-import '../../../collection/presentation/controllers/organizer.dart';
+import '../controllers/organizer.dart';
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
 

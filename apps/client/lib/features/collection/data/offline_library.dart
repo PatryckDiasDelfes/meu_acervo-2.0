@@ -1,3 +1,7 @@
+import 'local/library_storage.dart';
+export 'local/library_storage.dart' show isEquivalentLibraryDocument;
+import 'local/offline_copy_index.dart';
+import 'synchronization/library_pull.dart';
 import 'local/copy_pages.dart' show CopyPages, LibraryBrowse;
 import 'synchronization/revision_merge.dart';
 import 'synchronization/copy_download.dart';
@@ -8,54 +12,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:hive_ce/hive.dart';
+
 import 'package:uuid/uuid.dart';
 
 import '../../../core/errors/library_failure.dart';
 import '../../../core/network/acervo_api.dart';
 
 typedef _Row = Map<String, dynamic>;
-
-/// Compara o documento completo antes de descartar a cópia legada do Hive.
-/// A ordem das linhas não é significativa; a ordem da fila de operações é.
-bool isEquivalentLibraryDocument(
-  Map<String, dynamic> actual,
-  Map<String, dynamic> expected,
-) {
-  const groups = ['collections', 'copies', 'editions', 'shelves'];
-  for (final group in groups) {
-    final left = _rowSignatures(actual[group]);
-    final right = _rowSignatures(expected[group]);
-    if (left == null || right == null || !listEquals(left, right)) {
-      return false;
-    }
-  }
-  if (jsonEncode(actual['queue']) != jsonEncode(expected['queue'])) {
-    return false;
-  }
-  for (final key in ['collector', 'device']) {
-    if (jsonEncode(actual[key]) != jsonEncode(expected[key])) return false;
-  }
-  return true;
-}
-
-List<String>? _rowSignatures(Object? value) {
-  if (value == null) return <String>[];
-  if (value is! List) return null;
-  try {
-    final signatures = value.map((row) {
-      if (row is! Map) throw const FormatException('Linha inválida');
-      return jsonEncode(row);
-    }).toList();
-    signatures.sort();
-    return signatures;
-  } catch (_) {
-    return null;
-  }
-}
-
-String _encode(_Row data) => jsonEncode(data);
-_Row _decode(String data) => jsonDecode(data) as _Row;
 
 // Only allow replay of explicitly supported operations with stable identities.
 class OfflineLibrary extends ChangeNotifier implements AcervoApi {
@@ -71,7 +34,8 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   final Future<LibraryVault> Function()? vaultFactory;
   final Future<void> Function(String owner)? cancel;
   final bool background, browseByTitle;
-  final browse = LibraryBrowse();
+  late final _index = OfflineCopyIndex(() => _copies, () => _vault);
+  LibraryBrowse get browse => _index.browse;
   Iterable<String> shelfNames(String? id) =>
       _shelves.values
           .where((row) => row['collection'] == id)
@@ -90,9 +54,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
 
   final AcervoApi remote;
   final String owner;
-  late final Future<Box<String>> _storage = Hive.openBox<String>(
-    'library_v1_$owner',
-  );
+  late final _storage = LibraryStorage(owner);
   var _editions = <String, _Row>{};
   var _collections = <String, _Row>{};
   var _copies = <String, _Row>{};
@@ -260,87 +222,6 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       if (c['archived'] != true)
         {...c, 'library': _collections[c['collection']]?['name']},
   ];
-  final _pages = CopyPages();
-  int _generation = 0;
-  List<_Row>? _ordered;
-  Map<String, int>? _buckets;
-  Future<void>? _indexing;
-  void _invalidatePages() {
-    browse.invalidate();
-    _generation++;
-    _ordered = null;
-    _buckets = null;
-    _pages.clear();
-  }
-
-  Future<void> _buildIndex(LibraryVault vault, int generation) async {
-    final ordered = _copies.values.toList(growable: false);
-    final buckets = <String, int>{};
-    final ids = <int>[];
-    final slice = Stopwatch()..start();
-    for (final row in ordered) {
-      ids.add(
-        row['archived'] == true
-            ? -1
-            : buckets.putIfAbsent(row['collection'], () => buckets.length),
-      );
-      if (slice.elapsedMilliseconds >= 4) {
-        await Future<void>.delayed(Duration.zero);
-        if (generation != _generation || _closed) return;
-        slice.reset();
-      }
-    }
-    await vault.indexCopies(ids);
-    if (generation == _generation && !_closed) {
-      _ordered = ordered;
-      _buckets = buckets;
-    }
-  }
-
-  Future<List<_Row>> _copyPage(
-    String collection,
-    int offset,
-    int limit, {
-    String term = '',
-    String? edition,
-    String? category,
-  }) async {
-    final vault = _vault;
-    if (vault != null &&
-        _copies.length >= 2000 &&
-        term.isEmpty &&
-        edition == null &&
-        category == null) {
-      // Keep the first frame independent from SQLite index construction.
-      if (_ordered == null && _indexing == null) {
-        _indexing = _buildIndex(vault, _generation)
-            .catchError((Object _) {
-              debugPrint('Índice temporário indisponível.');
-            })
-            .whenComplete(() {
-              _indexing = null;
-            });
-      }
-      final ordered = _ordered;
-      final bucket = _buckets?[collection];
-      if (ordered != null && bucket != null) {
-        final positions = await vault.copyOrdinals(bucket, offset, limit);
-        if (identical(ordered, _ordered)) {
-          return [for (final i in positions) ordered[i]];
-        }
-      }
-    }
-    return _pages.read(
-      _copies.values,
-      collection,
-      offset,
-      limit,
-      term: term,
-      edition: edition,
-      category: category,
-    );
-  }
-
   int _failures = 0;
   int? retrySeconds;
   static const root = 'collection/acervos';
@@ -350,33 +231,8 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       _vault =
           await (vaultFactory?.call() ??
               openNativeVault(owner, background: background));
-      var state = await _vault?.read();
-      if (background && state == null) return;
-      if (state == null) {
-        final box = await _storage;
-        final raw = box.get('state') ?? '{}';
-        state = raw.length > 250000
-            ? await compute<String, Document>(_decode, raw)
-            : _decode(raw);
-        if (_vault != null && state.isNotEmpty) {
-          try {
-            await _vault!.write(state);
-            final verified = await _vault!.read();
-            if (verified == null ||
-                !isEquivalentLibraryDocument(verified, state)) {
-              throw const FormatException(
-                'A cópia protegida não corresponde ao acervo legado.',
-              );
-            }
-            await box.delete('state');
-          } catch (_) {
-            // Never leave a partial vault that could hide the preserved Hive
-            // document on the next startup.
-            await _vault!.clear();
-            rethrow;
-          }
-        }
-      }
+      final state = await _storage.load(_vault, background: background);
+      if (state == null) return;
       collector = state['collector'];
       device = state['device'] ?? device;
       for (final row in state['collections'] ?? []) {
@@ -416,7 +272,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       await vault?.close();
       _opening = null;
       _queue.clear();
-      _invalidatePages();
+      _index.invalidate();
       _copies.clear();
       _editions.clear();
       _collections.clear();
@@ -434,7 +290,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   }
 
   Future<void> _save([Document? patch, Document? snapshot]) async {
-    _invalidatePages();
+    _index.invalidate();
     try {
       if (patch != null && _vault != null) {
         await _vault!.patch({...patch, 'queue': _queue, 'device': device});
@@ -451,14 +307,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
             'device': device,
             'shelves': _shelves.values.toList(),
           };
-      if (_vault != null) {
-        await _vault!.write(state);
-        return;
-      }
-      final encoded = _copies.length + _editions.length > 500
-          ? await compute(_encode, state)
-          : _encode(state);
-      await (await _storage).put('state', encoded);
+      await _storage.save(_vault, state);
     } catch (_) {
       throw const LibraryFailure(
         'Falha ao gravar no dispositivo. Confira o espaço disponível.',
@@ -492,7 +341,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       await _opening;
     } catch (_) {}
     await _serial;
-    await _indexing;
+    await _index.close();
     await _vault?.close();
   }
 
@@ -515,6 +364,38 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   int downloaded = 0;
   String? syncError;
   bool _checkpointPending = false;
+
+  Future<Map<String, _Row>?> _downloadPages(
+    String collection,
+    String revision,
+  ) async {
+    if (_download?.revision != revision ||
+        _download?.collection != collection) {
+      _download = CopyDownload(collection, revision);
+    }
+    final download = _download!;
+    final start = downloaded;
+    if (!await download.fetch(
+      remote,
+      _copies,
+      () => _closed || pending > 0,
+      (count) {
+        downloaded = start + count;
+        _signal();
+      },
+      restore: (seq) async => _vault?.stagedPage(download.scope, seq),
+      save: (seq, page) => _locked(() async {
+        if (!_closed && pending == 0 && identical(download, _download)) {
+          await _vault?.stagePage(download.scope, seq, page);
+        }
+      }),
+    )) {
+      return null;
+    }
+
+    _download = null;
+    return download.rows;
+  }
 
   Future<void> sync() async {
     if (_closed || syncing) return;
@@ -617,7 +498,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
             await _save(patch);
             if (previous.isNotEmpty) revision++;
           } catch (_) {
-            _invalidatePages();
+            _index.invalidate();
             _copies.addAll(previous);
             _queue.insert(0, op);
             rethrow;
@@ -627,104 +508,26 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
       if (_closed) return;
       if (background) return;
       if (!_closed && pending == 0) unawaited(cancel?.call(owner));
-      Future<List> manifest() async =>
-          await remote.request(root, query: {'revisions': '1'}) as List;
-      final list = await manifest();
-      final unchanged = {
-        for (final a in list)
-          if (a['revision'] != null &&
-              a['revision'] == _collections[a['id']]?['revision'])
-            a['id'],
-      };
-      if (unchanged.length == list.length &&
-          list.length == _collections.length) {
+
+      final snapshot = await LibraryPull(remote, root).fetch(
+        collections: _collections,
+        copies: _copies,
+        previousShelves: _shelves,
+        cancelled: () => _closed || pending > 0,
+        downloadPages: _downloadPages,
+      );
+      if (_closed || pending > 0) return;
+      if (snapshot == null) {
         _lastRefresh = DateTime.now();
         _failures = 0;
         offline = false;
         return;
       }
-      final fresh = <String, _Row>{};
-      final shelves = <String, _Row>{};
-      for (final c in _copies.values) {
-        if (unchanged.contains(c['collection'])) fresh[c['id']] = c;
-      }
-      for (final s in _shelves.values) {
-        if (unchanged.contains(s['collection'])) shelves[s['id']] = s;
-      }
-      for (final a in list) {
-        if (unchanged.contains(a['id'])) continue;
-        final base = '$root/${a['id']}';
-        for (final item in await remote.request('$base/shelves') as List) {
-          shelves[item['id']] = {...item as _Row, 'collection': a['id']};
-        }
-        if (a['syncPageSize'] == 500 && a['revision'] is String) {
-          if (_download?.revision != a['revision'] ||
-              _download?.collection != a['id']) {
-            _download = CopyDownload(a['id'], a['revision']);
-          }
-          final download = _download!;
-          final start = downloaded;
-          if (!await download.fetch(
-            remote,
-            _copies,
-            () => _closed || pending > 0,
-            (count) {
-              downloaded = start + count;
-              _signal();
-            },
-            restore: (seq) async => _vault?.stagedPage(download.scope, seq),
-            save: (seq, page) => _locked(() async {
-              if (!_closed && pending == 0 && identical(download, _download)) {
-                await _vault?.stagePage(download.scope, seq, page);
-              }
-            }),
-          )) {
-            return;
-          }
-          fresh.addAll(download.rows);
-          _download = null;
-          continue;
-        }
-        int? offset = 0;
-        while (offset != null) {
-          if (_closed || _queue.isNotEmpty) return;
-          final page = await remote.request(
-            '$root/${a['id']}/copies',
-            query: {'offset': '$offset', 'includeArchived': '1'},
-          ) as _Row;
-          for (final row in page['items']) {
-            fresh[row['id']] = {
-              ...row as _Row,
-              'collection': a['id'],
-              'events': _copies[row['id']]?['events'],
-            };
-          }
-          final next = page['nextOffset'] as int?;
-          if (next != null && next <= offset) throw const FormatException();
-          offset = next;
-        }
-        for (int start = 0; ; start += 200) {
-          if (_closed || _queue.isNotEmpty) return;
-          final items = await remote.request(
-            '$base/inventory',
-            query: {'offset': '$start'},
-          ) as List;
-          for (final item in items) {
-            fresh[item['id']]?['inventory'] = item;
-          }
-          if (items.length < 200) break;
-        }
-      }
-      if (list.any((a) => a['revision'] != null) &&
-          unchanged.length != list.length &&
-          jsonEncode(list) != jsonEncode(await manifest())) {
-        throw const LibraryFailure('Acervo mudou durante a sincronização.');
-      }
+
+      final list = snapshot.manifest;
+      final fresh = snapshot.copies;
+      final shelves = snapshot.shelves;
       await _locked(() async {
-        if (unchanged.length == list.length &&
-            list.length == _collections.length) {
-          return;
-        }
         if (_closed || _queue.isNotEmpty || list.isEmpty) return;
         final collections = {
           for (final a in list) a['id'] as String: a as _Row,
@@ -743,7 +546,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           'collector': collector,
           'device': device,
         });
-        _invalidatePages();
+        _index.invalidate();
         _collections = collections;
         _copies = fresh;
         _shelves = shelves;
@@ -1054,7 +857,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           }
           await _save(patch);
         } catch (_) {
-          _invalidatePages();
+          _index.invalidate();
           _queue.removeRange(queueLength, _queue.length);
           _shelves
             ..clear()
@@ -1102,7 +905,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
         'events': c['events'] ?? [],
       };
       if (parts.length == 4) {
-        return (await _copyPage(
+        return (await _index.read(
           parts[2],
           int.parse(query?['offset'] ?? '0'),
           200,
@@ -1171,7 +974,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
             term: q,
             category: category,
           )
-        : await _copyPage(
+        : await _index.read(
             parts[2],
             offset,
             51,

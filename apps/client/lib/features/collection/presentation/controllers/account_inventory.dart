@@ -4,7 +4,7 @@ import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/data/inventory.dart';
 import 'package:meu_acervo/features/loans/domain/repositories/organization_repository.dart';
 
-import 'organizer.dart';
+import '../../../guest_library/presentation/controllers/organizer.dart';
 import 'library_controller.dart';
 
 class AccountInventory implements Organizer {

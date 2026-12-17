@@ -3,7 +3,7 @@ import 'dart:developer' as developer;
 
 import 'package:meu_acervo/core/performance/worker.dart';
 
-import '../../../collection/presentation/controllers/organizer.dart';
+import 'organizer.dart';
 import '../../data/guest_library.dart';
 
 class BookListController implements Organizer {
