@@ -84,18 +84,21 @@ void main() {
       expect(messages, ['Nenhuma voz TTS foi encontrada no aparelho.']);
     });
 
-    test('mostra mensagens quando pause ou resume não são suportados', () async {
-      pauseResult = false;
-      resumeResult = false;
+    test(
+      'mostra mensagens quando pause ou resume não são suportados',
+      () async {
+        pauseResult = false;
+        resumeResult = false;
 
-      await controller.pause();
-      await controller.resume();
+        await controller.pause();
+        await controller.resume();
 
-      expect(messages, [
-        'A pausa não está disponível nesta versão do motor de voz.',
-        'Não foi possível retomar a leitura em voz alta.',
-      ]);
-    });
+        expect(messages, [
+          'A pausa não está disponível nesta versão do motor de voz.',
+          'Não foi possível retomar a leitura em voz alta.',
+        ]);
+      },
+    );
 
     test('interrompe fala ativa e apresenta falha ao iniciar', () async {
       speaking = true;

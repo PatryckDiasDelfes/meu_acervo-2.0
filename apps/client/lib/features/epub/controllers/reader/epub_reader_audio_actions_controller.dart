@@ -19,7 +19,7 @@ class EpubReaderAudioActionsController {
 
   final Future<List<Map<String, dynamic>>> Function() availableVoices;
   final Future<void> Function({required String name, required String locale})
-      setVoice;
+  setVoice;
   final Future<bool> Function() pauseAudio;
   final Future<bool> Function() resumeAudio;
   final bool Function() isSpeaking;
@@ -31,7 +31,8 @@ class EpubReaderAudioActionsController {
     List<Map<String, dynamic>> voices,
     String? selectedName,
     String? selectedLocale,
-  ) chooseVoice;
+  )
+  chooseVoice;
   final bool Function() isMounted;
   final void Function(String message) onMessage;
 
@@ -68,9 +69,7 @@ class EpubReaderAudioActionsController {
   Future<void> pause() async {
     final paused = await pauseAudio();
     if (!paused && isMounted()) {
-      onMessage(
-        'A pausa não está disponível nesta versão do motor de voz.',
-      );
+      onMessage('A pausa não está disponível nesta versão do motor de voz.');
     }
   }
 
