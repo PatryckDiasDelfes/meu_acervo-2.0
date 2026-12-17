@@ -176,6 +176,7 @@ GoRouter createAppRouter({
                             return OfflineLibrary(
                               transferApi(id),
                               id,
+                              browseByTitle: true,
                               schedule: scheduleUpload,
                               cancel: cancelUpload,
                             );

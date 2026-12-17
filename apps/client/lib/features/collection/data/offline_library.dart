@@ -1,4 +1,4 @@
-import 'local/copy_pages.dart' show CopyPages;
+import 'local/copy_pages.dart' show CopyPages, LibraryBrowse;
 import 'synchronization/revision_merge.dart';
 import 'synchronization/copy_download.dart';
 import 'local/stub.dart' if (dart.library.io) 'local/native.dart';
@@ -63,13 +63,23 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
     this.remote,
     this.owner, {
     this.background = false,
+    this.browseByTitle = false,
     this.schedule,
     this.cancel,
     this.vaultFactory,
   });
   final Future<LibraryVault> Function()? vaultFactory;
   final Future<void> Function(String owner)? cancel;
-  final bool background;
+  final bool background, browseByTitle;
+  final browse = LibraryBrowse();
+  Iterable<String> shelfNames(String? id) =>
+      _shelves.values
+          .where((row) => row['collection'] == id)
+          .map((row) => row['name'] as String)
+          .toSet()
+          .toList()
+        ..sort();
+
   final Future<void> Function(String owner)? schedule;
   LibraryVault? _vault;
 
@@ -256,6 +266,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   Map<String, int>? _buckets;
   Future<void>? _indexing;
   void _invalidatePages() {
+    browse.invalidate();
     _generation++;
     _ordered = null;
     _buckets = null;
@@ -1151,6 +1162,15 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
               .skip(offset)
               .take(51)
               .toList()
+        : browseByTitle && edition == null
+        ? await browse.read(
+            _copies.values,
+            parts[2],
+            offset,
+            51,
+            term: q,
+            category: category,
+          )
         : await _copyPage(
             parts[2],
             offset,

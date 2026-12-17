@@ -1,0 +1,243 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'library_app_bar.dart';
+import 'library_view.dart';
+
+/// Both sessions supply data and commands. This is the only library layout.
+class LibraryScreen extends StatelessWidget {
+  const LibraryScreen({
+    super.key,
+    required this.name,
+    required this.actions,
+    required this.empty,
+    required this.add,
+    required this.view,
+  });
+  final String name;
+  final List<Widget> actions;
+  final bool empty;
+  final VoidCallback? add;
+  final LibraryView view;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: LibraryAppBar(name: name, actions: actions),
+    floatingActionButton: FloatingActionButton.extended(
+      onPressed: add,
+      icon: const Icon(Icons.add),
+      label: Text(empty ? 'Adicionar primeiro livro' : 'Adicionar livro'),
+    ),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: view,
+      ),
+    ),
+  );
+}
+
+class LibraryHeader extends StatefulWidget {
+  const LibraryHeader({
+    super.key,
+    required this.status,
+    required this.collections,
+    required this.selected,
+    required this.count,
+    required this.select,
+    required this.create,
+    required this.batch,
+    required this.organize,
+    required this.summary,
+    required this.empty,
+    required this.searchable,
+    required this.query,
+    required this.search,
+    required this.shelves,
+    required this.shelf,
+    required this.filter,
+    required this.descending,
+    required this.sort,
+    required this.grid,
+    required this.toggle,
+    required this.columns,
+    required this.resize,
+    this.messages = const [],
+  });
+  final String status, query;
+  final Map<String, String> collections;
+  final String? selected, shelf;
+  final int count, columns;
+  final bool empty, searchable, descending, grid;
+  final VoidCallback? create, batch, organize, summary;
+  final VoidCallback sort, toggle;
+  final ValueChanged<int> resize;
+  final ValueChanged<String>? select;
+  final ValueChanged<String> search;
+  final ValueChanged<String?> filter;
+  final Iterable<String> shelves;
+  final List<Widget> messages;
+  @override
+  State<LibraryHeader> createState() => _LibraryHeaderState();
+}
+
+class _LibraryHeaderState extends State<LibraryHeader> {
+  Timer? timer;
+  late final field = TextEditingController(text: widget.query);
+  @override
+  void didUpdateWidget(LibraryHeader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected ||
+        (oldWidget.query != widget.query && timer == null)) {
+      timer?.cancel();
+      timer = null;
+      if (field.text != widget.query) field.text = widget.query;
+    }
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    field.dispose();
+    super.dispose();
+  }
+
+  void submit(String text) {
+    timer?.cancel();
+    timer = null;
+    widget.search(text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(w.status),
+        if (w.batch != null || w.organize != null || w.summary != null)
+          Wrap(
+            children: [
+              TextButton.icon(
+                icon: const Icon(Icons.qr_code_scanner),
+                onPressed: w.batch,
+                label: const Text('Lote'),
+              ),
+              TextButton.icon(
+                icon: const Icon(Icons.shelves),
+                onPressed: w.organize,
+                label: const Text('Organizar'),
+              ),
+              TextButton.icon(
+                icon: const Icon(Icons.bar_chart),
+                onPressed: w.summary,
+                label: const Text('Resumo'),
+              ),
+            ],
+          ),
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButton<String>(
+                isExpanded: true,
+                value: w.collections.containsKey(w.selected)
+                    ? w.selected
+                    : null,
+                items: [
+                  for (final item in w.collections.entries)
+                    DropdownMenuItem(
+                      value: item.key,
+                      child: Text(
+                        item.key == w.selected
+                            ? '${w.count} exemplares · Trocar acervo'
+                            : item.value,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: w.select == null
+                    ? null
+                    : (id) {
+                        if (id != null && id != w.selected) w.select!(id);
+                      },
+              ),
+            ),
+            IconButton(
+              tooltip: 'Novo acervo',
+              onPressed: w.create,
+              icon: const Icon(Icons.create_new_folder_outlined),
+            ),
+          ],
+        ),
+        ...w.messages,
+        if (w.empty) const ListTile(title: Text('Seu acervo está vazio.')),
+        if (w.searchable) ...[
+          TextFormField(
+            controller: field,
+            textInputAction: TextInputAction.search,
+            decoration: const InputDecoration(
+              labelText: 'Título, autor, ISBN ou estante',
+              prefixIcon: Icon(Icons.search),
+            ),
+            onFieldSubmitted: submit,
+            onChanged: (text) {
+              timer?.cancel();
+              timer = Timer(
+                const Duration(milliseconds: 180),
+                () => submit(text),
+              );
+            },
+          ),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            children: [
+              PopupMenuButton<({String? name})>(
+                tooltip: 'Filtrar por estante',
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: (name: null),
+                    child: Text('Todas as estantes'),
+                  ),
+                  const PopupMenuItem(
+                    value: (name: ''),
+                    child: Text('Sem estante'),
+                  ),
+                  for (final name in w.shelves)
+                    PopupMenuItem(value: (name: name), child: Text(name)),
+                ],
+                onSelected: (v) => w.filter(v.name),
+                child: Chip(
+                  label: Text(
+                    w.shelf == '' ? 'Sem estante' : w.shelf ?? 'Estantes',
+                  ),
+                  avatar: const Icon(Icons.filter_list),
+                ),
+              ),
+              ActionChip(
+                label: Text(w.descending ? 'Título Z–A' : 'Título A–Z'),
+                onPressed: w.sort,
+              ),
+              IconButton(
+                tooltip: w.grid ? 'Lista' : 'Grade',
+                icon: Icon(w.grid ? Icons.list : Icons.grid_view),
+                onPressed: w.toggle,
+              ),
+              if (w.grid)
+                DropdownButton<int>(
+                  value: w.columns,
+                  items: [
+                    for (final n in [2, 3, 4])
+                      DropdownMenuItem(value: n, child: Text('$n colunas')),
+                  ],
+                  onChanged: (n) {
+                    if (n != null) w.resize(n);
+                  },
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}

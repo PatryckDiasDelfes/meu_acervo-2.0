@@ -49,11 +49,13 @@ void main() {
   test('persiste 40 EPUBs preparados e identifica 20 duplicatas', () async {
     final queue = await Hive.openBox<dynamic>('epub_import_queue_stress');
     final imported = <Map<String, dynamic>>[];
+    // ZIP timestamps can change between encodes. Duplicate the actual files.
+    final originals = List.generate(20, (index) => _epubBytes('Livro $index'));
     var duplicates = 0;
 
     for (var index = 0; index < 40; index++) {
       final title = index < 20 ? 'Livro $index' : 'Livro ${index - 20}';
-      final bytes = _epubBytes(title);
+      final bytes = Uint8List.fromList(originals[index % 20]);
       final details = inspectEpubBook(bytes);
       await queue.put('item-$index', {
         'id': 'item-$index',

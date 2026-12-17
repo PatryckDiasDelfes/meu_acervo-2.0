@@ -1,4 +1,4 @@
-import 'package:meu_acervo/shared/widgets/library_app_bar.dart';
+import 'package:meu_acervo/shared/widgets/library_screen.dart';
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 
 import '../../../guest_library/presentation/pages/collector_page.dart';
@@ -78,7 +78,6 @@ class _WorkspacePageState extends State<WorkspacePage>
     }
   }
 
-  final _filter = TextEditingController();
   final _query = TextEditingController();
   bool _catalogStarted = false;
   bool _catalogDialogOpen = false;
@@ -99,7 +98,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     '/conta': 'Conta',
     '/emprestimos': 'Empréstimos',
   };
-  final _preferences = SharedPreferencesAsync();
+  late final _preferences = SharedPreferencesAsync();
   String? _shortcut;
   String get _shortcutKey =>
       'shortcut_${context.read<SessionController>().session?.user.id}';
@@ -204,7 +203,7 @@ class _WorkspacePageState extends State<WorkspacePage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     store?.removeListener(changed);
-    _filter.dispose();
+
     _query.dispose();
     super.dispose();
   }
@@ -212,7 +211,7 @@ class _WorkspacePageState extends State<WorkspacePage>
   Future<void> _createAcervo() async {
     final library = context.read<LibraryController>();
     final id = const Uuid().v4();
-    final created = await showDialog<bool>(
+    await showDialog<bool>(
       context: context,
       builder: (_) => _EditDialog(
         title: 'Novo acervo',
@@ -223,7 +222,6 @@ class _WorkspacePageState extends State<WorkspacePage>
         submit: (name) => library.createAcervo(id, name),
       ),
     );
-    if (mounted && created == true) _filter.clear();
   }
 
   Future<void> _addManual({
@@ -424,7 +422,6 @@ class _WorkspacePageState extends State<WorkspacePage>
       ),
     );
     if (mounted && added == true) {
-      _filter.clear();
       if (_catalogDialogOpen) Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -506,232 +503,233 @@ class _WorkspacePageState extends State<WorkspacePage>
   @override
   Widget build(BuildContext context) {
     final library = context.watch<LibraryController>();
-    return Scaffold(
-      appBar: LibraryAppBar(
-        name: library.selected?.name ?? 'Meu Acervo',
-        actions: [
-          if (store != null)
-            ListenableBuilder(
-              listenable: store!,
-              builder: (_, _) {
-                final db = store!;
-                return IconButton(
-                  tooltip:
-                      db.conflict ??
-                      (db.syncing
-                          ? 'Sincronizando…'
-                          : db.offline
-                          ? 'Sem conexão · Tentar novamente'
-                          : db.pending > 0
-                          ? 'Salvo no aparelho · ${db.pending} pendente(s) · Sincronizar'
-                          : 'Sincronizar acervo'),
-                  onPressed: db.syncing ? null : _sync,
-                  icon: Badge(
-                    isLabelVisible: db.pending > 0 || db.conflict != null,
-                    label: Text(db.conflict != null ? '!' : '${db.pending}'),
-                    child: Icon(db.offline ? Icons.cloud_off : Icons.sync),
-                  ),
-                );
-              },
-            ),
-          IconButton(
-            tooltip: 'Incorporar acervo local',
-            icon: const Icon(Icons.playlist_add),
-            onPressed: () async {
-              await context.push('/incorporar-acervo');
-              if (context.mounted) {
-                await store?.sync();
-                if (context.mounted) {
-                  await context.read<LibraryController>().loadCopies();
-                }
-              }
+    return LibraryScreen(
+      name: library.selected?.name ?? 'Meu Acervo',
+      actions: [
+        if (store != null)
+          ListenableBuilder(
+            listenable: store!,
+            builder: (_, _) {
+              final db = store!;
+              return IconButton(
+                tooltip:
+                    db.conflict ??
+                    (db.syncing
+                        ? 'Sincronizando…'
+                        : db.offline
+                        ? 'Sem conexão · Tentar novamente'
+                        : db.pending > 0
+                        ? 'Salvo no aparelho · ${db.pending} pendente(s) · Sincronizar'
+                        : 'Sincronizar acervo'),
+                onPressed: db.syncing ? null : _sync,
+                icon: Badge(
+                  isLabelVisible: db.pending > 0 || db.conflict != null,
+                  label: Text(db.conflict != null ? '!' : '${db.pending}'),
+                  child: Icon(db.offline ? Icons.cloud_off : Icons.sync),
+                ),
+              );
             },
           ),
-          if (_shortcut case final route?)
-            IconButton(
-              tooltip: _shortcuts[route]!,
-              onPressed: () => context.push(route),
-              icon: const Icon(Icons.bolt),
-            ),
-          PopupMenuButton<String>(
-            tooltip: 'Configurações',
-            onSelected: (value) async {
-              if (value == 'trash') {
-                final db = store!;
-                final copies = db.trash;
-                final id = await showModalBottomSheet<String>(
-                  context: context,
-                  showDragHandle: true,
-                  builder: (ctx) => SafeArea(
-                    child: copies.isEmpty
-                        ? const ListTile(title: Text('A lixeira está vazia.'))
-                        : ListView.builder(
-                            itemCount: copies.length,
-                            itemBuilder: (_, i) => ListTile(
-                              title: Text(copies[i]['edition']['title']),
-                              subtitle: Text(
-                                'Exemplar ${copies[i]['ordinal']}',
-                              ),
-                              trailing: TextButton(
-                                onPressed: () =>
-                                    Navigator.pop(ctx, copies[i]['id']),
-                                child: const Text('Restaurar'),
-                              ),
+        if (_shortcut case final route?)
+          IconButton(
+            tooltip: _shortcuts[route]!,
+            onPressed: () => context.push(route),
+            icon: const Icon(Icons.bolt),
+          ),
+        PopupMenuButton<String>(
+          tooltip: 'Configurações',
+          onSelected: (value) async {
+            if (value == 'incorporate') {
+              await context.push('/incorporar-acervo');
+              if (mounted) await store?.sync();
+              if (mounted) await library.loadCopies();
+            } else if (value == 'transfer' && library.selected != null) {
+              await _transfer(library.selected!);
+            } else if (value == 'category') {
+              await showModalBottomSheet<void>(
+                context: context,
+                showDragHandle: true,
+                builder: (ctx) => SafeArea(
+                  child: _Categories(
+                    selected: library.collectionCategory,
+                    change: (category) {
+                      Navigator.pop(ctx);
+                      library.collectionCategory = category;
+                      library.loadCopies();
+                    },
+                  ),
+                ),
+              );
+            } else if (value == 'trash') {
+              final db = store!;
+              final copies = db.trash;
+              final id = await showModalBottomSheet<String>(
+                context: context,
+                showDragHandle: true,
+                builder: (ctx) => SafeArea(
+                  child: copies.isEmpty
+                      ? const ListTile(title: Text('A lixeira está vazia.'))
+                      : ListView.builder(
+                          itemCount: copies.length,
+                          itemBuilder: (_, i) => ListTile(
+                            title: Text(copies[i]['edition']['title']),
+                            subtitle: Text('Exemplar ${copies[i]['ordinal']}'),
+                            trailing: TextButton(
+                              onPressed: () =>
+                                  Navigator.pop(ctx, copies[i]['id']),
+                              child: const Text('Restaurar'),
                             ),
                           ),
-                  ),
-                );
-                if (id != null && context.mounted) {
-                  try {
-                    await db.archive(id, false);
-                    await library.loadCopies();
-                  } on LibraryFailure catch (e) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(SnackBar(content: Text(e.message)));
-                    }
-                  }
-                }
-              } else if (value == 'collector') {
-                final db = store!;
-                final all = db.books;
-                final versions = {
-                  for (final row in all)
-                    "${row['registrationId']}:${row['ordinal']}":
-                        (row['copyVersion'] ?? 0) as int,
-                };
-                final rows = [
-                  for (final row in all)
-                    GuestCopy(
-                      id: "${row['registrationId']}:${row['ordinal']}",
-                      title: row['edition']['title'],
-                      author: row['edition']['author'] ?? '',
-                      isbn: row['edition']['isbn'] ?? '',
-                      location: [
-                        row['library'],
-                        row['shelf'],
-                      ].whereType<String>().join(' • '),
-                      inventory: Inventory.fromJson(row['inventory'] ?? {}),
-                    ),
-                ];
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => CollectorPage(
-                      Collector(
-                        rows,
-                        db.saveCollector,
-                        annotate: (id, tag, position) async {
-                          await db.revise(
-                            id,
-                            tag: tag,
-                            position: position,
-                            expected: versions[id],
-                          );
-                          versions[id] = versions[id]! + 1;
-                        },
-                      ),
-                      () async => db.annotations,
-                    ),
-                  ),
-                );
-              } else if (value == 'sync') {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => SyncPage(store!)),
-                );
-              } else if (value == 'exit') {
-                await _signOut();
-              } else if (value == 'local') {
-                await context.push('/acervo-local');
-              } else if (value == 'account') {
-                await context.push('/conta');
-              } else if (value == 'shortcut') {
-                await _editShortcut();
-              } else if (value == 'premium-admin') {
-                await context.push('/admin/premium');
-              } else {
-                final id = context.read<SessionController>().session?.user.id;
-                if (id != null) {
-                  await Clipboard.setData(ClipboardData(text: id));
+                        ),
+                ),
+              );
+              if (id != null && context.mounted) {
+                try {
+                  await db.archive(id, false);
+                  await library.loadCopies();
+                } on LibraryFailure catch (e) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Código copiado.')),
-                    );
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(e.message)));
                   }
                 }
               }
-            },
-            itemBuilder: (_) => [
-              if (store != null)
-                const PopupMenuItem(value: 'trash', child: Text('Lixeira')),
-              if (store != null)
-                const PopupMenuItem(
-                  value: 'collector',
-                  child: Text('Colecionador'),
+            } else if (value == 'collector') {
+              final db = store!;
+              final all = db.books;
+              final versions = {
+                for (final row in all)
+                  "${row['registrationId']}:${row['ordinal']}":
+                      (row['copyVersion'] ?? 0) as int,
+              };
+              final rows = [
+                for (final row in all)
+                  GuestCopy(
+                    id: "${row['registrationId']}:${row['ordinal']}",
+                    title: row['edition']['title'],
+                    author: row['edition']['author'] ?? '',
+                    isbn: row['edition']['isbn'] ?? '',
+                    location: [
+                      row['library'],
+                      row['shelf'],
+                    ].whereType<String>().join(' • '),
+                    inventory: Inventory.fromJson(row['inventory'] ?? {}),
+                  ),
+              ];
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CollectorPage(
+                    Collector(
+                      rows,
+                      db.saveCollector,
+                      annotate: (id, tag, position) async {
+                        await db.revise(
+                          id,
+                          tag: tag,
+                          position: position,
+                          expected: versions[id],
+                        );
+                        versions[id] = versions[id]! + 1;
+                      },
+                    ),
+                    () async => db.annotations,
+                  ),
                 ),
-              PopupMenuItem<String>(
-                enabled: false,
-                child: Text(
-                  context.read<SessionController>().account ?? 'Minha conta',
-                ),
-              ),
+              );
+            } else if (value == 'sync') {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => SyncPage(store!)),
+              );
+            } else if (value == 'exit') {
+              await _signOut();
+            } else if (value == 'local') {
+              await context.push('/acervo-local');
+            } else if (value == 'account') {
+              await context.push('/conta');
+            } else if (value == 'shortcut') {
+              await _editShortcut();
+            } else if (value == 'premium-admin') {
+              await context.push('/admin/premium');
+            } else {
+              final id = context.read<SessionController>().session?.user.id;
+              if (id != null) {
+                await Clipboard.setData(ClipboardData(text: id));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Código copiado.')),
+                  );
+                }
+              }
+            }
+          },
+          itemBuilder: (_) => [
+            if (store != null)
               const PopupMenuItem(
-                value: 'code',
-                child: Text('Copiar código de conta'),
+                value: 'incorporate',
+                child: Text('Incorporar acervo local'),
               ),
+            if (library.selected != null)
               const PopupMenuItem(
-                value: 'local',
-                child: Text('Acervo neste dispositivo'),
+                value: 'transfer',
+                child: Text('Importar e exportar'),
               ),
-              const PopupMenuItem(
-                value: 'account',
-                child: Text('Conta e privacidade'),
-              ),
-              const PopupMenuItem(
-                value: 'shortcut',
-                child: Text('Personalizar atalho'),
-              ),
-              if (context.read<SessionController>().isPremiumAdmin)
-                const PopupMenuItem(
-                  value: 'premium-admin',
-                  child: Text('Administração Premium'),
-                ),
-              if (store != null)
-                const PopupMenuItem(
-                  value: 'sync',
-                  child: Text('Sincronização'),
-                ),
-              const PopupMenuItem(value: 'exit', child: Text('Sair da conta')),
-            ],
-          ),
-          const SizedBox(width: 12),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              child: _acervoPanel(library),
+            const PopupMenuItem(
+              value: 'category',
+              child: Text('Filtrar por categoria'),
             ),
-          ),
+            if (store != null)
+              const PopupMenuItem(value: 'trash', child: Text('Lixeira')),
+            if (store != null)
+              const PopupMenuItem(
+                value: 'collector',
+                child: Text('Colecionador'),
+              ),
+            PopupMenuItem<String>(
+              enabled: false,
+              child: Text(
+                context.read<SessionController>().account ?? 'Minha conta',
+              ),
+            ),
+            const PopupMenuItem(
+              value: 'code',
+              child: Text('Copiar código de conta'),
+            ),
+            const PopupMenuItem(
+              value: 'local',
+              child: Text('Acervo neste dispositivo'),
+            ),
+            const PopupMenuItem(
+              value: 'account',
+              child: Text('Conta e privacidade'),
+            ),
+            const PopupMenuItem(
+              value: 'shortcut',
+              child: Text('Personalizar atalho'),
+            ),
+            if (context.read<SessionController>().isPremiumAdmin)
+              const PopupMenuItem(
+                value: 'premium-admin',
+                child: Text('Administração Premium'),
+              ),
+            if (store != null)
+              const PopupMenuItem(value: 'sync', child: Text('Sincronização')),
+            const PopupMenuItem(value: 'exit', child: Text('Sair da conta')),
+          ],
         ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: library.selected == null
-            ? null
-            : () => _openCatalog(library),
-        icon: const Icon(Icons.add),
-        label: Text(
-          library.collection?.items.isEmpty == true
-              ? 'Adicionar primeiro livro'
-              : 'Adicionar livro',
-        ),
-      ),
+      ],
+      view: _acervoPanel(library),
+      empty: _empty(library),
+      add: library.selected == null ? null : () => _openCatalog(library),
     );
   }
+
+  bool _empty(LibraryController library) =>
+      library.collection?.items.isEmpty == true &&
+      library.filter.isEmpty &&
+      library.collectionCategory == null &&
+      store?.browse.shelf == null;
 
   bool _working = false;
   Future<void> _inventory(LibraryController library, bool organize) async {
@@ -804,21 +802,21 @@ class _WorkspacePageState extends State<WorkspacePage>
     }
   }
 
-  Widget _acervoPanel(LibraryController library) {
+  LibraryView _acervoPanel(LibraryController library) {
     final items = library.collection?.items ?? const <Copy>[];
-    final groups = _grid ? const <List<Copy>>[] : library.visibleGroups;
-    Copy at(int i) => _grid ? items[i] : groups[i].first;
+    final groups = library.visibleGroups;
+    Copy at(int i) => groups[i].first;
+    final browse = store?.browse;
     return LibraryView(
       grid: _grid,
       columns: _preferredColumns,
-      count: _grid ? items.length : groups.length,
+      count: groups.length,
       title: (i) => at(i).edition.title,
       subtitle: (i) {
         final copy = at(i);
         return [
           ?copy.edition.author,
-          copy.edition.label,
-          if (!_grid && groups[i].length > 1)
+          if (groups[i].length > 1)
             '${groups[i].length} exemplares'
           else
             copy.shelf ?? 'Sem estante',
@@ -838,168 +836,75 @@ class _WorkspacePageState extends State<WorkspacePage>
           ),
         );
       },
-      open: (i) => _grid
-          ? () => _openCopy(library, items[i])
-          : () => _details(library, groups[i].first.edition),
-      menu: (i) => PopupMenuButton<VoidCallback>(
-        tooltip: 'Opções de ${items[i].edition.title}',
-        onSelected: (action) => action(),
-        itemBuilder: (_) => [
-          PopupMenuItem(
-            value: () => _openCopy(library, items[i]),
-            child: const Text('Abrir exemplar'),
-          ),
-          PopupMenuItem(
-            value: () => _cover(items[i].edition),
-            child: const Text('Capa privada'),
-          ),
-        ],
-      ),
+      open: (i) =>
+          () => _details(library, at(i).edition),
       header: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: OutlinedButton(
-            onPressed: _createAcervo,
-            child: const Text('Novo acervo'),
+        LibraryHeader(
+          status: 'Salvo neste dispositivo',
+          collections: {for (final item in library.acervos) item.id: item.name},
+          selected: library.selected?.id,
+          count: browse?.count ?? items.length,
+          select: (id) => library.select(
+            library.acervos.firstWhere((item) => item.id == id),
           ),
-        ),
-        if (_working) const LinearProgressIndicator(),
-        if (library.selected != null)
-          Wrap(
-            children: [
-              TextButton.icon(
-                icon: const Icon(Icons.qr_code_scanner),
-                label: const Text('Lote'),
-                onPressed: _working ? null : () => _scanBatch(library),
-              ),
-              TextButton.icon(
-                icon: const Icon(Icons.shelves),
-                label: const Text('Organizar'),
-                onPressed: _working ? null : () => _inventory(library, true),
-              ),
-              TextButton.icon(
-                icon: const Icon(Icons.bar_chart),
-                label: const Text('Resumo'),
-                onPressed: _working ? null : () => _inventory(library, false),
-              ),
-            ],
-          ),
-        if (library.selected case final acervo?)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => _transfer(acervo),
-              icon: const Icon(Icons.import_export),
-              label: const Text('Importar e exportar'),
-            ),
-          ),
-        if (library.acervos.isNotEmpty) ...[
-          DropdownButtonFormField<String>(
-            key: ValueKey(library.selected?.id),
-            initialValue: library.selected?.id,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Acervo'),
-            items: [
-              for (final item in library.acervos)
-                DropdownMenuItem(
-                  value: item.id,
-                  child: Text(item.name, overflow: TextOverflow.ellipsis),
-                ),
-            ],
-            onChanged: (id) {
-              if (id != null) {
-                _filter.clear();
-                library.select(
-                  library.acervos.firstWhere((item) => item.id == id),
-                );
-              }
-            },
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _filter,
-            maxLength: 200,
-            decoration: InputDecoration(
-              labelText: 'Título, autor, ISBN ou estante',
-              counterText: '',
-              suffixIcon: IconButton(
-                tooltip: 'Buscar no acervo',
-                icon: const Icon(Icons.search),
-                onPressed: () => _searchCopies(library),
-              ),
-            ),
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _searchCopies(library),
-          ),
-          _Categories(
-            selected: library.collectionCategory,
-            change: (category) {
-              library.collectionCategory = category;
-              library.loadCopies();
-            },
-          ),
-        ],
-        if (library.isLoadingAcervos && library.acervos.isEmpty)
-          const LinearProgressIndicator()
-        else if (library.acervoError case final message?) ...[
-          _Notice(message: message, retry: library.loadAcervos),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => context.push('/acervo-local'),
-              icon: const Icon(Icons.save_outlined),
-              label: const Text('Abrir acervo neste dispositivo'),
-            ),
-          ),
-        ] else if (library.selected == null)
-          const _Notice(
-            message: 'Crie um acervo para começar a guardar seus exemplares.',
-          )
-        else ...[
-          if (library.collection?.items.isEmpty ?? false)
-            if (library.filter.isEmpty && library.collectionCategory == null)
-              FilledButton.icon(
-                onPressed: _addManual,
-                icon: const Icon(Icons.add),
-                label: const Text('Adicionar primeiro livro'),
-              )
-            else
-              const _Notice(message: 'Nenhum livro encontrado nessa seleção.'),
-          if (items.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              '${items.length} ${items.length == 1 ? 'exemplar na seleção' : 'exemplares na seleção'}',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: IconButton(
-                tooltip: _grid ? 'Lista' : 'Grade',
-                icon: Icon(_grid ? Icons.list : Icons.grid_view),
-                onPressed: () => _setDisplayMode(!_grid),
-              ),
-            ),
-            if (_grid)
+          create: _createAcervo,
+          batch: library.selected == null || _working
+              ? null
+              : () => _scanBatch(library),
+          organize: library.selected == null || _working
+              ? null
+              : () => _inventory(library, true),
+          summary: library.selected == null || _working
+              ? null
+              : () => _inventory(library, false),
+          empty: _empty(library),
+          searchable: !_empty(library) && library.selected != null,
+          query: library.filter,
+          search: (v) {
+            library.filter = v;
+            library.loadCopies();
+          },
+          shelves: store?.shelfNames(library.selected?.id) ?? const [],
+          shelf: browse?.shelf,
+          filter: (v) {
+            browse?.selectShelf(v);
+            library.loadCopies();
+          },
+          descending: browse?.descending ?? false,
+          sort: () {
+            browse?.reverse();
+            library.loadCopies();
+          },
+          grid: _grid,
+          toggle: () => _setDisplayMode(!_grid),
+          columns: _preferredColumns,
+          resize: _setColumns,
+          messages: [
+            if (_working || library.isLoadingAcervos && library.acervos.isEmpty)
+              const LinearProgressIndicator(),
+            if (library.collectionCategory case final category?)
               Align(
                 alignment: Alignment.centerLeft,
-                child: DropdownButton<int>(
-                  value: _preferredColumns,
-                  items: [
-                    for (final columns in [2, 3, 4])
-                      DropdownMenuItem(
-                        value: columns,
-                        child: Text('$columns colunas'),
-                      ),
-                  ],
-                  onChanged: (columns) {
-                    if (columns != null) _setColumns(columns);
+                child: InputChip(
+                  label: Text(category.plural),
+                  onDeleted: () {
+                    library.collectionCategory = null;
+                    library.loadCopies();
                   },
                 ),
               ),
-            const SizedBox(height: 12),
+            if (library.acervoError case final message?) ...[
+              _Notice(message: message, retry: library.loadAcervos),
+              TextButton.icon(
+                onPressed: () => context.push('/acervo-local'),
+                icon: const Icon(Icons.save_outlined),
+                label: const Text('Abrir acervo neste dispositivo'),
+              ),
+            ],
           ],
-        ],
+        ),
+        if (library.collection?.items.isEmpty == true && !_empty(library))
+          const ListTile(title: Text('Nenhum livro encontrado.')),
       ],
       footer: [
         if (library.isLoadingCollection) const LinearProgressIndicator(),
@@ -1094,11 +999,6 @@ class _WorkspacePageState extends State<WorkspacePage>
             .showSnackBar(SnackBar(content: Text(e.message)));
       }
     }
-  }
-
-  void _searchCopies(LibraryController library) {
-    library.filter = _filter.text.trim();
-    library.loadCopies();
   }
 
   Future<void> _openCopy(LibraryController library, Copy copy) async {
