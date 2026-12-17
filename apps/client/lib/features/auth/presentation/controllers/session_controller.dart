@@ -66,4 +66,3 @@ class SessionController extends ChangeNotifier {
     super.dispose();
   }
 }
-
