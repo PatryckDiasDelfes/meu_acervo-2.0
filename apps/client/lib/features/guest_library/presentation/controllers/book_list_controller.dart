@@ -201,7 +201,17 @@ class BookListController implements Organizer {
     return target.any((item) => item.editionKey == edit.book.editionKey);
   }
 
-  Future<void> save(BookEdit edit, String? id) async {
+  Future<void> restoreCopy(String collection, String id) async {
+    await library.restore(collection, id);
+    if (selected.id == collection) await load();
+  }
+
+  Future<void> save(
+    BookEdit edit,
+    String? id, {
+    bool clearDraft = false,
+  }) async {
+    final origin = selected.id;
     final book = edit.book;
     await _replace(
       await library.save(
@@ -218,6 +228,13 @@ class BookListController implements Organizer {
         inventory: book.inventory,
       ),
     );
+    if (clearDraft && id == null) {
+      try {
+        await library.setPreference('draft:$origin', '');
+      } catch (_) {
+        error = 'Livro salvo. Não foi possível limpar o rascunho.';
+      }
+    }
     locations = await library.shelves(selected.id, loaded: copies);
     if (id == null) {
       if (edit.destination != selected.id) {

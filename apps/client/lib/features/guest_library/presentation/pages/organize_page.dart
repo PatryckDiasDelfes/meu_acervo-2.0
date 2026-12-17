@@ -1,3 +1,5 @@
+import 'package:meu_acervo/shared/widgets/collection_selector.dart';
+import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/guest_library.dart';
@@ -147,46 +149,26 @@ class _OrganizePageState extends State<OrganizePage> {
               if (index == 0) {
                 return Column(
                   children: [
-                    DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: target,
-                      decoration: const InputDecoration(
-                        labelText: 'Acervo de destino',
-                      ),
-                      items: [
-                        for (final item in c.collections)
-                          DropdownMenuItem(
-                            value: item.id,
-                            child: Text(item.name),
-                          ),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) {
-                          run(() async {
-                            names = await c.shelves(v);
-                            target = v;
-                            shelf = '';
-                          });
-                        }
+                    CollectionSelector(
+                      label: 'Acervo de destino',
+                      busy: busy,
+                      value: target,
+                      options: {
+                        for (final item in c.collections) item.id: item.name,
                       },
+                      onChanged: (v) => run(() async {
+                        names = await c.shelves(v);
+                        target = v;
+                        shelf = '';
+                      }),
                     ),
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      key: ValueKey((target, shelf)),
-                      isExpanded: true,
-                      initialValue: shelf,
-                      decoration: const InputDecoration(
-                        labelText: 'Estante de destino',
-                      ),
-                      items: [
-                        const DropdownMenuItem(
-                          value: '',
-                          child: Text('Sem estante'),
-                        ),
-                        for (final name in names)
-                          DropdownMenuItem(value: name, child: Text(name)),
-                      ],
-                      onChanged: (v) => setState(() => shelf = v ?? ''),
+                    ShelfSelector(
+                      key: ValueKey(target),
+                      label: 'Estante de destino',
+                      options: {for (final name in names) name: name},
+                      value: shelf,
+                      onChanged: (v) => setState(() => shelf = v),
                     ),
                     Wrap(
                       children: [

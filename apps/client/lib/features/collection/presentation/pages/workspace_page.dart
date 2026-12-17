@@ -21,7 +21,9 @@ import 'package:go_router/go_router.dart';
 import 'package:meu_acervo/shared/widgets/library_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../controllers/library_display_controller.dart';
+
 import 'package:uuid/uuid.dart';
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
@@ -41,7 +43,9 @@ import 'package:meu_acervo/features/contributions/presentation/pages/contributio
 
 import '../widgets/catalog_panel.dart';
 import '../widgets/library_edit_dialog.dart';
-import '../widgets/library_notice.dart';
+
+import 'package:meu_acervo/shared/widgets/library_notice.dart';
+import 'package:meu_acervo/shared/widgets/library_book_card.dart';
 
 class WorkspacePage extends StatefulWidget {
   const WorkspacePage({super.key});
@@ -96,19 +100,12 @@ class _WorkspacePageState extends State<WorkspacePage>
     '/conta': 'Conta',
     '/emprestimos': 'Empréstimos',
   };
-  late final _preferences = SharedPreferencesAsync();
-  String? _shortcut;
-  String get _shortcutKey =>
-      'shortcut_${context.read<SessionController>().session?.user.id}';
-
-  Future<void> _loadShortcut() async {
-    try {
-      final route = await _preferences.getString(_shortcutKey);
-      if (mounted && _shortcuts.containsKey(route)) {
-        setState(() => _shortcut = route);
-      }
-    } catch (_) {
-      // The shortcut remains optional on devices without local preferences.
+  late final _display = LibraryDisplayController(
+    context.read<LibraryController>().accountId,
+  );
+  Future<void> _restoreDisplay() async {
+    if (await _display.restore(_shortcuts.keys.toSet()) && mounted) {
+      setState(() {});
     }
   }
 
@@ -131,9 +128,10 @@ class _WorkspacePageState extends State<WorkspacePage>
       ),
     );
     if (!mounted || route == null) return;
-    setState(() => _shortcut = route.isEmpty ? null : route);
+    final pending = _display.changeShortcut(route);
+    setState(() {});
     try {
-      await _preferences.setString(_shortcutKey, route);
+      await pending;
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -153,48 +151,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     WidgetsBinding.instance.addObserver(this);
     store = context.read<OfflineLibrary?>();
     store?.addListener(changed);
-    _loadShortcut();
-    _loadDisplayMode();
-  }
-
-  bool _grid = false;
-  int _preferredColumns = 3;
-
-  String get _viewKey =>
-      'collection_grid_${context.read<SessionController>().session?.user.id}';
-
-  String get _columnsKey => '${_viewKey}_columns';
-
-  Future<void> _loadDisplayMode() async {
-    try {
-      final grid = await _preferences.getBool(_viewKey);
-      final columns = await _preferences.getInt(_columnsKey);
-      if (!mounted) return;
-      setState(() {
-        _grid = grid ?? _grid;
-        _preferredColumns = columns?.clamp(2, 4) ?? _preferredColumns;
-      });
-    } catch (_) {
-      // Keep the default if local preferences are unavailable.
-    }
-  }
-
-  Future<void> _setDisplayMode(bool grid) async {
-    setState(() => _grid = grid);
-    try {
-      await _preferences.setBool(_viewKey, grid);
-    } catch (_) {
-      // The view can still be used without local preferences.
-    }
-  }
-
-  Future<void> _setColumns(int columns) async {
-    setState(() => _preferredColumns = columns);
-    try {
-      await _preferences.setInt(_columnsKey, columns);
-    } catch (_) {
-      // The view can still be used without local preferences.
-    }
+    _restoreDisplay();
   }
 
   @override
@@ -484,7 +441,22 @@ class _WorkspacePageState extends State<WorkspacePage>
 
   @override
   Widget build(BuildContext context) {
-    final library = context.watch<LibraryController>();
+    // Catalog searches notify the same controller but only affect the dialog.
+    context.select<LibraryController, Object>(
+      (l) => (
+        l,
+        l.selected,
+        l.acervos,
+        l.collection,
+        l.filter,
+        l.collectionCategory,
+        l.isLoadingAcervos,
+        l.isLoadingCollection,
+        l.acervoError,
+        l.collectionError,
+      ),
+    );
+    final library = context.read<LibraryController>();
     return LibraryScreen(
       name: library.selected?.name ?? 'Meu Acervo',
       actions: [
@@ -512,7 +484,7 @@ class _WorkspacePageState extends State<WorkspacePage>
               );
             },
           ),
-        if (_shortcut case final route?)
+        if (_display.shortcut case final route?)
           IconButton(
             tooltip: _shortcuts[route]!,
             onPressed: () => context.push(route),
@@ -607,19 +579,17 @@ class _WorkspacePageState extends State<WorkspacePage>
     Copy at(int i) => groups[i].first;
     final browse = store?.browse;
     return LibraryView(
-      grid: _grid,
-      columns: _preferredColumns,
+      grid: _display.grid,
+      columns: _display.columns,
       count: groups.length,
       title: (i) => at(i).edition.title,
       subtitle: (i) {
         final copy = at(i);
-        return [
-          ?copy.edition.author,
-          if (groups[i].length > 1)
-            '${groups[i].length} exemplares'
-          else
-            copy.shelf ?? 'Sem estante',
-        ].where((s) => s.isNotEmpty).join(' · ');
+        return bookSubtitle(
+          author: copy.edition.author,
+          copies: groups[i].length,
+          shelf: copy.shelf,
+        );
       },
       cover: (i, width) {
         final edition = at(i).edition;
@@ -674,10 +644,14 @@ class _WorkspacePageState extends State<WorkspacePage>
             browse?.reverse();
             library.loadCopies();
           },
-          grid: _grid,
-          toggle: () => _setDisplayMode(!_grid),
-          columns: _preferredColumns,
-          resize: _setColumns,
+          grid: _display.grid,
+          toggle: () => setState(() {
+            _display.changeGrid(!_display.grid);
+          }),
+          columns: _display.columns,
+          resize: (n) => setState(() {
+            _display.changeColumns(n);
+          }),
           messages: [
             if (_working || library.isLoadingAcervos && library.acervos.isEmpty)
               const LinearProgressIndicator(),
@@ -702,14 +676,21 @@ class _WorkspacePageState extends State<WorkspacePage>
             ],
           ],
         ),
-        if (library.collection?.items.isEmpty == true && !_empty(library))
-          const ListTile(title: Text('Nenhum livro encontrado.')),
       ],
       footer: [
-        if (library.isLoadingCollection) const LinearProgressIndicator(),
-        if (library.collectionError case final message?)
-          LibraryNotice(message: message, retry: library.loadCopies)
-        else if (library.collection?.nextOffset != null &&
+        LibraryResultsState(
+          loading: library.isLoadingCollection,
+          error: library.collectionError,
+          retry: () => library.loadCopies(
+            append: library.collection?.nextOffset != null,
+          ),
+          noMatches:
+              library.collection?.items.isEmpty == true &&
+              !_empty(library) &&
+              library.acervoError == null,
+        ),
+        if (library.collectionError == null &&
+            library.collection?.nextOffset != null &&
             !library.isLoadingCollection)
           TextButton(
             onPressed: () => library.loadCopies(append: true),

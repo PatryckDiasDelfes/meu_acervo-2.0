@@ -7,7 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 
-import 'library_notice.dart';
+import 'package:meu_acervo/shared/widgets/library_notice.dart';
+
 import 'catalog_categories.dart';
 
 class CatalogPanel extends StatelessWidget {
@@ -41,12 +42,49 @@ class CatalogPanel extends StatelessWidget {
     }
 
     final isbn = isbnCandidate(library.query);
+    final editions = library.catalog?.items ?? const <Edition>[];
     return _Panel(
       title: 'Catálogo',
       action: OutlinedButton(
         onPressed: manual,
         child: const Text('Cadastrar manualmente'),
       ),
+      resultCount: editions.length,
+      resultBuilder: (_, index) {
+        final edition = editions[index];
+        return _EditionTile(
+          key: ValueKey(edition.id),
+          edition: edition,
+          cover: () => cover(edition),
+          correction: edition.isPrivate ? null : () => correct(edition),
+          open: () => context.push(
+            Uri(
+              path: '/leitura/capitulos',
+              queryParameters: {
+                'obra': edition.workId,
+                'titulo': edition.title,
+              },
+            ).toString(),
+          ),
+          add: library.selected == null ? null : () => register(edition),
+          publication: edition.isPrivate ? () => publish(edition) : null,
+        );
+      },
+      footer: [
+        LibraryResultsState(
+          loading: library.isLoadingCatalog,
+          error: library.catalogError,
+          retry: () =>
+              library.search(append: library.catalog?.nextOffset != null),
+        ),
+        if (library.catalogError == null &&
+            library.catalog?.nextOffset != null &&
+            !library.isLoadingCatalog)
+          TextButton(
+            onPressed: () => library.search(append: true),
+            child: const Text('Carregar mais edições'),
+          ),
+      ],
       children: [
         Row(
           children: [
@@ -122,63 +160,60 @@ class CatalogPanel extends StatelessWidget {
                     ),
                   ),
           ),
-        for (final edition in library.catalog?.items ?? const <Edition>[])
-          _EditionTile(
-            key: ValueKey(edition.id),
-            edition: edition,
-            cover: () => cover(edition),
-            correction: edition.isPrivate ? null : () => correct(edition),
-            open: () => context.push(
-              Uri(
-                path: '/leitura/capitulos',
-                queryParameters: {
-                  'obra': edition.workId,
-                  'titulo': edition.title,
-                },
-              ).toString(),
-            ),
-            add: library.selected == null ? null : () => register(edition),
-            publication: edition.isPrivate ? () => publish(edition) : null,
-          ),
-        if (library.isLoadingCatalog) const LinearProgressIndicator(),
-        if (library.catalogError case final message?)
-          LibraryNotice(message: message, retry: library.search)
-        else if (library.catalog?.nextOffset != null &&
-            !library.isLoadingCatalog)
-          TextButton(
-            onPressed: () => library.search(append: true),
-            child: const Text('Carregar mais edições'),
-          ),
       ],
     );
   }
 }
 
 class _Panel extends StatelessWidget {
-  const _Panel({required this.title, this.action, required this.children});
-
+  const _Panel({
+    required this.title,
+    required this.action,
+    required this.children,
+    required this.resultCount,
+    required this.resultBuilder,
+    required this.footer,
+  });
   final String title;
-  final Widget? action;
-  final List<Widget> children;
-
+  final Widget action;
+  final List<Widget> children, footer;
+  final int resultCount;
+  final IndexedWidgetBuilder resultBuilder;
   @override
   Widget build(BuildContext context) => Card(
     clipBehavior: Clip.antiAlias,
-    child: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.headlineSmall),
-            ?action,
-          ],
+    child: CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          sliver: SliverList.list(
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.headlineSmall),
+                  action,
+                ],
+              ),
+              const SizedBox(height: 16),
+              ...children,
+            ],
+          ),
         ),
-        const SizedBox(height: 16),
-        ...children,
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          sliver: SliverList.builder(
+            itemCount: resultCount,
+            itemBuilder: resultBuilder,
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          sliver: SliverList.list(children: footer),
+        ),
       ],
     ),
   );

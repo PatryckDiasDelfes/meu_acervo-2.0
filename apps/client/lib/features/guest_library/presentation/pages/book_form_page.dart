@@ -1,3 +1,8 @@
+import 'package:meu_acervo/shared/widgets/collection_selector.dart';
+
+import '../controllers/book_form_controller.dart';
+import '../widgets/book_identity_fields.dart';
+
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
@@ -5,15 +10,12 @@ import 'package:flutter/foundation.dart'
 import '../../data/cover_text.dart';
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:http/http.dart' as http;
 
 import '../../../catalog/data/book_lookup.dart';
-import '../../../catalog/presentation/pages/scan_page.dart';
 import '../../data/inventory.dart';
 import '../controllers/inventory_controller.dart';
 import '../widgets/inventory_fields.dart';
@@ -48,6 +50,11 @@ class BookFormPage extends StatefulWidget {
 }
 
 class _BookFormPageState extends State<BookFormPage> {
+  late final controller = BookFormController(
+    widget.library,
+    widget.selected.id,
+    widget.locations,
+  );
   late List<String> _names = widget.locations;
   bool _loadingShelves = false;
   int _shelfRequest = 0;
@@ -60,9 +67,7 @@ class _BookFormPageState extends State<BookFormPage> {
       _location.clear();
     });
     try {
-      final names = target == widget.selected.id
-          ? widget.locations
-          : await widget.library.shelves(target);
+      final names = await controller.shelves(target);
       if (!mounted || request != _shelfRequest) return;
       setState(() {
         _names = names;
@@ -96,30 +101,30 @@ class _BookFormPageState extends State<BookFormPage> {
   bool get draft => widget.original == null && widget.scan == null;
   Future<void> recover() async {
     try {
-      final raw = await widget.library.preference(
-        'draft:${widget.selected.id}',
-      );
+      final data = await controller.recover();
       if (!mounted ||
           timer != null ||
-          raw == null ||
-          raw.isEmpty ||
+          data == null ||
           _title.text.isNotEmpty ||
           _author.text.isNotEmpty ||
           code.text.isNotEmpty) {
         return;
       }
-      final data = jsonDecode(raw);
-      _condition = data['condition'] ?? '';
-      _quantity = data['quantity'] ?? 1;
-      if (widget.collections.any((c) => c.id == data['destination'])) {
-        _destination = data['destination'];
-      }
-      meta = InventoryEditor(Inventory.fromJson(data['inventory'] ?? {}));
+      _condition = data.condition;
+      _quantity = data.quantity;
+      final validDestination = widget.collections.any(
+        (c) => c.id == data.destination,
+      );
+      if (validDestination) _destination = data.destination;
+      meta = InventoryEditor(data.inventory);
       recovered = true;
-      _title.text = data['title'];
-      _author.text = data['author'];
-      code.text = data['isbn'];
-      await _loadShelves(_destination, previous: data['location'] ?? '');
+      _title.text = data.title;
+      _author.text = data.author;
+      code.text = data.isbn;
+      await _loadShelves(
+        _destination,
+        previous: validDestination ? data.location : '',
+      );
       if (!mounted) return;
       setState(() => hint = 'Rascunho recuperado neste aparelho.');
     } catch (_) {}
@@ -131,18 +136,17 @@ class _BookFormPageState extends State<BookFormPage> {
   }
 
   void saveDraft() {
-    final data = jsonEncode({
-      'condition': _condition,
-      'quantity': _quantity,
-      'destination': _destination,
-      'inventory': meta.result.toJson(),
-      'title': _title.text,
-      'author': _author.text,
-      'location': _location.text,
-      'isbn': code.text,
-    });
-    widget.library
-        .setPreference('draft:${widget.selected.id}', data)
+    controller
+        .save((
+          condition: _condition,
+          quantity: _quantity,
+          destination: _destination,
+          inventory: meta.result,
+          title: _title.text,
+          author: _author.text,
+          location: _location.text,
+          isbn: code.text,
+        ))
         .catchError((Object _) {
           if (mounted) {
             setState(() => hint = 'Não foi possível salvar o rascunho.');
@@ -158,7 +162,6 @@ class _BookFormPageState extends State<BookFormPage> {
   late InventoryEditor meta = InventoryEditor(
     widget.copy?.inventory ?? const Inventory(),
   );
-  final lookup = BookLookup(http.Client());
   bool loading = false;
   String? hint;
   @override
@@ -192,7 +195,7 @@ class _BookFormPageState extends State<BookFormPage> {
       loading = true;
       hint = null;
     });
-    final found = await lookup.lookup(isbn);
+    final found = await controller.lookup(isbn);
     if (!mounted) return;
     setState(() {
       loading = false;
@@ -212,13 +215,17 @@ class _BookFormPageState extends State<BookFormPage> {
   int _quantity = 1;
   late final _title = TextEditingController(text: widget.original?.title);
   late final _author = TextEditingController(text: widget.original?.author);
-  late final _location = TextEditingController(text: widget.copy?.location);
+  late final _location = TextEditingController(
+    text: widget.locations.contains(widget.copy?.location)
+        ? widget.copy?.location
+        : '',
+  );
 
   @override
   void dispose() {
     _lifecycle?.dispose();
     flushDraft();
-    lookup.close();
+    controller.dispose();
     code.dispose();
     _title.dispose();
     _author.dispose();
@@ -363,63 +370,16 @@ class _BookFormPageState extends State<BookFormPage> {
                   label: const Text('Ler texto da capa'),
                 ),
               if (widget.copy != null) const Text('Organização deste exemplar'),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _title,
+              BookIdentityFields(
+                title: _title,
+                author: _author,
+                code: code,
                 readOnly: widget.seed != null,
-                decoration: const InputDecoration(labelText: 'Título'),
-                maxLength: 200,
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Informe o título.'
-                    : null,
+                originalIsbn: widget.copy?.isbn,
+                loading: loading,
+                hint: hint,
+                search: search,
               ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _author,
-                readOnly: widget.seed != null,
-                maxLength: 200,
-                decoration: const InputDecoration(labelText: 'Autor'),
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: code,
-                readOnly: widget.seed != null,
-                decoration: InputDecoration(
-                  labelText: 'ISBN (opcional)',
-                  suffixIcon: widget.seed != null
-                      ? null
-                      : IconButton(
-                          tooltip: 'Ler ISBN',
-                          icon: const Icon(Icons.qr_code_scanner),
-                          onPressed: loading
-                              ? null
-                              : () async {
-                                  final codes = await scanBooks(context);
-                                  if (mounted &&
-                                      codes != null &&
-                                      codes.isNotEmpty) {
-                                    code.text = codes.first;
-                                    await search();
-                                  }
-                                },
-                        ),
-                ),
-                validator: (v) =>
-                    code.text.trim().isNotEmpty &&
-                        validIsbn(code.text) == null &&
-                        code.text != widget.copy?.isbn
-                    ? 'Confira o ISBN.'
-                    : null,
-              ),
-              if (widget.seed == null) ...[
-                TextButton(
-                  onPressed: loading ? null : search,
-                  child: Text(
-                    loading ? 'Buscando…' : 'Buscar autor, título e capa',
-                  ),
-                ),
-                if (hint != null) Text(hint!),
-              ],
               if (widget.copy == null)
                 TextFormField(
                   key: ValueKey('quantity-$recovered'),
@@ -433,20 +393,12 @@ class _BookFormPageState extends State<BookFormPage> {
                 ),
               const SizedBox(height: 12),
               if (widget.collections.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  key: ValueKey('destination-$recovered'),
-                  initialValue: _destination,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Acervo'),
-                  items: [
-                    for (final item in widget.collections)
-                      DropdownMenuItem(value: item.id, child: Text(item.name)),
-                  ],
-                  onChanged: (v) {
-                    if (v != null && v != _destination) {
-                      _loadShelves(v);
-                    }
+                CollectionSelector(
+                  options: {
+                    for (final item in widget.collections) item.id: item.name,
                   },
+                  value: _destination,
+                  onChanged: (value) => _loadShelves(value),
                 ),
               const SizedBox(height: 10),
               TextFormField(

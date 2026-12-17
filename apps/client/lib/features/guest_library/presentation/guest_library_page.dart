@@ -1,3 +1,5 @@
+import 'package:meu_acervo/shared/widgets/library_notice.dart';
+import 'package:meu_acervo/shared/widgets/library_book_card.dart';
 import 'package:meu_acervo/shared/widgets/library_screen.dart';
 import 'package:meu_acervo/shared/widgets/library_view.dart';
 
@@ -192,12 +194,14 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
       if (!mounted || confirmed != true) return;
     }
     if (!mounted) return;
-    await _perform(() => c.save(details, copy?.id));
+    await _perform(
+      () => c.save(
+        details,
+        copy?.id,
+        clearDraft: copy == null && seed == null && isbn == null,
+      ),
+    );
     if (!mounted || c.error != null) return;
-    if (copy == null && seed == null && isbn == null) {
-      await widget.library.setPreference('draft:${c.selected.id}', '');
-      if (!mounted) return;
-    }
     if (copy == null && isbn == null) {
       setState(() => c.filter = '');
       ScaffoldMessenger.of(context).showSnackBar(
@@ -243,10 +247,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
             label: 'Desfazer',
             onPressed: () {
               if (mounted) {
-                _perform(() async {
-                  await widget.library.restore(id, copy.id);
-                  await c.load();
-                });
+                _perform(() => c.restoreCopy(id, copy.id));
               }
             },
           ),
@@ -311,7 +312,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
         if (widget.onSignIn != null)
           TextButton(onPressed: widget.onSignIn, child: Text(widget.exitLabel)),
       ],
-      empty: c.copies?.isEmpty == true,
+      empty: !c.busy && c.error == null && c.copies?.isEmpty == true,
       add: canEdit ? _edit : null,
       view: LibraryView(
         columns: columns,
@@ -324,12 +325,11 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
         subtitle: (i) {
           final group = groups[i];
           final copy = group.first;
-          return [
-            copy.author,
-            group.length == 1
-                ? (copy.location.isEmpty ? 'Sem estante' : copy.location)
-                : '${group.length} exemplares',
-          ].where((v) => v.isNotEmpty).join(' · ');
+          return bookSubtitle(
+            author: copy.author,
+            copies: group.length,
+            shelf: copy.location,
+          );
         },
         header: [
           LibraryHeader(
@@ -361,7 +361,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
                     MaterialPageRoute(builder: (_) => SummaryPage(c.copies!)),
                   )
                 : null,
-            empty: c.copies?.isEmpty == true,
+            empty: !c.busy && c.error == null && c.copies?.isEmpty == true,
             searchable: c.copies?.isNotEmpty == true,
             query: c.filter,
             search: (v) => setState(() => c.filter = v.toLowerCase()),
@@ -376,19 +376,18 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
             resize: (n) => setState(() => columns = n),
             messages: [
               if (widget.notice case final notice?) Text(notice),
-              if (c.busy) const LinearProgressIndicator(),
-              if (c.error case final error?)
-                ListTile(
-                  title: Text(error),
-                  trailing: TextButton(
-                    onPressed: () => _perform(c.load),
-                    child: const Text('Tentar novamente'),
-                  ),
-                ),
+              LibraryResultsState(
+                loading: c.busy,
+                error: c.error,
+                retry: () => _perform(c.load),
+              ),
             ],
           ),
-          if (c.copies?.isNotEmpty == true && groups.isEmpty)
-            const ListTile(title: Text('Nenhum livro encontrado.')),
+          if (!c.busy &&
+              c.error == null &&
+              c.copies?.isNotEmpty == true &&
+              groups.isEmpty)
+            const LibraryNotice(message: 'Nenhum livro encontrado.'),
         ],
       ),
     );

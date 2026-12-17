@@ -1,3 +1,5 @@
+import 'package:meu_acervo/shared/widgets/library_notice.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -170,7 +172,7 @@ class _LibraryHeaderState extends State<LibraryHeader> {
           ],
         ),
         ...w.messages,
-        if (w.empty) const ListTile(title: Text('Seu acervo está vazio.')),
+        if (w.empty) const LibraryNotice(message: 'Seu acervo está vazio.'),
         if (w.searchable) ...[
           TextFormField(
             controller: field,

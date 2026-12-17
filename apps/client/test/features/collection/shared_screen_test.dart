@@ -1,3 +1,5 @@
+import 'package:mockito/mockito.dart' show when;
+
 import 'dart:typed_data';
 
 import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
@@ -38,7 +40,10 @@ void main() {
           await guest.save(title: 'Aurora', author: 'Ana', location: '');
         }
         const selected = Acervo(id: 'account', name: 'Meu Acervo');
-        final c = LibraryController(MockLibraryRepository(), accountId: 'test')
+        final repo = MockLibraryRepository();
+        when(repo.search('', null, 0))
+            .thenAnswer((_) async => const LibraryPage<Edition>(items: []));
+        final c = LibraryController(repo, accountId: 'test')
           ..selected = selected
           ..acervos = [selected]
           ..collection = LibraryPage(
@@ -75,6 +80,19 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(LibraryScreen), findsOneWidget);
           expect(find.byType(LibraryHeader), findsOneWidget);
+          if (screen is! GuestLibraryPage) {
+            final before = tester.widget<LibraryScreen>(
+              find.byType(LibraryScreen),
+            );
+            await c.search();
+            await tester.pumpAndSettle();
+            expect(c.catalog, isNotNull);
+            expect(
+              tester.widget<LibraryScreen>(find.byType(LibraryScreen)),
+              same(before),
+              reason: 'Busca do catálogo não deve reconstruir o acervo.',
+            );
+          }
           for (final label in [
             'Meu Acervo',
             'Lote',

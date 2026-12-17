@@ -136,6 +136,7 @@ void main() {
       final lib = GuestLibrary(() async => box);
       await lib.customizeShelf('snapshot', null, 'Sala');
       final other = await lib.createCollection('Outra biblioteca');
+      await lib.setPreference('draft:${other.id}', 'rascunho do destino');
       await tester.pumpWidget(
         MaterialApp(home: GuestLibraryPage(library: lib)),
       );
@@ -160,6 +161,8 @@ void main() {
       expect(tester.widget<ShelfSelector>(picker).options, isEmpty);
       await tap(find.text('Salvar livro'));
       expect((await lib.load(collectionId: other.id)).single.location, '');
+      expect(await lib.preference('draft:snapshot'), '');
+      expect(await lib.preference('draft:${other.id}'), 'rascunho do destino');
     },
   );
 }

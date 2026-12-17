@@ -79,6 +79,7 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> search({bool append = false}) async {
+    if (_disposed || (append && isLoadingCatalog)) return;
     final offset = append ? catalog?.nextOffset : 0;
     if (offset == null) return;
     final version = ++_catalogVersion;
@@ -109,6 +110,7 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> loadCopies({bool append = false}) async {
+    if (_disposed || (append && isLoadingCollection)) return;
     final acervo = selected;
     final offset = append ? collection?.nextOffset : 0;
     if (acervo == null || offset == null) return;
