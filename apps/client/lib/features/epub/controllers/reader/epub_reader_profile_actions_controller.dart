@@ -50,10 +50,7 @@ class EpubReaderProfileActionsController {
 
   Future<void> renameReadingProfile(String currentName) async {
     final name = (await askName(currentName))?.trim();
-    if (!isMounted() ||
-        name == null ||
-        name.isEmpty ||
-        name == currentName) {
+    if (!isMounted() || name == null || name.isEmpty || name == currentName) {
       return;
     }
     try {
