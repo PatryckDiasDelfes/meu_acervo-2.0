@@ -4,7 +4,7 @@ import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 
 import 'epub_reader_settings_bindings.dart';
 
-import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_slider_control.dart';
+import 'package:meu_acervo/features/epub/widgets/settings/epub_reader_slider_control.dart';
 
 class EpubReaderMoreSettingsTab extends StatelessWidget {
   const EpubReaderMoreSettingsTab({

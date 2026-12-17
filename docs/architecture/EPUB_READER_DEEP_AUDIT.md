@@ -459,3 +459,10 @@ Foram adicionados testes para confirmação de cópia, fallback de compartilhame
 A Page deixou de orquestrar diretamente criação, renomeação, exclusão de perfis e aplicação/salvamento de padrões de aparência da conta. Essas ações passaram para `EpubReaderProfileActionsController`, com diálogos, persistência, atualização de preferências e feedback injetados. A camada visual fornece somente callbacks de apresentação e ciclo de vida.
 
 Foram adicionados testes para operações de perfil, duplicidade de nomes, confirmação de exclusão e padrões de aparência. A migração dos imports internos dos controllers para os caminhos Feature-First também foi avançada, reduzindo dependências das fachadas legadas em `presentation/`.
+
+
+## 18. Registro de execução — imports canônicos e consumidores migrados
+
+As rotas e os testes da feature passaram a importar as Pages, Controllers, Widgets e Services pelos caminhos Feature-First. Também foram corrigidas dependências internas de engine e widgets que ainda atravessavam as fachadas antigas de `presentation/`.
+
+A migração das páginas da biblioteca corrigiu imports relativos para os diretórios reais `widgets/library/`, e a folha de configurações agora usa diretamente `widgets/settings/` e `services/display/`. As fachadas antigas continuam temporariamente disponíveis para consumidores externos ainda não identificados; sua remoção fica condicionada a uma varredura completa de referências no repositório.

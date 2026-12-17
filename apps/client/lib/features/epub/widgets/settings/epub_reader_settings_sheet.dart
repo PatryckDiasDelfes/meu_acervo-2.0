@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
-import 'package:meu_acervo/features/epub/presentation/services/epub_reader_theme_resolver.dart';
-import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_font_settings_tab.dart';
-import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_layout_settings_tab.dart';
-import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_slider_control.dart';
+import 'package:meu_acervo/features/epub/services/display/epub_reader_theme_resolver.dart';
+import 'package:meu_acervo/features/epub/widgets/settings/epub_reader_font_settings_tab.dart';
+import 'package:meu_acervo/features/epub/widgets/settings/epub_reader_layout_settings_tab.dart';
+import 'package:meu_acervo/features/epub/widgets/settings/epub_reader_slider_control.dart';
 
 import 'epub_reader_settings_bindings.dart';
 import 'epub_reader_theme_settings_tab.dart';

@@ -1,6 +1,6 @@
 import '../../domain/epub_status.dart';
-import '../widgets/epub_book_tile.dart';
-import '../dialogs/cover_adjustment.dart';
+import '../widgets/library/epub_book_tile.dart';
+import '../widgets/library/cover_adjustment.dart';
 import '../../data/epub_open.dart';
 import '../../data/epub_import_queue.dart';
 import '../../engine/reading_engine.dart';
@@ -22,7 +22,7 @@ import '../../data/epub_library_repository.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_import.dart';
 import 'package:meu_acervo/features/epub/data/epub_binary_store.dart';
-import 'package:meu_acervo/features/epub/presentation/pages/epub_library_statistics_page.dart';
+import 'package:meu_acervo/features/epub/pages/epub_library_statistics_page.dart';
 import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 /// Biblioteca local de arquivos EPUB.

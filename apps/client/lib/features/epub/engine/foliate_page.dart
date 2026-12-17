@@ -1,6 +1,6 @@
 import 'foliate_event.dart';
-import '../presentation/services/epub_reader_annotation_export_service.dart';
-import '../presentation/services/epub_reader_text_selection_service.dart';
+import '../services/export/epub_reader_annotation_export_service.dart';
+import '../services/platform/epub_reader_text_selection_service.dart';
 import '../data/range_source.dart';
 import 'foliate_meter_session.dart';
 import 'foliate_store.dart';
