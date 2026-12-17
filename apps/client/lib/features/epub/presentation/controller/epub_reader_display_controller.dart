@@ -70,17 +70,26 @@ class EpubReaderDisplayController {
     await applySavedBrightness();
   }
 
-  Future<void> updatePreferences(EpubReaderPreferences next) async {
+  /// Atualiza a prévia durante o gesto sem gravar a cada frame.
+  void previewPreferences(EpubReaderPreferences next) {
     if (!isMounted()) return;
     reader.preferences = next;
     fontFamily = fontFamilies.containsKey(next.fontFamily)
         ? next.fontFamily
         : 'Georgia';
     onChanged();
-
     unawaited(applyDisplaySettings());
+  }
+
+  Future<void> updatePreferences(EpubReaderPreferences next) async {
+    if (!isMounted()) return;
+    final previous = reader.preferences;
+    previewPreferences(next);
     await reader.persistPreferences(next);
-    await syncVolumePageTurning();
+    if (previous.volumePageTurning != next.volumePageTurning ||
+        previous.flow != next.flow) {
+      await syncVolumePageTurning();
+    }
   }
 
   Future<void> syncVolumePageTurning() => platform.syncVolumePageTurning(
