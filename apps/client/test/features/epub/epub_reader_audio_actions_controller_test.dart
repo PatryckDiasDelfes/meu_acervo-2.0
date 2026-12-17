@@ -74,7 +74,7 @@ void main() {
         startAudio: () async => null,
         preferences: () => currentPreferences,
         updatePreferences: (_) async {},
-        chooseVoice: (_, __, ___) async => null,
+        chooseVoice: (_, _, _) async => null,
         isMounted: () => true,
         onMessage: messages.add,
       );

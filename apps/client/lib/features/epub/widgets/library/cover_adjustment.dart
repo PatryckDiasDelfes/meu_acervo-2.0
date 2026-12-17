@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'dart:typed_data';
 
-import '../widgets/epub_book_cover.dart';
+import 'epub_book_cover.dart';
 
 Future<Map<String, dynamic>?> adjustCover(
   BuildContext context,

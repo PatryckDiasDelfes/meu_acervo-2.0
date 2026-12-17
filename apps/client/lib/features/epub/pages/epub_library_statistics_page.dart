@@ -3,7 +3,7 @@ import 'package:hive_ce/hive.dart';
 
 import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
-import '../../domain/epub_library_statistics.dart';
+import '../domain/epub_library_statistics.dart';
 
 /// Painel de indicadores calculados exclusivamente a partir da biblioteca local.
 class EpubLibraryStatisticsPage extends StatelessWidget {

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show ValueChanged;
+
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 
 /// Contrato de entrada da folha de configurações.

@@ -223,11 +223,11 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       EpubReaderAudioActionsController(
         availableVoices: _audioController.availableVoices,
         setVoice: _audioController.setVoice,
-        pause: _audioController.pause,
-        resume: _audioController.resume,
+        pauseAudio: _audioController.pause,
+        resumeAudio: _audioController.resume,
         isSpeaking: () => _audioController.isSpeaking,
-        stop: _audioController.stop,
-        start: _audioController.start,
+        stopAudio: _audioController.stop,
+        startAudio: _audioController.start,
         preferences: () => _readerController.preferences,
         updatePreferences: _updatePreferences,
         chooseVoice: (voices, selectedName, selectedLocale) =>
@@ -295,7 +295,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     _initialDisplaySettings = _displaySettingsFor(
       _readerController.preferences,
     );
-    _syncClock();
+    _lifecycleController.syncClock(
+      showClock: _readerController.preferences.showClock,
+    );
     setState(() => _settingsReady = true);
     if (widget.readerViewOverride != null ||
         kIsWeb ||
@@ -313,6 +315,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     final speechRateChanged =
         next.speechRate != _readerController.preferences.speechRate;
     _displayController.previewPreferences(next);
+    _lifecycleController.syncClock(showClock: next.showClock);
     if (speechRateChanged && _audioController.isSpeaking) {
       unawaited(_audioController.updateSpeechRate(next.speechRate));
     }
@@ -325,6 +328,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       unawaited(_audioController.updateSpeechRate(next.speechRate));
     }
     await _displayController.updatePreferences(next);
+    _lifecycleController.syncClock(showClock: next.showClock);
   }
 
   Future<void> _syncVolumePageTurning() =>
@@ -758,7 +762,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
               onHighlight: (color) =>
                   _saveAnnotation(underline: false, color: color),
               onUnderline: () => _saveAnnotation(underline: true),
-              onCopySelection: _copySelectedText,
+              onCopySelection: _selectionActionsController.copySelectedText,
               onAddBookmark: _addBookmark,
               onOpenSettings: _showReadingSettings,
             )

@@ -1,9 +1,9 @@
-import '../../domain/epub_status.dart';
+import '../domain/epub_status.dart';
 import '../widgets/library/epub_book_tile.dart';
 import '../widgets/library/cover_adjustment.dart';
-import '../../data/epub_open.dart';
-import '../../data/epub_import_queue.dart';
-import '../../engine/reading_engine.dart';
+import '../data/epub_open.dart';
+import '../data/epub_import_queue.dart';
+import '../engine/reading_engine.dart';
 
 import 'dart:async';
 
@@ -18,7 +18,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/epub_library_repository.dart';
+import '../data/epub_library_repository.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_import.dart';
 import 'package:meu_acervo/features/epub/data/epub_binary_store.dart';

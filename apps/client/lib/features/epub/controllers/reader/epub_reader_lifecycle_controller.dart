@@ -4,9 +4,8 @@ import 'dart:async';
 class EpubReaderLifecycleController {
   EpubReaderLifecycleController({
     DateTime Function()? clock,
-    required void Function() onClockChanged,
-  }) : _clock = clock ?? DateTime.now,
-       _onClockChanged = onClockChanged;
+    required void Function() this._onClockChanged,
+  }) : _clock = clock ?? DateTime.now;
 
   final DateTime Function() _clock;
   final void Function() _onClockChanged;
