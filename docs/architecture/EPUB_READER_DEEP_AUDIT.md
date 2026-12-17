@@ -210,3 +210,33 @@ Após cada extração: format, analyze, testes focados e regressão dos testes E
 ## 7. Limitações desta auditoria
 
 Esta é uma auditoria estática da branch `v3`. Não houve execução de `flutter test`, `flutter analyze`, build Android/Web, profiling, inspeção de logs, testes com arquivos EPUB reais ou uso em dispositivo físico. Portanto, os riscos descritos são achados de código e hipóteses de falha a validar, não incidentes reproduzidos. Nenhuma alteração funcional foi feita.
+
+
+---
+
+## 8. Registro de execução da refatoração — 17/12/2026
+
+O trabalho foi iniciado na branch isolada `v3`, sem merge para `main` ou para a branch vigente.
+
+### Extrações já aplicadas
+
+1. **Controles e gestos:** `EpubReaderControlsController` passou a concentrar visibilidade, toque central e restauração após seleção. A Page delega esses eventos ao controller.
+2. **Posição e reconciliação:** `EpubReaderLocationCoordinator` passou a coordenar relocations, conclusão da geração de locations e reconciliação remota, preservando as proteções por revisão e geração do viewer.
+3. **Lifecycle e relógio:** `EpubReaderLifecycleController` passou a controlar atividade em foreground/background e o timer do relógio do rodapé. A Page continua recebendo o evento Flutter de lifecycle e encaminha as transições.
+
+Foram adicionados testes unitários para os controllers de controles, localização/reconciliação e lifecycle/relógio. A Page principal foi reduzida de aproximadamente 1.004 para 944 linhas físicas no estado consultado, ainda acima do teto arquitetural de 500.
+
+### Validação e bloqueios
+
+A execução de CI consultada para o commit `c11e9bf` concluiu API, fluxo de catálogo/acervo, segredos e Supabase com sucesso, mas o job Flutter falhou em `dart format --output=none --set-exit-if-changed lib test`. Por isso, `flutter analyze`, testes Flutter e builds foram ignorados nessa execução.
+
+Após essa falha foram aplicadas correções de formatação na inicialização do controller de controles e novas extrações/testes foram adicionados. Não há, até o momento deste registro, evidência de uma execução completa e aprovada de Flutter para o HEAD mais recente. Não considerar os testes novos aprovados até a execução do pipeline.
+
+### Próxima sequência
+
+1. Obter uma execução verde de formatação, análise, testes e builds para o HEAD atual.
+2. Continuar extraindo os fluxos restantes da Page, um por vez, com testes específicos.
+3. Só então consolidar a convenção Feature-First e a estrutura de diretórios.
+4. Depois implementar o paginômetro independente da paginação EPUB.
+
+Nenhuma mudança de código funcional foi aplicada às branches de produção; o PR de acompanhamento permanece sem merge.
