@@ -159,7 +159,7 @@ GoRouter createAppRouter({
                   )
                   ? GuestLibraryPage(
                       library: guestLibrary,
-                      onSignIn: () => context.push('/entrar'),
+                      onSignIn: () => context.go('/entrar', extra: '/acervo'),
                     )
                   : MultiProvider(
                       key: ValueKey(
@@ -253,7 +253,7 @@ GoRouter createAppRouter({
                     context.select<SessionController, bool>(
                       (s) => s.session == null,
                     )
-                    ? () => context.push('/entrar')
+                    ? () => context.go('/entrar')
                     : null,
               ),
             ),
@@ -270,7 +270,7 @@ GoRouter createAppRouter({
                   ? GuestAccessPage(
                       title: 'Perfil',
                       description: 'Crie sua identidade literária, destaque livros da sua coleção e acompanhe suas atividades.',
-                      onSignIn: () => context.push('/entrar'),
+                      onSignIn: () => context.go('/entrar', extra: '/perfil'),
                     )
                   : const ProfilePage(),
             ),
@@ -292,7 +292,22 @@ GoRouter createAppRouter({
       ],
     ),
 
-    GoRoute(path: '/entrar', builder: (_, _) => const SignInPage()),
+    // Sign-in must be a matched location so session refresh can redirect it.
+    GoRoute(
+      path: '/entrar',
+      builder: (context, state) => PopScope<Object?>(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || session.session != null) return;
+          context.go(switch (state.extra) {
+            '/acervo' => '/acervo',
+            '/perfil' => '/perfil',
+            _ => '/',
+          });
+        },
+        child: const SignInPage(),
+      ),
+    ),
   ],
 );
 
