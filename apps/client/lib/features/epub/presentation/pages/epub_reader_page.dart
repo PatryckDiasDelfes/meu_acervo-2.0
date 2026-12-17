@@ -16,6 +16,7 @@ import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_con
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controls_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_display_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_location_coordinator.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_lifecycle_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_session_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_annotation_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_audio_dialogs.dart';
@@ -98,13 +99,13 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         reader: _readerController,
         platform: _platformAdapter,
         isMounted: () => mounted,
-        isActive: () => _active,
+        isActive: () => _lifecycleController.isActive,
         isViewerReady: () => _viewerReady,
         systemBrightness: () => Theme.of(context).brightness,
         onFlowChanged: _rebuildViewerForFlowChange,
         onChanged: () {
           if (mounted) {
-            _syncClock();
+            _lifecycleController.syncClock(showClock: _readerController.preferences.showClock);
             setState(() {});
           }
         },
@@ -139,7 +140,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool _remoteReconciliationStarted = false;
   int _viewerGeneration = 0;
   Widget? _cachedViewer;
-  bool _active = true;
+  late final EpubReaderLifecycleController _lifecycleController = EpubReaderLifecycleController(onClockChanged: () { if (mounted) _footerRevision.value++; });
   bool _failed = false;
   String? _loadErrorMessage;
   late final EpubReaderControlsController _controlsController =
@@ -161,15 +162,13 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   final ValueNotifier<EpubLocation?> _locationNotifier = ValueNotifier(null);
   List<EpubChapter> _chapters = const [];
   EpubTextSelection? _selectedText;
-  DateTime _clockNow = DateTime.now();
   final ValueNotifier<int> _footerRevision = ValueNotifier(0);
-  Timer? _clockTimer;
   late final EpubReaderAudioController _audioController =
       EpubReaderAudioController(
         engine: _readerController.engine,
         audio: _readerController.audio,
         preferences: () => _readerController.preferences,
-        isActive: () => mounted && _active,
+        isActive: () => mounted && _lifecycleController.isActive,
         onChanged: () {
           if (mounted) _footerRevision.value++;
         },
@@ -657,33 +656,16 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     unawaited(_loadSettings());
   }
 
-  void _syncClock() {
-    if (!_active || !_readerController.preferences.showClock) {
-      _clockTimer?.cancel();
-      _clockTimer = null;
-      return;
-    }
-    if (_clockTimer != null) return;
-    _clockNow = DateTime.now();
-    _footerRevision.value++;
-    _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-      _clockNow = DateTime.now();
-      _footerRevision.value++;
-    });
-  }
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_active == (state == AppLifecycleState.resumed)) return;
-    _active = state == AppLifecycleState.resumed;
-    _syncClock();
-    _sessionController.setActive(_active);
+    final isActive = state == AppLifecycleState.resumed;
+    if (_lifecycleController.isActive == isActive) return;
+    _lifecycleController.setActive(isActive, showClock: _readerController.preferences.showClock);
+    _sessionController.setActive(isActive);
     unawaited(_syncVolumePageTurning());
-    if (_active) {
+    if (isActive) {
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-        unawaited(
-          SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
-        );
+        unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
       }
       unawaited(_applySavedBrightness());
     } else {
@@ -701,7 +683,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _active = false;
+    _lifecycleController.setActive(false, showClock: false);
+    _lifecycleController.dispose();
     _locationNotifier.dispose();
     _footerRevision.dispose();
     if (widget.readerViewOverride == null &&
@@ -709,7 +692,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         defaultTargetPlatform == TargetPlatform.android) {
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
-    _clockTimer?.cancel();
     unawaited(_readerController.dispose());
     _stopReaderAudio();
     _readerPlatformChannel.setMethodCallHandler(null);
@@ -725,7 +707,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   String get _clockLabel =>
-      '${_clockNow.hour.toString().padLeft(2, '0')}:${_clockNow.minute.toString().padLeft(2, '0')}';
+      '${_lifecycleController.clockNow.hour.toString().padLeft(2, '0')}:${_lifecycleController.clockNow.minute.toString().padLeft(2, '0')}';
 
   Widget _readerFooter() {
     return ValueListenableBuilder<int>(
