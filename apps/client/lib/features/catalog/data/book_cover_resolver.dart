@@ -21,6 +21,8 @@ class BookCoverResolver {
   final _waiting = Queue<Completer<void>>();
   int _active = 0;
 
+  Future<Uint8List?> privateCover(CoverRead read) => _limited(read);
+
   Future<T> _limited<T>(Future<T> Function() action) async {
     if (_active >= 3) {
       final gate = Completer<void>();

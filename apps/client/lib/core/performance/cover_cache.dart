@@ -50,6 +50,12 @@ class CoverCache {
     _bytes -= _sizes.remove(id) ?? 0;
   }
 
+  void removeWhere(bool Function(String) matches) {
+    for (final key in _entries.keys.where(matches).toList()) {
+      remove(key);
+    }
+  }
+
   void clear() {
     _entries.clear();
     _sizes.clear();

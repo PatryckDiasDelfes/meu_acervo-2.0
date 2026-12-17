@@ -1,3 +1,5 @@
+import '../controllers/form_cover.dart';
+
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
 import 'package:meu_acervo/features/catalog/data/book_cover_resolver.dart';
 import 'package:meu_acervo/shared/widgets/collection_selector.dart';
@@ -169,7 +171,7 @@ class _BookFormPageState extends State<BookFormPage> {
   @override
   void initState() {
     super.initState();
-    _lastCode = isbn13(code.text);
+    _cover = FormCover(code.text);
     code.addListener(_isbnChanged);
     if (draft) {
       _lifecycle = AppLifecycleListener(
@@ -188,35 +190,25 @@ class _BookFormPageState extends State<BookFormPage> {
     }
   }
 
-  String? _lastCode;
-  bool _manual = false;
+  late final FormCover _cover;
   void _isbnChanged() {
-    final next = isbn13(code.text);
-    if (next == _lastCode) return;
-    setState(() {
-      _lastCode = next;
-      if (!_manual) _cover = null;
-      hint = null;
-    });
+    if (_cover.update(code.text)) setState(() => hint = null);
   }
 
-  void _choose(Uint8List bytes) {
-    setState(() {
-      _manual = true;
-      _cover = bytes;
-    });
+  void _choose(Uint8List bytes, {bool photo = true}) {
+    setState(() => _cover.choose(bytes, photo: photo));
   }
 
   Future<void> _resolve(String isbn) async {
-    if (_manual) return;
+    if (_cover.selection != null) return;
     try {
       final library = widget.library;
       final bytes = await BookCoverResolver.shared.resolve(
         isbn,
         custom: () => library.cover('isbn:$isbn'),
       );
-      if (mounted && !_manual && isbn13(isbn) == _lastCode && bytes != null) {
-        setState(() => _cover = bytes);
+      if (mounted && _cover.suggest(isbn, bytes)) {
+        setState(() {});
       }
     } catch (_) {
       /* A manual cover remains available offline. */
@@ -273,7 +265,6 @@ class _BookFormPageState extends State<BookFormPage> {
     super.dispose();
   }
 
-  Uint8List? _cover;
   Future<void> photograph() async {
     if (loading) return;
     setState(() => loading = true);
@@ -386,7 +377,7 @@ class _BookFormPageState extends State<BookFormPage> {
               Center(
                 child: BookCover(
                   widget.library,
-                  (_lastCode == isbn13(widget.original?.isbn ?? "")
+                  (_cover.code == isbn13(widget.original?.isbn ?? "")
                           ? widget.original
                           : null) ??
                       const GuestCopy(
@@ -396,14 +387,14 @@ class _BookFormPageState extends State<BookFormPage> {
                         location: '',
                       ),
                   width: 88,
-                  preview: _cover,
+                  preview: _cover.preview,
                 ),
               ),
               TextButton(onPressed: _pick, child: const Text('Alterar capa')),
               CoverOptions(
-                key: ValueKey(_lastCode),
+                key: ValueKey(_cover.code),
                 isbn: code.text,
-                select: _choose,
+                select: (bytes) => _choose(bytes, photo: false),
               ),
               if (!kIsWeb &&
                   widget.original == null &&
@@ -486,7 +477,7 @@ class _BookFormPageState extends State<BookFormPage> {
                     saveDraft();
                   }
                   Navigator.pop(context, (
-                    cover: _manual ? _cover : null,
+                    cover: _cover.selection,
                     destination: _destination,
                     quantity: _quantity,
                     book: GuestCopy(

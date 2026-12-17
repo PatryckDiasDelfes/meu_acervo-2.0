@@ -1,3 +1,5 @@
+import '../../data/isbn.dart';
+
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/features/catalog/data/book_cover_resolver.dart';
 import 'package:meu_acervo/core/performance/cover_cache.dart';
@@ -36,17 +38,22 @@ class CoverPreviewsController extends ChangeNotifier {
     }
   }
 
-  Future<Uint8List?> load(String editionId) =>
-      _covers.load(editionId, () => _repository.load(editionId));
+  Future<Uint8List?> load(String editionId) => _covers.load(
+    editionId,
+    () => BookCoverResolver.shared.privateCover(
+      () => _repository.load(editionId),
+    ),
+  );
 
   final _external = CoverCache(cacheMisses: false);
   Future<Uint8List?> thumbnail(String id, String? isbn) {
-    if (isbn == null) return load(id);
+    final code = isbn13(isbn ?? "");
+    if (code == null) return load(id);
     final repository = _repository;
     return _external.load(
-      id,
+      '$id:$code',
       () => BookCoverResolver.shared.resolve(
-        isbn,
+        code,
         custom: () async {
           try {
             return await load(id);
@@ -59,14 +66,14 @@ class CoverPreviewsController extends ChangeNotifier {
         },
         catalog: repository is CatalogCoverRepository
             ? () =>
-                  (repository as CatalogCoverRepository).matchingCover(isbn, id)
+                  (repository as CatalogCoverRepository).matchingCover(code, id)
             : null,
       ),
     );
   }
 
   void invalidate(String editionId) {
-    _external.remove(editionId);
+    _external.removeWhere((key) => key.startsWith('$editionId:'));
     _covers.remove(editionId);
     final revision = _revisions.remove(editionId);
     if (revision != null) {

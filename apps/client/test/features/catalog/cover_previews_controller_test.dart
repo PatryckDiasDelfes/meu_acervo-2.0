@@ -14,7 +14,32 @@ class _FakeCoverRepository implements CoverRepository {
   }
 }
 
+class _SlowRepository implements CoverRepository {
+  int active = 0, peak = 0;
+  @override
+  Future<Uint8List?> load(String id) async {
+    active++;
+    if (active > peak) peak = active;
+    await Future<void>.delayed(const Duration(milliseconds: 3));
+    active--;
+    return Uint8List(1);
+  }
+}
+
 void main() {
+  test(
+    'miniaturas privadas também respeitam o limite de três consultas',
+    () async {
+      final repo = _SlowRepository();
+      final controller = CoverPreviewsController(repo);
+      addTearDown(controller.dispose);
+      await Future.wait([
+        for (var i = 0; i < 9; i++)
+          controller.thumbnail('$i', i.isEven ? '9788535914849' : null),
+      ]);
+      expect(repo.peak, 3);
+    },
+  );
   test('reutiliza a requisição da mesma edição', () async {
     final repository = _FakeCoverRepository();
     final controller = CoverPreviewsController(repository);
