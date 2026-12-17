@@ -390,3 +390,10 @@ Arquivos adicionados:
 A Page passou de 953 para 956 linhas físicas nesta extração; portanto, a mudança não foi uma tentativa de atingir o limite de tamanho. O ganho é o isolamento das chamadas de navegação e do estado de capítulos, preparando as próximas extrações. A Page continua acima do limite e ainda requer redução real de responsabilidades.
 
 **Validação pendente:** os testes do controller foram adicionados, mas ainda não executados localmente ou confirmados pelo CI. A próxima extração da etapa 3 deve focar nas ações de leitura que ainda permanecem na Page, evitando duplicar seleção de texto e anotações já extraídas.
+
+
+### Complemento da proteção de posição — 17/12/2026
+
+A revisão adicional identificou também o caso em que a navegação local ocorre **antes** do início da reconciliação remota. O coordenador agora mantém o indicador `_hasLocalNavigation` e não inicia a reconciliação quando uma posição local já foi observada. Isso complementa a invalidação por revisão durante uma requisição pendente e a proteção por geração do viewer.
+
+Foi acrescentado teste para confirmar que, após uma navegação local já registrada, a função de reconciliação remota sequer é chamada. A bateria de testes de concorrência agora cobre: posição local anterior à reconciliação, primeira navegação local durante a requisição e troca de geração durante a requisição.
