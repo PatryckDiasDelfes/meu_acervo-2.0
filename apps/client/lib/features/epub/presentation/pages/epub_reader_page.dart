@@ -105,7 +105,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         onFlowChanged: _rebuildViewerForFlowChange,
         onChanged: () {
           if (mounted) {
-            _lifecycleController.syncClock(showClock: _readerController.preferences.showClock);
+            _lifecycleController.syncClock(
+              showClock: _readerController.preferences.showClock,
+            );
             setState(() {});
           }
         },
@@ -140,7 +142,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool _remoteReconciliationStarted = false;
   int _viewerGeneration = 0;
   Widget? _cachedViewer;
-  late final EpubReaderLifecycleController _lifecycleController = EpubReaderLifecycleController(onClockChanged: () { if (mounted) _footerRevision.value++; });
+  late final EpubReaderLifecycleController _lifecycleController =
+      EpubReaderLifecycleController(
+        onClockChanged: () {
+          if (mounted) _footerRevision.value++;
+        },
+      );
   bool _failed = false;
   String? _loadErrorMessage;
   late final EpubReaderControlsController _controlsController =
@@ -660,12 +667,17 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final isActive = state == AppLifecycleState.resumed;
     if (_lifecycleController.isActive == isActive) return;
-    _lifecycleController.setActive(isActive, showClock: _readerController.preferences.showClock);
+    _lifecycleController.setActive(
+      isActive,
+      showClock: _readerController.preferences.showClock,
+    );
     _sessionController.setActive(isActive);
     unawaited(_syncVolumePageTurning());
     if (isActive) {
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-        unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+        unawaited(
+          SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+        );
       }
       unawaited(_applySavedBrightness());
     } else {
