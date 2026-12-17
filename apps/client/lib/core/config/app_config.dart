@@ -8,6 +8,10 @@ abstract final class AppConfig {
   static const String authRecoveryRedirect = String.fromEnvironment(
     'AUTH_RECOVERY_REDIRECT',
   );
+  static const String authGoogleRedirect = String.fromEnvironment(
+    'AUTH_GOOGLE_REDIRECT',
+    defaultValue: 'app.meuacervo://auth/callback',
+  );
 
   static bool get isConfigured =>
       supabaseUrl.isNotEmpty &&

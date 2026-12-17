@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show compute;
+
 import 'inventory.dart';
 
 import 'package:crypto/crypto.dart';
@@ -58,6 +60,7 @@ typedef GuestCollection = ({String id, String name});
 class GuestLibrary {
   GuestLibrary(this._open);
   final _cache = <String, Uint8List>{};
+  int coverRevision = 0;
   String _coverId(String key) => 'cover-${sha256.convert(utf8.encode(key))}';
   Future<Uint8List?> cover(String key) async {
     final id = _coverId(key);
@@ -66,10 +69,13 @@ class GuestLibrary {
       _cache[id] = cached;
       return cached;
     }
+    final generation = coverRevision;
     final encoded = (await _open()).get(id);
     if (encoded == null) return null;
-    final bytes = base64Decode(encoded);
-    if (bytes.length <= 2000000) {
+    final bytes = encoded.length > 128000
+        ? await compute(base64Decode, encoded)
+        : base64Decode(encoded);
+    if (generation == coverRevision && bytes.length <= 2000000) {
       _cache[id] = bytes;
       while (_cache.values.fold<int>(0, (v, b) => v + b.length) >
           8 * 1024 * 1024) {
@@ -85,8 +91,13 @@ class GuestLibrary {
   final Future<Box<String>> Function() _open;
   Future<void> _writes = Future<void>.value();
 
-  Future<List<GuestCopy>> load({String collectionId = 'snapshot'}) async =>
-      _read(await _open(), collectionId);
+  Future<List<GuestCopy>> load({String collectionId = 'snapshot'}) async {
+    final stored = (await _open()).get(collectionId);
+    if (stored == null) return [];
+    return stored.length > 250000
+        ? await compute(_decode, stored)
+        : _decode(stored);
+  }
 
   Future<List<GuestCollection>> collections() async =>
       _collections(await _open());
@@ -117,6 +128,10 @@ class GuestLibrary {
   List<GuestCopy> _read(Box<String> box, String collectionId) {
     final stored = box.get(collectionId);
     if (stored == null) return [];
+    return _decode(stored);
+  }
+
+  static List<GuestCopy> _decode(String stored) {
     final data = jsonDecode(stored);
     if (data is! Map<String, dynamic> || data['version'] != 1) {
       throw const FormatException('Formato do acervo local desconhecido.');
@@ -127,7 +142,10 @@ class GuestLibrary {
         .toList();
   }
 
-  String export(List<GuestCopy> copies) => jsonEncode({
+  String export(List<GuestCopy> copies) => _encode(copies);
+  static Future<String> _encodeAsync(List<GuestCopy> books) async =>
+      books.length >= 1000 ? await compute(_encode, books) : _encode(books);
+  static String _encode(List<GuestCopy> copies) => jsonEncode({
     'format': 'meu-acervo-visitante',
     'version': 1,
     'copies': copies.map((copy) => copy.toJson()).toList(),
@@ -155,8 +173,10 @@ class GuestLibrary {
     if (quantity < 1 || quantity > 1000 || (id != null && quantity != 1)) {
       throw ArgumentError.value(quantity, 'quantity');
     }
-    final source = _read(box, collectionId);
-    final copies = target == collectionId ? source : _read(box, target);
+    final source = await load(collectionId: collectionId);
+    final copies = target == collectionId
+        ? source
+        : await load(collectionId: target);
     final previous = id == null
         ? null
         : source.where((c) => c.id == id).firstOrNull;
@@ -201,10 +221,13 @@ class GuestLibrary {
     await box.putAll({
       if (coverBytes != null)
         _coverId(build().editionKey): base64Encode(coverBytes),
-      collectionId: export(source),
-      if (target != collectionId) target: export(copies),
+      collectionId: await _encodeAsync(source),
+      if (target != collectionId) target: await _encodeAsync(copies),
     });
-    if (coverBytes != null) _cache.remove(_coverId(build().editionKey));
+    if (coverBytes != null) {
+      coverRevision++;
+      _cache.remove(_coverId(build().editionKey));
+    }
     return source;
   });
 
@@ -251,15 +274,17 @@ class GuestLibrary {
     return remaining;
   });
 
-  Future<List<String>> shelves(String collection) async {
+  Future<List<String>> shelves(
+    String collection, {
+    List<GuestCopy>? loaded,
+  }) async {
     final box = await _open();
     final saved = jsonDecode(box.get('shelves:$collection') ?? '[]') as List;
     return {
       ...saved.cast<String>(),
-      ..._read(
-        box,
-        collection,
-      ).map((c) => c.location).where((s) => s.isNotEmpty),
+      ...(loaded ?? await load(collectionId: collection))
+          .map((c) => c.location)
+          .where((s) => s.isNotEmpty),
     }.toList()..sort();
   }
 

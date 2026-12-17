@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/guest_library/data/backup.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -9,11 +11,44 @@ import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/presentation/controllers/collector.dart';
 
 void main() {
+  test(
+    '50 mil livros em blocos, restauração íntegra e prévia parcial explícita',
+    () async {
+      final books = List.generate(
+        50000,
+        (i) => GuestCopy(
+          id: '00000000-0000-4000-8000-${i.toString().padLeft(12, '0')}',
+          title: 'Livro de teste $i',
+          author: 'Autora de teste',
+          location: 'Estante 1',
+          isbn: '9780306406157',
+        ),
+      );
+      final bytes = await exportBackup(books);
+      expect(bytes.length, greaterThan(5000000));
+      final restored = parseSheet(('acervo.json', bytes));
+      expect(restored.length, 50000);
+      expect(restored.last.toJson(), books.last.toJson());
+      final damaged = utf8.encode(
+        utf8.decode(bytes).replaceFirst('Livro de teste 750', 'Alterado'),
+      );
+      final preview = previewSheet(('acervo.json', damaged));
+      expect(preview.rejected, 500);
+      expect(preview.books.length, 49500);
+      expect(preview.books[500].id, books[1000].id);
+    },
+  );
   test('importa CSV sem perder zeros, restaura lixeira e evita duplicidade no JSON', () async {
     final books = parseSheet((
       'livros.csv',
       utf8.encode('Título;Autor;ISBN;Estante\nTeste;Ana;080442957X;Sala'),
     ));
+    final backup = await exportBackup(books);
+    expect(parseSheet(('copia.json', backup)).single.title, 'Teste');
+    final broken = utf8.encode(
+      utf8.decode(backup).replaceFirst('Teste', 'Outro'),
+    );
+    expect(() => parseSheet(('copia.json', broken)), throwsFormatException);
     expect(books.single.isbn, '080442957X');
     final box = await Hive.openBox<String>('collector', bytes: Uint8List(0));
     addTearDown(box.close);

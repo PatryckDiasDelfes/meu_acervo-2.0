@@ -253,6 +253,44 @@
         ]
       }
     },
+    "/collection/acervos/{acervoId}/sync": {
+      "put": {
+        "operationId": "CollectionController_syncPage",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
     "/collection/acervos/{acervoId}/copies": {
       "get": {
         "operationId": "CollectionController_copies",
@@ -2104,6 +2142,127 @@
         ]
       }
     },
+    "/social/posts/mine": {
+      "get": {
+        "operationId": "SocialController_ownPosts",
+        "parameters": [
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feed"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Social"
+        ]
+      }
+    },
+    "/social/profile/featured": {
+      "get": {
+        "operationId": "SocialController_featuredWorks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeaturedWorks"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Social"
+        ]
+      },
+      "put": {
+        "operationId": "SocialController_replaceFeaturedWorks",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeaturedWorksInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeaturedWorks"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Social"
+        ]
+      }
+    },
+    "/social/profile/featured/candidates": {
+      "get": {
+        "operationId": "SocialController_featuredCandidates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeaturedWorkCandidates"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Social"
+        ]
+      }
+    },
     "/social/posts/{id}/comments": {
       "get": {
         "operationId": "SocialController_comments",
@@ -2943,6 +3102,25 @@
           "name"
         ]
       },
+      "SyncInput": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "known": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "known"
+        ]
+      },
       "Copy": {
         "type": "object",
         "properties": {
@@ -3728,6 +3906,39 @@
           "rewardId"
         ]
       },
+      "TransferInventory": {
+        "type": "object",
+        "properties": {
+          "series": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "value": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "history": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "TransferItem": {
         "type": "object",
         "properties": {
@@ -3742,11 +3953,23 @@
           "title": {
             "type": "string"
           },
+          "author": {
+            "type": "string"
+          },
           "edition": {
             "type": "string"
           },
           "category": {
             "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "inventory": {
+            "$ref": "#/components/schemas/TransferInventory"
           }
         },
         "required": [
@@ -3779,6 +4002,56 @@
           "items"
         ]
       },
+      "TransferCandidate": {
+        "type": "object",
+        "properties": {
+          "copyId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "editionId": {
+            "type": "string"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "acervoId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "copyId",
+          "title",
+          "editionId",
+          "isbn",
+          "acervoId"
+        ]
+      },
+      "TransferPossibleMatch": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string"
+          },
+          "sourceTitle": {
+            "type": "string"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransferCandidate"
+            }
+          }
+        },
+        "required": [
+          "sourceId",
+          "sourceTitle",
+          "candidates"
+        ]
+      },
       "TransferResult": {
         "type": "object",
         "properties": {
@@ -3787,11 +4060,23 @@
           },
           "existingItems": {
             "type": "number"
+          },
+          "possibleMatches": {
+            "type": "number",
+            "description": "Exemplares de mesma edição encontrados para revisão; não são descartados."
+          },
+          "possibleMatchItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransferPossibleMatch"
+            }
           }
         },
         "required": [
           "newItems",
-          "existingItems"
+          "existingItems",
+          "possibleMatches",
+          "possibleMatchItems"
         ]
       },
       "Submission": {
@@ -4067,6 +4352,94 @@
         "required": [
           "items",
           "nextOffset"
+        ]
+      },
+      "FeaturedWork": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "position": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "position"
+        ]
+      },
+      "FeaturedWorks": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeaturedWork"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "FeaturedWorkCandidate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author"
+        ]
+      },
+      "FeaturedWorkCandidates": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeaturedWorkCandidate"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "FeaturedWorksInput": {
+        "type": "object",
+        "properties": {
+          "workIds": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "workIds"
         ]
       },
       "Comment": {

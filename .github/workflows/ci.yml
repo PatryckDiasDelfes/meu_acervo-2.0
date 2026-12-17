@@ -58,11 +58,36 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib test
+      - name: Diagnosticar diferenças do formatador Dart
+        if: failure()
+        run: |
+          for file in \
+            lib/core/theme/app_theme.dart \
+            lib/features/auth/presentation/controllers/session_controller.dart \
+            lib/features/auth/presentation/pages/sign_in_page.dart \
+            test/features/auth/sign_in_page_test.dart \
+            lib/features/collection/presentation/pages/workspace_page.dart \
+            lib/features/epub/presentation/pages/epub_library_page.dart \
+            lib/features/guest_library/presentation/controllers/book_list_controller.dart \
+            test/features/epub/epub_library_page_test.dart \
+            test/core/theme/theme_controller_test.dart; do
+            dart format --output=show "$file" > /tmp/formatted.dart
+            diff -u "$file" /tmp/formatted.dart || true
+          done
       - run: flutter analyze
       - name: Bateria completa de testes Flutter
         run: flutter test --concurrency=1 --reporter expanded --timeout 2m test
       - name: Build Android debug
         run: flutter build apk --debug
+      - name: Publicar APK de homologação
+        uses: actions/upload-artifact@v6
+        with:
+          name: meu-acervo-1.0.1-debug-apk
+          path: apps/client/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Build Android App Bundle release (unsigned in CI)
+        run: flutter build appbundle --release
       - name: Build Web release
         run: flutter build web --release
 

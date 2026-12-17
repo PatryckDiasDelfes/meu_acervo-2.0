@@ -26,6 +26,10 @@ class CopyActionsController extends ChangeNotifier {
     await _run(() async {
       shelves = await _repository.loadShelves(_acervoId);
       location = await _repository.loadCopyLocation(_acervoId, _copyId);
+      selectedShelfId = shelves
+          .where((s) => s.id == location?.shelf?.id)
+          .firstOrNull
+          ?.id;
     });
   }
 

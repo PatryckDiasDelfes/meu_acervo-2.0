@@ -3,7 +3,7 @@ import 'package:meu_acervo/features/catalog/presentation/widgets/cover_thumbnail
 
 import '../../domain/entities/copy.dart';
 
-enum EditionAction { add, cover, edit, history, archive }
+enum EditionAction { add, cover, edit, history, archive, reading }
 
 typedef EditionChoice = ({EditionAction action, Copy copy});
 
@@ -83,6 +83,12 @@ class EditionDetailsPage extends StatelessWidget {
                 onTap: () => choose(EditionAction.edit, copy),
               ),
             ),
+          OutlinedButton.icon(
+            onPressed: () => choose(EditionAction.reading),
+            icon: const Icon(Icons.menu_book_outlined),
+            label: const Text('Acompanhar leitura desta obra'),
+          ),
+          const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () => choose(EditionAction.add),
             icon: const Icon(Icons.add),

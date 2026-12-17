@@ -9,6 +9,14 @@ class SocialController extends ChangeNotifier {
   final SocialRepository _repository;
 
   List<SocialPost> feed = [];
+  List<SocialPost> ownPosts = [];
+  int? ownPostsNextOffset;
+  bool ownPostsBusy = false;
+  String? ownPostsMessage;
+  List<FeaturedWork> featuredWorks = [];
+  List<FeaturedWork> featuredCandidates = [];
+  bool featuredBusy = false;
+  String? featuredMessage;
   List<String> blocks = [];
   List<SocialFollowedAccount> following = [];
   List<ModerationReport> reports = [];
@@ -31,6 +39,70 @@ class SocialController extends ChangeNotifier {
       message = f.message;
     } finally {
       busy = false;
+      _safeNotify();
+    }
+  }
+
+  Future<void> loadOwnPosts({bool append = false}) async {
+    if (ownPostsBusy) return;
+    final offset = append ? ownPostsNextOffset : 0;
+    if (offset == null) return;
+    ownPostsBusy = true;
+    ownPostsMessage = null;
+    _safeNotify();
+    try {
+      final page = await _repository.loadOwnPosts(offset);
+      final combined = append ? [...ownPosts, ...page.items] : page.items;
+      final unique = <String, SocialPost>{};
+      for (final post in combined) {
+        unique[post.id] = post;
+      }
+      ownPosts = unique.values.toList(growable: false);
+      ownPostsNextOffset = page.nextOffset;
+    } on AppFailure catch (failure) {
+      ownPostsMessage = failure.message;
+    } finally {
+      ownPostsBusy = false;
+      _safeNotify();
+    }
+  }
+
+  Future<void> loadFeaturedProfile({bool loadCandidates = false}) async {
+    if (featuredBusy) return;
+    featuredBusy = true;
+    featuredMessage = null;
+    _safeNotify();
+    try {
+      final results = await Future.wait([
+        _repository.loadFeaturedWorks(),
+        if (loadCandidates) _repository.loadFeaturedCandidates(),
+      ]);
+      featuredWorks = results.first;
+      if (loadCandidates) featuredCandidates = results[1];
+    } on AppFailure catch (failure) {
+      featuredMessage = failure.message;
+    } finally {
+      featuredBusy = false;
+      _safeNotify();
+    }
+  }
+
+  Future<void> saveFeaturedWorks(List<String> workIds) async {
+    if (featuredBusy) return;
+    if (workIds.length > 4 || workIds.toSet().length != workIds.length) {
+      featuredMessage = 'Escolha até quatro livros diferentes.';
+      _safeNotify();
+      return;
+    }
+    featuredBusy = true;
+    featuredMessage = null;
+    _safeNotify();
+    try {
+      featuredWorks = await _repository.saveFeaturedWorks(workIds);
+    } on AppFailure catch (failure) {
+      featuredMessage = failure.message;
+    } finally {
+      featuredBusy = false;
       _safeNotify();
     }
   }
@@ -182,27 +254,32 @@ class CommentsController extends ChangeNotifier {
   String? error;
   bool _disposed = false;
 
-  Future<void> load({bool append = false}) async {
+  Future<void> _loadPage({bool append = false}) async {
     final offset = append ? nextOffset : 0;
     if (offset == null) return;
-    await _run(() async {
-      final page = await _repository.loadComments(_postId, offset);
-      comments = append ? [...comments, ...page.items] : page.items;
-      nextOffset = page.nextOffset;
-    });
+    final page = await _repository.loadComments(_postId, offset);
+    comments = append ? [...comments, ...page.items] : page.items;
+    nextOffset = page.nextOffset;
+  }
+
+  Future<void> load({bool append = false}) async {
+    if (append && nextOffset == null) return;
+    await _run(() => _loadPage(append: append));
   }
 
   Future<void> addComment(String commentId, String message) async {
     await _run(() async {
       await _repository.addComment(_postId, commentId, message);
-      await load();
+      // Refresh inside the current operation. Calling public load() here would
+      // be ignored because this controller is already busy.
+      await _loadPage();
     });
   }
 
   Future<void> removeComment(String commentId) async {
     await _run(() async {
       await _repository.removeComment(_postId, commentId);
-      await load();
+      await _loadPage();
     });
   }
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -30,6 +31,7 @@ class EpubLibraryPage extends StatefulWidget {
     this.offlineMode = false,
     this.readerViewOverride,
     this.readerPageOverride,
+    this.filePicker,
   });
 
   final String accountId;
@@ -38,6 +40,7 @@ class EpubLibraryPage extends StatefulWidget {
 
   /// Substitui a página de leitura em testes de navegação da biblioteca.
   final Widget? readerPageOverride;
+  final Future<List<XFile>> Function()? filePicker;
 
   @override
   State<EpubLibraryPage> createState() => _EpubLibraryPageState();
@@ -46,20 +49,50 @@ class EpubLibraryPage extends StatefulWidget {
 class _EpubLibraryPageState extends State<EpubLibraryPage> {
   static const _layoutKey = '__layout';
   late final Future<Box<dynamic>> _boxFuture = _openLibrary();
+  late final Future<Box<dynamic>> _importQueueFuture = Hive.openBox<dynamic>(
+    'epub_import_queue_${widget.accountId}',
+  );
+  static const _maxQueuedImportBytes = 100 * 1024 * 1024;
   _ReadingStatus? _filter;
+  List<Map<String, dynamic>>? _cachedBooks;
+  Timer? _legacyMigrationTimer;
+
+  List<Map<String, dynamic>> _allBooks(Box<dynamic> box) {
+    final cached = _cachedBooks;
+    if (cached != null) return cached;
+
+    final books =
+        box.values.whereType<Map>().map(Map<String, dynamic>.from).toList()
+          ..sort(
+            (a, b) => (b['addedAt'] as String? ?? '').compareTo(
+              a['addedAt'] as String? ?? '',
+            ),
+          );
+    _cachedBooks = books;
+    return books;
+  }
 
   Future<Box<dynamic>> _openLibrary() async {
     final box = await Hive.openBox<dynamic>('epub_library_${widget.accountId}');
     if (widget.accountId == 'offline-epub-preview') {
       await EpubLegacyLibraryMigration.migrate(box);
     }
-    unawaited(_loadOlderBookCovers(box));
+    // Migrações antigas não competem com o primeiro acesso à biblioteca.
+    _legacyMigrationTimer?.cancel();
+    _legacyMigrationTimer = Timer(
+      const Duration(seconds: 2),
+      () => unawaited(_loadOlderBookCovers(box)),
+    );
+    unawaited(_resumePendingImports(box));
     return box;
   }
 
   Future<void> _loadOlderBookCovers(Box<dynamic> box) async {
     var updated = false;
     for (final key in box.keys.toList()) {
+      while (mounted && (_importing || _openingBook)) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
       if (!mounted || !box.isOpen) return;
       final book = box.get(key);
       if (book is! Map ||
@@ -87,70 +120,100 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
           ...current,
           'title': ?details?.title,
           'cover': ?details?.cover,
+          'sha256': ?details?.hash,
           'metadataLoaded': true,
         });
       } catch (_) {
         continue;
       }
       updated = true;
+      // Entrega tempo de CPU e I/O à navegação/leitura entre registros legados.
+      await Future<void>.delayed(const Duration(milliseconds: 35));
     }
-    if (updated && mounted) setState(() {});
+    if (updated && mounted) {
+      _cachedBooks = null;
+      setState(() {});
+    }
   }
 
   bool _importing = false;
+  bool _cancelImportRequested = false;
   String? _error;
+  String? _importProgressLabel;
+  double? _importProgress;
 
-  Future<void> _importBook() async {
-    if (_importing) return;
-    setState(() {
-      _importing = true;
-      _error = null;
-    });
+  Future<String?> _stageFile(Box<dynamic> queue, XFile file) async {
+    final name = file.name.trim();
+    if (!name.toLowerCase().endsWith('.epub')) {
+      return '$name: extensão inválida.';
+    }
+
     try {
-      final file = await openFile(
-        acceptedTypeGroups: const [
-          XTypeGroup(label: 'Livro EPUB', extensions: ['epub']),
-        ],
+      final length = await file.length();
+      if (length == 0) return '$name: arquivo vazio.';
+      if (length > epubImportLimit) return '$name: excede 25 MiB.';
+      final queuedBytes = queue.values.whereType<Map>().fold<int>(0, (
+        sum,
+        item,
+      ) {
+        final bytes = item['bytes'];
+        return sum + (bytes is Uint8List ? bytes.length : 0);
+      });
+      if (queuedBytes + length > _maxQueuedImportBytes) {
+        return '$name: fila temporária excede 100 MiB; conclua os itens pendentes antes de adicionar mais arquivos.';
+      }
+
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) return '$name: arquivo vazio.';
+      if (bytes.length > epubImportLimit) {
+        return '$name: excede 25 MiB.';
+      }
+      if (queuedBytes + bytes.length > _maxQueuedImportBytes) {
+        return '$name: fila temporária excede 100 MiB; conclua os itens pendentes antes de adicionar mais arquivos.';
+      }
+      final id = const Uuid().v4();
+      await queue.put(id, {
+        'id': id,
+        'name': name,
+        'bytes': bytes,
+        'queuedAt': DateTime.now().toIso8601String(),
+      });
+      return null;
+    } catch (_) {
+      return '$name: não foi possível preparar o arquivo para importação.';
+    }
+  }
+
+  Future<({bool imported, bool duplicate, bool retryable, String? error})>
+  _importQueuedFile(Box<dynamic> library, Map<String, dynamic> item) async {
+    final name = item['name'] as String? ?? 'Arquivo EPUB';
+    final rawBytes = item['bytes'];
+    if (rawBytes is! List<int>) {
+      return (
+        imported: false,
+        duplicate: false,
+        retryable: false,
+        error: '$name: item temporário inválido.',
       );
-      if (file == null) return;
+    }
 
-      final name = file.name.trim();
-      if (!name.toLowerCase().endsWith('.epub')) {
-        throw const FormatException('Selecione um arquivo .epub.');
-      }
-      if (await file.length() > epubImportLimit) {
-        throw const FormatException('Selecione um EPUB de até 25 MiB.');
-      }
-      final content = BytesBuilder(copy: false);
-      await for (final chunk in file.openRead()) {
-        if (content.length + chunk.length > epubImportLimit) {
-          throw const FormatException('Selecione um EPUB de até 25 MiB.');
-        }
-        content.add(chunk);
-      }
-      final bytes = content.takeBytes();
+    try {
+      final bytes = rawBytes is Uint8List
+          ? rawBytes
+          : Uint8List.fromList(rawBytes);
       final details = await compute(inspectEpubBook, bytes);
-
-      final box = await _boxFuture;
-      if (!mounted) return;
-      final existing = findImportedEpub(box.values, bytes, details.hash);
+      final existing = findImportedEpub(library.values, bytes, details.hash);
       if (existing != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Este EPUB já está na biblioteca.'),
-            action: SnackBarAction(
-              label: 'Abrir',
-              onPressed: () {
-                if (mounted) _openBook(box, existing);
-              },
-            ),
-          ),
+        return (
+          imported: false,
+          duplicate: true,
+          retryable: false,
+          error: null,
         );
-        return;
       }
 
       final id = const Uuid().v4();
-      await box.put(id, <String, dynamic>{
+      await library.put(id, <String, dynamic>{
         'id': id,
         'name': name,
         'bytes': bytes,
@@ -162,17 +225,200 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         'progress': 0.0,
         'addedAt': DateTime.now().toIso8601String(),
       });
-      if (mounted) setState(() {});
+      return (imported: true, duplicate: false, retryable: false, error: null);
     } on FormatException catch (error) {
-      if (mounted) setState(() => _error = error.message);
-    } catch (error) {
-      if (mounted) {
-        setState(
-          () => _error = 'Não foi possível salvar o EPUB neste dispositivo.',
+      return (
+        imported: false,
+        duplicate: false,
+        retryable: false,
+        error: '$name: ${error.message}',
+      );
+    } catch (_) {
+      return (
+        imported: false,
+        duplicate: false,
+        retryable: true,
+        error: '$name: falha ao salvar; ficará pendente para nova tentativa.',
+      );
+    }
+  }
+
+  Future<({int imported, int duplicates, List<String> failures})>
+  _processPendingQueue(Box<dynamic> library, Box<dynamic> queue) async {
+    var imported = 0;
+    var duplicates = 0;
+    final failures = <String>[];
+    final keys = queue.keys.toList(growable: false);
+
+    for (var index = 0; index < keys.length; index++) {
+      if (!mounted ||
+          !library.isOpen ||
+          !queue.isOpen ||
+          _cancelImportRequested) {
+        break;
+      }
+      final key = keys[index];
+      final raw = queue.get(key);
+      if (raw is! Map) {
+        await queue.delete(key);
+        continue;
+      }
+      setState(() {
+        _importProgress = keys.isEmpty ? 1 : index / keys.length;
+        _importProgressLabel =
+            'Processando ${index + 1} de ${keys.length}: ${raw['name'] ?? 'EPUB'}';
+      });
+
+      final item = Map<String, dynamic>.from(raw);
+      final result = await _importQueuedFile(library, item);
+      if (result.imported) {
+        imported++;
+        _cachedBooks = null;
+        await queue.delete(key);
+      } else if (result.duplicate) {
+        duplicates++;
+        await queue.delete(key);
+      } else {
+        if (result.error != null) failures.add(result.error!);
+        if (!result.retryable) await queue.delete(key);
+      }
+    }
+    return (imported: imported, duplicates: duplicates, failures: failures);
+  }
+
+  Future<void> _resumePendingImports(Box<dynamic> library) async {
+    var started = false;
+    try {
+      final queue = await _importQueueFuture;
+      if (!mounted || !queue.isOpen || queue.isEmpty || _importing) return;
+      setState(() {
+        _importing = true;
+        _importProgress = 0;
+        _importProgressLabel = 'Retomando importação interrompida…';
+      });
+      started = true;
+      final result = await _processPendingQueue(library, queue);
+      if (!mounted) return;
+      setState(() {
+        _cachedBooks = null;
+        _error = result.failures.isEmpty
+            ? null
+            : result.failures.take(3).join(' ');
+      });
+      final count = result.imported + result.duplicates;
+      if (count > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Importação retomada: ${result.imported} importado(s) · '
+              '${result.duplicates} duplicado(s).',
+            ),
+          ),
         );
       }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error = 'Não foi possível retomar a fila de importação EPUB.';
+        });
+      }
     } finally {
-      if (mounted) setState(() => _importing = false);
+      if (started && mounted) {
+        setState(() {
+          _importing = false;
+          _importProgress = null;
+          _importProgressLabel = null;
+        });
+      }
+    }
+  }
+
+  void _cancelImport() {
+    _cancelImportRequested = true;
+  }
+
+  Future<void> _importBook() async {
+    if (_importing) return;
+    final trace = developer.TimelineTask()..start('epub.import.batch');
+    _cancelImportRequested = false;
+    setState(() {
+      _importing = true;
+      _error = null;
+      _importProgress = null;
+      _importProgressLabel = 'Aguardando seleção dos arquivos…';
+    });
+
+    try {
+      final files =
+          await (widget.filePicker ??
+              () => openFiles(
+                acceptedTypeGroups: const [
+                  XTypeGroup(label: 'Livros EPUB', extensions: ['epub']),
+                ],
+              ))();
+      if (!mounted) return;
+
+      final library = await _boxFuture;
+      final queue = await _importQueueFuture;
+      final failures = <String>[];
+      for (var index = 0; index < files.length; index++) {
+        if (!mounted || _cancelImportRequested) break;
+        setState(() {
+          _importProgress = index / files.length;
+          _importProgressLabel =
+              'Preparando ${index + 1} de ${files.length}: ${files[index].name}';
+        });
+        final error = await _stageFile(queue, files[index]);
+        if (error != null) failures.add(error);
+      }
+
+      if (!mounted || _cancelImportRequested) {
+        if (mounted) {
+          setState(() {
+            _error = failures.isEmpty
+                ? 'Importação pausada. Os arquivos preparados continuam salvos para retomada.'
+                : failures.take(3).join(' ');
+          });
+        }
+        return;
+      }
+
+      final result = await _processPendingQueue(library, queue);
+      failures.addAll(result.failures);
+      if (!mounted) return;
+      setState(() {
+        _cachedBooks = null;
+        _importProgress = 1;
+        _importProgressLabel = null;
+        _error = failures.isEmpty ? null : failures.take(3).join(' ');
+      });
+
+      final summary = [
+        if (result.imported > 0) '${result.imported} importado(s)',
+        if (result.duplicates > 0) '${result.duplicates} duplicado(s)',
+        if (failures.isNotEmpty) '${failures.length} com falha/pendência',
+      ].join(' · ');
+      if (summary.isNotEmpty) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(summary)));
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error =
+              'Não foi possível abrir ou acessar os arquivos selecionados.';
+        });
+      }
+    } finally {
+      trace.finish();
+      _cancelImportRequested = false;
+      if (mounted) {
+        setState(() {
+          _importing = false;
+          _importProgress = null;
+          _importProgressLabel = null;
+        });
+      }
     }
   }
 
@@ -196,6 +442,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     );
     if (confirmed != true) return;
     await box.delete(id);
+    _cachedBooks = null;
     if (mounted) setState(() {});
   }
 
@@ -203,25 +450,36 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
 
   Future<void> _openBook(Box<dynamic> box, Map<String, dynamic> book) async {
     if (_openingBook) return;
+    final trace = developer.TimelineTask()..start('epub.open');
     _openingBook = true;
+    if (mounted) setState(() {});
     try {
       final id = book['id'] as String;
       final saved = box.get(id);
       if (saved is! Map) return;
       var current = Map<String, dynamic>.from(saved);
       EpubPositionSync? sync;
+
+      // Old records may not have a content hash. Calculate it off the UI
+      // isolate for both guest and account libraries, then persist it once.
+      var hash = (current['sha256'] as String?)?.trim();
+      if (hash == null || hash.isEmpty) {
+        hash = await compute<Uint8List, String>(
+          _epubHash,
+          _bookBytes(current['bytes'] as List),
+        );
+        current = {...current, 'sha256': hash};
+        try {
+          await box.put(id, current);
+        } catch (_) {
+          // A falta de espaço não deve impedir a leitura deste EPUB.
+        }
+      }
+
       try {
         final client = Supabase.instance.client;
         if (client.auth.currentUser?.id == widget.accountId) {
-          final hash =
-              (current['sha256'] as String?) ??
-              await compute<Uint8List, String>(
-                _epubHash,
-                _bookBytes(current['bytes'] as List),
-              );
           sync = EpubPositionSync(client, widget.accountId, hash);
-          current = {...current, 'sha256': hash};
-          await box.put(id, current);
         }
       } catch (_) {
         // Local reading never depends on the cloud session or connectivity.
@@ -240,7 +498,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         ),
       );
     } finally {
+      trace.finish();
       _openingBook = false;
+      _cachedBooks = null;
       if (mounted) setState(() {});
     }
   }
@@ -258,6 +518,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       ...current,
       'finished': _status(current) != _ReadingStatus.finished,
     });
+    _cachedBooks = null;
     if (mounted) setState(() {});
   }
 
@@ -345,6 +606,12 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   }
 
   @override
+  void dispose() {
+    _legacyMigrationTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Leitura')),
@@ -363,17 +630,12 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
           }
           final box = snapshot.data!;
           final grid = box.get(_layoutKey) != 'list';
-          final books =
-              box.values
-                  .whereType<Map>()
-                  .map(Map<String, dynamic>.from)
-                  .where((book) => _filter == null || _status(book) == _filter)
-                  .toList()
-                ..sort(
-                  (a, b) => (b['addedAt'] as String? ?? '').compareTo(
-                    a['addedAt'] as String? ?? '',
-                  ),
-                );
+          final allBooks = _allBooks(box);
+          final books = _filter == null
+              ? allBooks
+              : allBooks
+                    .where((book) => _status(book) == _filter)
+                    .toList(growable: false);
 
           return CustomScrollView(
             slivers: [
@@ -396,8 +658,14 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                           FilledButton.icon(
                             onPressed: _importing ? null : _importBook,
                             icon: const Icon(Icons.file_upload_outlined),
-                            label: const Text('Importar EPUB'),
+                            label: const Text('Importar EPUBs'),
                           ),
+                          if (_importing)
+                            TextButton.icon(
+                              onPressed: _cancelImport,
+                              icon: const Icon(Icons.pause_circle_outline),
+                              label: const Text('Pausar importação'),
+                            ),
                           if (!widget.offlineMode)
                             OutlinedButton.icon(
                               onPressed: () => context.push('/paginometro'),
@@ -425,8 +693,24 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                       ),
                       if (_importing) ...[
                         const SizedBox(height: 12),
+                        LinearProgressIndicator(
+                          value: _importProgress,
+                          semanticsLabel: 'Importando vários arquivos EPUB',
+                        ),
+                        if (_importProgressLabel != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            _importProgressLabel!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ],
+                      if (_openingBook) ...[
+                        const SizedBox(height: 8),
                         const LinearProgressIndicator(
-                          semanticsLabel: 'Importando EPUB',
+                          semanticsLabel: 'Preparando abertura do EPUB',
                         ),
                       ],
                       if (_error case final error?) ...[

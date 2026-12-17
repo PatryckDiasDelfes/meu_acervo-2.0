@@ -35,6 +35,7 @@ void main() {
       'title': 'Livro em tela integral',
       'name': 'Livro em tela integral.epub',
       'bytes': Uint8List(0),
+      'sha256': 'hash-teste',
       'metadataLoaded': true,
       'progress': 0.0,
     });
@@ -120,9 +121,18 @@ void main() {
       reason: 'O item deve estar visível sem rolagem animada no teste.',
     );
 
-    await tester.tap(find.text('Livro em tela integral'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
+    await tester.ensureVisible(bookTile);
+    expect(bookTile.hitTestable(), findsOneWidget);
+    await tester.tap(bookTile);
+    // Allow the async open operation and the MaterialPageRoute transition to
+    // complete independently; a single fixed frame can race the route push.
+    for (
+      var frame = 0;
+      frame < 20 && find.text('LEITOR DE TESTE').evaluate().isEmpty;
+      frame++
+    ) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
     expect(find.text('LEITOR DE TESTE'), findsOneWidget);
     expect(find.text('NAVEGAÇÃO GLOBAL').hitTestable(), findsNothing);
@@ -144,7 +154,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(SliverGrid), findsOneWidget);
     expect(find.text('Em andamento'), findsOneWidget);
-    expect(find.text('Importar EPUB'), findsOneWidget);
+    expect(find.text('Importar EPUBs'), findsOneWidget);
     expect(find.text('Paginômetro'), findsOneWidget);
 
     await tester.runAsync(() async {

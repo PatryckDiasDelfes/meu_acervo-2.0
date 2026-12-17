@@ -6,6 +6,8 @@ catálogo, adicionar exemplares por quantidade e filtrar seu acervo por
 categoria. Cada exemplar recebe uma identidade própria e fica associado
 à conta que o registrou.
 
+- [Cliente Flutter para Android e Web](apps/client/README.md)
+- [Referências visuais](docs/design/)
 - [APK e configuração de homologação](docs/architecture/nova-base.md)
 - [Inicialização local da API e Supabase](docs/architecture/ambiente-local.md)
 - [Especificação Mestra](docs/product/MEU_ACERVO_ESPECIFICACAO_MESTRA_v0.1.md)

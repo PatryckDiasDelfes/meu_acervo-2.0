@@ -113,20 +113,46 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
     final source = _source!;
     final destination = _destination!;
     final mapping = _editions.map((id, edition) => MapEntry(id, edition.id));
-    final counts = await _transfer.send(destination.id, mapping, preview: true);
+    final counts = await _transfer.send(
+      destination.id,
+      _copies,
+      mapping,
+      preview: true,
+    );
     if (!mounted) return;
+
+    final matchReview = counts.possibleMatchItems
+        .map((match) {
+          final candidates = (match['candidates'] as List? ?? const [])
+              .whereType<Map>()
+              .map((candidate) {
+                final title =
+                    candidate['title']?.toString() ?? 'Título indisponível';
+                final copyId = candidate['copyId']?.toString() ?? '';
+                return '  • $title${copyId.isEmpty ? '' : ' (exemplar $copyId)'}';
+              })
+              .join('\n');
+          return '• ${match['sourceTitle'] ?? 'Exemplar local'}\n'
+              '${candidates.isEmpty ? '  Sem detalhes disponíveis.' : candidates}';
+        })
+        .join('\n\n');
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Confirmar incorporação'),
+        scrollable: true,
         content: Text(
           'Origem: ${source.name}\nConta: ${widget.account}\n'
           'Destino: ${destination.name}\n\n'
           '${counts.newItems} novos, ${counts.existingItems} já incorporados, '
+          '${counts.possibleMatches} possíveis correspondências para revisão e '
           '${_copies.length - mapping.length} sem edição selecionada.\n\n'
-          'Os dados locais continuam disponíveis. Autor e estante locais '
-          'ficam no acervo deste dispositivo.',
+          'Possíveis correspondências não serão descartadas: cada exemplar físico '
+          'será preservado separadamente. A origem local continua intacta; '
+          'localização, conservação e inventário selecionados serão copiados '
+          'para o acervo da conta.'
+          '${matchReview.isEmpty ? '' : '\n\nCandidatos encontrados para revisão:\n$matchReview'}',
         ),
         actions: [
           TextButton(
@@ -143,13 +169,15 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
     if (!mounted || confirmed != true) return;
     final result = await _transfer.send(
       destination.id,
+      _copies,
       mapping,
       preview: false,
     );
     if (mounted) {
       setState(
         () => _message =
-            '${result.newItems} incorporados, ${result.existingItems} já existentes.',
+            '${result.newItems} incorporados, ${result.existingItems} já existentes. '
+            '${result.possibleMatches} possíveis correspondências foram mantidas separadas.',
       );
     }
   });

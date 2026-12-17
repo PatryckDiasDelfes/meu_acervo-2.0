@@ -17,6 +17,8 @@ void main() {
   late String collection;
   late int pages;
   late String revision;
+  bool disconnectOnAck = false;
+  Map<String, dynamic>? remoteChange;
 
   const edition = {
     'title': 'Teste',
@@ -28,6 +30,8 @@ void main() {
   setUp(() async {
     dir = await Directory.systemTemp.createTemp();
     Hive.init(dir.path);
+    disconnectOnAck = false;
+    remoteChange = null;
     sent = [];
     pages = 0;
     revision = 'v1';
@@ -47,6 +51,11 @@ void main() {
             );
         if (r.method == 'PUT') {
           sent.add(r);
+          if (path.contains('/revisions/') && remoteChange != null) {
+            final current = remoteChange;
+            remoteChange = null;
+            return reply({'message': 'Conflito', 'current': current}, 409);
+          }
           if (blocked) return reply({'message': 'Conflito'}, 409);
           if (path.contains('/registrations/')) {
             if (lose) {
@@ -56,6 +65,10 @@ void main() {
             return reply({
               'copyIds': ['real'],
             });
+          }
+          if (disconnectOnAck && path.contains('/revisions/')) {
+            online = false;
+            return reply({'version': 2});
           }
           return reply({});
         }
@@ -94,6 +107,48 @@ void main() {
     await repo.registerCopies(collection, 'reg', 'ed', 1);
   }
 
+  test(
+    'estante inicial persiste e sincroniza somente após receber os IDs',
+    () async {
+      final db = OfflineLibrary(api, 'shelf');
+      final repo = RestLibraryRepository(db);
+      collection = (await repo.acervos()).single.id;
+      await db.request('catalog/contributions/work', body: edition);
+      await db.request(
+        'collection/acervos/$collection/shelves/s',
+        body: {'name': 'Sala'},
+      );
+      final before = db.pending;
+      await expectLater(
+        repo.registerCopies(
+          collection,
+          'bad',
+          'ed',
+          1,
+          initialShelf: 'foreign',
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect(db.pending, before);
+      await repo.registerCopies(collection, 'reg', 'ed', 1, initialShelf: 's');
+      expect(db.books.single['shelf'], 'Sala');
+      await db.shutdown();
+      final reopened = OfflineLibrary(api, 'shelf');
+      addTearDown(reopened.shutdown);
+      await reopened.open();
+      expect(reopened.books.single['shelf'], 'Sala');
+      online = true;
+      await reopened.sync();
+      expect(reopened.pending, 0);
+      final registration = sent.firstWhere(
+        (r) => r.url.path.contains('/registrations/'),
+      );
+      expect(jsonDecode(registration.body), {'editionId': 'ed', 'quantity': 1});
+      final batch = jsonDecode(sent.last.body);
+      expect(batch['ids'], ['real']);
+      expect(batch['shelf'], 's');
+    },
+  );
   test('a verificação de migração cobre todos os dados persistidos', () {
     final state = <String, dynamic>{
       'collections': [
@@ -148,6 +203,75 @@ void main() {
     }
   });
 
+  for (final later in [true, false]) {
+    test(
+      'confirma conflito antes da queda de rede, edição posterior $later',
+      () async {
+        final db = OfflineLibrary(api, 'ack');
+        await fill(db);
+        await db.revise('reg:1', tag: 'Minha');
+        if (later) await db.revise('reg:1', position: 'B2');
+        remoteChange = {
+          'version': 1,
+          'archived': false,
+          'position': 'A1',
+          'tag': 'Outra',
+        };
+        disconnectOnAck = true;
+        online = true;
+        await db.sync();
+        await db.resolveRevision(db.review!, {'tag': false});
+        expect(db.books.single['tag'], 'Outra');
+        await db.shutdown();
+        final reopened = OfflineLibrary(api, 'ack');
+        await reopened.open();
+        expect(reopened.books.single['tag'], 'Outra');
+        expect(reopened.books.single['position'], later ? 'B2' : 'A1');
+        expect(reopened.pending, later ? 1 : 0);
+        await reopened.shutdown();
+      },
+    );
+  }
+  for (final sameField in [true, false]) {
+    test(
+      'duas instalações editam ${sameField ? "a etiqueta" : "etiqueta e posição"}',
+      () async {
+        final db = OfflineLibrary(api, 'merge');
+        addTearDown(db.dispose);
+        await fill(db);
+        await db.revise('reg:1', tag: 'Minha');
+        remoteChange = {
+          'version': 1,
+          'archived': false,
+          'position': 'A1',
+          'tag': sameField ? 'Outra' : '',
+        };
+        online = true;
+        await db.sync();
+        final attempts = sent
+            .where((r) => r.url.path.contains('/revisions/'))
+            .toList();
+        if (sameField) {
+          expect(db.pending, 1);
+          expect(db.conflict, contains('etiqueta'));
+          expect(attempts.length, 1);
+          expect(db.review!.fields, ['tag']);
+          await db.resolveRevision(db.review!, {'tag': false});
+          expect(db.pending, 0);
+          expect(jsonDecode(sent.last.body)['tag'], 'Outra');
+          expect(jsonDecode(sent.last.body)['position'], 'A1');
+        } else {
+          expect(attempts.length, 2);
+          expect(attempts.first.url, attempts.last.url);
+          final retry = jsonDecode(attempts.last.body);
+          expect(retry['tag'], 'Minha');
+          expect(retry['version'], 1);
+          expect(retry['position'], 'A1');
+          expect(db.pending, 0);
+        }
+      },
+    );
+  }
   test('manifesto evita novo download e detecta mudança de versão', () async {
     final db = OfflineLibrary(api, 'a');
     addTearDown(db.dispose);

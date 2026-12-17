@@ -27,10 +27,98 @@ export class Social {
            f.followed_id is not null following,
            (select count(*)::float8 from social.likes l where l.activity_id=a.id) "likeCount",
            (select count(*)::float8 from social.comments c where c.activity_id=a.id) "commentCount"
-         from social.activities a left join social.follows f on f.followed_id=a.owner_id
+         from social.activities a left join social.follows f on f.followed_id=a.owner_id and f.owner_id=$1
          where (not $3::boolean or f.followed_id is not null or a.owner_id=$1)
          order by a.created_at desc,a.id limit 31 offset $2`, [owner,query.offset,query.scope === 'following']);
       return { items: rows.slice(0,30), nextOffset: rows.length > 30 ? query.offset + 30 : null };
+    });
+  }
+
+  ownPosts(owner: string, offset: number): Promise<Feed> {
+    return this.database.asUser(owner, async (db) => {
+      const { rows } = await db.query<FeedActivity>(
+        `select a.id,a.owner_id "authorId",coalesce(social.visible_display_name(a.owner_id,a.visibility),'Leitor') author,
+           a.kind,a.caption,a.visibility,true own,a.created_at "createdAt",
+           exists(select 1 from social.likes l where l.activity_id=a.id and l.owner_id=$1) liked,
+           f.followed_id is not null following,
+           (select count(*)::float8 from social.likes l where l.activity_id=a.id) "likeCount",
+           (select count(*)::float8 from social.comments c where c.activity_id=a.id) "commentCount"
+         from social.activities a left join social.follows f on f.followed_id=a.owner_id and f.owner_id=$1
+         where a.owner_id=$1
+         order by a.created_at desc,a.id limit 31 offset $2`, [owner,offset]);
+      return { items: rows.slice(0,30), nextOffset: rows.length > 30 ? offset + 30 : null };
+    });
+  }
+
+  featuredWorks(owner: string) {
+    return this.database.asUser(owner, async (db) => {
+      const { rows } = await db.query(
+        `select fw.work_id id,w.title,
+           coalesce((select string_agg(distinct e.author,' · ' order by e.author)
+             from catalog.editions e where e.work_id=w.id and nullif(btrim(e.author),'') is not null),'') author,
+           fw.position
+         from social.featured_works fw join catalog.works w on w.id=fw.work_id
+         order by fw.position`,
+      );
+      return { items: rows };
+    });
+  }
+
+  featuredCandidates(owner: string) {
+    return this.database.asUser(owner, async (db) => {
+      const { rows } = await db.query(
+        `select w.id,w.title,
+           coalesce(string_agg(distinct e.author,' · ' order by e.author)
+             filter (where nullif(btrim(e.author),'') is not null),'') author
+         from collection.copies c
+         join collection.registrations r on r.id=c.registration_id
+         join catalog.editions e on e.id=r.edition_id
+         join catalog.works w on w.id=e.work_id
+         where coalesce(c.destination_id,r.acervo_id) in
+           (select a.id from collection.acervos a)
+         group by w.id,w.title
+         order by lower(w.title),w.id`,
+      );
+      return { items: rows };
+    });
+  }
+
+  replaceFeaturedWorks(owner: string, workIds: string[]) {
+    return this.database.asUser(owner, async (db) => {
+      if (workIds.length) {
+        const { rows: [owned] } = await db.query<{ count: number }>(
+          `select count(distinct w.id)::int count
+           from collection.copies c
+           join collection.registrations r on r.id=c.registration_id
+           join catalog.editions e on e.id=r.edition_id
+           join catalog.works w on w.id=e.work_id
+           where w.id=any($1::uuid[])
+             and coalesce(c.destination_id,r.acervo_id) in
+               (select a.id from collection.acervos a)`,
+          [workIds],
+        );
+        if (owned.count !== workIds.length) {
+          throw new BadRequestException('Selecione apenas livros presentes no seu acervo.');
+        }
+      }
+      await db.query('delete from social.featured_works');
+      for (const [position, workId] of workIds.entries()) {
+        await db.query(
+          'insert into social.featured_works(work_id,position) values($1,$2)',
+          [workId,position],
+        );
+      }
+      const { rows } = await db.query(
+        `select fw.work_id id,w.title,
+           coalesce((select string_agg(distinct e.author,' · ' order by e.author)
+             from catalog.editions e where e.work_id=w.id and nullif(btrim(e.author),'') is not null),'') author,
+           (select e.external_cover from catalog.editions e
+             where e.work_id=w.id and e.external_cover is not null order by e.id limit 1) cover,
+           fw.position
+         from social.featured_works fw join catalog.works w on w.id=fw.work_id
+         order by fw.position`,
+      );
+      return { items: rows };
     });
   }
 

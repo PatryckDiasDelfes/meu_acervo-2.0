@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart';
 
@@ -35,6 +36,123 @@ class LibraryVault extends GeneratedDatabase {
       );
     },
   );
+  // Temporary data belongs to this account's vault and is never backed up.
+  Future<void> _prepareDownloads() => customStatement(
+    'CREATE TABLE IF NOT EXISTS download_pages (library TEXT NOT NULL, seq INTEGER NOT NULL, payload BLOB NOT NULL, PRIMARY KEY(library,seq))',
+  );
+
+  Future<void> stagePage(
+    ({String collection, String revision}) scope,
+    int seq,
+    Document page,
+  ) async {
+    final encrypted = await _seal(
+      'download:${scope.collection}:${scope.revision}:$seq',
+      jsonEncode(page),
+    );
+    await _prepareDownloads();
+    await transaction(() async {
+      final library = _signature(scope.collection);
+      if (seq == 0) {
+        await customStatement('DELETE FROM download_pages WHERE library=?', [
+          library,
+        ]);
+      }
+      await customStatement(
+        'INSERT OR REPLACE INTO download_pages VALUES (?,?,?)',
+        [library, seq, encrypted],
+      );
+    });
+  }
+
+  Future<Document?> stagedPage(
+    ({String collection, String revision}) scope,
+    int seq,
+  ) async {
+    if (seq == 0) await _prepareDownloads();
+    final row = await customSelect(
+      'SELECT payload FROM download_pages WHERE library=? AND seq=?',
+      variables: [
+        Variable.withString(_signature(scope.collection)),
+        Variable.withInt(seq),
+      ],
+    ).getSingleOrNull();
+    if (row == null) return null;
+    final box = SecretBox.fromConcatenation(
+      row.read<Uint8List>('payload'),
+      nonceLength: 12,
+      macLength: 16,
+    );
+    final data = await cipher.decrypt(
+      box,
+      secretKey: key,
+      aad: utf8.encode('download:${scope.collection}:${scope.revision}:$seq'),
+    );
+    return jsonDecode(utf8.decode(data)) as Document;
+  }
+
+  Future<void> _ensureCovers() => customStatement(
+    'CREATE TABLE IF NOT EXISTS covers (id TEXT PRIMARY KEY, payload BLOB NOT NULL, saved INTEGER NOT NULL)',
+  );
+
+  Future<void> storeCover(String id, Uint8List? bytes) async {
+    await _ensureCovers();
+    if (bytes == null || bytes.isEmpty || bytes.length > 256 * 1024) {
+      await customStatement('DELETE FROM covers WHERE id = ?', [id]);
+      return;
+    }
+    final box = await cipher.encrypt(
+      bytes,
+      secretKey: key,
+      aad: utf8.encode('cover:$id'),
+    );
+    await transaction(() async {
+      await customStatement('INSERT OR REPLACE INTO covers VALUES (?,?,?)', [
+        id,
+        box.concatenation(),
+        DateTime.now().millisecondsSinceEpoch,
+      ]);
+      // Adapt to thumbnail size while keeping an 8 MiB encrypted payload budget.
+      await customStatement(
+        '''
+        DELETE FROM covers WHERE rowid IN (
+          SELECT rid FROM (
+            SELECT rowid AS rid, saved,
+              sum(length(payload)) OVER (ORDER BY saved DESC,rowid DESC) AS bytes,
+              row_number() OVER (ORDER BY saved DESC,rowid DESC) AS rank
+            FROM covers
+          ) WHERE bytes>8388608 OR rank>256 OR saved<?
+        )
+      ''',
+        [
+          DateTime.now()
+              .subtract(const Duration(days: 7))
+              .millisecondsSinceEpoch,
+        ],
+      );
+    });
+  }
+
+  Future<Uint8List?> readCover(String id) async {
+    await _ensureCovers();
+    final cutoff = DateTime.now()
+        .subtract(const Duration(days: 7))
+        .millisecondsSinceEpoch;
+    final row = await customSelect(
+      'SELECT payload FROM covers WHERE id = ? AND saved >= ?',
+      variables: [Variable.withString(id), Variable.withInt(cutoff)],
+    ).getSingleOrNull();
+    if (row == null) return null;
+    final box = SecretBox.fromConcatenation(
+      row.read<Uint8List>('payload'),
+      nonceLength: 12,
+      macLength: 16,
+    );
+    return Uint8List.fromList(
+      await cipher.decrypt(box, secretKey: key, aad: utf8.encode('cover:$id')),
+    );
+  }
+
   static const groups = ['collections', 'copies', 'editions', 'shelves'];
   Future<Uint8List> _seal(String id, String value) async {
     final box = await cipher.encrypt(
@@ -46,39 +164,56 @@ class LibraryVault extends GeneratedDatabase {
   }
 
   Future<Document?> read({bool backup = false}) async {
-    final rows = await customSelect(
-      'SELECT * FROM ${backup ? 'recovery' : 'records'}',
-    ).get();
-    if (rows.isEmpty) return null;
-    final state = <String, dynamic>{for (final g in groups) g: <Document>[]};
-    final previous = <String, String>{};
-    for (final row in rows) {
-      final id = row.read<String>('id');
-      final box = SecretBox.fromConcatenation(
-        row.read<Uint8List>('payload'),
-        nonceLength: 12,
-        macLength: 16,
-      );
-      final value = utf8.decode(
-        await cipher.decrypt(box, secretKey: key, aad: utf8.encode(id)),
-      );
-      previous[id] = value;
-      if (id == 'queue' || id == 'collector' || id == 'device') {
-        state[id] = jsonDecode(value);
-      } else {
-        state[id.split(':').first].add(jsonDecode(value));
+    return transaction(() async {
+      final table = backup ? 'recovery' : 'records';
+      String cursor = '';
+      final state = <String, dynamic>{for (final g in groups) g: <Document>[]};
+      final previous = <String, String>{};
+      final slice = Stopwatch()..start();
+      while (true) {
+        final rows = await customSelect(
+          'SELECT id, payload FROM $table WHERE id > ? ORDER BY id LIMIT 512',
+          variables: [Variable.withString(cursor)],
+        ).get();
+        if (rows.isEmpty) break;
+        for (final row in rows) {
+          if (slice.elapsedMilliseconds >= 5) {
+            await Future<void>.delayed(Duration.zero);
+            slice.reset();
+          }
+          final id = row.read<String>('id');
+          final box = SecretBox.fromConcatenation(
+            row.read<Uint8List>('payload'),
+            nonceLength: 12,
+            macLength: 16,
+          );
+          final value = utf8.decode(
+            await cipher.decrypt(box, secretKey: key, aad: utf8.encode(id)),
+          );
+          cursor = id;
+          if (!backup) previous[id] = _signature(value);
+          if (id == 'queue' || id == 'collector' || id == 'device') {
+            state[id] = jsonDecode(value);
+          } else {
+            state[id.split(':').first].add(jsonDecode(value));
+          }
+        }
       }
-    }
-    if (state['queue'] == null || state['collections'].isEmpty) {
-      throw const FormatException('Acervo incompleto');
-    }
-    if (!backup) {
-      _previous
-        ..clear()
-        ..addAll(previous);
-    }
-    return state;
+      if (cursor.isEmpty) return null;
+      if (state['queue'] == null || state['collections'].isEmpty) {
+        throw const FormatException('Acervo incompleto');
+      }
+      if (!backup) {
+        _previous
+          ..clear()
+          ..addAll(previous);
+      }
+      return state;
+    });
   }
+
+  String _signature(String value) =>
+      sha256.convert(utf8.encode(value)).toString();
 
   Future<void> write(Document state) async {
     final next = {
@@ -108,8 +243,16 @@ class LibraryVault extends GeneratedDatabase {
     required bool replace,
   }) async {
     final updates = <String, Uint8List>{};
+    final signatures = <String, String>{};
+    final slice = Stopwatch()..start();
     for (final e in next.entries) {
-      if (_previous[e.key] != e.value) {
+      if (slice.elapsedMilliseconds >= 5) {
+        await Future<void>.delayed(Duration.zero);
+        slice.reset();
+      }
+      final signature = _signature(e.value);
+      signatures[e.key] = signature;
+      if (_previous[e.key] != signature) {
         updates[e.key] = await _seal(e.key, e.value);
       }
     }
@@ -118,6 +261,8 @@ class LibraryVault extends GeneratedDatabase {
         : _previous.keys.where((id) => !next.containsKey(id)).toList();
     if (updates.isEmpty && removed.isEmpty) return;
     await transaction(() async {
+      await customStatement('DROP TABLE IF EXISTS downloads');
+      await customStatement('DROP TABLE IF EXISTS download_pages');
       await batch((b) {
         for (final id in removed) {
           b.customStatement('DELETE FROM records WHERE id=?', [id]);
@@ -136,7 +281,7 @@ class LibraryVault extends GeneratedDatabase {
       }
     });
     if (replace) _previous.clear();
-    _previous.addAll(next);
+    _previous.addAll(signatures);
   }
 
   /// Removes an incomplete migration so the preserved Hive document can
@@ -145,6 +290,9 @@ class LibraryVault extends GeneratedDatabase {
     await transaction(() async {
       await customStatement('DELETE FROM records');
       await customStatement('DELETE FROM recovery');
+      await customStatement('DROP TABLE IF EXISTS covers');
+      await customStatement('DROP TABLE IF EXISTS downloads');
+      await customStatement('DROP TABLE IF EXISTS download_pages');
     });
     _previous.clear();
   }

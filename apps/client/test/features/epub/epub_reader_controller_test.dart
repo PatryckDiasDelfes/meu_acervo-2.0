@@ -82,6 +82,19 @@ void main() {
     await staleController.dispose();
   });
 
+  test('reutiliza o hash validado salvo no registro do EPUB', () {
+    final cachedController = EpubReaderController(
+      book: {
+        'id': 'book-controller',
+        'bytes': [1, 2, 3, 4],
+        'sha256': 'sha256-validado-no-import',
+      },
+      library: library,
+    );
+
+    expect(cachedController.contentHash, 'sha256-validado-no-import');
+  });
+
   test('salva hash do documento junto da posição e das locations', () async {
     await library.put('book-controller', {
       'id': 'book-controller',

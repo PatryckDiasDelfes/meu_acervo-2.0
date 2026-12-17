@@ -1,7 +1,7 @@
 name: meu_acervo
 description: Catálogo pessoal de livros, mangás e quadrinhos.
 publish_to: none
-version: 1.0.0+10
+version: 1.0.1+11
 
 environment:
   sdk: ^3.14.0

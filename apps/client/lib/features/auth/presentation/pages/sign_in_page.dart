@@ -17,8 +17,10 @@ class _SignInPageState extends State<SignInPage> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+
   bool _creating = false;
   bool _loading = false;
+  bool _obscurePassword = true;
   String? _message;
 
   Future<void> _submit() async {
@@ -64,6 +66,40 @@ class _SignInPageState extends State<SignInPage> {
     }
   }
 
+  Future<void> _signInWithGoogle() async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _message = null;
+    });
+    try {
+      final started = await context
+          .read<SessionController>()
+          .signInWithGoogle();
+      if (mounted && !started) {
+        setState(
+          () => _message =
+              'Não foi possível iniciar o acesso com Google. Tente novamente.',
+        );
+      }
+    } on AuthException catch (_) {
+      if (mounted) {
+        setState(
+          () => _message = 'Login Google indisponível. Verifique a configuração OAuth do projeto.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _message =
+              'Não foi possível iniciar o acesso com Google. Tente novamente.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Future<void> _recover() async {
     final email = _email.text.trim();
     if (!email.contains('@')) {
@@ -77,16 +113,28 @@ class _SignInPageState extends State<SignInPage> {
     try {
       await context.read<SessionController>().sendPasswordReset(email);
       if (mounted) {
-        _message =
-            'Se houver uma conta para este e-mail, você receberá um link.';
+        setState(
+          () => _message =
+              'Se houver uma conta para este e-mail, você receberá um link.',
+        );
       }
     } catch (_) {
       if (mounted) {
-        _message = 'Não foi possível solicitar o link. Tente novamente.';
+        setState(
+          () =>
+              _message = 'Não foi possível solicitar o link. Tente novamente.',
+        );
       }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  void _toggleMode() {
+    setState(() {
+      _creating = !_creating;
+      _message = null;
+    });
   }
 
   @override
@@ -98,6 +146,7 @@ class _SignInPageState extends State<SignInPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -114,18 +163,62 @@ class _SignInPageState extends State<SignInPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const PageIntro(
-                            eyebrow: 'Bem-vindo',
-                            title: 'Seu universo literário',
-                            description: 'Entre ou crie sua conta para manter sua biblioteca conectada.',
+                          PageIntro(
+                            eyebrow: _creating ? 'Faça parte' : 'Bem-vindo',
+                            title: _creating
+                                ? 'Crie seu espaço literário'
+                                : 'Seu universo literário',
+                            description: _creating
+                                ? 'Crie sua conta para acompanhar sua leitura e manter seu acervo conectado.'
+                                : 'Entre na sua conta para acessar sua biblioteca em todos os seus dispositivos.',
                             icon: Icons.auto_stories_outlined,
                           ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 8),
+                          OutlinedButton(
+                            onPressed: _loading ? null : _signInWithGoogle,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  'G',
+                                  style: TextStyle(
+                                    color: colors.onSurface,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                const Text('Continuar com Google'),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Divider(color: colors.outlineVariant),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                child: Text(
+                                  'ou use seu e-mail',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ),
+                              Expanded(
+                                child: Divider(color: colors.outlineVariant),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
                           TextFormField(
                             controller: _email,
                             enabled: !_loading,
                             decoration: const InputDecoration(
                               labelText: 'E-mail',
+                              prefixIcon: Icon(Icons.mail_outline),
                             ),
                             keyboardType: TextInputType.emailAddress,
                             autofillHints: const [AutofillHints.email],
@@ -135,14 +228,31 @@ class _SignInPageState extends State<SignInPage> {
                                 ? null
                                 : 'Informe um e-mail válido.',
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 14),
                           TextFormField(
                             controller: _password,
                             enabled: !_loading,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               labelText: 'Senha',
+                              prefixIcon: const Icon(Icons.lock_outline),
+                              suffixIcon: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Mostrar senha'
+                                    : 'Ocultar senha',
+                                onPressed: _loading
+                                    ? null
+                                    : () => setState(
+                                        () => _obscurePassword =
+                                            !_obscurePassword,
+                                      ),
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                ),
+                              ),
                             ),
-                            obscureText: true,
+                            obscureText: _obscurePassword,
                             autofillHints: [
                               _creating
                                   ? AutofillHints.newPassword
@@ -154,8 +264,23 @@ class _SignInPageState extends State<SignInPage> {
                                 : null,
                           ),
                           if (_message != null) ...[
-                            const SizedBox(height: 12),
-                            Semantics(liveRegion: true, child: Text(_message!)),
+                            const SizedBox(height: 14),
+                            Semantics(
+                              liveRegion: true,
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: colors.errorContainer,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  _message!,
+                                  style: TextStyle(
+                                    color: colors.onErrorContainer,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ],
                           const SizedBox(height: 20),
                           FilledButton(
@@ -166,29 +291,29 @@ class _SignInPageState extends State<SignInPage> {
                                   : (_creating ? 'Criar conta' : 'Entrar'),
                             ),
                           ),
+                          if (!_creating)
+                            Align(
+                              alignment: Alignment.center,
+                              child: TextButton(
+                                onPressed: _loading ? null : _recover,
+                                child: const Text('Esqueci minha senha'),
+                              ),
+                            ),
                           TextButton(
+                            onPressed: _loading ? null : _toggleMode,
+                            child: Text(
+                              _creating
+                                  ? 'Já tenho conta · Entrar'
+                                  : 'Ainda não tenho conta · Criar conta',
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton.icon(
                             onPressed: _loading
                                 ? null
                                 : () => context.go('/acervo-local'),
-                            child: const Text('Continuar sem conta'),
-                          ),
-                          if (!_creating)
-                            TextButton(
-                              onPressed: _loading ? null : _recover,
-                              child: const Text('Esqueci minha senha'),
-                            ),
-                          TextButton(
-                            onPressed: _loading
-                                ? null
-                                : () => setState(() {
-                                    _creating = !_creating;
-                                    _message = null;
-                                  }),
-                            child: Text(
-                              _creating
-                                  ? 'Já tenho conta'
-                                  : 'Quero criar uma conta',
-                            ),
+                            icon: const Icon(Icons.phone_android),
+                            label: const Text('Continuar sem conta'),
                           ),
                         ],
                       ),

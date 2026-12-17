@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:developer' as developer;
+
 import 'package:meu_acervo/features/collection/data/background.dart';
 import 'package:meu_acervo/core/router/app_router.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
@@ -27,14 +30,18 @@ import 'package:meu_acervo/features/social/data/repositories/rest_social_reposit
 import 'package:meu_acervo/features/social/domain/repositories/social_repository.dart';
 
 Future<void> main() async {
+  final startupTrace = developer.TimelineTask()..start('app.bootstrap');
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
   if (!AppConfig.isConfigured) {
     runApp(SetupRequiredApp(appearance: await ThemeController.load()));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      startupTrace.finish();
+    });
     return;
   }
 
-  await startSyncWorker();
+  final appearance = await ThemeController.load();
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabasePublishableKey,
@@ -43,9 +50,16 @@ Future<void> main() async {
     MeuAcervoApp(
       auth: Supabase.instance.client.auth,
       apiUrl: AppConfig.apiBaseUrl,
-      appearance: await ThemeController.load(),
+      appearance: appearance,
     ),
   );
+
+  // O registro do worker não é requisito para o primeiro frame.
+  // O app permanece utilizável enquanto o Android prepara a sincronização.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    startupTrace.finish();
+    unawaited(startSyncWorker());
+  });
 }
 
 class MeuAcervoApp extends StatefulWidget {
@@ -120,9 +134,11 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
           locale: const Locale('pt', 'BR'),
           supportedLocales: const [Locale('pt', 'BR')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          themeMode: widget.appearance.mode,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
+          themeMode: ThemeMode.light,
+          themeAnimationDuration: const Duration(milliseconds: 240),
+          themeAnimationCurve: Curves.easeInOutCubic,
+          theme: AppTheme.forAppearance(widget.appearance.selected),
+          darkTheme: AppTheme.forAppearance(widget.appearance.selected),
           routerConfig: _router,
         ),
       ),
@@ -163,9 +179,11 @@ class _SetupRequiredAppState extends State<SetupRequiredApp> {
             locale: const Locale('pt', 'BR'),
             supportedLocales: const [Locale('pt', 'BR')],
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            themeMode: widget.appearance.mode,
-            theme: AppTheme.light(),
-            darkTheme: AppTheme.dark(),
+            themeMode: ThemeMode.light,
+            themeAnimationDuration: const Duration(milliseconds: 240),
+            themeAnimationCurve: Curves.easeInOutCubic,
+            theme: AppTheme.forAppearance(widget.appearance.selected),
+            darkTheme: AppTheme.forAppearance(widget.appearance.selected),
             routerConfig: _router,
           ),
         ),

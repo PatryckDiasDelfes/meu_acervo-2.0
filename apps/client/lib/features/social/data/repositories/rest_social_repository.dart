@@ -42,6 +42,73 @@ class RestSocialRepository implements SocialRepository {
     }
   }
 
+  SocialFeedPage _feedPage(Map<String, dynamic> data) => SocialFeedPage(
+    items: (data['items'] as List<dynamic>).map((item) {
+      final p = item as Map<String, dynamic>;
+      return SocialPost(
+        id: p['id'] as String,
+        author: p['author'] as String,
+        authorId: p['authorId'] as String,
+        caption: p['caption'] as String,
+        kind: p['kind'] as String,
+        visibility: p['visibility'] as String,
+        own: p['own'] as bool,
+        liked: p['liked'] == true,
+        likeCount: (p['likeCount'] as num?)?.toInt() ?? 0,
+        commentCount: (p['commentCount'] as num?)?.toInt() ?? 0,
+        following: p['following'] == true,
+        createdAt: DateTime.tryParse(p['createdAt'] as String? ?? ''),
+      );
+    }).toList(),
+    nextOffset: data['nextOffset'] as int?,
+  );
+
+  List<FeaturedWork> _featured(List<dynamic> data) => data.map((item) {
+    final work = item as Map<String, dynamic>;
+    return FeaturedWork(
+      id: work['id'] as String,
+      title: work['title'] as String,
+      author: work['author'] as String? ?? '',
+      position: (work['position'] as num?)?.toInt(),
+    );
+  }).toList();
+
+  @override
+  Future<SocialFeedPage> loadOwnPosts(int offset) async {
+    try {
+      return _feedPage(await _dataSource.loadOwnPosts(offset));
+    } catch (e) {
+      throw mapError(e);
+    }
+  }
+
+  @override
+  Future<List<FeaturedWork>> loadFeaturedWorks() async {
+    try {
+      return _featured(await _dataSource.loadFeaturedWorks());
+    } catch (e) {
+      throw mapError(e);
+    }
+  }
+
+  @override
+  Future<List<FeaturedWork>> loadFeaturedCandidates() async {
+    try {
+      return _featured(await _dataSource.loadFeaturedCandidates());
+    } catch (e) {
+      throw mapError(e);
+    }
+  }
+
+  @override
+  Future<List<FeaturedWork>> saveFeaturedWorks(List<String> workIds) async {
+    try {
+      return _featured(await _dataSource.saveFeaturedWorks(workIds));
+    } catch (e) {
+      throw mapError(e);
+    }
+  }
+
   @override
   Future<SocialPreferences> loadPreferences() async {
     try {

@@ -7,6 +7,35 @@ import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
 
 void main() {
+  testWidgets('preserva quantidade e conservação ao sair do cadastro', (
+    tester,
+  ) async {
+    final box = await Hive.openBox<String>('draft_test', bytes: Uint8List(0));
+    addTearDown(box.close);
+    final lib = GuestLibrary(() async => box);
+    await tester.pumpWidget(MaterialApp(home: GuestLibraryPage(library: lib)));
+    await tester.pumpAndSettle();
+    Future<void> open() async {
+      await tester.tap(find.text('Adicionar primeiro livro'));
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    final fields = find.descendant(
+      of: find.byType(Form),
+      matching: find.byType(TextFormField),
+    );
+    await tester.enterText(fields.first, 'Aurora');
+    await tester.enterText(fields.at(3), '7');
+    await tester.enterText(fields.at(4), 'Usado');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await open();
+    expect(find.text('Aurora'), findsOneWidget);
+    expect(find.text('7'), findsOneWidget);
+    expect(find.text('Usado'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+  });
   testWidgets(
     'começa no acervo padrão e agrupa exemplares sem exigir estante',
     (tester) async {

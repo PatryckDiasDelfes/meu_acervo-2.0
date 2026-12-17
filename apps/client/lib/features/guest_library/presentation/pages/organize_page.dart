@@ -63,11 +63,14 @@ class _OrganizePageState extends State<OrganizePage> {
   String filter = '';
   bool busy = false;
   late List<String> names = c.locations;
+  List<GuestCopy>? _matches;
+  String? _query;
   Future<void> run(Future<void> Function() task) async {
     if (busy) return;
     setState(() => busy = true);
     try {
       await task();
+      _matches = null;
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -118,13 +121,19 @@ class _OrganizePageState extends State<OrganizePage> {
 
   @override
   Widget build(BuildContext context) {
-    final items = c.copies!
-        .where(
-          (copy) => '${copy.title} ${copy.author} ${copy.location}'
-              .toLowerCase()
-              .contains(filter),
-        )
-        .toList();
+    if (_matches == null || filter != _query) {
+      _query = filter;
+      _matches = filter.isEmpty
+          ? c.copies!
+          : c.copies!
+                .where(
+                  (copy) => '${copy.title} ${copy.author} ${copy.location}'
+                      .toLowerCase()
+                      .contains(filter),
+                )
+                .toList();
+    }
+    final items = _matches!;
     return PopScope(
       canPop: !busy,
       child: Scaffold(

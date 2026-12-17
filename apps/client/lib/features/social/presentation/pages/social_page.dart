@@ -135,151 +135,179 @@ class _SocialPageState extends State<SocialPage> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 740),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (widget.home) HomeHeader(greeting: _greeting),
-              if (!widget.home)
-                const PageIntro(
-                  eyebrow: 'Comunidade literária',
-                  title: 'Encontre sua próxima conversa',
-                  description: 'Compartilhe leituras, descubra recomendações e acompanhe quem lê com você.',
-                  icon: LucideIcons.users,
-                ),
-              if (isModerator)
-                SegmentedButton<bool>(
-                  selected: {c.review},
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Feed')),
-                    ButtonSegment(value: true, label: Text('Denúncias')),
-                  ],
-                  onSelectionChanged: c.busy
-                      ? null
-                      : (values) => _controller.switchView(values.single),
-                ),
-              if (c.busy) const LinearProgressIndicator(),
-              if (c.message case final message?)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Semantics(liveRegion: true, child: Text(message)),
-                ),
-              if (c.review) ...[
-                if (!c.busy && c.reports.isEmpty)
-                  const ListTile(title: Text('Nenhuma denúncia pendente.')),
-                for (final report in c.reports)
-                  Card(
-                    child: ListTile(
-                      title: Text(report.caption),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.all(16),
+                sliver: SliverList.list(
+                  children: [
+                    if (widget.home) HomeHeader(greeting: _greeting),
+                    if (!widget.home)
+                      const PageIntro(
+                        eyebrow: 'Comunidade literária',
+                        title: 'Encontre sua próxima conversa',
+                        description: 'Compartilhe leituras, descubra recomendações e acompanhe quem lê com você.',
+                        icon: LucideIcons.users,
+                      ),
+                    if (isModerator)
+                      SegmentedButton<bool>(
+                        selected: {c.review},
+                        segments: const [
+                          ButtonSegment(value: false, label: Text('Feed')),
+                          ButtonSegment(value: true, label: Text('Denúncias')),
+                        ],
+                        onSelectionChanged: c.busy
+                            ? null
+                            : (values) => _controller.switchView(values.single),
+                      ),
+                    if (c.busy) const LinearProgressIndicator(),
+                    if (c.message case final message?)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(message),
+                        ),
+                      ),
+                    if (c.review) ...[
+                      if (!c.busy && c.reports.isEmpty)
+                        const ListTile(
+                          title: Text('Nenhuma denúncia pendente.'),
+                        ),
+                      for (final report in c.reports)
+                        Card(
+                          child: ListTile(
+                            title: Text(report.caption),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(report.reason),
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    OutlinedButton(
+                                      onPressed: c.busy
+                                          ? null
+                                          : () => _controller.decideReport(
+                                              report,
+                                              'dismissed',
+                                            ),
+                                      child: const Text('Arquivar denúncia'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: c.busy
+                                          ? null
+                                          : () => _controller.decideReport(
+                                              report,
+                                              'hidden',
+                                            ),
+                                      child: const Text('Ocultar atividade'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ] else ...[
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
-                          Text(report.reason),
-                          Wrap(
-                            spacing: 8,
-                            children: [
-                              OutlinedButton(
-                                onPressed: c.busy
-                                    ? null
-                                    : () => _controller.decideReport(
-                                        report,
-                                        'dismissed',
-                                      ),
-                                child: const Text('Arquivar denúncia'),
-                              ),
-                              FilledButton(
-                                onPressed: c.busy
-                                    ? null
-                                    : () => _controller.decideReport(
-                                        report,
-                                        'hidden',
-                                      ),
-                                child: const Text('Ocultar atividade'),
-                              ),
-                            ],
+                          FilledButton(
+                            onPressed: c.busy
+                                ? null
+                                : () => _dialog('Criar publicação'),
+                            child: const Text('Nova publicação'),
+                          ),
+                          OutlinedButton(
+                            onPressed: c.busy || c.preferences == null
+                                ? null
+                                : () => _dialog(
+                                    'Preferências do Social',
+                                    preferences: true,
+                                  ),
+                            child: const Text('Preferências'),
                           ),
                         ],
                       ),
-                    ),
-                  ),
-              ] else ...[
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton(
-                      onPressed: c.busy
-                          ? null
-                          : () => _dialog('Criar publicação'),
-                      child: const Text('Nova publicação'),
-                    ),
-                    OutlinedButton(
-                      onPressed: c.busy || c.preferences == null
-                          ? null
-                          : () => _dialog(
-                              'Preferências do Social',
-                              preferences: true,
-                            ),
-                      child: const Text('Preferências'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                SegmentedButton<bool>(
-                  selected: {c.followingOnly},
-                  segments: const [
-                    ButtonSegment(value: true, label: Text('Seguindo')),
-                    ButtonSegment(value: false, label: Text('Comunidade')),
-                  ],
-                  onSelectionChanged: c.busy
-                      ? null
-                      : (selection) =>
-                            _controller.setFollowingOnly(selection.single),
-                ),
-                const SizedBox(height: 12),
-                if (c.following.isNotEmpty)
-                  ExpansionTile(
-                    title: const Text('Contas que sigo'),
-                    children: [
-                      for (final account in c.following)
-                        ListTile(
-                          title: Text(
-                            account.name ??
-                                'Conta ${account.id.substring(0, 8)}',
+                      const SizedBox(height: 12),
+                      SegmentedButton<bool>(
+                        selected: {c.followingOnly},
+                        segments: const [
+                          ButtonSegment(value: true, label: Text('Seguindo')),
+                          ButtonSegment(
+                            value: false,
+                            label: Text('Comunidade'),
                           ),
-                          trailing: TextButton(
-                            onPressed: c.busy
-                                ? null
-                                : () => _controller.unfollow(account.id),
-                            child: const Text('Deixar de seguir'),
-                          ),
+                        ],
+                        onSelectionChanged: c.busy
+                            ? null
+                            : (selection) => _controller.setFollowingOnly(
+                                selection.single,
+                              ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (c.following.isNotEmpty)
+                        ExpansionTile(
+                          title: const Text('Contas que sigo'),
+                          children: [
+                            for (final account in c.following)
+                              ListTile(
+                                title: Text(
+                                  account.name ??
+                                      'Conta ${account.id.substring(0, 8)}',
+                                ),
+                                trailing: TextButton(
+                                  onPressed: c.busy
+                                      ? null
+                                      : () => _controller.unfollow(account.id),
+                                  child: const Text('Deixar de seguir'),
+                                ),
+                              ),
+                          ],
+                        ),
+                      if (c.blocks.isNotEmpty)
+                        ExpansionTile(
+                          title: const Text('Contas bloqueadas'),
+                          children: [
+                            for (final id in c.blocks)
+                              ListTile(
+                                title: Text('Conta ${id.substring(0, 8)}'),
+                                trailing: TextButton(
+                                  onPressed: c.busy
+                                      ? null
+                                      : () => _block(id, false),
+                                  child: const Text('Desbloquear'),
+                                ),
+                              ),
+                          ],
+                        ),
+                      if (!c.busy && c.message == null && c.feed.isEmpty)
+                        const ListTile(
+                          title: Text('Nenhuma atividade no feed.'),
                         ),
                     ],
+                  ],
+                ),
+              ),
+              if (!c.review)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList.builder(
+                    itemCount: c.feed.length,
+                    itemBuilder: (_, i) => _activity(c.feed[i]),
                   ),
-                if (c.blocks.isNotEmpty)
-                  ExpansionTile(
-                    title: const Text('Contas bloqueadas'),
-                    children: [
-                      for (final id in c.blocks)
-                        ListTile(
-                          title: Text('Conta ${id.substring(0, 8)}'),
-                          trailing: TextButton(
-                            onPressed: c.busy ? null : () => _block(id, false),
-                            child: const Text('Desbloquear'),
-                          ),
-                        ),
-                    ],
-                  ),
-                if (!c.busy && c.message == null && c.feed.isEmpty)
-                  const ListTile(title: Text('Nenhuma atividade no feed.')),
-                for (final post in c.feed) _activity(post),
-                if (c.nextOffset != null)
-                  TextButton(
+                ),
+              if (!c.review && c.nextOffset != null)
+                SliverToBoxAdapter(
+                  child: TextButton(
                     onPressed: c.busy
                         ? null
                         : () => _controller.load(append: true),
                     child: const Text('Carregar mais atividades'),
                   ),
-              ],
+                ),
             ],
           ),
         ),

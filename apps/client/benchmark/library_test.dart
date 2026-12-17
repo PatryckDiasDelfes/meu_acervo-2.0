@@ -13,7 +13,7 @@ void main() {
       await AesGcm.with256bits().newSecretKey(),
     );
     addTearDown(db.close);
-    for (final n in [5000, 10000, 50000]) {
+    for (final n in [5000, 10000, 50000, 100000]) {
       final books = List.generate(
         n,
         (i) => GuestCopy(

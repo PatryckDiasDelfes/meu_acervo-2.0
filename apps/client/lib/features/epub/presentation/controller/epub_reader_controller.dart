@@ -37,7 +37,12 @@ class EpubReaderController {
 
   /// Mantém o EPUB importado como um único documento binário durante a sessão.
   late final Uint8List documentBytes = _asBytes(book['bytes'] as List);
-  late final String contentHash = sha256.convert(documentBytes).toString();
+  // Imported and migrated EPUBs already carry a verified SHA-256. Reuse it
+  // instead of hashing up to 25 MiB synchronously during the reader's build.
+  late final String contentHash =
+      (book['sha256'] as String?)?.trim().isNotEmpty == true
+      ? (book['sha256'] as String).trim()
+      : sha256.convert(documentBytes).toString();
   late final EpubSource source = EpubSource.fromData(documentBytes);
 
   Map<String, dynamic> get _storedBook {

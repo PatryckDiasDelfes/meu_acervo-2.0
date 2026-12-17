@@ -106,6 +106,16 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
 
     const copies = await request(`${acervo}/copies?category=manga`, one);
     assert.equal(copies.status, 200);
+    const syncPath = acervo + '/sync';
+    const page = await request(syncPath, one, { known: [] });
+    assert.equal(page.status, 200);
+    assert.equal(page.body.items.length, 3);
+    assert.equal(page.body.items[0].inventory.id, page.body.items[0].id);
+    const known = page.body.items.map(row => row.digest);
+    const delta = await request(syncPath, one, { known });
+    assert.deepEqual(delta.body.items, page.body.items.map(({ id, digest }) => ({ id, digest })));
+    assert.equal((await request(syncPath, one, { known, after: page.body.items[0].id })).body.items.length, 2);
+    assert.deepEqual((await request(syncPath, two, { known })).body.items, []);
     const updatedRevision = (await revisions(one)).find(a=>a.id===acervoId).revision;
     assert.notEqual(updatedRevision, initialRevision);
     assert.equal((await revisions(one)).find(a=>a.id===acervoId).revision, updatedRevision);
@@ -178,7 +188,10 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal((await request(op,two,change)).status,409);
     assert.equal((await request(op,one,change)).status,200);
     assert.equal((await request(op,one,change)).status,200);
-    assert.equal((await request(revRoute+'/'+randomUUID(),one,change)).status,409);
+    const stale = await request(revRoute+'/'+randomUUID(),one,change);
+    assert.equal(stale.status,409);
+    assert.deepEqual(stale.body.current,{version:1,archived:true,tag:'Especial',position:'A1'});
+    assert.equal((await request(revRoute+'/'+randomUUID(),two,change)).body.current,undefined);
     assert.equal((await request(acervo+'/copies',one)).body.items.length,2);
     assert.equal((await request(acervo+'/copies?includeArchived=1',one)).body.items.find(c=>c.id===copy).archived,true);
     assert.equal((await request(revRoute+'/'+randomUUID(),one,{...change,version:1,archived:false})).status,200);
@@ -305,24 +318,73 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
 
     const file = await request(`${acervo}/transfer/json`, one);
     assert.equal(file.body.items.length, 3);
+    file.body.items[0].inventory.history = ['2026-12-01 · Compra original'];
     assert.equal((await request(`${acervo}/transfer/json`, two)).status, 404);
     assert.match((await request(`${acervo}/transfer/csv`, one)).body, /^exemplar_id,edicao_id/);
     assert.deepEqual((await request(`${acervo}/transfer/preview`, one, file.body)).body, {
-      newItems: 0, existingItems: 3,
+      newItems: 0, existingItems: 3, possibleMatches: 0,
+      possibleMatchItems: [],
     });
     const otherAcervo = `/collection/acervos/${randomUUID()}`;
     assert.equal((await request(otherAcervo, two, { name: 'Importado' })).status, 200);
-    assert.deepEqual((await request(`${otherAcervo}/transfer/preview`, two, file.body)).body, {
-      newItems: 3, existingItems: 0,
-    });
-    assert.equal((await request(`${otherAcervo}/copies`, two)).body.items.length, 0);
-    assert.deepEqual((await request(`${otherAcervo}/transfer/merge`, two, file.body)).body, {
-      newItems: 3, existingItems: 0,
-    });
-    assert.deepEqual((await request(`${otherAcervo}/transfer/merge`, two, file.body)).body, {
-      newItems: 0, existingItems: 3,
-    });
-    assert.equal((await request(`${otherAcervo}/copies`, two)).body.items.length, 3);
+    const existingRegistration = `${otherAcervo}/registrations/${randomUUID()}`;
+    assert.equal(
+      (await request(existingRegistration, two, { editionId, quantity: 1 })).status,
+      200,
+    );
+    assert.equal((await request(`${otherAcervo}/copies`, two)).body.items.length, 1);
+    const candidatePreview = await request(`${otherAcervo}/transfer/preview`, two, file.body);
+    assert.equal(candidatePreview.status, 200);
+    assert.equal(candidatePreview.body.newItems, 3);
+    assert.equal(candidatePreview.body.existingItems, 0);
+    assert.equal(candidatePreview.body.possibleMatches, 3);
+    assert.equal(candidatePreview.body.possibleMatchItems.length, 3);
+    assert.ok(candidatePreview.body.possibleMatchItems.every(match =>
+      match.sourceTitle && match.candidates.some(candidate =>
+        candidate.title && candidate.copyId,
+      ),
+    ));
+    const imported = await request(`${otherAcervo}/transfer/merge`, two, file.body);
+    assert.equal(imported.body.newItems, 3);
+    assert.equal(imported.body.existingItems, 0);
+    assert.equal(imported.body.possibleMatches, 3);
+    assert.equal(imported.body.possibleMatchItems.length, 3);
+
+    const importingAccount = decodeJwt(two).sub;
+    const unrelatedAccount = decodeJwt(one).sub;
+    const storedPayloads = await app.get(Database).asUser(importingAccount, db =>
+      db.query('select count(*)::int count from collection.imported_copy_payloads'));
+    assert.equal(storedPayloads.rows[0].count, 3);
+    const hiddenPayloads = await app.get(Database).asUser(unrelatedAccount, db =>
+      db.query('select count(*)::int count from collection.imported_copy_payloads'));
+    assert.equal(hiddenPayloads.rows[0].count, 0);
+
+    const repeated = await request(`${otherAcervo}/transfer/merge`, two, file.body);
+    assert.equal(repeated.body.newItems, 0);
+    assert.equal(repeated.body.existingItems, 3);
+    assert.equal(repeated.body.possibleMatches, 0);
+    assert.deepEqual(repeated.body.possibleMatchItems, []);
+    const importedCopies = (await request(`${otherAcervo}/copies`, two)).body.items;
+    assert.equal(importedCopies.length, 4);
+    let importedInventory;
+    let importedHistoryCopyId;
+    for (const copy of importedCopies) {
+      const result = await request(`${otherAcervo}/copies/${copy.id}/inventory`, two);
+      if (result.status === 200 && result.body.history?.length) {
+        importedInventory = result;
+        importedHistoryCopyId = copy.id;
+        break;
+      }
+    }
+    assert.ok(importedInventory);
+    assert.deepEqual(importedInventory.body.history, ['2026-12-01 · Compra original']);
+    const movedAcervoId = randomUUID();
+    assert.equal((await request(`/collection/acervos/${movedAcervoId}`, two, { name: 'Após mudança' })).status, 200);
+    assert.equal((await request(`${otherAcervo}/copies/${importedHistoryCopyId}/destination/${movedAcervoId}`, two, {})).status, 200);
+    const movedInventory = await request(`/collection/acervos/${movedAcervoId}/copies/${importedHistoryCopyId}/inventory`, two);
+    assert.deepEqual(movedInventory.body.history, ['2026-12-01 · Compra original']);
+    const movedExport = await request(`/collection/acervos/${movedAcervoId}/transfer/json`, two);
+    assert.deepEqual(movedExport.body.items.find(item => item.id === importedHistoryCopyId).inventory.history, ['2026-12-01 · Compra original']);
 
     const moderator = await createToken(randomUUID(), { app_metadata: {
       meu_acervo_catalog_moderator: true, meu_acervo_social_moderator: true,
@@ -345,6 +407,35 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal((await request(`${acervo}/registrations/${randomUUID()}`, one, {
       editionId: manual.editionId, quantity: 1,
     })).status, 200);
+
+    if (process.env.TEST_LIVE_AUTH === '1') {
+      const outsiderWorkId = randomUUID();
+      const outsiderEditionId = randomUUID();
+      const outsiderManual = {
+        editionId: outsiderEditionId, title: `Privado de B ${outsiderWorkId}`,
+        author: 'Autora externa', category: 'book', label: '1ª edição',
+      };
+      assert.equal((await request(`${submissions}/${outsiderWorkId}`, two, outsiderManual)).status, 200);
+      const featuredAcervo = `/collection/acervos/${randomUUID()}`;
+      assert.equal((await request(featuredAcervo, two, { name: 'Acervo privado B' })).status, 200);
+      assert.equal((await request(`${featuredAcervo}/registrations/${randomUUID()}`, two, {
+        editionId: outsiderEditionId, quantity: 1,
+      })).status, 200);
+
+      const featured = '/social/profile/featured';
+      const ownCandidates = (await request(featured + '/candidates', one)).body.items;
+      const otherCandidates = (await request(featured + '/candidates', two)).body.items;
+      assert.ok(ownCandidates.some(item => item.id === workId));
+      assert.ok(!ownCandidates.some(item => item.id === outsiderWorkId));
+      assert.ok(otherCandidates.some(item => item.id === outsiderWorkId));
+      assert.equal((await request(featured, one, { workIds: [workId] })).status, 200);
+      assert.deepEqual((await request(featured, two)).body.items, []);
+      assert.equal((await request(featured, one, { workIds: [outsiderWorkId] })).status, 400);
+      assert.deepEqual((await request(featured, one)).body.items.map(item => item.id), [workId]);
+      assert.equal((await request(featured, two, { workIds: [outsiderWorkId] })).status, 200);
+      assert.deepEqual((await request(featured, two)).body.items.map(item => item.id), [outsiderWorkId]);
+    }
+
     assert.equal((await request(`${submissions}/${workId}/publication`, two, {})).status, 404);
     assert.deepEqual((await request(`${submissions}/${workId}/publication`, one, {})).body, { status: 'pending' });
     assert.equal((await request(`${submissions}/moderation`, fakeModerator)).status, 403);

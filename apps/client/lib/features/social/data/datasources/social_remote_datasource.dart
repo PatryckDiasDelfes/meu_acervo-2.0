@@ -14,6 +14,32 @@ class SocialRemoteDataSource {
     ) as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> loadOwnPosts(int offset) async {
+    return await _api.request('social/posts/mine', query: {'offset': '$offset'})
+        as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> loadFeaturedWorks() async {
+    final result =
+        await _api.request('social/profile/featured') as Map<String, dynamic>;
+    return result['items'] as List<dynamic>;
+  }
+
+  Future<List<dynamic>> loadFeaturedCandidates() async {
+    final result = await _api.request(
+      'social/profile/featured/candidates',
+    ) as Map<String, dynamic>;
+    return result['items'] as List<dynamic>;
+  }
+
+  Future<List<dynamic>> saveFeaturedWorks(List<String> workIds) async {
+    final result = await _api.request(
+      'social/profile/featured',
+      body: {'workIds': workIds},
+    ) as Map<String, dynamic>;
+    return result['items'] as List<dynamic>;
+  }
+
   Future<Map<String, dynamic>> loadPreferences() async {
     return await _api.request('social/preferences') as Map<String, dynamic>;
   }

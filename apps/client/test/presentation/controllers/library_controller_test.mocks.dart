@@ -116,9 +116,14 @@ class MockLibraryRepository extends _i1.Mock implements _i3.LibraryRepository {
     String? acervoId,
     String? id,
     String? editionId,
-    int? quantity,
-  ) => (super.noSuchMethod(
-    Invocation.method(#registerCopies, [acervoId, id, editionId, quantity]),
+    int? quantity, {
+    String? initialShelf,
+  }) => (super.noSuchMethod(
+    Invocation.method(
+      #registerCopies,
+      [acervoId, id, editionId, quantity],
+      {#initialShelf: initialShelf},
+    ),
     returnValue: _i4.Future<void>.value(),
     returnValueForMissingStub: _i4.Future<void>.value(),
   ) as _i4.Future<void>);

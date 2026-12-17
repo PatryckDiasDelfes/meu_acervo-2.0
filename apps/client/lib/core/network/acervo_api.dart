@@ -61,6 +61,11 @@ class AcervoApi {
         } else if (data is Map<String, dynamic> && data['message'] is String) {
           throw LibraryFailure(
             data['message'] as String,
+            current:
+                response.statusCode == 409 &&
+                    data['current'] is Map<String, dynamic>
+                ? data['current']
+                : null,
             statusCode: response.statusCode,
           );
         }

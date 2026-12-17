@@ -46,16 +46,22 @@ class SettingsPage extends StatelessWidget {
                         runSpacing: 4,
                         children: [
                           for (final choice in const [
-                            (mode: ThemeMode.light, label: 'Claro'),
-                            (mode: ThemeMode.dark, label: 'Escuro'),
-                            (mode: ThemeMode.system, label: 'Automático'),
+                            (
+                              theme: AppearanceTheme.snapchat,
+                              label: 'Snapchat',
+                            ),
+                            (
+                              theme: AppearanceTheme.instagram2016,
+                              label: 'Instagram 2016',
+                            ),
+                            (theme: AppearanceTheme.claro, label: 'Claro'),
                           ])
                             ChoiceChip(
                               label: Text(choice.label),
-                              selected: theme.mode == choice.mode,
+                              selected: theme.selected == choice.theme,
                               onSelected: (_) async {
                                 try {
-                                  await theme.select(choice.mode);
+                                  await theme.select(choice.theme);
                                 } catch (_) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
@@ -109,6 +115,16 @@ class SettingsPage extends StatelessWidget {
                 Card(
                   child: Column(
                     children: [
+                      ListTile(
+                        leading: const Icon(LucideIcons.library),
+                        title: const Text('Incorporar acervo local'),
+                        subtitle: const Text(
+                          'Revise as edições e possíveis correspondências antes de incorporar. Seus dados locais não são apagados.',
+                        ),
+                        trailing: const Icon(LucideIcons.chevronRight),
+                        onTap: () => context.push('/incorporar-acervo'),
+                      ),
+                      const Divider(height: 1),
                       for (final link in [
                         (
                           icon: LucideIcons.shield,

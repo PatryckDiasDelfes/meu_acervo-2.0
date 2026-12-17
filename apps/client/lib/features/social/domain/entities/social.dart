@@ -76,3 +76,17 @@ class ModerationReport {
   final String caption;
   final String reason;
 }
+
+class FeaturedWork {
+  const FeaturedWork({
+    required this.id,
+    required this.title,
+    required this.author,
+    this.position,
+  });
+
+  final String id;
+  final String title;
+  final String author;
+  final int? position;
+}
