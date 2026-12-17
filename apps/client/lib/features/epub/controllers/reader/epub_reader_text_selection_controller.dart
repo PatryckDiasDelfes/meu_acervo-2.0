@@ -1,6 +1,6 @@
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 
-import 'package:meu_acervo/features/epub/presentation/services/epub_reader_text_selection_service.dart';
+import 'package:meu_acervo/features/epub/services/platform/epub_reader_text_selection_service.dart';
 
 /// Coordena ações sobre o texto selecionado sem acoplar regras à Page.
 class EpubReaderTextSelectionController {
