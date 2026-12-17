@@ -458,7 +458,13 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           resumeTts: _resumeTts,
           startOrStopTts: _startOrStopTts,
           previewApplicationBrightness: (value) {
-            unawaited(_platformAdapter.setBrightness(value));
+            _previewPreferences(
+              _readerController.preferences.copyWith(
+                screenBrightness: value,
+                screenBrightnessEnabled: true,
+              ),
+            );
+            unawaited(_platformAdapter.setBrightness(value).then<void>((_) {}));
           },
           setApplicationBrightness: _setApplicationBrightness,
           resetSettings: _resetSettings,
