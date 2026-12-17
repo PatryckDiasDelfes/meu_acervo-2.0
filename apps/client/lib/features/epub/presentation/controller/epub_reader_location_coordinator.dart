@@ -1,0 +1,82 @@
+import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
+
+/// Orquestra eventos de posição e carregamento de locations da engine EPUB.
+///
+/// A Page fornece os efeitos visuais e de domínio por callbacks; este
+/// coordenador protege operações assíncronas contra eventos obsoletos.
+class EpubReaderLocationCoordinator {
+  EpubReaderLocationCoordinator({
+    required this.isMounted,
+    required this.viewerGeneration,
+    required this.getCurrentLocation,
+    required this.reconcilePosition,
+    required this.displayCfi,
+    required this.onRelocated,
+    required this.onLocationReady,
+    required this.initialCfi,
+    this.onError,
+  });
+
+  final bool Function() isMounted;
+  final int Function() viewerGeneration;
+  final Future<EpubLocation> Function() getCurrentLocation;
+  final Future<Map<String, dynamic>?> Function() reconcilePosition;
+  final void Function(String cfi) displayCfi;
+  final void Function(EpubLocation location) onRelocated;
+  final void Function() onLocationReady;
+  final String? initialCfi;
+  final void Function(String message)? onError;
+
+  bool isReady = false;
+  bool _hasInitialLocation = false;
+  int _revision = 0;
+
+  void handleRelocated(EpubLocation location) {
+    if (!isMounted()) return;
+    if (_hasInitialLocation) {
+      _revision++;
+    } else {
+      _hasInitialLocation = true;
+    }
+    onRelocated(location);
+  }
+
+  Future<void> reconcileRemotePosition() async {
+    final revision = _revision;
+    try {
+      final resolved = await reconcilePosition();
+      if (!isMounted() || resolved == null || revision != _revision) return;
+
+      final remoteCfi = resolved['cfi'];
+      if (remoteCfi is String &&
+          remoteCfi.isNotEmpty &&
+          remoteCfi != initialCfi) {
+        displayCfi(remoteCfi);
+      }
+    } catch (error) {
+      onError?.call('Não foi possível reconciliar a posição EPUB: $error');
+    }
+  }
+
+  Future<void> handleLocationsLoaded() async {
+    if (!isMounted()) return;
+    if (!isReady) {
+      isReady = true;
+      onLocationReady();
+    }
+
+    final generation = viewerGeneration();
+    final revision = _revision;
+    try {
+      final location = await getCurrentLocation();
+      if (!isMounted() ||
+          generation != viewerGeneration() ||
+          revision != _revision) {
+        return;
+      }
+      handleRelocated(location);
+    } catch (error) {
+      onError?.call('Não foi possível atualizar a posição EPUB: $error');
+    }
+  }
+}
