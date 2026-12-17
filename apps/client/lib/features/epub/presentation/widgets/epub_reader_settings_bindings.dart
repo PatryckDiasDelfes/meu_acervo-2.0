@@ -16,6 +16,7 @@ class EpubReaderSettingsBindings {
     required this.readFailed,
     required this.readIsSpeaking,
     required this.readIsPaused,
+    required this.previewPreferences,
     required this.updatePreferences,
     required this.saveReadingProfile,
     required this.renameReadingProfile,
@@ -27,6 +28,7 @@ class EpubReaderSettingsBindings {
     required this.pauseTts,
     required this.resumeTts,
     required this.startOrStopTts,
+    required this.previewApplicationBrightness,
     required this.setApplicationBrightness,
     required this.resetSettings,
   });
@@ -41,6 +43,7 @@ class EpubReaderSettingsBindings {
   final bool Function() readFailed;
   final bool Function() readIsSpeaking;
   final bool Function() readIsPaused;
+  final ValueChanged<EpubReaderPreferences> previewPreferences;
   final Future<void> Function(EpubReaderPreferences) updatePreferences;
   final Future<void> Function() saveReadingProfile;
   final Future<void> Function(String) renameReadingProfile;
@@ -52,6 +55,7 @@ class EpubReaderSettingsBindings {
   final Future<void> Function() pauseTts;
   final Future<void> Function() resumeTts;
   final Future<void> Function() startOrStopTts;
+  final ValueChanged<double> previewApplicationBrightness;
   final Future<void> Function(double) setApplicationBrightness;
   final Future<void> Function() resetSettings;
 
