@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 
@@ -51,6 +53,56 @@ void main() {
       mounted = false;
 
       await coordinator.reconcileRemotePosition();
+
+      expect(displayedCfi, isNull);
+    });
+
+    test('ignora resposta remota após a primeira navegação local', () async {
+      final response = Completer<Map<String, dynamic>?>();
+      coordinator = EpubReaderLocationCoordinator(
+        isMounted: () => mounted,
+        viewerGeneration: () => generation,
+        getCurrentLocation: () => Future<EpubLocation>.error(
+          StateError('Não deve ser chamado neste teste'),
+        ),
+        reconcilePosition: () => response.future,
+        displayCfi: (cfi) => displayedCfi = cfi,
+        onRelocated: (_) {},
+        onLocationReady: () {},
+        initialCfi: null,
+      );
+
+      final reconciliation = coordinator.reconcileRemotePosition();
+      // Simula a primeira relocation emitida pela engine enquanto o pedido
+      // remoto ainda está em andamento.
+      coordinator.registerLocalNavigation();
+      response.complete({'cfi': 'epubcfi(/6/8)'});
+
+      await reconciliation;
+
+      expect(displayedCfi, isNull);
+    });
+
+    test('ignora resposta remota de uma geração antiga do viewer', () async {
+      final response = Completer<Map<String, dynamic>?>();
+      coordinator = EpubReaderLocationCoordinator(
+        isMounted: () => mounted,
+        viewerGeneration: () => generation,
+        getCurrentLocation: () => Future<EpubLocation>.error(
+          StateError('Não deve ser chamado neste teste'),
+        ),
+        reconcilePosition: () => response.future,
+        displayCfi: (cfi) => displayedCfi = cfi,
+        onRelocated: (_) {},
+        onLocationReady: () {},
+        initialCfi: null,
+      );
+
+      final reconciliation = coordinator.reconcileRemotePosition();
+      generation++;
+      response.complete({'cfi': 'epubcfi(/6/8)'});
+
+      await reconciliation;
 
       expect(displayedCfi, isNull);
     });
