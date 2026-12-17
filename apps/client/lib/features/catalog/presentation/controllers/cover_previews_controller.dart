@@ -1,3 +1,5 @@
+import 'package:meu_acervo/core/errors/library_failure.dart';
+import 'package:meu_acervo/features/catalog/data/book_cover_resolver.dart';
 import 'package:meu_acervo/core/performance/cover_cache.dart';
 import 'package:flutter/foundation.dart';
 import 'package:meu_acervo/features/catalog/domain/repositories/cover_repository.dart';
@@ -37,7 +39,34 @@ class CoverPreviewsController extends ChangeNotifier {
   Future<Uint8List?> load(String editionId) =>
       _covers.load(editionId, () => _repository.load(editionId));
 
+  final _external = CoverCache(cacheMisses: false);
+  Future<Uint8List?> thumbnail(String id, String? isbn) {
+    if (isbn == null) return load(id);
+    final repository = _repository;
+    return _external.load(
+      id,
+      () => BookCoverResolver.shared.resolve(
+        isbn,
+        custom: () async {
+          try {
+            return await load(id);
+          } on LibraryFailure catch (e) {
+            if (e.kind == LibraryFailureKind.network || e.statusCode == 503) {
+              return null;
+            }
+            rethrow;
+          }
+        },
+        catalog: repository is CatalogCoverRepository
+            ? () =>
+                  (repository as CatalogCoverRepository).matchingCover(isbn, id)
+            : null,
+      ),
+    );
+  }
+
   void invalidate(String editionId) {
+    _external.remove(editionId);
     _covers.remove(editionId);
     final revision = _revisions.remove(editionId);
     if (revision != null) {
@@ -52,6 +81,7 @@ class CoverPreviewsController extends ChangeNotifier {
       revision.dispose();
     }
     _revisions.clear();
+    _external.clear();
     _covers.clear();
     super.dispose();
   }

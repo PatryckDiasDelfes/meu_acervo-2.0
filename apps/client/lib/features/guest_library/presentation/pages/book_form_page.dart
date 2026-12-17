@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
+import 'package:meu_acervo/features/catalog/data/book_cover_resolver.dart';
 import 'package:meu_acervo/shared/widgets/collection_selector.dart';
 
 import '../controllers/book_form_controller.dart';
@@ -167,6 +169,8 @@ class _BookFormPageState extends State<BookFormPage> {
   @override
   void initState() {
     super.initState();
+    _lastCode = isbn13(code.text);
+    code.addListener(_isbnChanged);
     if (draft) {
       _lifecycle = AppLifecycleListener(
         onInactive: flushDraft,
@@ -184,6 +188,41 @@ class _BookFormPageState extends State<BookFormPage> {
     }
   }
 
+  String? _lastCode;
+  bool _manual = false;
+  void _isbnChanged() {
+    final next = isbn13(code.text);
+    if (next == _lastCode) return;
+    setState(() {
+      _lastCode = next;
+      if (!_manual) _cover = null;
+      hint = null;
+    });
+  }
+
+  void _choose(Uint8List bytes) {
+    setState(() {
+      _manual = true;
+      _cover = bytes;
+    });
+  }
+
+  Future<void> _resolve(String isbn) async {
+    if (_manual) return;
+    try {
+      final library = widget.library;
+      final bytes = await BookCoverResolver.shared.resolve(
+        isbn,
+        custom: () => library.cover('isbn:$isbn'),
+      );
+      if (mounted && !_manual && isbn13(isbn) == _lastCode && bytes != null) {
+        setState(() => _cover = bytes);
+      }
+    } catch (_) {
+      /* A manual cover remains available offline. */
+    }
+  }
+
   Future<void> search() async {
     final isbn = validIsbn(code.text);
     if (isbn == null) {
@@ -195,6 +234,7 @@ class _BookFormPageState extends State<BookFormPage> {
       loading = true;
       hint = null;
     });
+    unawaited(_resolve(isbn));
     final found = await controller.lookup(isbn);
     if (!mounted) return;
     setState(() {
@@ -206,7 +246,7 @@ class _BookFormPageState extends State<BookFormPage> {
       }
       if (_title.text.isEmpty) _title.text = found.title;
       if (_author.text.isEmpty) _author.text = found.author;
-      _cover ??= found.cover;
+
       hint = 'Confira os dados antes de salvar.';
     });
   }
@@ -285,7 +325,7 @@ class _BookFormPageState extends State<BookFormPage> {
       );
       if (choice == null || !mounted) return;
       final isbn = printedCode(choice);
-      if (bytes != null) _cover = bytes;
+      if (bytes != null) _choose(bytes);
       if (isbn != null) {
         code.text = isbn;
         loading = false;
@@ -314,7 +354,7 @@ class _BookFormPageState extends State<BookFormPage> {
       if (file == null) return;
       if (await file.length() > 2000000) throw const FormatException();
       final bytes = await file.readAsBytes();
-      if (mounted) setState(() => _cover = bytes);
+      if (mounted) _choose(bytes);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -346,7 +386,9 @@ class _BookFormPageState extends State<BookFormPage> {
               Center(
                 child: BookCover(
                   widget.library,
-                  widget.original ??
+                  (_lastCode == isbn13(widget.original?.isbn ?? "")
+                          ? widget.original
+                          : null) ??
                       const GuestCopy(
                         id: '',
                         title: '',
@@ -358,6 +400,11 @@ class _BookFormPageState extends State<BookFormPage> {
                 ),
               ),
               TextButton(onPressed: _pick, child: const Text('Alterar capa')),
+              CoverOptions(
+                key: ValueKey(_lastCode),
+                isbn: code.text,
+                select: _choose,
+              ),
               if (!kIsWeb &&
                   widget.original == null &&
                   [
@@ -439,7 +486,7 @@ class _BookFormPageState extends State<BookFormPage> {
                     saveDraft();
                   }
                   Navigator.pop(context, (
-                    cover: _cover,
+                    cover: _manual ? _cover : null,
                     destination: _destination,
                     quantity: _quantity,
                     book: GuestCopy(

@@ -2,10 +2,14 @@ import 'dart:typed_data';
 
 /// Shares pending reads. Only the current request can populate the LRU.
 class CoverCache {
-  CoverCache({this.maxBytes = 8 * 1024 * 1024, this.maxEntries = 32})
-    : assert(maxEntries > 0),
-      assert(maxBytes >= 0);
+  CoverCache({
+    this.maxBytes = 8 * 1024 * 1024,
+    this.maxEntries = 32,
+    this.cacheMisses = true,
+  }) : assert(maxEntries > 0),
+       assert(maxBytes >= 0);
 
+  final bool cacheMisses;
   final int maxBytes, maxEntries;
   final _entries = <String, Future<Uint8List?>>{};
   final _sizes = <String, int>{};
@@ -19,7 +23,7 @@ class CoverCache {
       (data) {
         if (identical(_entries[id], request)) {
           final size = data?.buffer.lengthInBytes ?? 0;
-          if (size > maxBytes) {
+          if (size > maxBytes || (data == null && !cacheMisses)) {
             remove(id);
           } else {
             _sizes[id] = size;

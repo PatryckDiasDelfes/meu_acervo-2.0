@@ -1,3 +1,5 @@
+import '../../catalog/data/isbn.dart';
+
 import 'package:meu_acervo/core/performance/cover_cache.dart';
 import 'package:flutter/foundation.dart' show compute;
 
@@ -63,7 +65,15 @@ class GuestLibrary {
   final _cache = CoverCache();
   int coverRevision = 0;
   String _coverId(String key) => 'cover-${sha256.convert(utf8.encode(key))}';
-  Future<Uint8List?> cover(String key) {
+  Future<Uint8List?> cover(String key) async {
+    final exact = await _readCover(key);
+    if (exact != null || !key.startsWith('isbn:')) return exact;
+    final isbn = key.substring(5);
+    final alternate = isbn.length == 10 ? isbn13(isbn) : isbn10(isbn);
+    return alternate == null ? null : _readCover('isbn:$alternate');
+  }
+
+  Future<Uint8List?> _readCover(String key) {
     final id = _coverId(key);
     return _cache.load(id, () async {
       final encoded = (await _open()).get(id);
