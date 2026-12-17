@@ -31,21 +31,33 @@ class EpubReaderLocationCoordinator {
   bool _hasInitialLocation = false;
   int _revision = 0;
 
+  /// Registra uma navegação local e invalida reconciliações remotas pendentes.
+  ///
+  /// Deve ser chamado para toda relocação da engine, inclusive a primeira:
+  /// a primeira posição observada também é uma decisão local do leitor e
+  /// precisa prevalecer sobre uma resposta remota iniciada anteriormente.
+  void _registerLocalNavigation() {
+    _hasInitialLocation = true;
+    _revision++;
+  }
+
   void handleRelocated(EpubLocation location) {
     if (!isMounted()) return;
-    if (_hasInitialLocation) {
-      _revision++;
-    } else {
-      _hasInitialLocation = true;
-    }
+    _registerLocalNavigation();
     onRelocated(location);
   }
 
   Future<void> reconcileRemotePosition() async {
     final revision = _revision;
+    final generation = viewerGeneration();
     try {
       final resolved = await reconcilePosition();
-      if (!isMounted() || resolved == null || revision != _revision) return;
+      if (!isMounted() ||
+          resolved == null ||
+          revision != _revision ||
+          generation != viewerGeneration()) {
+        return;
+      }
 
       final remoteCfi = resolved['cfi'];
       if (remoteCfi is String &&
@@ -54,7 +66,11 @@ class EpubReaderLocationCoordinator {
         displayCfi(remoteCfi);
       }
     } catch (error) {
-      onError?.call('Não foi possível reconciliar a posição EPUB: $error');
+      if (isMounted() &&
+          revision == _revision &&
+          generation == viewerGeneration()) {
+        onError?.call('Não foi possível reconciliar a posição EPUB: $error');
+      }
     }
   }
 
@@ -76,7 +92,11 @@ class EpubReaderLocationCoordinator {
       }
       handleRelocated(location);
     } catch (error) {
-      onError?.call('Não foi possível atualizar a posição EPUB: $error');
+      if (isMounted() &&
+          generation == viewerGeneration() &&
+          revision == _revision) {
+        onError?.call('Não foi possível atualizar a posição EPUB: $error');
+      }
     }
   }
 }
