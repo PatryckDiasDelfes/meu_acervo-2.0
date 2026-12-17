@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:hive_ce/hive.dart';
 
-import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_annotation_controller.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_annotation_controller.dart';
 
 void main() {
   late Directory directory;

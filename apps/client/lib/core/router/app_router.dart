@@ -21,7 +21,7 @@ import 'package:meu_acervo/features/mascots/presentation/pages/mascot_page.dart'
 import 'package:meu_acervo/features/premium/presentation/pages/premium_admin_page.dart';
 import 'package:meu_acervo/features/premium/presentation/pages/premium_page.dart';
 import 'package:meu_acervo/features/reading/presentation/pages/reading_page.dart';
-import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
+import 'package:meu_acervo/features/epub/pages/epub_library_page.dart';
 import 'package:meu_acervo/features/social/presentation/pages/social_page.dart';
 import 'package:meu_acervo/features/profile/presentation/pages/profile_page.dart';
 import 'package:meu_acervo/features/settings/presentation/pages/settings_page.dart';

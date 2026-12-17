@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:meu_acervo/features/epub/presentation/widgets/epub_reader_slider_control.dart';
+import 'package:meu_acervo/features/epub/widgets/settings/epub_reader_slider_control.dart';
 
 void main() {
   testWidgets('sem callback de commit, propaga alterações durante o arraste', (

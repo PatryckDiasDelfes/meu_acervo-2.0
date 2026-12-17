@@ -2,8 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_text_selection_controller.dart';
-import 'package:meu_acervo/features/epub/presentation/services/epub_reader_text_selection_service.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_text_selection_controller.dart';
+import 'package:meu_acervo/features/epub/services/platform/epub_reader_text_selection_service.dart';
 
 class _FakeTextSelectionService extends EpubReaderTextSelectionService {
   _FakeTextSelectionService()

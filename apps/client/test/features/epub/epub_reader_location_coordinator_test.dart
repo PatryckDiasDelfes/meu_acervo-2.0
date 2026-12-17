@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 
-import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_location_coordinator.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_location_coordinator.dart';
 
 void main() {
   group('EpubReaderLocationCoordinator', () {
