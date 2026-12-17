@@ -452,3 +452,10 @@ A Page apenas injeta as operações e encaminha as ações do painel de configur
 As ações de copiar, compartilhar e consultar/traduzir o texto selecionado foram separadas em `EpubReaderSelectionActionsController`. O controller de seleção continua responsável por executar as operações; o novo coordenador converte seus resultados em mensagens para a interface. A Page injeta a seleção atual e encaminha os callbacks do menu.
 
 Foram adicionados testes para confirmação de cópia, fallback de compartilhamento, resultados inválidos/longos/falha de consulta e sucesso sem mensagem adicional.
+
+
+## 17. Registro de execução — ações de perfis de leitura
+
+A Page deixou de orquestrar diretamente criação, renomeação, exclusão de perfis e aplicação/salvamento de padrões de aparência da conta. Essas ações passaram para `EpubReaderProfileActionsController`, com diálogos, persistência, atualização de preferências e feedback injetados. A camada visual fornece somente callbacks de apresentação e ciclo de vida.
+
+Foram adicionados testes para operações de perfil, duplicidade de nomes, confirmação de exclusão e padrões de aparência. A migração dos imports internos dos controllers para os caminhos Feature-First também foi avançada, reduzindo dependências das fachadas legadas em `presentation/`.

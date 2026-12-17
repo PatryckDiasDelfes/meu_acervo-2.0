@@ -19,6 +19,7 @@ import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_display_
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_location_coordinator.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_lifecycle_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_navigation_controller.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_profile_actions_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_session_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_selection_actions_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_system_controller.dart';
@@ -239,74 +240,35 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         isMounted: () => mounted,
         onMessage: _readerMessage,
       );
+  late final EpubReaderProfileActionsController _profileActionsController =
+      EpubReaderProfileActionsController(
+        preferences: () => _readerController.preferences,
+        saveProfile: _readerController.saveProfile,
+        renameProfile: _readerController.renameProfile,
+        deleteProfile: _readerController.deleteProfile,
+        persistAccountDefaults: _readerController.saveAccountDefaults,
+        loadAccountDefaults: _readerController.loadAccountDefaults,
+        updatePreferences: _updatePreferences,
+        askName: (initialValue) => EpubReaderProfileDialogs.askName(
+          context: context,
+          initialValue: initialValue,
+          isProfile: true,
+        ),
+        confirmDelete: (name) => EpubReaderProfileDialogs.confirmDelete(
+          context: context,
+          name: name,
+        ),
+        isMounted: () => mounted,
+        onChanged: () {
+          if (mounted) setState(() {});
+        },
+        onMessage: _readerMessage,
+      );
 
   bool get _supportsAndroidReaderControls =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   String get _fontFamily => _displayController.fontFamily;
-
-  Future<void> _saveReadingProfile() async {
-    final name = (await EpubReaderProfileDialogs.askName(
-      context: context,
-      isProfile: true,
-    ))?.trim();
-    if (!mounted || name == null || name.isEmpty) return;
-    try {
-      await _readerController.saveProfile(name, _readerController.preferences);
-    } on StateError {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Já existe um perfil com esse nome.')),
-        );
-      }
-    }
-  }
-
-  Future<void> _renameReadingProfile(String currentName) async {
-    final name = (await EpubReaderProfileDialogs.askName(
-      context: context,
-      initialValue: currentName,
-      isProfile: true,
-    ))?.trim();
-    if (!mounted || name == null || name.isEmpty || name == currentName) return;
-    try {
-      await _readerController.renameProfile(currentName, name);
-      if (mounted) setState(() {});
-    } on StateError {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Já existe um perfil com esse nome.')),
-        );
-      }
-    }
-  }
-
-  Future<void> _deleteReadingProfile(String name) async {
-    final confirmed = await EpubReaderProfileDialogs.confirmDelete(
-      context: context,
-      name: name,
-    );
-    if (confirmed != true || !mounted) return;
-    await _readerController.deleteProfile(name);
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _saveAccountDefaults() async {
-    await _readerController.saveAccountDefaults(_readerController.preferences);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Padrão de leitura da conta salvo.')),
-      );
-    }
-  }
-
-  Future<void> _applyAccountDefaults() async {
-    final defaults = _readerController.loadAccountDefaults();
-    if (defaults == null) return;
-    await _updatePreferences(
-      _readerController.preferences.withReadingAppearance(defaults),
-    );
-  }
 
   EpubDisplaySettings _displaySettingsFor(EpubReaderPreferences preferences) =>
       const EpubReaderDisplaySettingsFactory().create(
@@ -432,11 +394,11 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           readIsPaused: () => _audioController.isPaused,
           previewPreferences: _previewPreferences,
           updatePreferences: _updatePreferences,
-          saveReadingProfile: _saveReadingProfile,
-          renameReadingProfile: _renameReadingProfile,
-          deleteReadingProfile: _deleteReadingProfile,
-          saveAccountDefaults: _saveAccountDefaults,
-          applyAccountDefaults: _applyAccountDefaults,
+          saveReadingProfile: _profileActionsController.saveReadingProfile,
+          renameReadingProfile: _profileActionsController.renameReadingProfile,
+          deleteReadingProfile: _profileActionsController.deleteReadingProfile,
+          saveAccountDefaults: _profileActionsController.saveAccountDefaults,
+          applyAccountDefaults: _profileActionsController.applyAccountDefaults,
           setOrientationLock: _setOrientationLock,
           chooseTtsVoice: _audioActionsController.chooseVoiceForReader,
           pauseTts: _audioActionsController.pause,
