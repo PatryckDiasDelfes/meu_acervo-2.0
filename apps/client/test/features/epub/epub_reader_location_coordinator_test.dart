@@ -57,6 +57,31 @@ void main() {
       expect(displayedCfi, isNull);
     });
 
+    test('não inicia reconciliação remota após navegação local já observada', () async {
+      var reconciliationCalls = 0;
+      coordinator = EpubReaderLocationCoordinator(
+        isMounted: () => mounted,
+        viewerGeneration: () => generation,
+        getCurrentLocation: () => Future<EpubLocation>.error(
+          StateError('Não deve ser chamado neste teste'),
+        ),
+        reconcilePosition: () async {
+          reconciliationCalls++;
+          return {'cfi': 'epubcfi(/6/8)'};
+        },
+        displayCfi: (cfi) => displayedCfi = cfi,
+        onRelocated: (_) {},
+        onLocationReady: () {},
+        initialCfi: null,
+      );
+
+      coordinator.registerLocalNavigation();
+      await coordinator.reconcileRemotePosition();
+
+      expect(reconciliationCalls, 0);
+      expect(displayedCfi, isNull);
+    });
+
     test('ignora resposta remota após a primeira navegação local', () async {
       final response = Completer<Map<String, dynamic>?>();
       coordinator = EpubReaderLocationCoordinator(
