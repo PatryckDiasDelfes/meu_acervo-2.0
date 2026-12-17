@@ -20,6 +20,7 @@ import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_location
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_lifecycle_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_navigation_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_session_controller.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_selection_actions_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_system_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_text_selection_controller.dart';
 import 'package:meu_acervo/features/epub/widgets/dialogs/epub_reader_annotation_dialogs.dart';
@@ -197,6 +198,15 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       );
   final ValueNotifier<EpubLocation?> _locationNotifier = ValueNotifier(null);
   EpubTextSelection? _selectedText;
+  late final EpubReaderSelectionActionsController _selectionActionsController =
+      EpubReaderSelectionActionsController(
+        selection: () => _selectedText,
+        copy: _textSelectionController.copy,
+        share: _textSelectionController.share,
+        lookup: _textSelectionController.lookup,
+        isMounted: () => mounted,
+        onMessage: _readerMessage,
+      );
   final ValueNotifier<int> _footerRevision = ValueNotifier(0);
   late final EpubReaderAudioController _audioController =
       EpubReaderAudioController(
@@ -488,20 +498,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   Future<void> _restoreAnnotations() =>
       _annotationCoordinator.restoreAnnotations();
 
-  Future<void> _copySelectedText() async {
-    final copied = await _textSelectionController.copy(_selectedText);
-    if (!copied || !mounted) return;
-    _readerMessage('Trecho copiado para a área de transferência.');
-  }
-
-  Future<void> _shareSelectedText() async {
-    final result = await _textSelectionController.share(_selectedText);
-    if (!mounted) return;
-    if (result == EpubReaderTextActionResult.copiedFallback) {
-      _readerMessage('Compartilhamento nativo indisponível; trecho copiado.');
-    }
-  }
-
   void _readerMessage(String message) {
     if (mounted) {
       ScaffoldMessenger.of(context)
@@ -509,33 +505,14 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     }
   }
 
-  Future<void> _lookupSelectedText({required bool translate}) async {
-    final result = await _textSelectionController.lookup(
-      _selectedText,
-      translate: translate,
-    );
-    if (result == null || !mounted) return;
-    switch (result) {
-      case EpubReaderTextActionResult.invalidWord:
-        _readerMessage('Selecione uma palavra para consultar o dicionário.');
-      case EpubReaderTextActionResult.tooLong:
-        _readerMessage('Selecione até 1.500 caracteres para traduzir.');
-      case EpubReaderTextActionResult.failed:
-        _readerMessage('Não foi possível abrir a consulta no navegador.');
-      case EpubReaderTextActionResult.opened:
-      case EpubReaderTextActionResult.copiedFallback:
-        break;
-    }
-  }
-
   Future<void> _exportAnnotations() =>
       _annotationCoordinator.exportAnnotations();
 
   Widget _selectionActions() => EpubReaderSelectionMenu(
-    onDictionary: () => _lookupSelectedText(translate: false),
-    onTranslate: () => _lookupSelectedText(translate: true),
-    onCopy: _copySelectedText,
-    onShare: _shareSelectedText,
+    onDictionary: () => _selectionActionsController.lookupSelectedText(translate: false),
+    onTranslate: () => _selectionActionsController.lookupSelectedText(translate: true),
+    onCopy: _selectionActionsController.copySelectedText,
+    onShare: _selectionActionsController.shareSelectedText,
     onUnderline: () => _saveAnnotation(underline: true),
   );
 

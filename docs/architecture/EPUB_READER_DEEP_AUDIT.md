@@ -445,3 +445,10 @@ As ações de interface de leitura em voz alta foram extraídas para `EpubReader
 A Page apenas injeta as operações e encaminha as ações do painel de configurações. Foram adicionados testes para seleção/persistência de voz, ausência de vozes, pausa/retomada indisponíveis e alternância de fala.
 
 **Validação:** os testes foram adicionados, mas ainda aguardam execução pelo CI. A Page foi reduzida pela remoção da orquestração de áudio, sem transferir a implementação do motor TTS para a camada visual.
+
+
+## 16. Registro de execução — ações do texto selecionado
+
+As ações de copiar, compartilhar e consultar/traduzir o texto selecionado foram separadas em `EpubReaderSelectionActionsController`. O controller de seleção continua responsável por executar as operações; o novo coordenador converte seus resultados em mensagens para a interface. A Page injeta a seleção atual e encaminha os callbacks do menu.
+
+Foram adicionados testes para confirmação de cópia, fallback de compartilhamento, resultados inválidos/longos/falha de consulta e sucesso sem mensagem adicional.

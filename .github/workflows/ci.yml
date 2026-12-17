@@ -72,7 +72,9 @@ jobs:
             test/features/epub/epub_reader_system_controller_test.dart \
             test/features/epub/epub_reader_text_selection_controller_test.dart \
             lib/features/epub/controllers/reader/epub_reader_audio_actions_controller.dart \
-            test/features/epub/epub_reader_audio_actions_controller_test.dart; do
+            test/features/epub/epub_reader_audio_actions_controller_test.dart \
+            lib/features/epub/controllers/reader/epub_reader_selection_actions_controller.dart \
+            test/features/epub/epub_reader_selection_actions_controller_test.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
           done
