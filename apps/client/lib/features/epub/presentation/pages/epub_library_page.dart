@@ -640,11 +640,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
 
   bool _openingBook = false;
 
-  Future<void> _openBook(
-    Box<dynamic> box,
-    Map<String, dynamic> book, {
-    bool? foliate,
-  }) async {
+  Future<void> _openBook(Box<dynamic> box, Map<String, dynamic> book) async {
     if (_openingBook) return;
     RangeSource? source;
     final trace = developer.TimelineTask()..start('epub.open');
@@ -656,14 +652,10 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       if (saved is! Map) return;
       var current = Map<String, dynamic>.from(saved);
 
-      bool preferFoliate(String hash) =>
-          foliate ??
-          ((kIsWeb || defaultTargetPlatform == TargetPlatform.android) &&
-              widget.readerPageOverride == null &&
-              widget.readerViewOverride == null &&
-              (current['foliateHash'] == hash ||
-                  ((current['cfi'] as String?)?.isNotEmpty != true &&
-                      _progress(current) == 0)));
+      final useFoliate =
+          (kIsWeb || defaultTargetPlatform == TargetPlatform.android) &&
+          widget.readerPageOverride == null &&
+          widget.readerViewOverride == null;
       final path = current['storagePath'];
       final digest = current['sha256'];
       if (!kIsWeb &&
@@ -672,7 +664,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
           path is String &&
           digest is String &&
           digest.isNotEmpty &&
-          preferFoliate(digest)) {
+          useFoliate) {
         try {
           source = await openVerified(path, digest);
         } catch (_) {
@@ -738,7 +730,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         widget.readerPageOverride,
       );
       final navigator = Navigator.of(context, rootNavigator: true);
-      final useFoliate = preferFoliate(hash);
+
       if (useFoliate) {
         final activeSource = source;
         final complete = await navigator.push<bool>(
@@ -904,11 +896,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     final menu = PopupMenuButton<String>(
       tooltip: 'Opções de $title',
       onSelected: (action) {
-        if (action == 'classic') {
-          unawaited(_openBook(box, book, foliate: false));
-        } else if (action == 'foliate') {
-          unawaited(_openBook(box, book, foliate: true));
-        } else if (action == 'export' || action == 'restore') {
+        if (action == 'export' || action == 'restore') {
           unawaited(_transfer(box, book, action == 'restore'));
         } else if (action == 'cover') {
           unawaited(_editCover(box, book));
@@ -917,13 +905,6 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         }
       },
       itemBuilder: (_) => [
-        if (kIsWeb || defaultTargetPlatform == TargetPlatform.android)
-          const PopupMenuItem(
-            value: 'foliate',
-            child: Text('Foliate · paginômetro automático'),
-          ),
-        if (kIsWeb || defaultTargetPlatform == TargetPlatform.android)
-          const PopupMenuItem(value: 'classic', child: Text('Leitor clássico')),
         const PopupMenuItem(
           value: 'export',
           child: Text('Exportar arquivo EPUB'),

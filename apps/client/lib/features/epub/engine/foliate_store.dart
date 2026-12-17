@@ -24,14 +24,76 @@ class FoliateStore {
 
   Map<String, dynamic> get settings {
     final b = latest;
-    if (b['foliateStateHash'] != hash) return {};
-    return Map<String, dynamic>.from(b['foliateState'] as Map);
+    final state = b['foliateStateHash'] == hash && b['foliateState'] is Map
+        ? Map<String, dynamic>.from(b['foliateState'])
+        : <String, dynamic>{};
+    if (state['legacyImported'] == true ||
+        (b['positionContentHash'] != null &&
+            b['positionContentHash'] != hash)) {
+      return state;
+    }
+    final marks = List<Map>.from(state['marks'] ?? []);
+    final seen = marks.map((m) => m['value']).toSet();
+    if (b['annotations'] case final List entries) {
+      for (final m in entries.whereType<Map>()) {
+        final cfi = m['cfi'];
+        if (cfi is! String ||
+            !cfi.startsWith('epubcfi(') ||
+            !cfi.endsWith(')') ||
+            !seen.add(cfi)) {
+          continue;
+        }
+        marks.add({
+          'value': cfi,
+          'index': -1,
+          if (m['type'] == 'underline') 'type': 'underline',
+          if (m['color'] is int) 'color': m['color'],
+          'text': m['text']?.toString() ?? '',
+          'note': m['note']?.toString() ?? '',
+        });
+      }
+    }
+    return {
+      ...state,
+      'legacyImported': true,
+      'marks': marks,
+      'bookmarks': [
+        if (b['bookmarks'] case final List entries)
+          for (final m in entries.whereType<Map>())
+            if (m['cfi'] case final String cfi
+                when cfi.startsWith('epubcfi(') && cfi.endsWith(')'))
+              cfi,
+      ],
+    };
+  }
+
+  Map<String, dynamic> get readerState {
+    final b = latest;
+    final progress = b['foliateHash'] == hash
+        ? b['foliateProgress']
+        : b['positionContentHash'] == null || b['positionContentHash'] == hash
+        ? b['progress']
+        : null;
+    return {
+      ...settings,
+      if (progress is num && progress.isFinite && progress > 0)
+        'fraction': progress.clamp(0.0, 0.999999),
+    };
   }
 
   Future<void> change(Map data) async {
     final state = settings;
     final prefs = data['prefs'];
-    if (prefs is Map && prefs['size'] is int && prefs['dark'] is bool) {
+    if (data['bookmark'] case final String cfi) {
+      if (!cfi.startsWith('epubcfi(') ||
+          !cfi.endsWith(')') ||
+          cfi.length > 4096) {
+        return;
+      }
+      final list = List<String>.from(state['bookmarks'] ?? []);
+      if (!list.remove(cfi)) list.add(cfi);
+      state['bookmarks'] = list;
+    } else if (prefs is Map && prefs['size'] is int && prefs['dark'] is bool) {
       state['size'] = (prefs['size'] as int).clamp(70, 200);
       state['dark'] = prefs['dark'];
     } else {
@@ -64,7 +126,7 @@ class FoliateStore {
     if (service == null) return fallback;
     try {
       final row = latest;
-      final result = await service
+      var result = await service
           .reconcile(
             row['foliateHash'] == hash
                 ? {
@@ -75,6 +137,17 @@ class FoliateStore {
                 : {},
           )
           .timeout(const Duration(milliseconds: 1500));
+      // The old namespace is read-only and only used on a fresh installation.
+      if (result['cfi'] == null &&
+          fallback == null &&
+          row['foliateHash'] != hash &&
+          (row['progress'] ?? 0) == 0) {
+        result = await EpubPositionSync(
+          service.client,
+          service.accountId,
+          hash,
+        ).reconcile({}).timeout(const Duration(milliseconds: 1000));
+      }
       final cfi = result['cfi'];
       if (cfi is String &&
           cfi.startsWith('epubcfi(') &&

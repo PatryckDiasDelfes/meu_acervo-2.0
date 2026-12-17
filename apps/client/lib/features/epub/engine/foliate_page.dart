@@ -1,3 +1,5 @@
+import '../presentation/services/epub_reader_annotation_export_service.dart';
+import '../presentation/services/epub_reader_text_selection_service.dart';
 import '../data/range_source.dart';
 import '../../reading/data/epub_meter.dart';
 import 'foliate_store.dart';
@@ -9,6 +11,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'host_native.dart' if (dart.library.js_interop) 'host_web.dart';
@@ -54,7 +57,7 @@ class FoliatePage extends StatefulWidget {
 
 class _State extends State<FoliatePage> with WidgetsBindingObserver {
   late final dwell = ReadingDwell(record);
-  int? pages;
+
   late final history = EpubMeter.open(widget.account);
   Timer? _upload;
   Future<void> syncMeter() async {
@@ -62,10 +65,10 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
     _upload = null;
     final remote = widget.store.sync;
     if (remote == null) return;
-    final hash = widget.store.hash;
+
     try {
       final meter = await history;
-      await meter.reconcile(hash, (after, events) async {
+      await meter.reconcile(widget.store.hash, (after, events) async {
         if (remote.client.auth.currentUser?.id != remote.accountId) return [];
         return await remote.client
             .rpc<List>(
@@ -79,35 +82,26 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
             )
             .timeout(const Duration(seconds: 6));
       });
-      if (mounted) setState(() => pages = meter.total(hash: hash));
     } catch (_) {
       // Offline or migration pending. Pending spans remain in the local journal.
     }
   }
 
-  Future<void> record([ReadingSpan? span]) async {
+  Future<void> record(ReadingSpan span) async {
     try {
       final meter = await history;
-      if (span != null) {
-        final counted = await meter.record(
-          widget.store.hash,
-          span,
-          DateTime.now(),
-          enqueue: widget.store.sync != null,
-        );
-        if (mounted && widget.store.sync != null) {
-          _upload ??= Timer(const Duration(minutes: 1), () {
-            _upload = null;
-            unawaited(syncMeter());
-          });
-        }
-        if (!mounted || !counted) return;
-        if (pages != null) {
-          setState(() => pages = pages! + 1);
-          return;
-        }
+      await meter.record(
+        widget.store.hash,
+        span,
+        DateTime.now(),
+        enqueue: widget.store.sync != null,
+      );
+      if (mounted && widget.store.sync != null) {
+        _upload ??= Timer(const Duration(minutes: 1), () {
+          _upload = null;
+          unawaited(syncMeter());
+        });
       }
-      if (mounted) setState(() => pages = meter.total(hash: widget.store.hash));
     } catch (_) {
       if (mounted) setState(() => saveFailed = true);
     }
@@ -160,15 +154,17 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (!kIsWeb) {
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+      );
+    }
     dwell.active(
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
     );
-    unawaited(record());
+
     unawaited(syncMeter());
-    timeout = Timer(
-      const Duration(seconds: 45),
-      () => setState(() => failed = true),
-    );
+    timeout = Timer(const Duration(seconds: 45), fail);
     unawaited(load());
   }
 
@@ -202,13 +198,71 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
           .replaceFirst('ACCENT', '#$accent')
           .replaceFirst(
             'id="state"></script>',
-            'id="state">${jsonEncode(widget.store.settings).replaceAll("<", r"\u003c")}</script>',
+            'id="state">${jsonEncode(widget.store.readerState).replaceAll("<", r"\u003c")}</script>',
           );
       setState(
         () => host = widget.engine.render(html, widget.bytes, position, event),
       );
     } catch (_) {
-      if (mounted) setState(() => failed = true);
+      fail();
+    }
+  }
+
+  void fail() {
+    if (!mounted || failed) return;
+    timeout?.cancel();
+    dwell.show(null);
+    setState(() => failed = true);
+  }
+
+  Future<void> lookup(String text, bool translate) async {
+    const service = EpubReaderTextSelectionService(
+      channel: MethodChannel('app.meuacervo/epub_reader'),
+    );
+    final result = await service.lookup(text: text, translate: translate);
+    if (!mounted || result == EpubReaderTextActionResult.opened) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result == EpubReaderTextActionResult.invalidWord
+              ? 'Selecione apenas uma palavra.'
+              : 'Não foi possível abrir a consulta.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> exportNotes() async {
+    final store = widget.store;
+    final marks = List<Map>.from(store.settings['marks'] ?? []);
+    final ok = await const EpubReaderAnnotationExportService().export(
+      bookId: store.id,
+      title: store.latest['title']?.toString() ?? 'Livro',
+      annotations: marks.map((m) => Map<String, dynamic>.from(m)).toList(),
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ok ? 'Notas exportadas.' : 'Falha ao exportar notas.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> meterSummary() async {
+    try {
+      final meter = await history;
+      if (!mounted) return;
+      final count = meter.total(hash: widget.store.hash);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Paginômetro · $count páginas contabilizadas neste livro',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) setState(() => saveFailed = true);
     }
   }
 
@@ -217,17 +271,28 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
     try {
       final data = jsonDecode(raw);
       if (data is! Map) return;
+      if (data['export'] == true) unawaited(exportNotes());
+      if (data['meter'] == true) unawaited(meterSummary());
+      if (data['exit'] == true) {
+        Navigator.of(context).pop();
+        return;
+      }
+      if (data['lookup'] case final String text
+          when text.trim().isNotEmpty && text.length <= 1500) {
+        unawaited(lookup(text, data['translate'] == true));
+      }
       if (data['error'] == true) {
-        setState(() => failed = true);
+        fail();
         return;
       }
       if (data['ready'] == true) {
-        ready = true;
+        setState(() => ready = true);
         timeout?.cancel();
       }
       if (data['speak'] is String) unawaited(speak(data['speak']));
       if (data['stop'] == true && speech != null) unawaited(speak(''));
-      if (data.containsKey('mark') ||
+      if (data.containsKey('bookmark') ||
+          data.containsKey('mark') ||
           data.containsKey('remove') ||
           data.containsKey('prefs')) {
         unawaited(change(data));
@@ -285,34 +350,60 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
     if (_upload != null) unawaited(syncMeter());
     if (speech != null) unawaited(speak(''));
     WidgetsBinding.instance.removeObserver(this);
+    if (!kIsWeb) {
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    }
     dwell.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(saveFailed ? 'Falha ao salvar' : 'Foliate'),
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(24),
-        child: Text('Paginômetro · ${pages ?? "—"} páginas neste livro'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Leitor completo'),
-        ),
-      ],
-    ),
     body: SafeArea(
       child: failed
           ? Center(
-              child: FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Abrir no leitor completo'),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Não foi possível abrir o livro.'),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Tentar abertura alternativa'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Voltar à biblioteca'),
+                  ),
+                ],
               ),
             )
-          : host ?? const Center(child: CircularProgressIndicator()),
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                ?host,
+                if (!ready)
+                  ColoredBox(
+                    color: Theme.of(context).colorScheme.surface,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(),
+                          TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: const Text('Cancelar'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (saveFailed)
+                  const Align(
+                    alignment: Alignment.topCenter,
+                    child: Material(child: Text('Falha ao salvar a leitura.')),
+                  ),
+              ],
+            ),
     ),
   );
 }

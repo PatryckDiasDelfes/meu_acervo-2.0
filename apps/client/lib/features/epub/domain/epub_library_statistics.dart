@@ -30,9 +30,14 @@ class EpubLibraryStatistics {
     var bookmarks = 0;
 
     for (final value in values) {
-      if (value is! Map || value['bytes'] is! List) continue;
+      if (value is! Map ||
+          (value['bytes'] is! List && value['storagePath'] is! String)) {
+        continue;
+      }
       total++;
-      final rawProgress = value['progress'];
+      final active =
+          value['sha256'] != null && value['foliateHash'] == value['sha256'];
+      final rawProgress = active ? value['foliateProgress'] : value['progress'];
       final progress = rawProgress is num
           ? rawProgress.toDouble().clamp(0.0, 1.0).toDouble()
           : 0.0;
@@ -48,8 +53,20 @@ class EpubLibraryStatistics {
       } else {
         unread++;
       }
-      annotations += _validEntries(value['annotations']);
-      bookmarks += _validEntries(value['bookmarks']);
+      final state = value['foliateState'];
+      annotations += _validEntries(
+        state is Map &&
+                value['foliateStateHash'] == value['sha256'] &&
+                state['legacyImported'] == true
+            ? state['marks']
+            : value['annotations'],
+      );
+      bookmarks +=
+          state is Map &&
+              value['foliateStateHash'] == value['sha256'] &&
+              state['bookmarks'] is List
+          ? (state['bookmarks'] as List).length
+          : _validEntries(value['bookmarks']);
     }
 
     return EpubLibraryStatistics(

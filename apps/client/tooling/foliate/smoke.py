@@ -28,6 +28,16 @@ with sync_playwright() as pw:
     p.wait_for_timeout(1200)
     print(p.evaluate('events'))
     host=p.frames[1]
+    def tap_center():
+        bounds=p.locator('iframe').bounding_box()
+        p.mouse.click(bounds['x']+bounds['width']/2,bounds['y']+bounds['height']/2)
+        p.wait_for_timeout(100)
+    assert not host.locator('nav').is_visible()
+    tap_center()
+    assert host.locator('nav').is_visible()
+    tap_center()
+    assert not host.locator('footer').is_visible()
+    tap_center()
     first=p.evaluate("events.map(x=>JSON.parse(x).cfi).filter(Boolean).at(-1)")
     assert 'de' in host.locator('output').inner_text()
     assert 'Tela' in host.locator('#chapter').inner_text()
@@ -65,6 +75,12 @@ with sync_playwright() as pw:
     assert p.evaluate("events.map(e=>JSON.parse(e).cfi).filter(Boolean).at(-1)")==last
     print('Retomada confirmada')
     host=p.frames[1]
+    tap_center()
+    host.locator('#bookmark').click()
+    assert host.locator('#bookmark').inner_text()=='Remover marcador'
+    host.locator('#bookmark').click()
+    host.locator('#meter').click()
+    p.wait_for_function("events.some(e=>JSON.parse(e).meter)",timeout=2500)
     host.locator('#speak').click(timeout=3000)
     p.wait_for_function("events.some(e=>JSON.parse(e).speak?.includes('Capítulo'))",timeout=2500)
     host.locator('#stop').click()
@@ -75,6 +91,9 @@ with sync_playwright() as pw:
         doc.getSelection().removeAllRanges()
         doc.getSelection().addRange(r)
     }""")
+    host.locator('#dict').click(timeout=2500)
+    host.locator('#translate').click()
+    p.wait_for_function("events.filter(e=>JSON.parse(e).lookup).length===2",timeout=2000)
     host.locator('#mark').click(timeout=2500)
     host.locator('textarea').fill('Teste de nota')
     host.get_by_text('Salvar destaque').click()
@@ -90,6 +109,7 @@ with sync_playwright() as pw:
     print('Voz solicitada, nota e pesquisa confirmadas')
     import json
     mark=p.evaluate("events.map(e=>JSON.parse(e).mark).find(Boolean)")
+    mark['index']=-1 # Legacy EPUB CFIs have no saved section index.
     restored=html.replace('id="state"></script>', 'id="state">'+json.dumps({'marks':[mark]})+'</script>')
     p.evaluate("""([html,b64,cfi])=>{
        window.events=[]
@@ -99,9 +119,13 @@ with sync_playwright() as pw:
     }""",[restored,base64.b64encode(data.getvalue()).decode(),last])
     p.wait_for_function("events.some(e=>JSON.parse(e).ready)",timeout=4000)
     host=p.frames[1]
+    tap_center()
     assert host.evaluate("document.querySelector('foliate-view').renderer.getContents()[0].overlayer.element.querySelectorAll('rect').length>0")
     host.locator('#notes').click()
     assert 'Teste de nota' in host.locator('#results').inner_text()
+    host.get_by_text('Exportar notas e destaques').click()
+    p.wait_for_function("events.some(e=>JSON.parse(e).export)",timeout=2500)
+    host.locator('#notes').click()
     host.get_by_text('Editar nota').click()
     host.get_by_text('Excluir destaque').click()
     p.wait_for_function("events.some(e=>JSON.parse(e).remove)",timeout=2500)
@@ -113,6 +137,8 @@ with sync_playwright() as pw:
     assert p.evaluate("events.map(x=>JSON.parse(x).visible).filter(Boolean).at(-1).end>0")
     assert 'Tela' in host.locator('#chapter').inner_text()
     print('Paginação e intervalo válidos após troca de fonte')
+    host.locator('#exit').click()
+    p.wait_for_function("events.some(e=>JSON.parse(e).exit)",timeout=2500)
     # Exercise the chunked Android transport, including the legacy decoder.
     for legacy in (False, True):
         p.evaluate("""([html,b64,legacy])=>{

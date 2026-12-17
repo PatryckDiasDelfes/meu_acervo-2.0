@@ -28,10 +28,15 @@ class ReadingSession {
   String? get localPosition {
     final value = book['foliateHash'] == hash
         ? book['foliateCfi']
-        : book['positionContentHash'] == hash
+        : (book['positionContentHash'] == hash ||
+              (book['positionContentHash'] == null && book['sha256'] == hash))
         ? book['cfi']
         : null;
-    return value is String && value.startsWith('epubcfi(') ? value : null;
+    return value is String &&
+            value.startsWith('epubcfi(') &&
+            value.endsWith(')')
+        ? value
+        : null;
   }
 }
 

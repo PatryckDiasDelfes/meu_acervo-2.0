@@ -19,12 +19,20 @@ textarea{min-height:90px}
 #close{float:right}
 #heading{font-size:17px;min-height:40px}
 blockquote{margin:8px;max-height:22vh;overflow:auto}
-#mark{position:fixed;bottom:64px;left:12px;z-index:3}
+body{overflow:hidden}
+nav,#panel,#selection{position:fixed;left:0;right:0;z-index:2;background:inherit;box-shadow:0 0 16px #0002}
+nav{top:0;flex-wrap:wrap;justify-content:center}
+#panel{bottom:0;padding-top:6px}
+#selection{bottom:0;padding:10px;z-index:3;text-align:center}
+#selection button{font-size:14px}
+body:not(.show) nav,body:not(.show) #panel{display:none}
+#results button{overflow-wrap:anywhere}
+
 </style>
 <script type="application/json" id="state"></script>
-<nav><button id="toc">Sumário</button><button id="find">Buscar</button><button id="notes">Notas</button><button id="theme">Tema</button><button id="speak">Ouvir página</button><button id="stop">Parar</button></nav>
+<nav><button id="exit" aria-label="Voltar à biblioteca">←</button><button id="toc">Sumário</button><button id="find">Buscar</button><button id="notes">Notas</button><button id="bookmark">Marcar página</button><button id="meter">Paginômetro</button><button id="theme">Tema</button><button id="speak">Ouvir página</button><button id="stop">Parar</button></nav>
 <dialog id="tools"><button id="close" aria-label="Fechar">×</button><h2 id="heading"></h2><div id="results"></div></dialog>
-<button id="mark" hidden>Destacar</button>
+<div id="selection" hidden><button id="mark">Destacar</button> <button id="dict">Dicionário</button> <button id="translate">Traduzir</button> <button id="dismiss" aria-label="Cancelar seleção">×</button></div>
 <foliate-view></foliate-view>
-<div id="chapter"></div><output></output><footer><button id="back" aria-label="Anterior">‹</button><button id="minus" aria-label="Diminuir letra">A−</button><button id="plus" aria-label="Ampliar letra">A+</button><button id="forward" aria-label="Próxima">›</button></footer>
+<div id="panel"><div id="chapter"></div><output></output><footer><button id="back" aria-label="Anterior">‹</button><button id="minus" aria-label="Diminuir letra">A−</button><button id="plus" aria-label="Ampliar letra">A+</button><button id="forward" aria-label="Próxima">›</button></footer></div>
 <script>SOURCE</script></html>

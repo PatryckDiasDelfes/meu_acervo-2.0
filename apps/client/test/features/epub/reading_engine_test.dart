@@ -20,7 +20,52 @@ class _Sync extends Fake implements EpubPositionSync {
 }
 
 void main() {
-  test('posição experimental sobrevive à reabertura e preserva anotações e sincronização', () async {
+  test(
+    'migra referências sem perder os originais nem ressuscitar exclusões',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('migration');
+      Hive.init(dir.path);
+      addTearDown(() async {
+        await Hive.close();
+        await dir.delete(recursive: true);
+      });
+      final box = await Hive.openBox<dynamic>('migration');
+      const cfi = 'epubcfi(/6/2!/4/2/1:12)';
+      final row = <String, dynamic>{
+        'sha256': 'abc',
+        'progress': 0.42,
+        'cfi': cfi,
+        'annotations': [
+          {
+            'cfi': cfi,
+            'text': 'Trecho',
+            'note': 'Minha nota',
+            'type': 'underline',
+          },
+        ],
+        'bookmarks': [
+          {'cfi': cfi},
+        ],
+      };
+      await box.put('a', row);
+      final store = FoliateStore(box, 'a', 'abc', null);
+      expect(
+        ReadingSession(row, box, 'abc', 'guest', null, null).localPosition,
+        cfi,
+      );
+      expect(store.readerState['fraction'], 0.42);
+      expect(store.settings['marks'].single['note'], 'Minha nota');
+      expect(store.settings['bookmarks'], [cfi]);
+      await store.change({'bookmark': cfi});
+      await store.change({'remove': cfi});
+      expect(store.settings['marks'], isEmpty);
+      expect(store.settings['bookmarks'], isEmpty);
+      expect(box.get('a')['annotations'], row['annotations']);
+      await box.put('a', {...row, 'positionContentHash': 'other'});
+      expect(store.readerState, isEmpty);
+    },
+  );
+  test('posição de leitura sobrevive à reabertura e preserva anotações e sincronização', () async {
     final dir = await Directory.systemTemp.createTemp('engine');
     Hive.init(dir.path);
     addTearDown(() async {

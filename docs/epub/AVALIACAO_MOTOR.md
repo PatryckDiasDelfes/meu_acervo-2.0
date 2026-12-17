@@ -18,17 +18,17 @@ O app abre o documento via EpubSource.fromData em epub_reader_controller.dart. O
 
 Exportar arquivo EPUB salva o original. Restaurar EPUB original exige o registro local existente e arquivo com SHA-256 idêntico. Essa operação conserva as anotações do registro. Uma cópia do EPUB isolada não contém notas nem substitui backup da biblioteca. Antes de publicar, executar tooling/supabase/check-1.0.2.sql no ambiente de destino e conferir as duas linhas e todas as colunas booleanas.
 
-## Protótipo no PR 38
+## Leitura no PR 38
 
-Na biblioteca, use o menu do exemplar e escolha **Ler com Foliate (experimental)**. Tocar na capa abre o leitor completo. O botão **Leitor completo** volta à posição desse leitor. Foliate grava uma posição local independente sob foliateCfi e foliateHash. Na primeira abertura tenta o CFI clássico somente se o hash da posição coincidir. A compatibilidade entre os dois formatos de CFI depende da edição e ainda precisa de homologação.
+No Android e na Web, tocar na capa abre o livro diretamente no Foliate. Um toque central alterna os controles sobre o conteúdo sem repaginar. As bordas viram páginas. A abertura alternativa aparece apenas em caso de falha. O adaptador clássico continua disponível em plataformas sem suporte.
 
-ReadingSession separa os dados do livro dos adaptadores ClassicReader e FoliateReader. O protótipo oferece paginação e tamanho de fonte. Notas, destaques, TTS, sincronização e as demais ferramentas permanecem no leitor completo. Para Android, a transferência ao WebView usa blocos de 128 KiB. A Web usa iframe e mensagens com origem e janela verificadas. O contêiner executa código local confiável, e os frames internos dos capítulos ficam sem permissão de script. Os arquivos ainda passam inteiros pela memória.
+O leitor prioriza a posição Foliate, depois a localização compatível do mesmo arquivo. Uma fração salva permite retomada aproximada se a seção não for resolvida. As referências antigas válidas são incorporadas ao estado local por CFI e os registros originais permanecem intactos. A primeira edição grava a migração para evitar que exclusões reapareçam. O paginômetro continua usando os intervalos confirmados independentemente da posição.
 
 A partir de apps/client, rode bash tooling/foliate/build.sh para regenerar o bundle do commit fixado do Foliate-js com esbuild. O script restringe os formatos a EPUB e retira a permissão de scripts das páginas. As licenças de Foliate e zip.js acompanham o bundle. Rode python tooling/foliate/smoke.py em Linux com Python Playwright e Chromium em /usr/bin/chromium. O teste usa um EPUB sintético, bloqueia um script do capítulo, avança e reabre no mesmo CFI. Não cobre o WebView Android nem o ciclo de vida do aplicativo.
 
 ## Segunda etapa do Foliate
 
-O menu experimental oferece busca (até 80 resultados), sumário, tema, escala, voz da página atual em português e destaques com notas editáveis. Os controles de voz ficam na faixa horizontal superior. Notas e aparência são locais, vinculadas ao arquivo. O texto enviado à voz do sistema é limitado a 3.500 caracteres por acionamento.
+O menu de leitura oferece busca (até 80 resultados), sumário, tema, escala, voz da página atual em português e destaques com notas editáveis. Os controles de voz ficam no painel superior. Notas e aparência são locais, vinculadas ao arquivo. O texto enviado à voz do sistema é limitado a 3.500 caracteres por acionamento.
 
 A posição usa a tabela e a função existentes, com chave SHA-256 de foliate:v1: seguida do hash do livro para manter o histórico clássico separado. O leitor aguarda até 1,5 segundo pela reconciliação ao abrir com conta. Sem rede, usa o registro local e tenta novamente na próxima abertura. A primeira paginação não deve substituir uma posição remota. Testar em dois aparelhos autenticados com o mesmo arquivo e conferir o trecho após leitura offline, reconexão e reabertura. A suíte usa uma implementação simulada do serviço.
 

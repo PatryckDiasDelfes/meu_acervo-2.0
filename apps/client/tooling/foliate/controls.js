@@ -22,20 +22,63 @@ export function controls(view, send) {
     $('minus').onclick = () => {size=Math.max(70,size-10);update()}
     $('plus').onclick = () => {size=Math.min(200,size+10);update()}
     $('theme').onclick = () => {dark=!dark;update()}
+    const bookmarks=new Set(initial.bookmarks??[])
+    function bookmarkLabel(){
+        $('bookmark').textContent=bookmarks.has(current?.cfi)?'Remover marcador':'Marcar página'
+    }
+    $('meter').onclick=()=>send({meter:true})
+    $('bookmark').onclick=()=>{
+        const cfi=current?.cfi
+        if(!cfi||cfi.length>4096)return
+        if(!bookmarks.delete(cfi))bookmarks.add(cfi)
+        bookmarkLabel()
+        send({bookmark:cfi})
+    }
+    $('exit').onclick=()=>send({exit:true})
+    function clearSelection(){
+        selected=null
+        $('selection').hidden=true
+    }
+    $('dismiss').onclick=clearSelection
+    for(const id of ['dict','translate']) $(id).onclick=()=>{
+        if(selected)send({lookup:selected.text,translate:id==='translate'})
+    }
+    function toggle(){
+        document.body.classList.toggle('show')
+    }
+    document.addEventListener('keydown',e=>{
+        if(dialog.open)return
+        if(e.key==='Escape')send({exit:true})
+        if(e.key==='Enter'&&e.target===document.body)toggle()
+    })
     $('back').onclick = () => view.prev()
     $('forward').onclick = () => view.next()
     view.addEventListener('relocate', ({detail}) => {
-        if (current && current.cfi !== detail.cfi) send({stop:true})
+        if (current && current.cfi !== detail.cfi) {clearSelection();send({stop:true})}
         current=detail
+        bookmarkLabel()
     })
     const draw = m => view.addAnnotation(m).catch(()=>{})
-    view.addEventListener('draw-annotation', e=>e.detail.draw(Overlayer.highlight,{color:'#f6ae00'}))
+    view.addEventListener('draw-annotation', ({detail:{annotation,draw}})=>{
+        const color=Number.isInteger(annotation.color)
+            ? '#'+(annotation.color & 0xffffff).toString(16).padStart(6,'0') : '#f6ae00'
+        draw(annotation.type==='underline'?Overlayer.underline:Overlayer.highlight,{color})
+    })
     view.addEventListener('create-overlay', ({detail:{index}})=>{
         queueMicrotask(()=>{
-            for(const m of marks.values()) if(m.index===index) draw(m)
+            for(const m of marks.values()) if(m.index===index || (m.index===-1 && view.resolveNavigation(m.value)?.index===index)) draw(m)
         })
     })
     view.addEventListener('load',({detail:{doc,index}})=>{
+        doc.addEventListener('click',e=>{
+            if(e.defaultPrevented || dialog.open || e.target.closest?.('a,button,input,select,textarea,video,audio'))return
+            if(!doc.getSelection()?.isCollapsed)return
+            if(selected){clearSelection();return}
+            const x=(e.clientX+(doc.defaultView.frameElement?.getBoundingClientRect().left??0))/innerWidth
+            if(x<0.25)view.prev()
+            else if(x>0.75)view.next()
+            else toggle()
+        })
         let timer
         doc.addEventListener('selectionchange',()=>{
             clearTimeout(timer)
@@ -60,7 +103,7 @@ export function controls(view, send) {
                     if(range.endContainer.nodeType!==3)range.setEnd(last,last.length)
                 }
                 selected={value:view.getCFI(index,range),text,index}
-                $('mark').hidden=false
+                $('selection').hidden=false
             },120)
         })
     })
@@ -91,7 +134,7 @@ export function controls(view, send) {
             marks.set(m.value,mark)
             send({mark})
             draw(mark)
-            $('mark').hidden=true
+            $('selection').hidden=true
             selected=null
             dialog.close()
         })
@@ -109,7 +152,11 @@ export function controls(view, send) {
     })
     $('notes').onclick=()=>{
         show('Destaques e notas')
-        if(!marks.size)list.textContent='Selecione texto e toque em Destacar.'
+        if(!marks.size&&!bookmarks.size)list.textContent='Selecione texto e toque em Destacar.'
+        if(marks.size)button('Exportar notas e destaques',()=>{dialog.close();send({export:true})})
+        for(const [i,cfi] of Array.from(bookmarks).entries()){
+            button('Marcador '+(i+1),()=>{dialog.close();view.goTo(cfi)})
+        }
         for(const m of marks.values()){
             button([m.text,m.note].filter(Boolean).join(' — '),()=>{dialog.close();view.goTo(m.value)})
             button('Editar nota',()=>edit(m))

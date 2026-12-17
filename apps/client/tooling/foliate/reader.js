@@ -4,9 +4,9 @@ import './view.js'
 const view = document.querySelector('foliate-view')
 const status = document.querySelector('output')
 const chapter = document.querySelector('#chapter')
-let span, lastSpan
+let span, lastSpan, readable=false
 function visibility(){
-    const visible=document.hidden || document.querySelector('#tools').open ? null : span
+    const visible=!readable || document.hidden || document.querySelector('#tools').open ? null : span
     const key=visible ? [visible.section,visible.start,visible.end].join(':') : null
     if(key===lastSpan)return
     lastSpan=key
@@ -66,7 +66,11 @@ window.start = async (cfi, bytes) => {
 
         await view.open(file)
         appearance()
-        await view.init({lastLocation:cfi})
+        const {fraction}=JSON.parse(document.getElementById('state').textContent||'{}')
+        const target=cfi && view.resolveNavigation(cfi)
+        const valid=target && view.book.sections[target.index]
+        if(cfi && !valid && !fraction)throw Error('Invalid position')
+        await view.init({lastLocation:valid?cfi:fraction?{fraction}:null})
         // Activate only after restoring the book, so opening never slides.
         const motion = matchMedia('(prefers-reduced-motion: reduce)')
         const renderer = view.renderer
@@ -88,6 +92,8 @@ window.start = async (cfi, bytes) => {
             previous = index
         })
         notify({ready:true})
+        readable=true
+        visibility()
     } catch {status.textContent='Falha ao abrir';notify({error:true})}
 }
 if(parent !== window) addEventListener('message', e=>{
