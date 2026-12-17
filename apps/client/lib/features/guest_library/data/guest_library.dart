@@ -1,3 +1,4 @@
+import 'package:meu_acervo/core/performance/cover_cache.dart';
 import 'package:flutter/foundation.dart' show compute;
 
 import 'inventory.dart';
@@ -59,30 +60,17 @@ typedef GuestCollection = ({String id, String name});
 
 class GuestLibrary {
   GuestLibrary(this._open);
-  final _cache = <String, Uint8List>{};
+  final _cache = CoverCache();
   int coverRevision = 0;
   String _coverId(String key) => 'cover-${sha256.convert(utf8.encode(key))}';
-  Future<Uint8List?> cover(String key) async {
+  Future<Uint8List?> cover(String key) {
     final id = _coverId(key);
-    final cached = _cache.remove(id);
-    if (cached != null) {
-      _cache[id] = cached;
-      return cached;
-    }
-    final generation = coverRevision;
-    final encoded = (await _open()).get(id);
-    if (encoded == null) return null;
-    final bytes = encoded.length > 128000
-        ? await compute(base64Decode, encoded)
-        : base64Decode(encoded);
-    if (generation == coverRevision && bytes.length <= 2000000) {
-      _cache[id] = bytes;
-      while (_cache.values.fold<int>(0, (v, b) => v + b.length) >
-          8 * 1024 * 1024) {
-        _cache.remove(_cache.keys.first);
-      }
-    }
-    return bytes;
+    return _cache.load(id, () async {
+      final encoded = (await _open()).get(id);
+      if (encoded == null) return null;
+      if (encoded.length > 128000) return compute(base64Decode, encoded);
+      return base64Decode(encoded);
+    });
   }
 
   factory GuestLibrary.local() =>

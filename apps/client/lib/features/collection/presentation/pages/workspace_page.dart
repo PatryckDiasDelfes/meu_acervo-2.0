@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/collection/data/local/display_preferences.dart';
+
 import '../controllers/registration_controller.dart';
 import '../widgets/library_account_menu.dart';
 
@@ -101,7 +103,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     '/emprestimos': 'Empréstimos',
   };
   late final _display = LibraryDisplayController(
-    context.read<LibraryController>().accountId,
+    DisplayPreferences(context.read<LibraryController>().accountId),
   );
   Future<void> _restoreDisplay() async {
     if (await _display.restore(_shortcuts.keys.toSet()) && mounted) {

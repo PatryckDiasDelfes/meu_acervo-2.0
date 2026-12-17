@@ -268,8 +268,10 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
           await _save();
         }
       }
-      if (!background && pending > 0) unawaited(schedule?.call(owner));
-      _schedule(0);
+      if (!_closed) {
+        if (!background && pending > 0) unawaited(schedule?.call(owner));
+        if (!syncing) _schedule(0);
+      }
     } catch (_) {
       final vault = _vault;
       _vault = null;
@@ -369,7 +371,16 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   String? syncError;
   bool _checkpointPending = false;
 
-  Future<void> sync() => _synchronize();
+  Future<void>? _inFlight;
+  Future<void> sync() {
+    final current = _inFlight;
+    if (current != null) return current;
+    final completion = Completer<void>();
+    _inFlight = completion.future;
+    completion.complete(_synchronize().whenComplete(() => _inFlight = null));
+    return completion.future;
+  }
+
   @override
   Future<Object?> request(
     String path, {

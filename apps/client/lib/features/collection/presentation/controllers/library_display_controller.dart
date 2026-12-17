@@ -1,16 +1,9 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../domain/library_display_store.dart';
 
 /// Local view preferences belong to the account that opened the workspace.
 class LibraryDisplayController {
-  LibraryDisplayController(this.account, {SharedPreferencesAsync? preferences})
-    : _injected = preferences;
-  final String account;
-  final SharedPreferencesAsync? _injected;
-  late final SharedPreferencesAsync _preferences =
-      _injected ?? SharedPreferencesAsync();
-  String get _gridKey => 'collection_grid_$account';
-  String get _columnsKey => '${_gridKey}_columns';
-  String get _shortcutKey => 'shortcut_$account';
+  LibraryDisplayController(this._preferences);
+  final LibraryDisplayStore _preferences;
   bool grid = false;
   int columns = 3;
   String? shortcut;
@@ -18,9 +11,9 @@ class LibraryDisplayController {
 
   Future<bool> restore(Set<String> allowed) async {
     final (savedGrid, savedColumns, savedShortcut) = await (
-      _read(() => _preferences.getBool(_gridKey)),
-      _read(() => _preferences.getInt(_columnsKey)),
-      _read(() => _preferences.getString(_shortcutKey)),
+      _read(() => _preferences.readGrid()),
+      _read(() => _preferences.readColumns()),
+      _read(() => _preferences.readShortcut()),
     ).wait;
     final before = (grid, columns, shortcut);
     if (!_gridEdited && savedGrid != null) grid = savedGrid;
@@ -45,7 +38,7 @@ class LibraryDisplayController {
     _gridEdited = true;
     grid = value;
     try {
-      await _preferences.setBool(_gridKey, grid);
+      await _preferences.writeGrid(grid);
     } catch (_) {
       /* Keep this session's choice. */
     }
@@ -55,7 +48,7 @@ class LibraryDisplayController {
     _columnsEdited = true;
     columns = value.clamp(2, 4);
     try {
-      await _preferences.setInt(_columnsKey, columns);
+      await _preferences.writeColumns(columns);
     } catch (_) {
       /* Keep this session's choice. */
     }
@@ -64,6 +57,6 @@ class LibraryDisplayController {
   Future<void> changeShortcut(String route) async {
     _shortcutEdited = true;
     shortcut = route.isEmpty ? null : route;
-    await _preferences.setString(_shortcutKey, route);
+    await _preferences.writeShortcut(route);
   }
 }

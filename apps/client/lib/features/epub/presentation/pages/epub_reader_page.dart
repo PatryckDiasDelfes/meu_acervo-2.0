@@ -101,7 +101,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         systemBrightness: () => Theme.of(context).brightness,
         onFlowChanged: _rebuildViewerForFlowChange,
         onChanged: () {
-          if (mounted) setState(() {});
+          if (mounted) {
+            _syncClock();
+            setState(() {});
+          }
         },
       );
   late final EpubReaderAnnotationController _annotationController =
@@ -255,6 +258,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     _initialDisplaySettings = _displaySettingsFor(
       _readerController.preferences,
     );
+    _syncClock();
     setState(() => _settingsReady = true);
     if (widget.readerViewOverride != null ||
         kIsWeb ||
@@ -682,11 +686,20 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _audioController.initialize();
     }
     unawaited(_loadSettings());
+  }
+
+  void _syncClock() {
+    if (!_active || !_readerController.preferences.showClock) {
+      _clockTimer?.cancel();
+      _clockTimer = null;
+      return;
+    }
+    if (_clockTimer != null) return;
+    _clockNow = DateTime.now();
+    _footerRevision.value++;
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted && _readerController.preferences.showClock) {
-        _clockNow = DateTime.now();
-        _footerRevision.value++;
-      }
+      _clockNow = DateTime.now();
+      _footerRevision.value++;
     });
   }
 
@@ -694,6 +707,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_active == (state == AppLifecycleState.resumed)) return;
     _active = state == AppLifecycleState.resumed;
+    _syncClock();
     _sessionController.setActive(_active);
     unawaited(_syncVolumePageTurning());
     if (_active) {

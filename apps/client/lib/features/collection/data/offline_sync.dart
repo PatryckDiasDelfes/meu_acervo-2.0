@@ -46,6 +46,7 @@ extension _OfflineSync on OfflineLibrary {
     _signal();
     try {
       await open();
+      if (_closed) return;
       if (_checkpointPending) {
         await _vault?.checkpoint();
         _checkpointPending = false;

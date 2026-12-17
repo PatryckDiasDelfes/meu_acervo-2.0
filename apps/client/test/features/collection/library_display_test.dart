@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/collection/data/local/display_preferences.dart';
+
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -34,7 +36,9 @@ void main() {
     'leitura atrasada não sobrescreve nova escolha de layout, colunas e atalho',
     () async {
       final prefs = _Preferences();
-      final display = LibraryDisplayController('a', preferences: prefs);
+      final display = LibraryDisplayController(
+        DisplayPreferences('a', preferences: prefs),
+      );
       final restore = display.restore({'/perfil'});
       await display.changeGrid(true);
       await display.changeColumns(2);
@@ -54,7 +58,9 @@ void main() {
   );
   test('restauração limita colunas e rejeita atalho indisponível', () async {
     final prefs = _Preferences()..grid.complete(true);
-    final display = LibraryDisplayController('b', preferences: prefs);
+    final display = LibraryDisplayController(
+      DisplayPreferences('b', preferences: prefs),
+    );
     expect(await display.restore({'/conta'}), isTrue);
     expect((display.grid, display.columns, display.shortcut), (true, 4, null));
   });

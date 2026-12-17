@@ -1,3 +1,4 @@
+import 'package:meu_acervo/core/performance/cover_cache.dart';
 import 'package:flutter/foundation.dart';
 import 'package:meu_acervo/features/catalog/domain/repositories/cover_repository.dart';
 
@@ -5,7 +6,7 @@ class CoverPreviewsController extends ChangeNotifier {
   CoverPreviewsController(this._repository);
 
   final CoverRepository _repository;
-  final _covers = <String, Future<Uint8List?>>{};
+  final _covers = CoverCache();
   final _revisions = <String, ValueNotifier<int>>{};
 
   ValueListenable<int> revisionFor(String editionId) {
@@ -33,24 +34,8 @@ class CoverPreviewsController extends ChangeNotifier {
     }
   }
 
-  Future<Uint8List?> load(String editionId) {
-    final cached = _covers.remove(editionId);
-    late final Future<Uint8List?> request;
-    request =
-        cached ??
-        _repository.load(editionId).catchError((
-          Object error,
-          StackTrace stack,
-        ) {
-          if (identical(_covers[editionId], request)) _covers.remove(editionId);
-          Error.throwWithStackTrace(error, stack);
-        });
-    _covers[editionId] = request;
-    if (_covers.length > 32) {
-      _covers.remove(_covers.keys.first);
-    }
-    return request;
-  }
+  Future<Uint8List?> load(String editionId) =>
+      _covers.load(editionId, () => _repository.load(editionId));
 
   void invalidate(String editionId) {
     _covers.remove(editionId);
