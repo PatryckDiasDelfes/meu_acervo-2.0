@@ -17,11 +17,13 @@ class EpubReaderSelectionActionsController {
   final Future<bool> Function(EpubTextSelection? selection) copy;
   final Future<EpubReaderTextActionResult?> Function(
     EpubTextSelection? selection,
-  ) share;
+  )
+  share;
   final Future<EpubReaderTextActionResult?> Function(
     EpubTextSelection? selection, {
     required bool translate,
-  }) lookup;
+  })
+  lookup;
   final bool Function() isMounted;
   final void Function(String message) onMessage;
 

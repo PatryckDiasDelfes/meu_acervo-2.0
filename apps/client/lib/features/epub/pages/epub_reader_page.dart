@@ -509,8 +509,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _annotationCoordinator.exportAnnotations();
 
   Widget _selectionActions() => EpubReaderSelectionMenu(
-    onDictionary: () => _selectionActionsController.lookupSelectedText(translate: false),
-    onTranslate: () => _selectionActionsController.lookupSelectedText(translate: true),
+    onDictionary: () =>
+        _selectionActionsController.lookupSelectedText(translate: false),
+    onTranslate: () =>
+        _selectionActionsController.lookupSelectedText(translate: true),
     onCopy: _selectionActionsController.copySelectedText,
     onShare: _selectionActionsController.shareSelectedText,
     onUnderline: () => _saveAnnotation(underline: true),
