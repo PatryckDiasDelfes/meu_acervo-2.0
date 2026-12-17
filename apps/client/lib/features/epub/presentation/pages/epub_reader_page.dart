@@ -901,10 +901,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
             setState(() {
               _selectedText = null;
-              if (kIsWeb && !_controlsVisibleBeforeSelection) {
-                _controlsController.onSelectionCleared(isWeb: kIsWeb);
-              }
-              _controlsVisibleBeforeSelection = false;
+              _controlsController.onSelectionCleared(isWeb: kIsWeb);
             });
           },
           onFootnoteTapped: _showFootnote,
