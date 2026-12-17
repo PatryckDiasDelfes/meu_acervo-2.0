@@ -368,3 +368,25 @@ Correções aplicadas:
 **Validação:** os testes foram adicionados ao repositório, mas ainda não foram executados por Flutter. O CI #886 consultado anteriormente permanecia pendente e não disponibilizava jobs. Portanto, a correção está aplicada no código, mas aguarda `dart format`, `flutter analyze` e execução dos testes para ser considerada validada.
 
 **Próximo passo da etapa 3:** extrair a coordenação de navegação (sumário, busca, footnotes e navegação por CFI) para um controller/coordinator coeso, mantendo diálogos e widgets como apresentação. Depois, revisar e extrair as ações de leitura restantes, uma por vez.
+
+
+## 11. Registro de execução — extração da navegação
+
+A coordenação básica da navegação foi extraída para `EpubReaderNavigationController`.
+
+Responsabilidades agora concentradas no controller:
+- manter a lista de capítulos carregados pela engine;
+- expor uma cópia não modificável dessa lista;
+- normalizar e encaminhar consultas de pesquisa;
+- ignorar consultas vazias;
+- centralizar navegação por CFI, ignorando valores vazios.
+
+A `EpubReaderPage` agora injeta os callbacks da engine no controller, encaminha os capítulos carregados para ele e usa seus métodos ao abrir sumário e pesquisa. `EpubReaderNavigationDialogs` continua responsável exclusivamente pela apresentação dos diálogos e pela interação visual, sem ser duplicado pelo controller.
+
+Arquivos adicionados:
+- `presentation/controller/epub_reader_navigation_controller.dart`
+- `test/features/epub/epub_reader_navigation_controller_test.dart`
+
+A Page passou de 953 para 956 linhas físicas nesta extração; portanto, a mudança não foi uma tentativa de atingir o limite de tamanho. O ganho é o isolamento das chamadas de navegação e do estado de capítulos, preparando as próximas extrações. A Page continua acima do limite e ainda requer redução real de responsabilidades.
+
+**Validação pendente:** os testes do controller foram adicionados, mas ainda não executados localmente ou confirmados pelo CI. A próxima extração da etapa 3 deve focar nas ações de leitura que ainda permanecem na Page, evitando duplicar seleção de texto e anotações já extraídas.
