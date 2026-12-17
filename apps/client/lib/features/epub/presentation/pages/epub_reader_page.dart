@@ -18,6 +18,7 @@ import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_dis
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_location_coordinator.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_lifecycle_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_session_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_text_selection_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_annotation_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_audio_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_navigation_dialogs.dart';
@@ -87,6 +88,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       const EpubReaderAnnotationExportService();
   final EpubReaderTextSelectionService _textSelectionService =
       EpubReaderTextSelectionService(channel: _readerPlatformChannel);
+  late final EpubReaderTextSelectionController _textSelectionController =
+      EpubReaderTextSelectionController(
+        service: _textSelectionService,
+        bookTitle: _title(widget.book),
+        isWeb: kIsWeb,
+      );
   final EpubReaderSessionController _sessionController =
       EpubReaderSessionController();
   late final EpubReaderController _readerController = EpubReaderController(
@@ -530,21 +537,13 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _annotationCoordinator.restoreAnnotations();
 
   Future<void> _copySelectedText() async {
-    final text = _selectedText?.selectedText.trim();
-    if (text == null || text.isEmpty) return;
-    await _textSelectionService.copy(text);
-    if (!mounted) return;
+    final copied = await _textSelectionController.copy(_selectedText);
+    if (!copied || !mounted) return;
     _readerMessage('Trecho copiado para a área de transferência.');
   }
 
   Future<void> _shareSelectedText() async {
-    final text = _selectedText?.selectedText.trim();
-    if (text == null || text.isEmpty) return;
-    final result = await _textSelectionService.share(
-      text: text,
-      title: _title(widget.book),
-      isWeb: kIsWeb,
-    );
+    final result = await _textSelectionController.share(_selectedText);
     if (!mounted) return;
     if (result == EpubReaderTextActionResult.copiedFallback) {
       _readerMessage('Compartilhamento nativo indisponível; trecho copiado.');
@@ -559,13 +558,11 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _lookupSelectedText({required bool translate}) async {
-    final text = _selectedText?.selectedText.trim();
-    if (text == null || text.isEmpty) return;
-    final result = await _textSelectionService.lookup(
-      text: text,
+    final result = await _textSelectionController.lookup(
+      _selectedText,
       translate: translate,
     );
-    if (!mounted) return;
+    if (result == null || !mounted) return;
     switch (result) {
       case EpubReaderTextActionResult.invalidWord:
         _readerMessage('Selecione uma palavra para consultar o dicionário.');
