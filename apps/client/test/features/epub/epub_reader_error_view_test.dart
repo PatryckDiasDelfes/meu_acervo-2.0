@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/epub/widgets/reader/epub_reader_error_view.dart';
 
 void main() {
-  testWidgets('apresenta erro e encaminha ações de recuperação', (\n    tester,\n  ) async {
+  testWidgets('apresenta erro e encaminha ações de recuperação', (
+    tester,
+  ) async {
     var retries = 0;
     var backs = 0;
 
