@@ -288,4 +288,3 @@ abstract final class AppTheme {
     );
   }
 }
-
