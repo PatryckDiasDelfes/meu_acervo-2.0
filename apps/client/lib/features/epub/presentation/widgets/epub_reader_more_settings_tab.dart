@@ -11,9 +11,11 @@ class EpubReaderMoreSettingsTab extends StatelessWidget {
     super.key,
     required this.bindings,
     required this.update,
+    required this.preview,
   });
   final EpubReaderSettingsBindings bindings;
   final Future<void> Function(Future<void> Function()) update;
+  final ValueChanged<EpubReaderPreferences> preview;
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(16),
@@ -87,7 +89,9 @@ class EpubReaderMoreSettingsTab extends StatelessWidget {
           min: 0.05,
           max: 0.8,
           divisions: 15,
-          onChanged: (_) {},
+          onChanged: (v) => preview(
+            bindings.preferences.copyWith(rulerOpacity: v),
+          ),
           onChangeEnd: (v) => update(
             () => bindings.updatePreferences(
               bindings.preferences.copyWith(rulerOpacity: v),
@@ -101,7 +105,9 @@ class EpubReaderMoreSettingsTab extends StatelessWidget {
           min: 20,
           max: 100,
           divisions: 16,
-          onChanged: (_) {},
+          onChanged: (v) => preview(
+            bindings.preferences.copyWith(rulerHeight: v),
+          ),
           onChangeEnd: (v) => update(
             () => bindings.updatePreferences(
               bindings.preferences.copyWith(rulerHeight: v),
@@ -246,7 +252,9 @@ class EpubReaderMoreSettingsTab extends StatelessWidget {
         min: 0.25,
         max: 1.0,
         divisions: 15,
-        onChanged: (_) {},
+        onChanged: (value) => preview(
+          bindings.preferences.copyWith(speechRate: value),
+        ),
         onChangeEnd: (value) => update(
           () => bindings.updatePreferences(
             bindings.preferences.copyWith(speechRate: value),
