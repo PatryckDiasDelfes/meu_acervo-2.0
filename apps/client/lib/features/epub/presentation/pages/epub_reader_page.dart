@@ -17,6 +17,7 @@ import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_con
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_display_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_location_coordinator.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_lifecycle_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_navigation_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_session_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_text_selection_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_annotation_dialogs.dart';
@@ -96,6 +97,11 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       );
   final EpubReaderSessionController _sessionController =
       EpubReaderSessionController();
+  late final EpubReaderNavigationController _navigationController =
+      EpubReaderNavigationController(
+        search: _readerController.engine.search,
+        displayCfi: (cfi) => _readerController.engine.display(cfi: cfi),
+      );
   late final EpubReaderController _readerController = EpubReaderController(
     book: widget.book,
     library: widget.box,
@@ -174,7 +180,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         onError: debugPrint,
       );
   final ValueNotifier<EpubLocation?> _locationNotifier = ValueNotifier(null);
-  List<EpubChapter> _chapters = const [];
   EpubTextSelection? _selectedText;
   final ValueNotifier<int> _footerRevision = ValueNotifier(0);
   late final EpubReaderAudioController _audioController =
@@ -513,15 +518,15 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   Future<void> _showContents() => EpubReaderNavigationDialogs.showContents(
     context: context,
-    chapters: _chapters,
-    onChapterSelected: (cfi) => _readerController.engine.display(cfi: cfi),
+    chapters: _navigationController.chapters,
+    onChapterSelected: _navigationController.navigateTo,
     onMessage: _readerMessage,
   );
 
   Future<void> _searchBook() => EpubReaderNavigationDialogs.searchBook(
     context: context,
-    search: (query) => _readerController.engine.search(query: query),
-    onResultSelected: (cfi) => _readerController.engine.display(cfi: cfi),
+    search: _navigationController.searchBook,
+    onResultSelected: _navigationController.navigateTo,
   );
 
   Future<void> _saveAnnotation({
@@ -845,9 +850,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             if (current()) unawaited(_saveLocations(locations));
           },
           onChaptersLoaded: (chapters) {
-            if (current()) {
-              _chapters = chapters;
-            }
+            if (current()) _navigationController.setChapters(chapters);
           },
           onTextSelected: _onTextSelected,
           onDeselection: () {
