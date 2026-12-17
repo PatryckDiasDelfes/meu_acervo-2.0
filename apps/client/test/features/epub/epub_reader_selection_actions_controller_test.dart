@@ -9,6 +9,7 @@ void main() {
     late EpubTextSelection selection;
     late List<String> messages;
     late EpubReaderTextActionResult? lookupResult;
+    late EpubReaderTextActionResult? shareResult;
     late EpubReaderSelectionActionsController controller;
 
     setUp(() {
@@ -18,10 +19,11 @@ void main() {
       );
       messages = [];
       lookupResult = EpubReaderTextActionResult.opened;
+      shareResult = EpubReaderTextActionResult.copiedFallback;
       controller = EpubReaderSelectionActionsController(
         selection: () => selection,
         copy: (_) async => true,
-        share: (_) async => EpubReaderTextActionResult.copiedFallback,
+        share: (_) async => shareResult,
         lookup: (_, {required translate}) async => lookupResult,
         isMounted: () => true,
         onMessage: messages.add,
@@ -57,6 +59,7 @@ void main() {
 
     test('não mostra mensagem para ações abertas com sucesso', () async {
       lookupResult = EpubReaderTextActionResult.opened;
+      shareResult = EpubReaderTextActionResult.opened;
 
       await controller.lookupSelectedText(translate: false);
       await controller.shareSelectedText();
