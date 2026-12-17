@@ -15,6 +15,7 @@ import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_aud
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controls_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_display_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_location_coordinator.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_session_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_annotation_dialogs.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_audio_dialogs.dart';
@@ -145,9 +146,18 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       EpubReaderControlsController(
         initiallyVisible: widget.showControlsInitially,
       );
-  bool _locationReady = false;
-  bool _hasInitialLocation = false;
-  int _locationRevision = 0;
+  late final EpubReaderLocationCoordinator _locationCoordinator =
+      EpubReaderLocationCoordinator(
+        isMounted: () => mounted,
+        viewerGeneration: () => _viewerGeneration,
+        getCurrentLocation: _readerController.engine.getCurrentLocation,
+        reconcilePosition: _readerController.reconcilePosition,
+        displayCfi: (cfi) => _readerController.engine.display(cfi: cfi),
+        onRelocated: _applyRelocatedLocation,
+        onLocationReady: () => _footerRevision.value++,
+        initialCfi: widget.book['cfi'] as String?,
+        onError: debugPrint,
+      );
   final ValueNotifier<EpubLocation?> _locationNotifier = ValueNotifier(null);
   List<EpubChapter> _chapters = const [];
   EpubTextSelection? _selectedText;
@@ -607,17 +617,11 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     }
   }
 
-  void _onRelocated(EpubLocation location) {
+  void _applyRelocatedLocation(EpubLocation location) {
     if (!mounted) return;
-    if (_hasInitialLocation) {
-      _locationRevision++;
-    } else {
-      _hasInitialLocation = true;
-    }
     _locationNotifier.value = location;
 
-    // A reflow/flow switch can emit relocation events too. Keep the footer
-    // synchronized, but do not count a programmatic reposition as reading.
+    // Reflow and flow changes update the footer but are not reading activity.
     if (_displayController.isApplyingDisplay) return;
 
     if (_audioController.isSpeaking) {
@@ -625,49 +629,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     }
     _sessionController.onProgressChanged(location.progress);
     unawaited(_savePosition(location));
-  }
-
-  Future<void> _reconcileRemotePosition() async {
-    final revision = _locationRevision;
-    final initialCfi = widget.book['cfi'] as String?;
-    try {
-      final resolved = await _readerController.reconcilePosition();
-      if (!mounted || resolved == null || revision != _locationRevision) {
-        return;
-      }
-      final remoteCfi = resolved['cfi'];
-      if (remoteCfi is String &&
-          remoteCfi.isNotEmpty &&
-          remoteCfi != initialCfi) {
-        _readerController.engine.display(cfi: remoteCfi);
-      }
-    } catch (error) {
-      debugPrint('Não foi possível reconciliar a posição EPUB: $error');
-    }
-  }
-
-  Future<void> _handleLocationsLoaded() async {
-    if (!mounted) return;
-    if (!_locationReady) {
-      _locationReady = true;
-      _footerRevision.value++;
-    }
-    final generation = _viewerGeneration;
-
-    // Some WebViews finish location generation after the first relocation
-    // callback. Read the authoritative position once progress becomes valid.
-    final revision = _locationRevision;
-    try {
-      final location = await _readerController.engine.getCurrentLocation();
-      if (!mounted ||
-          generation != _viewerGeneration ||
-          revision != _locationRevision) {
-        return;
-      }
-      _onRelocated(location);
-    } catch (error) {
-      debugPrint('Não foi possível atualizar a posição EPUB: $error');
-    }
   }
 
   Future<void> _saveLocations(String locations) =>
@@ -776,7 +737,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           foregroundColor: _foregroundColor,
           progress: location?.progress ?? _progress(widget.book),
           progressDisplay: _readerController.preferences.progressDisplay,
-          locationReady: _locationReady,
+          locationReady: _locationCoordinator.isReady,
           pageLabel:
               location != null &&
                   location.chapterPage != null &&
@@ -883,11 +844,11 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             unawaited(_applyDisplaySettings());
             if (!_remoteReconciliationStarted) {
               _remoteReconciliationStarted = true;
-              unawaited(_reconcileRemotePosition());
+              unawaited(_locationCoordinator.reconcileRemotePosition());
             }
           },
           onLocationLoaded: () async {
-            if (current()) await _handleLocationsLoaded();
+            if (current()) await _locationCoordinator.handleLocationsLoaded();
           },
           onLocationsGenerated: (locations) {
             if (current()) unawaited(_saveLocations(locations));
@@ -908,7 +869,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           },
           onFootnoteTapped: _showFootnote,
           onRelocated: (location) {
-            if (current()) _onRelocated(location);
+            if (current()) _locationCoordinator.handleRelocated(location);
           },
           onTouchDown: _onReaderTouchDown,
           onTouchUp: _onReaderTouchUp,
