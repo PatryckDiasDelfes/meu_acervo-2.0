@@ -240,3 +240,131 @@ Após essa falha foram aplicadas correções de formatação na inicialização 
 4. Depois implementar o paginômetro independente da paginação EPUB.
 
 Nenhuma mudança de código funcional foi aplicada às branches de produção; o PR de acompanhamento permanece sem merge.
+
+
+---
+
+## 9. Estrutura arquitetural oficial definida para a feature EPUB
+
+**Decisão arquitetural — 17/12/2026**
+
+A estrutura abaixo passa a ser o padrão-alvo obrigatório para a feature EPUB na branch `v3` e referência para futuras features. A organização deve deixar explícitos os limites entre páginas, componentes visuais, coordenação de estado/casos de uso, domínio, engine e infraestrutura.
+
+### 9.1 Árvore de diretórios desejada
+
+```text
+features/
+└── epub/
+    ├── pages/
+    │   ├── epub_library_page.dart
+    │   ├── epub_reader_page.dart
+    │   └── epub_library_statistics_page.dart
+    │
+    ├── widgets/
+    │   ├── library/
+    │   ├── reader/
+    │   └── settings/
+    │
+    ├── controllers/
+    │   ├── reader/
+    │   │   ├── epub_reader_controller.dart
+    │   │   ├── epub_reader_display_controller.dart
+    │   │   ├── epub_reader_audio_controller.dart
+    │   │   ├── epub_reader_lifecycle_controller.dart
+    │   │   ├── epub_reader_navigation_controller.dart
+    │   │   ├── epub_reader_location_coordinator.dart
+    │   │   ├── epub_reader_text_selection_controller.dart
+    │   │   └── ...
+    │   └── library/
+    │
+    ├── data/
+    │   ├── datasources/
+    │   ├── repositories/
+    │   ├── models/
+    │   └── ...
+    │
+    ├── domain/
+    │   ├── entities/
+    │   ├── services/
+    │   └── ...
+    │
+    ├── engine/
+    │   ├── adapters/
+    │   ├── models/
+    │   └── ...
+    │
+    └── services/
+        ├── platform/
+        ├── export/
+        └── ...
+```
+
+A árvore representa a organização-alvo, não afirma que todos os diretórios já existem. Diretórios vazios ou camadas sem necessidade real não devem ser criados apenas para preencher o desenho.
+
+### 9.2 Responsabilidade e limites de cada diretório
+
+| Diretório | Responsabilidade permitida |
+|---|---|
+| `pages/` | Composição das telas, ligação entre widgets/controllers e encaminhamento de eventos de ciclo de vida do Flutter quando necessário. Não deve concentrar regras de negócio, persistência ou coordenação complexa. |
+| `widgets/` | Componentes de interface reutilizáveis e específicos da feature, sem acesso direto a persistência ou sincronização. Subpastas por contexto visual, como `reader/`, `library/` e `settings/`. |
+| `controllers/` | Estado, validação, casos de uso e orquestração de fluxos. Subpastas por contexto funcional, como `reader/` e `library/`. Controllers devem ter dependências explícitas e testes próprios. |
+| `data/` | Persistência e acesso a fontes externas. Criar `datasources/`, `repositories/` e `models/` quando houver responsabilidades concretas que justifiquem cada divisão. |
+| `domain/` | Regras e conceitos independentes de Flutter, plugins, Hive, Supabase e detalhes de interface. Entidades, políticas e serviços de domínio quando necessários. |
+| `engine/` | Contratos e adaptadores do mecanismo de leitura EPUB, isolando o plugin/implementação concreta do restante da feature. |
+| `services/` | Integrações transversais específicas da feature, principalmente plataforma e exportação, quando não forem responsabilidade de data ou domínio. Não deve virar uma pasta genérica para esconder dependências sem limite claro. |
+
+### 9.3 Regras obrigatórias
+
+1. A Page deve permanecer preferencialmente entre 100 e 300 linhas físicas e nunca ultrapassar 500 linhas sem justificativa documentada.
+2. Não compactar código, encadear instruções artificialmente ou criar arquivos minúsculos apenas para atingir o limite.
+3. Cada controller deve ter uma responsabilidade coesa, dependências explícitas e testes que protejam seu contrato.
+4. Widgets não devem executar operações de persistência ou sincronização diretamente.
+5. A camada de domínio não deve depender de Flutter, plugins ou armazenamento concreto.
+6. A engine deve ser acessada por limites/adaptadores claros; não espalhar detalhes do plugin EPUB pelas Pages.
+7. A pasta `data/` é condicional: não criar models, repositories ou datasources artificiais quando o código não precisar deles.
+8. Mover arquivos e atualizar imports em mudanças coordenadas, preservando APIs públicas e comportamento.
+9. Não misturar a consolidação estrutural com mudanças funcionais grandes. Primeiro concluir e testar as extrações da etapa 3; depois reorganizar.
+10. A mesma convenção deve ser considerada para novas features do produto, adaptando apenas subpastas que tenham necessidade real.
+
+### 9.4 Mapeamento de migração da estrutura atual
+
+| Estrutura atual | Destino arquitetural |
+|---|---|
+| `presentation/pages/` | `features/epub/pages/` |
+| `presentation/widgets/` | `features/epub/widgets/`, organizados por contexto |
+| `presentation/controller/` | `features/epub/controllers/`, plural, com subpastas `reader/` e `library/` |
+| `presentation/dialogs/` | Widgets de diálogo em `widgets/` ou apresentação de fluxo coordenada por controller; não manter pasta de dialogs como camada paralela sem justificativa |
+| `presentation/services/` | `services/`, `data/` ou `domain/`, conforme a responsabilidade real de cada serviço |
+| `data/` atual | `data/`, com subdivisão somente quando necessária |
+| `domain/` atual | `domain/`, refinado por entidades e serviços quando houver ganho concreto |
+| `engine/` atual | `engine/`, refinado para contratos/adapters/models quando aplicável |
+
+### 9.5 Sequência de adoção
+
+- [ ] Concluir as extrações funcionais da etapa 3, com testes focados após cada fluxo.
+- [ ] Corrigir e validar a concorrência de posição/reconciliação remota.
+- [ ] Extrair navegação e ações de leitura restantes, preservando contratos.
+- [ ] Revisar a Page e reduzir sua responsabilidade antes da movimentação de diretórios.
+- [ ] Consolidar a árvore Feature-First em uma mudança coordenada, atualizando imports e testes.
+- [ ] Aplicar verificação automatizada para impedir Pages acima de 500 linhas.
+- [ ] Só então avançar para a etapa de paginação EPUB versus paginômetro.
+
+---
+
+## 10. Registro de execução — correção da concorrência de posição
+
+**Branch:** `v3`  
+**Commits:** `6439ebc`, `01ffa3e`, `754ea5e` (prefixos)
+
+A inspeção do `EpubReaderLocationCoordinator` confirmou uma condição de corrida: a revisão local só era incrementada a partir da segunda relocação. Assim, uma primeira posição emitida pela engine enquanto a reconciliação remota estava pendente não invalidava a resposta remota.
+
+Correções aplicadas:
+
+1. Toda relocação local agora incrementa a revisão, inclusive a primeira.
+2. A operação de reconciliação captura também a geração do viewer e descarta respostas pertencentes a uma geração anterior.
+3. Erros de operações assíncronas obsoletas não são propagados como erros da sessão atual.
+4. Foram adicionados testes com `Completer` para cobrir a primeira navegação local durante uma reconciliação pendente e a troca de geração do viewer durante a requisição.
+
+**Validação:** os testes foram adicionados ao repositório, mas ainda não foram executados por Flutter. O CI #886 consultado anteriormente permanecia pendente e não disponibilizava jobs. Portanto, a correção está aplicada no código, mas aguarda `dart format`, `flutter analyze` e execução dos testes para ser considerada validada.
+
+**Próximo passo da etapa 3:** extrair a coordenação de navegação (sumário, busca, footnotes e navegação por CFI) para um controller/coordinator coeso, mantendo diálogos e widgets como apresentação. Depois, revisar e extrair as ações de leitura restantes, uma por vez.
