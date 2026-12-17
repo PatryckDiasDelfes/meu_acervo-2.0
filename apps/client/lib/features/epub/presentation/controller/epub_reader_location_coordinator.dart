@@ -28,7 +28,6 @@ class EpubReaderLocationCoordinator {
   final void Function(String message)? onError;
 
   bool isReady = false;
-  bool _hasInitialLocation = false;
   int _revision = 0;
 
   /// Registra uma navegação local e invalida reconciliações remotas pendentes.
@@ -36,14 +35,13 @@ class EpubReaderLocationCoordinator {
   /// Deve ser chamado para toda relocação da engine, inclusive a primeira:
   /// a primeira posição observada também é uma decisão local do leitor e
   /// precisa prevalecer sobre uma resposta remota iniciada anteriormente.
-  void _registerLocalNavigation() {
-    _hasInitialLocation = true;
+  void registerLocalNavigation() {
     _revision++;
   }
 
   void handleRelocated(EpubLocation location) {
     if (!isMounted()) return;
-    _registerLocalNavigation();
+    registerLocalNavigation();
     onRelocated(location);
   }
 
