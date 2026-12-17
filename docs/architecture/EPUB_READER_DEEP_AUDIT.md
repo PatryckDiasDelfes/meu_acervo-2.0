@@ -412,3 +412,20 @@ A Page mantém apenas o ciclo de vida dos recursos e encaminha os eventos ao con
 Foram adicionados testes para teclas de volume, estados em que a navegação por volume deve ser ignorada, restauração da orientação e ausência de chamadas de orientação na Web.
 
 **Validação:** a extração está registrada no código e os testes foram adicionados. A execução de `flutter analyze`, testes Flutter e builds ainda depende de CI verde. A falha anterior de CI ocorreu no `dart format` antes dessas etapas; não representa aprovação da compilação.
+
+
+## 13. Registro de execução — consolidação Feature-First
+
+A estrutura da feature EPUB foi consolidada com as implementações organizadas por responsabilidade:
+
+- `pages/`: páginas da biblioteca, estatísticas e leitor;
+- `widgets/library/`, `widgets/reader/`, `widgets/settings/` e `widgets/dialogs/`: componentes visuais agrupados por contexto;
+- `controllers/reader/`: controllers e coordenadores da sessão de leitura;
+- `services/export/`, `services/display/` e `services/platform/`: integrações específicas;
+- `data/`, `domain/` e `engine/`: mantidos no nível da feature, sem subdivisões artificiais.
+
+Os caminhos antigos de `presentation/` foram preservados temporariamente como arquivos de compatibilidade que apenas reexportam as implementações novas. Isso evita quebrar rotas, testes e consumidores existentes durante a transição. A implementação canônica está nos novos diretórios; os facades antigos devem ser removidos em uma etapa posterior, depois que todos os consumidores externos forem migrados.
+
+A Page principal passou a importar diretamente controllers, widgets, diálogos e serviços pelos novos caminhos. O tema foi mantido em `services/display/`, pois depende de tipos visuais do Flutter e não pertence ao domínio puro.
+
+**Validação:** a migração estrutural foi preparada como uma única alteração de árvore Git para preservar os arquivos e seus conteúdos. A conclusão da validação depende do CI executar formatação, análise, testes e builds sobre o novo commit.
