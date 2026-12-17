@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
-import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
-import 'package:meu_acervo/features/epub/presentation/services/epub_reader_platform_adapter.dart';
-import 'package:meu_acervo/features/epub/presentation/services/epub_reader_theme_resolver.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_controller.dart';
+import 'package:meu_acervo/features/epub/services/platform/epub_reader_platform_adapter.dart';
+import 'package:meu_acervo/features/epub/services/display/epub_reader_theme_resolver.dart';
 
 /// Estado e aplicação das preferências visuais e de plataforma do leitor.
 class EpubReaderDisplayController {
