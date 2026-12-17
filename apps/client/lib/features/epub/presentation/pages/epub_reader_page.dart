@@ -13,6 +13,7 @@ import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_ann
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_annotation_coordinator.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_audio_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
+import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controls_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_display_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_session_controller.dart';
 import 'package:meu_acervo/features/epub/presentation/dialogs/epub_reader_annotation_dialogs.dart';
@@ -140,14 +141,11 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool _active = true;
   bool _failed = false;
   String? _loadErrorMessage;
-  bool _controlsVisible = false;
-  bool _controlsVisibleBeforeSelection = false;
+  late final EpubReaderControlsController _controlsController =
+      EpubReaderControlsController(initiallyVisible: widget.showControlsInitially);
   bool _locationReady = false;
   bool _hasInitialLocation = false;
   int _locationRevision = 0;
-  double? _touchStartX;
-  double? _touchStartY;
-  DateTime? _touchStartedAt;
   final ValueNotifier<EpubLocation?> _locationNotifier = ValueNotifier(null);
   List<EpubChapter> _chapters = const [];
   EpubTextSelection? _selectedText;
@@ -579,12 +577,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       return;
     }
     if (_selectedText == null) {
-      _controlsVisibleBeforeSelection = _controlsVisible;
+      _controlsController.onSelectionStarted(isWeb: kIsWeb);
     }
-    setState(() {
-      _selectedText = selection;
-      if (kIsWeb) _controlsVisible = true;
-    });
+    setState(() => _selectedText = selection);
     EpubReaderSelectionFeedback.show(
       context: context,
       isWeb: kIsWeb,
@@ -595,33 +590,18 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   void _onReaderTouchDown(double x, double y) {
-    _touchStartX = x;
-    _touchStartY = y;
-    _touchStartedAt = DateTime.now();
+    _controlsController.onTouchDown(x, y);
   }
 
   void _onReaderTouchUp(double x, double y) {
-    final startX = _touchStartX;
-    final startY = _touchStartY;
-    final startedAt = _touchStartedAt;
-    _touchStartX = null;
-    _touchStartY = null;
-    _touchStartedAt = null;
-
-    if (!mounted ||
-        startX == null ||
-        startY == null ||
-        startedAt == null ||
-        _selectedText != null) {
-      return;
-    }
-
-    final moved = (x - startX).abs() > 0.025 || (y - startY).abs() > 0.025;
-    final duration = DateTime.now().difference(startedAt);
-    if (moved || duration > const Duration(milliseconds: 350)) return;
-
-    if (x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8) {
-      setState(() => _controlsVisible = !_controlsVisible);
+    if (!mounted) return;
+    final shouldToggle = _controlsController.onTouchUp(
+      x,
+      y,
+      selectionActive: _selectedText != null,
+    );
+    if (shouldToggle) {
+      setState(_controlsController.toggle);
     }
   }
 
@@ -700,7 +680,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _controlsVisible = widget.showControlsInitially;
     _readerPlatformChannel.setMethodCallHandler(_handleReaderPlatformCall);
     if (widget.readerViewOverride == null &&
         !kIsWeb &&
@@ -923,7 +902,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             setState(() {
               _selectedText = null;
               if (kIsWeb && !_controlsVisibleBeforeSelection) {
-                _controlsVisible = false;
+                _controlsController.onSelectionCleared(isWeb: kIsWeb);
               }
               _controlsVisibleBeforeSelection = false;
             });
@@ -939,7 +918,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             setState(() {
               _failed = true;
               _viewerReady = true;
-              _controlsVisible = true;
+              _controlsController.show();
               _loadErrorMessage = error.message.toString();
             });
           },
@@ -962,7 +941,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
     final page = EpubReaderShell(
       backgroundColor: _backgroundColor,
-      appBar: _controlsVisible
+      appBar: _controlsController.isVisible
           ? EpubReaderAppBar(
               backgroundColor: _backgroundColor,
               foregroundColor: _foregroundColor,
@@ -1001,7 +980,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         _parseReaderHexColor(_readerController.preferences.rulerColor) ??
             0xFFF5D76E,
       ).withValues(alpha: _readerController.preferences.rulerOpacity),
-      showFooter: _controlsVisible,
+      showFooter: _controlsController.isVisible,
       footer: _readerFooter(),
     );
     if (Router.maybeOf(context) == null) return page;
