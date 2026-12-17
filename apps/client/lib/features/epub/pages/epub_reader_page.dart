@@ -31,6 +31,7 @@ import 'package:meu_acervo/features/epub/services/platform/epub_reader_platform_
 import 'package:meu_acervo/features/epub/services/platform/epub_reader_text_selection_service.dart';
 import 'package:meu_acervo/features/epub/widgets/reader/epub_reader_app_bar.dart';
 import 'package:meu_acervo/features/epub/widgets/reader/epub_reader_footer.dart';
+import 'package:meu_acervo/features/epub/widgets/reader/epub_reader_error_view.dart';
 import 'package:meu_acervo/features/epub/widgets/reader/epub_reader_selection_actions.dart';
 import 'package:meu_acervo/features/epub/widgets/settings/epub_reader_settings_sheet.dart';
 import 'package:meu_acervo/features/epub/widgets/reader/epub_reader_shell.dart';
@@ -732,60 +733,22 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
-  Widget _readerErrorView() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.menu_book_outlined,
-                size: 48,
-                color: _foregroundColor.withValues(alpha: 0.65),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Não foi possível abrir este EPUB',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: _foregroundColor,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _loadErrorMessage ?? 'O arquivo pode estar incompleto ou em um formato não compatível.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: _foregroundColor),
-              ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: () {
-                  setState(() {
-                    _failed = false;
-                    _loadErrorMessage = null;
-                    _viewerReady = false;
-                    _cachedViewer = null;
-                    _viewerGeneration++;
-                  });
-                },
-                icon: const Icon(Icons.refresh),
-                label: const Text('Tentar novamente'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-                child: const Text('Voltar à biblioteca'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _readerErrorView() => EpubReaderErrorView(
+    foregroundColor: _foregroundColor,
+    message:
+        _loadErrorMessage ??
+        'O arquivo pode estar incompleto ou em um formato não compatível.',
+    onRetry: () {
+      setState(() {
+        _failed = false;
+        _loadErrorMessage = null;
+        _viewerReady = false;
+        _cachedViewer = null;
+        _viewerGeneration++;
+      });
+    },
+    onBack: () => Navigator.of(context).maybePop(),
+  );
 
   Widget _buildReader({
     required String? cfi,

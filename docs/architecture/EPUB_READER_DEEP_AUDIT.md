@@ -429,3 +429,10 @@ Os caminhos antigos de `presentation/` foram preservados temporariamente como ar
 A Page principal passou a importar diretamente controllers, widgets, diálogos e serviços pelos novos caminhos. O tema foi mantido em `services/display/`, pois depende de tipos visuais do Flutter e não pertence ao domínio puro.
 
 **Validação:** a migração estrutural foi preparada como uma única alteração de árvore Git para preservar os arquivos e seus conteúdos. A conclusão da validação depende do CI executar formatação, análise, testes e builds sobre o novo commit.
+
+
+## 14. Revisão da Page — extração da apresentação de erro
+
+O bloco visual de falha de abertura do EPUB foi extraído para `EpubReaderErrorView`. A Page agora fornece apenas a mensagem e os callbacks de recuperação/retorno; o widget não conhece controller, persistência, engine ou ciclo de vida.
+
+Foi adicionado teste de widget para verificar a mensagem de erro e o encaminhamento das duas ações. A Page continua acima da meta de 500 linhas e a revisão não deve ser considerada concluída até que as responsabilidades restantes sejam avaliadas e extraídas com testes.
