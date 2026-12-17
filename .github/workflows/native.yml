@@ -3,6 +3,10 @@ name: APK Android
 on:
   workflow_dispatch:
     inputs:
+      split:
+        description: Gerar APK separado por arquitetura
+        type: boolean
+        default: false
       modo:
         description: 'Modo do APK'
         type: choice
@@ -17,6 +21,8 @@ permissions:
 
 jobs:
   android:
+    env:
+      SPLIT_ABI: ${{ inputs.split }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.modo == 'autenticado' && 'homologacao' || 'homologacao-local' }}
     defaults:
@@ -48,7 +54,7 @@ jobs:
         run: bash tooling/build-client.sh
       - name: Gerar APK visitante
         if: inputs.modo == 'visitante'
-        run: flutter build apk --debug --no-pub
+        run: flutter build apk --debug --no-pub ${{ inputs.split && '--split-per-abi' || '' }}
       - name: Gerar APK com conta de homologação
         if: inputs.modo == 'autenticado'
         env:
@@ -60,5 +66,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: meu-acervo-android-${{ inputs.modo }}
-          path: apps/client/build/app/outputs/flutter-apk/app-debug.apk
+          path: apps/client/build/app/outputs/flutter-apk/app*debug.apk
           if-no-files-found: error

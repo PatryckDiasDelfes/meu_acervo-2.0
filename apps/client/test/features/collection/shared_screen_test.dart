@@ -1,0 +1,151 @@
+import 'package:mockito/mockito.dart' show when;
+
+import 'dart:typed_data';
+
+import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
+import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
+import 'package:meu_acervo/features/catalog/domain/repositories/cover_repository.dart';
+import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
+import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:material_ui/material_ui.dart' hide Row;
+import 'package:provider/provider.dart';
+import 'package:meu_acervo/features/collection/data/local/copy_pages.dart';
+import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
+import 'package:meu_acervo/features/collection/presentation/pages/workspace_page.dart';
+import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
+import 'package:meu_acervo/shared/widgets/library_screen.dart';
+import 'package:meu_acervo/shared/domain/library_page.dart';
+
+import '../../presentation/controllers/library_controller_test.mocks.dart';
+
+class _NoCover implements CoverRepository {
+  @override
+  Future<Uint8List?> load(String editionId) async => null;
+}
+
+void main() {
+  for (final populated in [false, true]) {
+    testWidgets(
+      'visitante e conta usam a mesma tela, ações e posições (com livros: $populated)',
+      (tester) async {
+        final box = await Hive.openBox<String>('screen', bytes: Uint8List(0));
+        addTearDown(box.close);
+        final guest = GuestLibrary(() async => box);
+        if (populated) {
+          await guest.save(title: 'Aurora', author: 'Ana', location: '');
+        }
+        const selected = Acervo(id: 'account', name: 'Meu Acervo');
+        final repo = MockLibraryRepository();
+        when(repo.search('', null, 0))
+            .thenAnswer((_) async => const LibraryPage<Edition>(items: []));
+        final c = LibraryController(repo, accountId: 'test')
+          ..selected = selected
+          ..acervos = [selected]
+          ..collection = LibraryPage(
+            items: [
+              if (populated)
+                const Copy(
+                  id: 'copy',
+                  ordinal: 1,
+                  quantity: 1,
+                  edition: Edition(
+                    id: 'edition',
+                    title: 'Aurora',
+                    author: 'Ana',
+                    category: Category.book,
+                    label: '1',
+                    workId: 'work',
+                  ),
+                ),
+            ],
+          );
+        addTearDown(c.dispose);
+        final positions = <String, Offset>{};
+        for (final screen in <Widget>[
+          GuestLibraryPage(library: guest),
+          ChangeNotifierProvider(
+            create: (_) => CoverPreviewsController(_NoCover()),
+            child: ChangeNotifierProvider.value(
+              value: c,
+              child: const WorkspacePage(),
+            ),
+          ),
+        ]) {
+          await tester.pumpWidget(MaterialApp(home: screen));
+          await tester.pumpAndSettle();
+          expect(find.byType(LibraryScreen), findsOneWidget);
+          expect(find.byType(LibraryHeader), findsOneWidget);
+          if (screen is! GuestLibraryPage) {
+            final before = tester.widget<LibraryScreen>(
+              find.byType(LibraryScreen),
+            );
+            await c.search();
+            await tester.pumpAndSettle();
+            expect(c.catalog, isNotNull);
+            expect(
+              tester.widget<LibraryScreen>(find.byType(LibraryScreen)),
+              same(before),
+              reason: 'Busca do catálogo não deve reconstruir o acervo.',
+            );
+          }
+          for (final label in [
+            'Meu Acervo',
+            'Lote',
+            'Organizar',
+            'Resumo',
+            if (populated) ...[
+              'Título, autor, ISBN ou estante',
+              'Estantes',
+              'Título A–Z',
+              'Aurora',
+              'Adicionar livro',
+            ] else ...[
+              'Seu acervo está vazio.',
+              'Adicionar primeiro livro',
+            ],
+          ]) {
+            final finder = find.text(label);
+            expect(finder, findsOneWidget);
+            final point = tester.getCenter(finder);
+            expect(
+              point,
+              positions.putIfAbsent(label, () => point),
+              reason: label,
+            );
+          }
+        }
+      },
+    );
+  }
+  test(
+    'ordem e estante valem antes da paginação e respeitam o acervo',
+    () async {
+      final rows = <Row>[
+        for (int i = 0; i < 120; i++)
+          {
+            'collection': 'a',
+            'id': '$i',
+            'edition': {
+              'title': 'Livro ${(119 - i).toString().padLeft(3, "0")}',
+            },
+            'shelf': i.isEven ? 'Sala' : null,
+          },
+      ];
+      final browse = LibraryBrowse();
+      expect((await browse.read(rows, 'a', 0, 50)).first['id'], '119');
+      browse.selectShelf('Sala');
+      expect((await browse.read(rows, 'a', 50, 50)).length, 10);
+      browse.reverse();
+      expect((await browse.read(rows, 'a', 0, 50)).first['id'], '0');
+      browse.selectShelf('');
+      expect((await browse.read(rows, 'a', 0, 50)).first['id'], '1');
+      expect(await browse.read(rows, 'b', 0, 50), isEmpty);
+      expect(browse.shelf, isNull);
+    },
+  );
+}

@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -126,6 +128,12 @@ class _CoverDialogState extends State<CoverDialog> {
               if (_busy) const LinearProgressIndicator(),
               if (_message case final message?)
                 Semantics(liveRegion: true, child: Text(message)),
+              if (!_busy)
+                CoverOptions(
+                  isbn: widget.edition.isbn ?? '',
+                  maxBytes: _maxBytes ?? 2000000,
+                  select: (bytes) => setState(() => _candidate = bytes),
+                ),
               Wrap(
                 spacing: 8,
                 children: [

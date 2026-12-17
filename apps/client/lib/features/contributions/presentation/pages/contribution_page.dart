@@ -215,7 +215,7 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
                   SwitchListTile(
                     title: const Text('Buscar capa pelo ISBN'),
                     subtitle: const Text(
-                      'Consulta a Open Library ao exibir esta edição privada sem capa própria.',
+                      'Consulta Google Books, Open Library e BrasilAPI quando a edição não tem capa própria.',
                     ),
                     value: _automaticCover,
                     onChanged: _attempted

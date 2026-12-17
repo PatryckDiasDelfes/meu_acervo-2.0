@@ -56,6 +56,8 @@ class Collector {
 
   List<GuestCopy> matches(String query, String mode) {
     final terms = query.toLowerCase().trim().split(RegExp(r'\s+'));
+    if (mode == 'Todos' && query.isEmpty) return List.of(books);
+    final year = mode == 'Este ano' ? DateTime.now().year.toString() : '';
     final result = books.where((b) {
       if (mode == 'Pendentes' && checked(b)) return false;
       if (mode == 'Incompletos' &&
@@ -68,8 +70,7 @@ class Collector {
         return false;
       }
       if (mode == 'Especiais' && tag(b).isEmpty) return false;
-      if (mode == 'Este ano' &&
-          !b.inventory.date.startsWith(DateTime.now().year.toString())) {
+      if (mode == 'Este ano' && !b.inventory.date.startsWith(year)) {
         return false;
       }
       if (query.isEmpty) return true;
@@ -93,11 +94,13 @@ class Collector {
       );
     }
     if (mode == 'Estante') {
-      result.sort(
-        (a, b) => '${a.location} ${position(a)}'.compareTo(
-          '${b.location} ${position(b)}',
-        ),
-      );
+      final entries = [
+        for (final b in result) (b, '${b.location} ${position(b)}'),
+      ];
+      entries.sort((a, b) => a.$2.compareTo(b.$2));
+      for (var i = 0; i < entries.length; i++) {
+        result[i] = entries[i].$1;
+      }
     }
     return result;
   }

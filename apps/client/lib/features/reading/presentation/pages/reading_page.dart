@@ -1,3 +1,6 @@
+import '../widgets/reading_dialogs.dart';
+import '../../data/epub_meter.dart';
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
 import 'package:go_router/go_router.dart';
@@ -34,6 +37,10 @@ class _ReadingPageState extends State<ReadingPage> {
   Offset? _drag;
 
   late final ReadingController _controller;
+  late final _meter = EpubMeter.open(
+    context.read<SessionController>().session?.user.id ??
+        'offline-epub-preview',
+  );
 
   @override
   void initState() {
@@ -76,28 +83,31 @@ class _ReadingPageState extends State<ReadingPage> {
     _drag = point;
     final top = last.dy < point.dy ? last.dy : point.dy;
     final bottom = last.dy > point.dy ? last.dy : point.dy;
-    setState(() {
-      for (final entry in _targets.entries) {
-        final box = entry.value.currentContext?.findRenderObject();
-        if (box is! RenderBox || !box.attached || !box.hasSize) continue;
-        final origin = box.localToGlobal(Offset.zero);
-        if (origin.dy <= bottom && origin.dy + box.size.height >= top) {
-          _selected.add(entry.key);
-        }
+    bool changed = false;
+    for (final entry in _targets.entries) {
+      final box = entry.value.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final origin = box.localToGlobal(Offset.zero);
+      if (origin.dy <= bottom && origin.dy + box.size.height >= top) {
+        if (_selected.add(entry.key)) changed = true;
       }
-    });
+    }
+    if (changed) setState(() {});
   }
 
   Future<void> _range(List<ReadingChapter> chapters) async {
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => _RangeDialog(chapters: chapters),
-    );
+    final result =
+        await showDialog<
+          ({String firstChapterId, String lastChapterId, bool read})
+        >(
+          context: context,
+          builder: (_) => RangeDialog(chapters: chapters),
+        );
     if (!mounted || result == null) return;
     await _controller.markRange(
-      result['firstChapterId'] as String,
-      result['lastChapterId'] as String,
-      result['read'] as bool,
+      result.firstChapterId,
+      result.lastChapterId,
+      result.read,
     );
   }
 
@@ -105,7 +115,7 @@ class _ReadingPageState extends State<ReadingPage> {
     final pages = _controller.pages;
     final value = await showDialog<({int pages, bool dailyTotal})>(
       context: context,
-      builder: (_) => _PageNumberDialog(
+      builder: (_) => PageNumberDialog(
         title: isGoal ? 'Meta diária de páginas' : 'Registro manual',
         manual: !isGoal,
         dailyTotal: pages?.dailyTotal ?? false,
@@ -173,6 +183,28 @@ class _ReadingPageState extends State<ReadingPage> {
                         : MaterialLocalizations.of(context)
                               .formatMediumDate(c.selectedDate!),
                   ),
+                ),
+              if (widget.meterOnly)
+                FutureBuilder<EpubMeter>(
+                  future: _meter,
+                  builder: (context, snapshot) {
+                    final meter = snapshot.data;
+                    if (meter == null) {
+                      return snapshot.hasError
+                          ? const Text('Histórico EPUB indisponível')
+                          : const SizedBox.shrink();
+                    }
+                    return Card(
+                      child: ListTile(
+                        title: Text(
+                          'EPUB · ${meter.total(day: c.day)} páginas no dia',
+                        ),
+                        subtitle: Text(
+                          'Foliate neste aparelho · ${meter.total()} páginas acumuladas. Contagem separada dos registros manuais.',
+                        ),
+                      ),
+                    );
+                  },
                 ),
               if (c.pages != null)
                 PageMeter(
@@ -274,7 +306,9 @@ class _ReadingPageState extends State<ReadingPage> {
                           OutlinedButton(
                             onPressed: c.busy
                                 ? null
-                                : () => _range(c.progress!.chapters),
+                                : c.progress?.chapters.isNotEmpty == true
+                                ? () => _range(c.progress!.chapters)
+                                : null,
                             child: const Text('Marcar intervalo'),
                           ),
                         if (_selecting) ...[
@@ -375,162 +409,4 @@ class _ReadingPageState extends State<ReadingPage> {
       ],
     );
   }
-}
-
-// ── Dialogs (sem lógica de negócio — permanecem como estão) ──────────────────
-
-class _PageNumberDialog extends StatefulWidget {
-  const _PageNumberDialog({
-    required this.title,
-    required this.initial,
-    required this.hint,
-    required this.manual,
-    required this.dailyTotal,
-  });
-
-  final String title;
-  final int initial;
-  final String hint;
-  final bool manual;
-  final bool dailyTotal;
-
-  @override
-  State<_PageNumberDialog> createState() => _PageNumberDialogState();
-}
-
-class _PageNumberDialogState extends State<_PageNumberDialog> {
-  final _form = GlobalKey<FormState>();
-  late bool _dailyTotal = widget.dailyTotal;
-  late final _number = TextEditingController(text: '${widget.initial}');
-
-  @override
-  void dispose() {
-    _number.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: Form(
-      key: _form,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (widget.manual)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Total do dia'),
-              subtitle: Text(
-                _dailyTotal
-                    ? 'Inclui as páginas que o app já contou.'
-                    : 'Some apenas páginas que o app ainda não contou.',
-              ),
-              value: _dailyTotal,
-              onChanged: (v) => setState(() => _dailyTotal = v),
-            ),
-          TextFormField(
-            controller: _number,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: 'Páginas',
-              helperText: widget.hint,
-              helperMaxLines: 3,
-            ),
-            validator: (value) {
-              final n = int.tryParse(value ?? '');
-              return n == null || n < 0 || n > 1000000
-                  ? 'Informe uma quantidade válida.'
-                  : null;
-            },
-          ),
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancelar'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (_form.currentState!.validate()) {
-            Navigator.pop(context, (
-              pages: int.parse(_number.text),
-              dailyTotal: _dailyTotal,
-            ));
-          }
-        },
-        child: const Text('Salvar'),
-      ),
-    ],
-  );
-}
-
-class _RangeDialog extends StatefulWidget {
-  const _RangeDialog({required this.chapters});
-  final List<ReadingChapter> chapters;
-
-  @override
-  State<_RangeDialog> createState() => _RangeDialogState();
-}
-
-class _RangeDialogState extends State<_RangeDialog> {
-  int _start = 0;
-  late int _end = widget.chapters.length - 1;
-  bool _read = true;
-
-  Widget _field(String label, int index, ValueChanged<int> change) =>
-      DropdownButtonFormField<int>(
-        initialValue: index,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: label),
-        items: [
-          for (var i = 0; i < widget.chapters.length; i++)
-            DropdownMenuItem(value: i, child: Text(widget.chapters[i].label)),
-        ],
-        onChanged: (v) {
-          if (v != null) setState(() => change(v));
-        },
-      );
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Marcar intervalo de capítulos'),
-    scrollable: true,
-    content: SizedBox(
-      width: 420,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _field('Início', _start, (v) => _start = v),
-          const SizedBox(height: 10),
-          _field('Fim', _end, (v) => _end = v),
-          SwitchListTile(
-            title: Text(_read ? 'Marcar como lidos' : 'Desmarcar capítulos'),
-            value: _read,
-            onChanged: (v) => setState(() => _read = v),
-          ),
-          if (_start > _end) const Text('Selecione o início antes do fim.'),
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancelar'),
-      ),
-      FilledButton(
-        onPressed: _start > _end
-            ? null
-            : () => Navigator.pop(context, {
-                'firstChapterId': widget.chapters[_start].id,
-                'lastChapterId': widget.chapters[_end].id,
-                'read': _read,
-              }),
-        child: const Text('Aplicar intervalo'),
-      ),
-    ],
-  );
 }

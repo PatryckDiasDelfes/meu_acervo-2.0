@@ -101,7 +101,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         systemBrightness: () => Theme.of(context).brightness,
         onFlowChanged: _rebuildViewerForFlowChange,
         onChanged: () {
-          if (mounted) setState(() {});
+          if (mounted) {
+            _syncClock();
+            setState(() {});
+          }
         },
       );
   late final EpubReaderAnnotationController _annotationController =
@@ -133,6 +136,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool _viewerReady = false;
   bool _remoteReconciliationStarted = false;
   int _viewerGeneration = 0;
+  Widget? _cachedViewer;
   bool _active = true;
   bool _failed = false;
   String? _loadErrorMessage;
@@ -243,6 +247,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     if (!mounted) return;
     setState(() {
       _viewerReady = false;
+      _cachedViewer = null;
       _viewerGeneration++;
     });
   }
@@ -253,6 +258,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     _initialDisplaySettings = _displaySettingsFor(
       _readerController.preferences,
     );
+    _syncClock();
     setState(() => _settingsReady = true);
     if (widget.readerViewOverride != null ||
         kIsWeb ||
@@ -641,14 +647,22 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   Future<void> _handleLocationsLoaded() async {
     if (!mounted) return;
-    setState(() => _locationReady = true);
+    if (!_locationReady) {
+      _locationReady = true;
+      _footerRevision.value++;
+    }
+    final generation = _viewerGeneration;
 
     // Some WebViews finish location generation after the first relocation
     // callback. Read the authoritative position once progress becomes valid.
     final revision = _locationRevision;
     try {
       final location = await _readerController.engine.getCurrentLocation();
-      if (!mounted || revision != _locationRevision) return;
+      if (!mounted ||
+          generation != _viewerGeneration ||
+          revision != _locationRevision) {
+        return;
+      }
       _onRelocated(location);
     } catch (error) {
       debugPrint('Não foi possível atualizar a posição EPUB: $error');
@@ -680,11 +694,20 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       _audioController.initialize();
     }
     unawaited(_loadSettings());
+  }
+
+  void _syncClock() {
+    if (!_active || !_readerController.preferences.showClock) {
+      _clockTimer?.cancel();
+      _clockTimer = null;
+      return;
+    }
+    if (_clockTimer != null) return;
+    _clockNow = DateTime.now();
+    _footerRevision.value++;
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted && _readerController.preferences.showClock) {
-        _clockNow = DateTime.now();
-        _footerRevision.value++;
-      }
+      _clockNow = DateTime.now();
+      _footerRevision.value++;
     });
   }
 
@@ -692,6 +715,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_active == (state == AppLifecycleState.resumed)) return;
     _active = state == AppLifecycleState.resumed;
+    _syncClock();
     _sessionController.setActive(_active);
     unawaited(_syncVolumePageTurning());
     if (_active) {
@@ -753,6 +777,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           progress: location?.progress ?? _progress(widget.book),
           progressDisplay: _readerController.preferences.progressDisplay,
           locationReady: _locationReady,
+          pageLabel:
+              location != null &&
+                  location.chapterPage != null &&
+                  location.chapterTotalPages != null
+              ? 'Página ${location.chapterPage} de ${location.chapterTotalPages} do capítulo'
+              : null,
           ttsSpeaking: _audioController.isSpeaking,
           spokenWord: _audioController.spokenWord,
           estimatedRemainingLabel: _sessionController.estimatedRemainingLabel(
@@ -805,6 +835,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
                     _failed = false;
                     _loadErrorMessage = null;
                     _viewerReady = false;
+                    _cachedViewer = null;
                     _viewerGeneration++;
                   });
                 },
@@ -833,10 +864,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       return const Center(child: CircularProgressIndicator());
     }
 
+    final generation = _viewerGeneration;
+    bool current() => mounted && generation == _viewerGeneration;
     return Stack(
       fit: StackFit.expand,
       children: [
-        EpubReaderViewer(
+        _cachedViewer ??= EpubReaderViewer(
           key: ValueKey(_viewerGeneration),
           controller: _readerController.engine,
           source: _readerController.source,
@@ -844,7 +877,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           initialLocations: initialLocations,
           displaySettings: _initialDisplaySettings!,
           onEpubLoaded: () {
-            if (!mounted) return;
+            if (!current()) return;
             setState(() => _viewerReady = true);
             unawaited(_restoreAnnotations());
             unawaited(_applyDisplaySettings());
@@ -853,16 +886,20 @@ class _EpubReaderPageState extends State<EpubReaderPage>
               unawaited(_reconcileRemotePosition());
             }
           },
-          onLocationLoaded: _handleLocationsLoaded,
+          onLocationLoaded: () async {
+            if (current()) await _handleLocationsLoaded();
+          },
           onLocationsGenerated: (locations) {
-            unawaited(_saveLocations(locations));
+            if (current()) unawaited(_saveLocations(locations));
           },
           onChaptersLoaded: (chapters) {
-            if (mounted) setState(() => _chapters = chapters);
+            if (current()) {
+              _chapters = chapters;
+            }
           },
           onTextSelected: _onTextSelected,
           onDeselection: () {
-            if (!mounted) return;
+            if (!current()) return;
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
             setState(() {
               _selectedText = null;
@@ -873,11 +910,13 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             });
           },
           onFootnoteTapped: _showFootnote,
-          onRelocated: _onRelocated,
+          onRelocated: (location) {
+            if (current()) _onRelocated(location);
+          },
           onTouchDown: _onReaderTouchDown,
           onTouchUp: _onReaderTouchUp,
           onLoadError: (error) {
-            if (!mounted) return;
+            if (!current()) return;
             setState(() {
               _failed = true;
               _viewerReady = true;

@@ -6,6 +6,22 @@ import 'package:meu_acervo/features/collection/data/local/vault.dart';
 import 'dart:typed_data';
 
 void main() {
+  test(
+    'índice temporário separa acervos, ignora arquivados e troca de geração',
+    () async {
+      final vault = LibraryVault(
+        NativeDatabase.memory(),
+        await AesGcm.with256bits().newSecretKey(),
+      );
+      addTearDown(vault.close);
+      await vault.indexCopies(List.generate(20000, (i) => i % 3 - 1));
+      expect(await vault.copyOrdinals(0, 6000, 3), [18001, 18004, 18007]);
+      expect(await vault.copyOrdinals(1, 0, 2), [2, 5]);
+      await vault.indexCopies([1, -1, 0]);
+      expect(await vault.copyOrdinals(0, 0, 50), [2]);
+      expect(await vault.copyOrdinals(1, 1, 50), isEmpty);
+    },
+  );
   test('capas limitadas e isoladas dos backups', () async {
     final vault = LibraryVault(
       NativeDatabase.memory(),

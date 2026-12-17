@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
-import 'package:meu_acervo/features/collection/data/repositories/rest_library_repository.dart';
+import 'package:meu_acervo/features/collection/domain/repositories/library_repository.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
 import 'package:meu_acervo/features/contributions/data/datasources/contributions_remote_datasource.dart';
 import 'package:meu_acervo/features/contributions/data/repositories/rest_contributions_repository.dart';
@@ -20,18 +20,20 @@ class GuestTransferPage extends StatefulWidget {
     required this.library,
     required this.account,
     required this.api,
+    required this.repository,
   });
 
   final GuestLibrary library;
   final String account;
   final AcervoApi api;
+  final LibraryRepository repository;
 
   @override
   State<GuestTransferPage> createState() => _GuestTransferPageState();
 }
 
 class _GuestTransferPageState extends State<GuestTransferPage> {
-  late final _remote = RestLibraryRepository(widget.api);
+  LibraryRepository get _remote => widget.repository;
   late final _transfer = GuestTransfer(widget.api);
   List<GuestCollection> _sources = [];
   List<GuestCopy> _copies = [];
@@ -289,7 +291,7 @@ class _EditionPicker extends StatefulWidget {
   const _EditionPicker({required this.copy, required this.remote});
 
   final GuestCopy copy;
-  final RestLibraryRepository remote;
+  final LibraryRepository remote;
 
   @override
   State<_EditionPicker> createState() => _EditionPickerState();

@@ -1,3 +1,8 @@
+import '../../data/isbn.dart';
+
+import 'package:meu_acervo/core/errors/library_failure.dart';
+import 'package:meu_acervo/features/catalog/data/book_cover_resolver.dart';
+import 'package:meu_acervo/core/performance/cover_cache.dart';
 import 'package:flutter/foundation.dart';
 import 'package:meu_acervo/features/catalog/domain/repositories/cover_repository.dart';
 
@@ -5,7 +10,7 @@ class CoverPreviewsController extends ChangeNotifier {
   CoverPreviewsController(this._repository);
 
   final CoverRepository _repository;
-  final _covers = <String, Future<Uint8List?>>{};
+  final _covers = CoverCache();
   final _revisions = <String, ValueNotifier<int>>{};
 
   ValueListenable<int> revisionFor(String editionId) {
@@ -33,26 +38,42 @@ class CoverPreviewsController extends ChangeNotifier {
     }
   }
 
-  Future<Uint8List?> load(String editionId) {
-    final cached = _covers.remove(editionId);
-    late final Future<Uint8List?> request;
-    request =
-        cached ??
-        _repository.load(editionId).catchError((
-          Object error,
-          StackTrace stack,
-        ) {
-          if (identical(_covers[editionId], request)) _covers.remove(editionId);
-          Error.throwWithStackTrace(error, stack);
-        });
-    _covers[editionId] = request;
-    if (_covers.length > 32) {
-      _covers.remove(_covers.keys.first);
-    }
-    return request;
+  Future<Uint8List?> load(String editionId) => _covers.load(
+    editionId,
+    () => BookCoverResolver.shared.privateCover(
+      () => _repository.load(editionId),
+    ),
+  );
+
+  final _external = CoverCache(cacheMisses: false);
+  Future<Uint8List?> thumbnail(String id, String? isbn) {
+    final code = isbn13(isbn ?? "");
+    if (code == null) return load(id);
+    final repository = _repository;
+    return _external.load(
+      '$id:$code',
+      () => BookCoverResolver.shared.resolve(
+        code,
+        custom: () async {
+          try {
+            return await load(id);
+          } on LibraryFailure catch (e) {
+            if (e.kind == LibraryFailureKind.network || e.statusCode == 503) {
+              return null;
+            }
+            rethrow;
+          }
+        },
+        catalog: repository is CatalogCoverRepository
+            ? () =>
+                  (repository as CatalogCoverRepository).matchingCover(code, id)
+            : null,
+      ),
+    );
   }
 
   void invalidate(String editionId) {
+    _external.removeWhere((key) => key.startsWith('$editionId:'));
     _covers.remove(editionId);
     final revision = _revisions.remove(editionId);
     if (revision != null) {
@@ -67,6 +88,7 @@ class CoverPreviewsController extends ChangeNotifier {
       revision.dispose();
     }
     _revisions.clear();
+    _external.clear();
     _covers.clear();
     super.dispose();
   }

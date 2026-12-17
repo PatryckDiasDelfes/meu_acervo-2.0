@@ -38,7 +38,9 @@ if [[ -n "${AUTH_RECOVERY_REDIRECT:-}" ]]; then
   recovery_redirect=(--dart-define="AUTH_RECOVERY_REDIRECT=$AUTH_RECOVERY_REDIRECT")
 fi
 
-"${FLUTTER_BIN:-flutter}" build apk --debug --no-pub \
+abi=()
+if [[ "${SPLIT_ABI:-}" == true ]]; then abi=(--split-per-abi); fi
+"${FLUTTER_BIN:-flutter}" build apk --debug --no-pub "${abi[@]}" \
   --dart-define="SUPABASE_URL=${SUPABASE_URL%/}" \
   --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" \
   --dart-define="API_BASE_URL=${API_BASE_URL%/}" \

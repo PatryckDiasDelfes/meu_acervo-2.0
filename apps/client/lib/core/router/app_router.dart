@@ -1,7 +1,4 @@
-import 'dart:async';
-
-import '../../features/collection/data/background.dart';
-import '../../features/collection/data/offline_library.dart';
+import 'account_library_scope.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,15 +10,11 @@ import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/home/presentation/pages/guest_home_page.dart';
 import 'package:meu_acervo/features/home/presentation/pages/guest_access_page.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
-import 'package:meu_acervo/features/guest_library/presentation/guest_transfer_page.dart';
+import 'package:meu_acervo/features/collection/presentation/pages/guest_transfer_page.dart';
 import 'package:meu_acervo/features/account/presentation/pages/account_page.dart';
 import 'package:meu_acervo/features/auth/presentation/pages/recovery_page.dart';
 import 'package:meu_acervo/features/auth/presentation/pages/sign_in_page.dart';
-import 'package:meu_acervo/features/catalog/data/repositories/rest_cover_repository.dart';
-import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
 import 'package:meu_acervo/features/collection/data/repositories/rest_library_repository.dart';
-import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
-import 'package:meu_acervo/features/collection/presentation/pages/workspace_page.dart';
 import 'package:meu_acervo/features/contributions/presentation/pages/contribution_page.dart';
 import 'package:meu_acervo/features/loans/presentation/pages/loans_page.dart';
 import 'package:meu_acervo/features/mascots/presentation/pages/mascot_page.dart';
@@ -95,11 +88,13 @@ GoRouter createAppRouter({
       path: '/incorporar-acervo',
       builder: (_, _) {
         final user = session.session!.user;
+        final accountApi = transferApi(user.id);
         return GuestTransferPage(
           key: ValueKey(user.id),
           library: guestLibrary,
           account: user.email ?? user.id,
-          api: transferApi(user.id),
+          api: accountApi,
+          repository: RestLibraryRepository(accountApi),
         );
       },
     ),
@@ -139,7 +134,9 @@ GoRouter createAppRouter({
 
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
-        final accountId = context.watch<SessionController>().session?.user.id;
+        final accountId = context.select<SessionController, String?>(
+          (s) => s.session?.user.id,
+        );
         return AcervoNavigation(
           key: ValueKey(accountId),
           location: state.uri.path,
@@ -151,64 +148,19 @@ GoRouter createAppRouter({
           routes: [
             GoRoute(
               path: '/acervo',
-              builder: (context, _) =>
-                  context.watch<SessionController>().session == null
-                  ? GuestLibraryPage(
-                      library: guestLibrary,
-                      onSignIn: () => context.push('/entrar'),
-                    )
-                  : MultiProvider(
-                      key: ValueKey(
-                        context.read<SessionController>().session!.user.id,
-                      ),
-                      providers: [
-                        ChangeNotifierProvider(
-                          create: (context) {
-                            final id = context
-                                .read<SessionController>()
-                                .session!
-                                .user
-                                .id;
-                            return OfflineLibrary(
-                              transferApi(id),
-                              id,
-                              schedule: scheduleUpload,
-                              cancel: cancelUpload,
-                            );
-                          },
-                        ),
-                        ChangeNotifierProvider(
-                          create: (scope) {
-                            final id = context
-                                .read<SessionController>()
-                                .session!
-                                .user
-                                .id;
-                            final controller = LibraryController(
-                              RestLibraryRepository(
-                                scope.read<OfflineLibrary>(),
-                              ),
-                              accountId: id,
-                            );
-                            unawaited(controller.initialize());
-                            return controller;
-                          },
-                        ),
-                        ChangeNotifierProvider(
-                          create: (scope) {
-                            final library = scope.read<OfflineLibrary>();
-                            return CoverPreviewsController(
-                              RestCoverRepository(
-                                api,
-                                readCover: library.readCover,
-                                storeCover: library.storeCover,
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                      child: const WorkspacePage(),
-                    ),
+
+              builder: (context, _) {
+                final id = context.select<SessionController, String?>(
+                  (s) => s.session?.user.id,
+                );
+                if (id == null) {
+                  return GuestLibraryPage(
+                    library: guestLibrary,
+                    onSignIn: () => context.go('/entrar', extra: '/acervo'),
+                  );
+                }
+                return AccountLibraryScope(id: id, api: transferApi(id));
+              },
             ),
           ],
         ),
@@ -221,15 +173,14 @@ GoRouter createAppRouter({
                   ? state.uri.replace(path: '/leitura/capitulos').toString()
                   : null,
               builder: (context, _) {
-                final currentSession = context
-                    .watch<SessionController>()
-                    .session;
-                final accountId =
-                    currentSession?.user.id ?? 'offline-epub-preview';
+                final userId = context.select<SessionController, String?>(
+                  (s) => s.session?.user.id,
+                );
+                final accountId = userId ?? 'offline-epub-preview';
                 return EpubLibraryPage(
                   key: ValueKey(accountId),
                   accountId: accountId,
-                  offlineMode: currentSession == null,
+                  offlineMode: userId == null,
                 );
               },
             ),
@@ -239,14 +190,19 @@ GoRouter createAppRouter({
           routes: [
             GoRoute(
               path: '/',
-              builder: (context, _) =>
-                  context.watch<SessionController>().session == null
-                  ? GuestHomePage(
-                      onOpenLibrary: () => context.go('/acervo'),
-                      onOpenEpub: () => context.go('/leitura'),
-                      onSignIn: () => context.push('/entrar'),
+              // A Home é a mesma experiência para visitante e conta.
+              // A autenticação libera recursos conectados nas demais áreas,
+              // mas não substitui a tela principal por outro produto visual.
+              builder: (context, _) => GuestHomePage(
+                onOpenLibrary: () => context.go('/acervo'),
+                onOpenEpub: () => context.go('/leitura'),
+                onSignIn:
+                    context.select<SessionController, bool>(
+                      (s) => s.session == null,
                     )
-                  : const SocialPage(home: true),
+                    ? () => context.go('/entrar')
+                    : null,
+              ),
             ),
           ],
         ),
@@ -255,11 +211,13 @@ GoRouter createAppRouter({
             GoRoute(
               path: '/perfil',
               builder: (context, _) =>
-                  context.watch<SessionController>().session == null
+                  context.select<SessionController, bool>(
+                    (s) => s.session == null,
+                  )
                   ? GuestAccessPage(
                       title: 'Perfil',
                       description: 'Crie sua identidade literária, destaque livros da sua coleção e acompanhe suas atividades.',
-                      onSignIn: () => context.push('/entrar'),
+                      onSignIn: () => context.go('/entrar', extra: '/perfil'),
                     )
                   : const ProfilePage(),
             ),
@@ -270,7 +228,9 @@ GoRouter createAppRouter({
             GoRoute(
               path: '/configuracoes',
               builder: (context, _) =>
-                  context.watch<SessionController>().session == null
+                  context.select<SessionController, bool>(
+                    (s) => s.session == null,
+                  )
                   ? const SettingsPage(offlineMode: true)
                   : const SettingsPage(),
             ),
@@ -279,80 +239,98 @@ GoRouter createAppRouter({
       ],
     ),
 
-    GoRoute(path: '/entrar', builder: (_, _) => const SignInPage()),
+    // Sign-in must be a matched location so session refresh can redirect it.
+    GoRoute(
+      path: '/entrar',
+      builder: (context, state) => PopScope<Object?>(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || session.session != null) return;
+          context.go(switch (state.extra) {
+            '/acervo' => '/acervo',
+            '/perfil' => '/perfil',
+            _ => '/',
+          });
+        },
+        child: const SignInPage(),
+      ),
+    ),
   ],
 );
 
-GoRouter createOfflineRouter(GuestLibrary library) => GoRouter(
-  initialLocation: '/',
-  redirect: (_, state) =>
-      const {
-        '/',
-        '/acervo',
-        '/leitura',
-        '/perfil',
-        '/configuracoes',
-      }.contains(state.matchedLocation)
-      ? null
-      : '/',
-  routes: [
-    StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) =>
-          AcervoNavigation(location: state.uri.path, child: navigationShell),
-      branches: [
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/acervo',
-              builder: (_, _) => GuestLibraryPage(library: library),
+GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) =>
+    GoRouter(
+      initialLocation: '/',
+      redirect: (_, state) =>
+          const {
+            '/',
+            '/acervo',
+            '/leitura',
+            '/perfil',
+            '/configuracoes',
+          }.contains(state.matchedLocation)
+          ? null
+          : '/',
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, navigationShell) => AcervoNavigation(
+            location: state.uri.path,
+            child: navigationShell,
+          ),
+          branches: [
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/acervo',
+                  builder: (_, _) => GuestLibraryPage(library: library),
+                ),
+              ],
             ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/leitura',
-              builder: (_, _) => const EpubLibraryPage(
-                key: ValueKey('offline-epub-preview'),
-                accountId: 'offline-epub-preview',
-                offlineMode: true,
-              ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/leitura',
+                  builder: (_, _) => const EpubLibraryPage(
+                    key: ValueKey('offline-epub-preview'),
+                    accountId: 'offline-epub-preview',
+                    offlineMode: true,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/',
-              builder: (context, _) => GuestHomePage(
-                onOpenLibrary: () => context.go('/acervo'),
-                onOpenEpub: () => context.go('/leitura'),
-                notice: 'Modo local: seus exemplares ficam neste dispositivo. A configuração da API e do Supabase habilita os recursos conectados.',
-              ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/',
+                  builder: (context, _) => GuestHomePage(
+                    onOpenLibrary: () => context.go('/acervo'),
+                    onOpenEpub: () => context.go('/leitura'),
+                    notice: notice ?? 'Modo local: seus exemplares ficam neste dispositivo. A configuração da API e do Supabase habilita os recursos conectados.',
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/perfil',
-              builder: (_, _) => const GuestAccessPage(
-                title: 'Perfil',
-                description: 'O perfil e a identidade literária estarão disponíveis quando a conta estiver configurada.',
-                onSignIn: null,
-              ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/perfil',
+                  builder: (_, _) => const GuestAccessPage(
+                    title: 'Perfil',
+                    description: 'O perfil e a identidade literária estarão disponíveis quando a conta estiver configurada.',
+                    onSignIn: null,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/configuracoes',
-              builder: (_, _) => const SettingsPage(offlineMode: true),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/configuracoes',
+                  builder: (_, _) => const SettingsPage(offlineMode: true),
+                ),
+              ],
             ),
           ],
         ),
       ],
-    ),
-  ],
-);
+    );

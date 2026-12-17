@@ -1,7 +1,7 @@
 import 'package:meu_acervo/core/errors/failure_mapper.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
-import 'package:meu_acervo/features/collection/data/repositories/rest_library_repository.dart';
+import 'package:meu_acervo/features/catalog/data/edition_mapper.dart';
 import 'package:meu_acervo/features/contributions/data/datasources/contributions_remote_datasource.dart';
 import 'package:meu_acervo/features/contributions/domain/repositories/contributions_repository.dart';
 
@@ -33,7 +33,7 @@ class RestContributionsRepository implements ContributionsRepository {
         publisher: publisher,
         isbn: isbn,
       );
-      return RestLibraryRepository.decodeEdition(data);
+      return EditionMapper.decode(data);
     } catch (e) {
       throw mapError(e);
     }

@@ -151,6 +151,11 @@ class EpubReaderAudioController {
       final voiceLocale = currentPreferences.ttsVoiceLocale;
       if (voiceName != null && voiceLocale != null) {
         await audio.setVoice({'name': voiceName, 'locale': voiceLocale});
+      } else {
+        // O idioma do aparelho nem sempre acompanha o idioma do livro.
+        // O padrão do aplicativo é pt-BR; a voz escolhida pelo usuário tem
+        // prioridade quando houver uma preferência explícita.
+        await audio.setLanguage('pt-BR');
       }
       await audio.setSpeechRate(currentPreferences.speechRate);
       await audio.awaitSpeakCompletion(true);
