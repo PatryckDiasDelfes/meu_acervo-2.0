@@ -24,10 +24,12 @@ class FoliatePosition {
   ReaderPosition? _pending;
   Timer? _timer;
   Future<void>? _writing;
-  void schedule(ReaderPosition value) {
+  bool schedule(ReaderPosition value) {
+    if (_pending == value && (_timer?.isActive ?? false)) return false;
     _pending = value;
     _timer?.cancel();
     _timer = Timer(const Duration(milliseconds: 350), flush);
+    return true;
   }
 
   Future<void> flush() async {

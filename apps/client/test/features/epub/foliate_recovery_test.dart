@@ -72,6 +72,14 @@ void main() {
       await Hive.close();
       await dir.delete(recursive: true);
     });
+    test(
+      'preferência pela posição persistida quando a tela traz um CFI antigo',
+      () async {
+        await store().save(next, .4);
+        expect(await store().resume(old), next);
+        expect(await store().resume(null), next);
+      },
+    );
     test('reabre após checkpoint sem chegar à gravação completa', () async {
       await store().checkpoint(location);
       expect(box.get('book')['foliateCfi'], old);

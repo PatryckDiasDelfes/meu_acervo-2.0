@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:meu_acervo/features/epub/engine/foliate_meter_session.dart';
+
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +9,34 @@ import 'package:hive_ce/hive.dart';
 import 'package:meu_acervo/features/reading/data/epub_meter.dart';
 
 void main() {
+  test('fechar antes de abrir o histórico preserva o trecho já lido', () async {
+    final dir = await Directory.systemTemp.createTemp('late_meter');
+    Hive.init(dir.path);
+    addTearDown(() async {
+      await Hive.close();
+      await dir.delete(recursive: true);
+    });
+    final delayed = Completer<EpubMeter>();
+    final session = FoliateMeterSession(
+      'ana',
+      'hash',
+      null,
+      () => fail('falha'),
+      history: delayed.future,
+    );
+    const span = (section: 2, start: 42, end: 126);
+    final pending = session.record(span);
+    session.dispose();
+    final meter = await EpubMeter.open('ana');
+    delayed.complete(meter);
+    await pending;
+    await meter.box.close();
+    final reopened = await EpubMeter.open('ana');
+    expect(reopened.total(hash: 'hash'), 1);
+    expect(await reopened.record('hash', span, DateTime.now()), false);
+    expect(reopened.total(hash: 'hash'), 1);
+  });
+
   test('sincroniza dois aparelhos após falha e reabertura sem somar páginas duplicadas', () async {
     final dir = await Directory.systemTemp.createTemp('meter-sync');
     Hive.init(dir.path);

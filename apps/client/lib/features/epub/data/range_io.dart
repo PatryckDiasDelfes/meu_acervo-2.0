@@ -33,6 +33,9 @@ class _Source implements RangeSource {
   final int size;
   Future<void> _tail = Future.value();
   bool closed = false;
+  // ZIP headers are often followed by nearby metadata. Keep one small window.
+  Uint8List? _window;
+  int _start = 0;
   @override
   Future<Uint8List> read(int offset, int length) {
     if (closed ||
@@ -43,7 +46,21 @@ class _Source implements RangeSource {
       throw RangeError('Intervalo inválido');
     }
     final next = _tail.then((_) async {
+      final cached = _window;
+      final index = offset - _start;
+      if (cached != null && index >= 0 && index + length <= cached.length) {
+        return cached.sublist(index, index + length);
+      }
       await file.setPosition(offset);
+      if (length < 4096) {
+        final block = await file.read((size - offset).clamp(length, 16384));
+        if (block.length < length) {
+          throw const FormatException('EPUB incompleto');
+        }
+        _window = block;
+        _start = offset;
+        return block.sublist(0, length);
+      }
       final bytes = await file.read(length);
       if (bytes.length != length) {
         throw const FormatException('EPUB incompleto');
@@ -59,6 +76,7 @@ class _Source implements RangeSource {
     if (closed) return;
     closed = true;
     await _tail;
+    _window = null;
     await file.close();
   }
 }

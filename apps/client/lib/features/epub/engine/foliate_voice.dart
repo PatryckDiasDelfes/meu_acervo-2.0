@@ -5,6 +5,7 @@ class FoliateVoice {
   final void Function() onFailure;
   bool disposed = false;
   void dispose() {
+    if (disposed) return;
     disposed = true;
     if (speech != null) speak('');
   }

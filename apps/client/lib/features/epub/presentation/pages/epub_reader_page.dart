@@ -647,14 +647,22 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   Future<void> _handleLocationsLoaded() async {
     if (!mounted) return;
-    setState(() => _locationReady = true);
+    if (!_locationReady) {
+      _locationReady = true;
+      _footerRevision.value++;
+    }
+    final generation = _viewerGeneration;
 
     // Some WebViews finish location generation after the first relocation
     // callback. Read the authoritative position once progress becomes valid.
     final revision = _locationRevision;
     try {
       final location = await _readerController.engine.getCurrentLocation();
-      if (!mounted || revision != _locationRevision) return;
+      if (!mounted ||
+          generation != _viewerGeneration ||
+          revision != _locationRevision) {
+        return;
+      }
       _onRelocated(location);
     } catch (error) {
       debugPrint('Não foi possível atualizar a posição EPUB: $error');
@@ -856,6 +864,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       return const Center(child: CircularProgressIndicator());
     }
 
+    final generation = _viewerGeneration;
+    bool current() => mounted && generation == _viewerGeneration;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -867,7 +877,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           initialLocations: initialLocations,
           displaySettings: _initialDisplaySettings!,
           onEpubLoaded: () {
-            if (!mounted) return;
+            if (!current()) return;
             setState(() => _viewerReady = true);
             unawaited(_restoreAnnotations());
             unawaited(_applyDisplaySettings());
@@ -876,16 +886,20 @@ class _EpubReaderPageState extends State<EpubReaderPage>
               unawaited(_reconcileRemotePosition());
             }
           },
-          onLocationLoaded: _handleLocationsLoaded,
+          onLocationLoaded: () async {
+            if (current()) await _handleLocationsLoaded();
+          },
           onLocationsGenerated: (locations) {
-            unawaited(_saveLocations(locations));
+            if (current()) unawaited(_saveLocations(locations));
           },
           onChaptersLoaded: (chapters) {
-            if (mounted) setState(() => _chapters = chapters);
+            if (current()) {
+              _chapters = chapters;
+            }
           },
           onTextSelected: _onTextSelected,
           onDeselection: () {
-            if (!mounted) return;
+            if (!current()) return;
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
             setState(() {
               _selectedText = null;
@@ -896,11 +910,13 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             });
           },
           onFootnoteTapped: _showFootnote,
-          onRelocated: _onRelocated,
+          onRelocated: (location) {
+            if (current()) _onRelocated(location);
+          },
           onTouchDown: _onReaderTouchDown,
           onTouchUp: _onReaderTouchUp,
           onLoadError: (error) {
-            if (!mounted) return;
+            if (!current()) return;
             setState(() {
               _failed = true;
               _viewerReady = true;

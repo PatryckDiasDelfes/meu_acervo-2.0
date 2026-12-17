@@ -194,6 +194,15 @@ class FoliateStore {
 
   Future<String?> resume(String? fallback) async {
     try {
+      final row = latest;
+      if (row['foliateHash'] == hash) {
+        fallback =
+            parsePosition({
+              'cfi': row['foliateCfi'],
+              'progress': row['foliateProgress'] ?? 0,
+            })?.cfi ??
+            fallback;
+      }
       fallback = await _recover(fallback);
     } on HiveError {
       // A read-only library should still open at the last committed position.

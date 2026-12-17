@@ -2,7 +2,7 @@ import 'foliate_event.dart';
 import '../presentation/services/epub_reader_annotation_export_service.dart';
 import '../presentation/services/epub_reader_text_selection_service.dart';
 import '../data/range_source.dart';
-import '../../reading/data/epub_meter.dart';
+import 'foliate_meter_session.dart';
 import 'foliate_store.dart';
 
 import 'foliate_position.dart';
@@ -58,63 +58,21 @@ class FoliatePage extends StatefulWidget {
 }
 
 class _State extends State<FoliatePage> with WidgetsBindingObserver {
-  late final dwell = ReadingDwell(record);
-
-  late final history = EpubMeter.open(widget.account);
-  Timer? _upload;
-  Future<void> syncMeter() async {
-    _upload?.cancel();
-    _upload = null;
-    final remote = widget.store.sync;
-    if (remote == null) return;
-
-    try {
-      final meter = await history;
-      await meter.reconcile(widget.store.hash, (after, events) async {
-        if (remote.client.auth.currentUser?.id != remote.accountId) return [];
-        return await remote.client
-            .rpc<List>(
-              'sync_epub_meter',
-              params: {
-                'p_owner': remote.accountId,
-                'p_book': remote.hash,
-                'p_after': after,
-                'p_events': events,
-              },
-            )
-            .timeout(const Duration(seconds: 6));
-      });
-    } catch (_) {
-      // Offline or migration pending. Pending spans remain in the local journal.
-    }
-  }
-
-  Future<void> record(ReadingSpan span) async {
-    try {
-      final meter = await history;
-      await meter.record(
-        widget.store.hash,
-        span,
-        DateTime.now(),
-        enqueue: widget.store.sync != null,
-      );
-      if (mounted && widget.store.sync != null) {
-        _upload ??= Timer(const Duration(minutes: 1), () {
-          _upload = null;
-          unawaited(syncMeter());
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => saveFailed = true);
-    }
+  late final meterSession = FoliateMeterSession(
+    widget.account,
+    widget.store.hash,
+    widget.store.sync,
+    _saveError,
+  );
+  void _saveError() {
+    if (mounted && !saveFailed) setState(() => saveFailed = true);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    dwell.active(state == AppLifecycleState.resumed);
+    meterSession.active(state == AppLifecycleState.resumed);
     if (state != AppLifecycleState.resumed) {
       unawaited(position.flush());
-      if (_upload != null) unawaited(syncMeter());
     }
   }
 
@@ -129,13 +87,13 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
     }
   });
   late final position = FoliatePosition(widget.store.save, () {
-    if (mounted) setState(() => saveFailed = true);
+    _saveError();
   });
   Future<void> change(Map data) async {
     try {
       await widget.store.change(data);
     } catch (_) {
-      if (mounted) setState(() => saveFailed = true);
+      _saveError();
     }
   }
 
@@ -150,11 +108,11 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
       );
     }
-    dwell.active(
+    meterSession.active(
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
     );
 
-    unawaited(syncMeter());
+    unawaited(meterSession.sync());
     timeout = Timer(const Duration(seconds: 45), fail);
     unawaited(load());
   }
@@ -179,7 +137,7 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
     try {
       final resume = widget.store.resume(widget.position);
       final (shell, position) = await (template(), resume).wait;
-      if (!mounted) return;
+      if (!mounted || failed) return;
       final accent = Theme.of(context).colorScheme.primary
           .toARGB32()
           .toRadixString(16)
@@ -202,7 +160,10 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
   void fail() {
     if (!mounted || failed) return;
     timeout?.cancel();
-    dwell.show(null);
+    meterSession.dwell.show(null);
+    host = null;
+    unawaited(position.flush());
+    voice.dispose();
     setState(() => failed = true);
   }
 
@@ -242,7 +203,7 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
 
   Future<void> meterSummary() async {
     try {
-      final meter = await history;
+      final meter = await meterSession.history;
       if (!mounted) return;
       final count = meter.total(hash: widget.store.hash);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -253,7 +214,7 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
         ),
       );
     } catch (_) {
-      if (mounted) setState(() => saveFailed = true);
+      _saveError();
     }
   }
 
@@ -279,16 +240,15 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
             if (voice.speech != null) unawaited(voice.speak(''));
         }
       case PositionEvent(:final location):
-        if (ready) {
+        if (ready && position.schedule(location)) {
           unawaited(
             widget.store.checkpoint(location).catchError((Object _) {
-              if (mounted && !saveFailed) setState(() => saveFailed = true);
+              _saveError();
             }),
           );
-          position.schedule(location);
         }
       case VisibilityEvent(:final span):
-        dwell.show(span);
+        if (ready) meterSession.dwell.show(span);
       case SpeechEvent(:final text):
         unawaited(voice.speak(text));
       case LookupEvent(:final text, :final translate):
@@ -302,13 +262,13 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
   void dispose() {
     timeout?.cancel();
     unawaited(position.flush());
-    if (_upload != null) unawaited(syncMeter());
+
     voice.dispose();
     WidgetsBinding.instance.removeObserver(this);
     if (!kIsWeb) {
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
-    dwell.dispose();
+    meterSession.dispose();
     super.dispose();
   }
 
