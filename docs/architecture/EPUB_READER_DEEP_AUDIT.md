@@ -397,3 +397,18 @@ A Page passou de 953 para 956 linhas físicas nesta extração; portanto, a muda
 A revisão adicional identificou também o caso em que a navegação local ocorre **antes** do início da reconciliação remota. O coordenador agora mantém o indicador `_hasLocalNavigation` e não inicia a reconciliação quando uma posição local já foi observada. Isso complementa a invalidação por revisão durante uma requisição pendente e a proteção por geração do viewer.
 
 Foi acrescentado teste para confirmar que, após uma navegação local já registrada, a função de reconciliação remota sequer é chamada. A bateria de testes de concorrência agora cobre: posição local anterior à reconciliação, primeira navegação local durante a requisição e troca de geração durante a requisição.
+
+
+## 12. Registro de execução — integração com recursos do sistema
+
+Foi extraído o `EpubReaderSystemController`, responsável por centralizar:
+- tratamento das teclas físicas de volume, respeitando preferência habilitada, paginação ativa e estado de erro;
+- entrada e restauração do modo imersivo no Android;
+- aplicação e restauração do bloqueio de orientação;
+- injeção dos efeitos de sistema para permitir testes sem depender de canais nativos.
+
+A Page mantém apenas o ciclo de vida dos recursos e encaminha os eventos ao controller. O controller não persiste preferências nem decide regras visuais; recebe o estado atual por callbacks e executa somente a integração com o sistema operacional.
+
+Foram adicionados testes para teclas de volume, estados em que a navegação por volume deve ser ignorada, restauração da orientação e ausência de chamadas de orientação na Web.
+
+**Validação:** a extração está registrada no código e os testes foram adicionados. A execução de `flutter analyze`, testes Flutter e builds ainda depende de CI verde. A falha anterior de CI ocorreu no `dart format` antes dessas etapas; não representa aprovação da compilação.

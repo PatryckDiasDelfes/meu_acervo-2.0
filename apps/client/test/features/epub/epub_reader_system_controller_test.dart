@@ -63,7 +63,9 @@ void main() {
         readerFailed: () => false,
         onNextPage: () {},
         onPreviousPage: () {},
-        setPreferredOrientations: (value) async => applied = value,
+        setPreferredOrientations: (value) async {
+          applied = value;
+        },
       );
 
       await controller.applyOrientation(
@@ -84,7 +86,9 @@ void main() {
         readerFailed: () => false,
         onNextPage: () {},
         onPreviousPage: () {},
-        setPreferredOrientations: (_) async => calls++,
+        setPreferredOrientations: (_) async {
+          calls++;
+        },
       );
 
       await controller.restoreOrientation();

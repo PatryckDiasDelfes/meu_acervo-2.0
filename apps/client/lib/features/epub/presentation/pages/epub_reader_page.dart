@@ -302,9 +302,14 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
     _syncClock();
     setState(() => _settingsReady = true);
-    if (widget.readerViewOverride != null || kIsWeb) return;
+    if (widget.readerViewOverride != null ||
+        kIsWeb ||
+        _readerController.preferences.orientationLock !=
+            EpubReaderOrientationLock.current) {
+      return;
+    }
     await _systemController.applyOrientation(
-      lock: _readerController.preferences.orientationLock,
+      lock: EpubReaderOrientationLock.current,
       currentOrientation: MediaQuery.orientationOf(context),
     );
   }
