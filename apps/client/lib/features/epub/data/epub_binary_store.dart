@@ -54,4 +54,3 @@ Future<void> restoreEpubFile(
 }
 
 String _digest(Uint8List bytes) => sha256.convert(bytes).toString();
-
