@@ -1,3 +1,5 @@
+import 'epub_checkpoint.dart';
+
 import 'package:file_selector/file_selector.dart';
 
 import 'dart:typed_data';
@@ -60,7 +62,7 @@ class EpubLibraryRepository {
     final box = await library;
     final stored = box.get(id);
     if (stored is! Map) return;
-    await box.delete(id);
+    await box.deleteAll([id, foliateCheckpointKey(id)]);
     await _discardUnused(box, stored['storagePath']);
   }
 

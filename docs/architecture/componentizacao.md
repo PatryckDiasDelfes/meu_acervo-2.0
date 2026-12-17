@@ -1,5 +1,11 @@
 # Plano de componentização do Meu Acervo
 
+## Leitura após 9e5ce4d
+
+FoliateEvent aceita uma ação por mensagem. PositionEvent alimenta a retomada, enquanto VisibilityEvent controla a permanência para o paginômetro. A caixa local de cada conta guarda uma posição provisória por livro, validada pelo hash e pelo horário na reabertura. O registro provisório é removido depois da confirmação ou ao excluir o livro. A recuperação depende da conclusão da escrita provisória. Testes em foliate_recovery_test.dart simulam interrupção antes da gravação completa e reabertura do Hive.
+
+O leitor clássico usa abas separadas para Fonte, Layout, Temas e Mais. A folha de configurações coordena os callbacks e a barra de brilho. O painel Aa do Foliate permanece independente. Ainda é necessário medir o custo das escritas e simular encerramento forçado em Android físico.
+
 ## Rodada crítica sobre 35f42eb
 
 - AccountLibraryScope monta os providers com a identidade da sessão e cliente de API vinculado à conta. A navegação já tinha uma chave por usuário. A rota do acervo agora também observa diretamente o identificador. O visitante continua com seu próprio adaptador e a mesma LibraryScreen.

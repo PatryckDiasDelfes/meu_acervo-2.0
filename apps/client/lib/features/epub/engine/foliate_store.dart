@@ -1,3 +1,6 @@
+import '../data/epub_checkpoint.dart';
+import 'foliate_position.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -134,7 +137,68 @@ class FoliateStore {
     });
   }
 
+  // The library box is account-specific. Keep pending positions separate
+  // from large book records so paging does not rewrite embedded EPUB bytes.
+  String get _journalKey => foliateCheckpointKey(id);
+
+  Future<void> checkpoint(ReaderPosition location) async {
+    final row = latest;
+    if (row['foliateHash'] == hash &&
+        row['foliateCfi'] == location.cfi &&
+        !box.containsKey(_journalKey)) {
+      return;
+    }
+    await box.put(
+      _journalKey,
+      jsonEncode({
+        'hash': hash,
+        'cfi': location.cfi,
+        'progress': location.progress,
+        'at': DateTime.now().toUtc().toIso8601String(),
+      }),
+    );
+  }
+
+  Future<String?> _recover(String? fallback) async {
+    final raw = box.get(_journalKey);
+    if (raw is! String || raw.length > 32768) return fallback;
+    final Object? entry;
+    try {
+      entry = jsonDecode(raw);
+    } on FormatException {
+      return fallback;
+    }
+    if (entry is! Map || entry['hash'] != hash || entry['at'] is! String) {
+      return fallback;
+    }
+    final location = parsePosition(entry);
+    final at = DateTime.tryParse(entry['at']);
+    if (location == null || at == null) return fallback;
+    final row = latest;
+    final committed = row['foliateHash'] == hash
+        ? DateTime.tryParse(row['foliateTime']?.toString() ?? '')
+        : null;
+    final newer = committed == null || at.isAfter(committed);
+    if (newer) {
+      await box.put(id, {
+        ...row,
+        'foliateHash': hash,
+        'foliateCfi': location.cfi,
+        'foliateProgress': location.progress,
+        'foliateTime': entry['at'],
+      });
+    }
+    if (box.get(_journalKey) == raw) await box.delete(_journalKey);
+    return newer ? location.cfi : fallback;
+  }
+
   Future<String?> resume(String? fallback) async {
+    try {
+      fallback = await _recover(fallback);
+    } on HiveError {
+      // A read-only library should still open at the last committed position.
+      return fallback;
+    }
     final service = sync;
     if (service == null) return fallback;
     try {
@@ -183,7 +247,24 @@ class FoliateStore {
 
   Future<void> save(String cfi, double progress) async {
     final row = latest;
-    if (row['foliateCfi'] == cfi && row['foliateHash'] == hash) return;
+    final journal = box.get(_journalKey);
+    if (journal is String) {
+      try {
+        final entry = jsonDecode(journal);
+        if (entry is Map &&
+            entry['hash'] == hash &&
+            parsePosition(entry) != null &&
+            entry['cfi'] != cfi) {
+          return;
+        }
+      } on FormatException {
+        /* Replace a damaged checkpoint. */
+      }
+    }
+    if (row['foliateCfi'] == cfi && row['foliateHash'] == hash) {
+      if (journal != null) await box.delete(_journalKey);
+      return;
+    }
     final now = DateTime.now().toUtc().toIso8601String();
     await box.put(id, {
       ...row,
@@ -192,6 +273,9 @@ class FoliateStore {
       'foliateTime': now,
       'foliateProgress': progress,
     });
+    if (journal != null && box.get(_journalKey) == journal) {
+      await box.delete(_journalKey);
+    }
     final service = sync;
     if (service != null) {
       unawaited(

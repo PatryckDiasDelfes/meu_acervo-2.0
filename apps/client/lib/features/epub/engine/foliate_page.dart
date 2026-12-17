@@ -1,3 +1,4 @@
+import 'foliate_event.dart';
 import '../presentation/services/epub_reader_annotation_export_service.dart';
 import '../presentation/services/epub_reader_text_selection_service.dart';
 import '../data/range_source.dart';
@@ -257,58 +258,43 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
   }
 
   void event(String raw) {
-    if (!mounted || failed || raw.length > 8192) return;
-    try {
-      final data = jsonDecode(raw);
-      if (data is! Map) return;
-      if (data['export'] == true) unawaited(exportNotes());
-      if (data['meter'] == true) unawaited(meterSummary());
-      if (data['exit'] == true) {
-        Navigator.of(context).pop();
+    if (!mounted || failed) return;
+    switch (FoliateEvent.parse(raw)) {
+      case null:
         return;
-      }
-      if (data['lookup'] case final String text
-          when text.trim().isNotEmpty && text.length <= 1500) {
-        unawaited(lookup(text, data['translate'] == true));
-      }
-      if (data['error'] == true) {
-        fail();
-        return;
-      }
-      if (data['ready'] == true) {
-        setState(() => ready = true);
-        timeout?.cancel();
-      }
-      if (data['speak'] is String) unawaited(voice.speak(data['speak']));
-      if (data['stop'] == true && voice.speech != null) {
-        unawaited(voice.speak(''));
-      }
-      if (data.containsKey('bookmark') ||
-          data.containsKey('mark') ||
-          data.containsKey('remove') ||
-          data.containsKey('prefs')) {
+      case ActionEvent(:final action):
+        switch (action) {
+          case ReaderAction.ready:
+            if (!ready) setState(() => ready = true);
+            timeout?.cancel();
+          case ReaderAction.exit:
+            Navigator.of(context).pop();
+          case ReaderAction.error:
+            fail();
+          case ReaderAction.export:
+            unawaited(exportNotes());
+          case ReaderAction.meter:
+            unawaited(meterSummary());
+          case ReaderAction.stop:
+            if (voice.speech != null) unawaited(voice.speak(''));
+        }
+      case PositionEvent(:final location):
+        if (ready) {
+          unawaited(
+            widget.store.checkpoint(location).catchError((Object _) {
+              if (mounted && !saveFailed) setState(() => saveFailed = true);
+            }),
+          );
+          position.schedule(location);
+        }
+      case VisibilityEvent(:final span):
+        dwell.show(span);
+      case SpeechEvent(:final text):
+        unawaited(voice.speak(text));
+      case LookupEvent(:final text, :final translate):
+        unawaited(lookup(text, translate));
+      case EditEvent(:final data):
         unawaited(change(data));
-      }
-      if (data.containsKey('visible')) {
-        final span = data['visible'];
-        dwell.show(
-          span is Map &&
-                  span['section'] is int &&
-                  span['start'] is int &&
-                  span['end'] is int
-              ? (
-                  section: span['section'] as int,
-                  start: span['start'] as int,
-                  end: span['end'] as int,
-                )
-              : null,
-        );
-      }
-      if (!ready) return;
-      final location = parsePosition(data);
-      if (location != null) position.schedule(location);
-    } on FormatException {
-      return;
     }
   }
 
