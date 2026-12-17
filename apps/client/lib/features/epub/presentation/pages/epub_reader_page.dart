@@ -950,4 +950,3 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 }
-
