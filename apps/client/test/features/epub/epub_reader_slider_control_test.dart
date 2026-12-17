@@ -31,35 +31,34 @@ void main() {
     expect(changes, isNotEmpty);
   });
 
-  testWidgets(
-    'mantém a prévia ao vivo e confirma o último valor ao soltar',
-    (tester) async {
-      final changes = <double>[];
-      final commits = <double>[];
+  testWidgets('mantém a prévia ao vivo e confirma o último valor ao soltar', (
+    tester,
+  ) async {
+    final changes = <double>[];
+    final commits = <double>[];
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: EpubReaderSliderControl(
-              label: 'Tamanho da fonte',
-              value: '18 px',
-              current: 18,
-              min: 14,
-              max: 40,
-              divisions: 26,
-              onChanged: changes.add,
-              onChangeEnd: commits.add,
-            ),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EpubReaderSliderControl(
+            label: 'Tamanho da fonte',
+            value: '18 px',
+            current: 18,
+            min: 14,
+            max: 40,
+            divisions: 26,
+            onChanged: changes.add,
+            onChangeEnd: commits.add,
           ),
         ),
-      );
+      ),
+    );
 
-      await tester.drag(find.byType(Slider), const Offset(80, 0));
-      await tester.pump();
+    await tester.drag(find.byType(Slider), const Offset(80, 0));
+    await tester.pump();
 
-      expect(changes, isNotEmpty);
-      expect(commits, hasLength(1));
-      expect(commits.single, changes.last);
-    },
-  );
+    expect(changes, isNotEmpty);
+    expect(commits, hasLength(1));
+    expect(commits.single, changes.last);
+  });
 }

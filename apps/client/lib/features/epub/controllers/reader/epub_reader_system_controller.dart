@@ -18,7 +18,7 @@ class EpubReaderSystemController {
     required this.onPreviousPage,
     Future<void> Function(SystemUiMode mode)? setSystemUiMode,
     Future<void> Function(List<DeviceOrientation> orientations)?
-        setPreferredOrientations,
+    setPreferredOrientations,
   }) : _setSystemUiMode =
            setSystemUiMode ?? SystemChrome.setEnabledSystemUIMode,
        _setPreferredOrientations =
@@ -33,7 +33,7 @@ class EpubReaderSystemController {
   final VoidCallback onPreviousPage;
   final Future<void> Function(SystemUiMode mode) _setSystemUiMode;
   final Future<void> Function(List<DeviceOrientation> orientations)
-      _setPreferredOrientations;
+  _setPreferredOrientations;
 
   Future<void> handlePlatformCall(MethodCall call) async {
     if (call.method != 'volumeKey' ||

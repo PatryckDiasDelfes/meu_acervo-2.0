@@ -19,35 +19,23 @@ void main() {
       controller.onTouchDown(0.5, 0.5);
       now = now.add(const Duration(milliseconds: 120));
 
-      expect(
-        controller.onTouchUp(0.5, 0.5, selectionActive: false),
-        isTrue,
-      );
+      expect(controller.onTouchUp(0.5, 0.5, selectionActive: false), isTrue);
     });
 
     test('ignora toque com deslocamento', () {
       controller.onTouchDown(0.5, 0.5);
       now = now.add(const Duration(milliseconds: 100));
 
-      expect(
-        controller.onTouchUp(0.6, 0.5, selectionActive: false),
-        isFalse,
-      );
+      expect(controller.onTouchUp(0.6, 0.5, selectionActive: false), isFalse);
     });
 
     test('ignora toque longo e toque durante seleção', () {
       controller.onTouchDown(0.5, 0.5);
       now = now.add(const Duration(milliseconds: 400));
-      expect(
-        controller.onTouchUp(0.5, 0.5, selectionActive: false),
-        isFalse,
-      );
+      expect(controller.onTouchUp(0.5, 0.5, selectionActive: false), isFalse);
 
       controller.onTouchDown(0.5, 0.5);
-      expect(
-        controller.onTouchUp(0.5, 0.5, selectionActive: true),
-        isFalse,
-      );
+      expect(controller.onTouchUp(0.5, 0.5, selectionActive: true), isFalse);
     });
 
     test('restaura visibilidade anterior após seleção na Web', () {
@@ -58,13 +46,16 @@ void main() {
       expect(controller.isVisible, isFalse);
     });
 
-    test('mantém controles visíveis se já estavam abertos antes da seleção', () {
-      controller.show();
-      controller.onSelectionStarted(isWeb: true);
-      controller.onSelectionCleared(isWeb: true);
+    test(
+      'mantém controles visíveis se já estavam abertos antes da seleção',
+      () {
+        controller.show();
+        controller.onSelectionStarted(isWeb: true);
+        controller.onSelectionCleared(isWeb: true);
 
-      expect(controller.isVisible, isTrue);
-    });
+        expect(controller.isVisible, isTrue);
+      },
+    );
 
     test('não altera visibilidade por seleção em plataforma nativa', () {
       controller.onSelectionStarted(isWeb: false);

@@ -93,10 +93,7 @@ void main() {
         selectionCfi: 'epubcfi(/6/2)',
       );
 
-      expect(
-        await controller.lookup(selection, translate: true),
-        isNull,
-      );
+      expect(await controller.lookup(selection, translate: true), isNull);
       expect(service.lookedUpText, isNull);
     });
 

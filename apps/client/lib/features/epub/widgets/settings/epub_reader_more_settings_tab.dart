@@ -89,9 +89,8 @@ class EpubReaderMoreSettingsTab extends StatelessWidget {
           min: 0.05,
           max: 0.8,
           divisions: 15,
-          onChanged: (v) => preview(
-            bindings.preferences.copyWith(rulerOpacity: v),
-          ),
+          onChanged: (v) =>
+              preview(bindings.preferences.copyWith(rulerOpacity: v)),
           onChangeEnd: (v) => update(
             () => bindings.updatePreferences(
               bindings.preferences.copyWith(rulerOpacity: v),
@@ -105,9 +104,8 @@ class EpubReaderMoreSettingsTab extends StatelessWidget {
           min: 20,
           max: 100,
           divisions: 16,
-          onChanged: (v) => preview(
-            bindings.preferences.copyWith(rulerHeight: v),
-          ),
+          onChanged: (v) =>
+              preview(bindings.preferences.copyWith(rulerHeight: v)),
           onChangeEnd: (v) => update(
             () => bindings.updatePreferences(
               bindings.preferences.copyWith(rulerHeight: v),
@@ -252,9 +250,8 @@ class EpubReaderMoreSettingsTab extends StatelessWidget {
         min: 0.25,
         max: 1.0,
         divisions: 15,
-        onChanged: (value) => preview(
-          bindings.preferences.copyWith(speechRate: value),
-        ),
+        onChanged: (value) =>
+            preview(bindings.preferences.copyWith(speechRate: value)),
         onChangeEnd: (value) => update(
           () => bindings.updatePreferences(
             bindings.preferences.copyWith(speechRate: value),

@@ -35,11 +35,7 @@ class EpubReaderControlsController {
     _touchStartedAt = _clock();
   }
 
-  bool onTouchUp(
-    double x,
-    double y, {
-    required bool selectionActive,
-  }) {
+  bool onTouchUp(double x, double y, {required bool selectionActive}) {
     final startX = _touchStartX;
     final startY = _touchStartY;
     final startedAt = _touchStartedAt;
@@ -55,7 +51,8 @@ class EpubReaderControlsController {
     }
 
     final moved = (x - startX).abs() > 0.025 || (y - startY).abs() > 0.025;
-    if (moved || _clock().difference(startedAt) > const Duration(milliseconds: 350)) {
+    if (moved ||
+        _clock().difference(startedAt) > const Duration(milliseconds: 350)) {
       return false;
     }
 

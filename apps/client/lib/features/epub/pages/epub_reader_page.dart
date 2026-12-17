@@ -112,8 +112,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   late final EpubReaderSystemController _systemController =
       EpubReaderSystemController(
         isWeb: kIsWeb,
-        supportsImmersiveMode: _supportsAndroidReaderControls &&
-            widget.readerViewOverride == null,
+        supportsImmersiveMode:
+            _supportsAndroidReaderControls && widget.readerViewOverride == null,
         volumePageTurningEnabled: () =>
             _readerController.preferences.volumePageTurning,
         isPaginated: () =>
@@ -643,7 +643,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _readerPlatformChannel.setMethodCallHandler(_systemController.handlePlatformCall);
+    _readerPlatformChannel.setMethodCallHandler(
+      _systemController.handlePlatformCall,
+    );
     unawaited(_systemController.enterImmersiveMode());
     if (widget.readerViewOverride == null) {
       _audioController.initialize();
