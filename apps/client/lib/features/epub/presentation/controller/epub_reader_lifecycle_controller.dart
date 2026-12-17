@@ -12,6 +12,7 @@ class EpubReaderLifecycleController {
   final void Function() _onClockChanged;
 
   bool isActive = true;
+  bool get isClockRunning => _clockTimer != null;
   DateTime clockNow = DateTime.now();
   Timer? _clockTimer;
   bool _disposed = false;
