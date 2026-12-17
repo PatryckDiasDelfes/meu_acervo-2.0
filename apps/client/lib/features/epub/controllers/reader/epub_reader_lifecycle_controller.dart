@@ -4,11 +4,11 @@ import 'dart:async';
 class EpubReaderLifecycleController {
   EpubReaderLifecycleController({
     DateTime Function()? clock,
-    required void Function() this._onClockChanged,
+    required this.onClockChanged,
   }) : _clock = clock ?? DateTime.now;
 
   final DateTime Function() _clock;
-  final void Function() _onClockChanged;
+  final void Function() onClockChanged;
 
   bool isActive = true;
   bool get isClockRunning => _clockTimer != null;
@@ -31,11 +31,11 @@ class EpubReaderLifecycleController {
     }
     if (_clockTimer != null) return;
     clockNow = _clock();
-    _onClockChanged();
+    onClockChanged();
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (_disposed || !isActive) return;
       clockNow = _clock();
-      _onClockChanged();
+      onClockChanged();
     });
   }
 
