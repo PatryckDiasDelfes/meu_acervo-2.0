@@ -32,7 +32,7 @@ void main() {
   });
 
   testWidgets(
-    'caracterização: com callback de commit, não propaga alterações intermediárias',
+    'mantém a prévia ao vivo e confirma o último valor ao soltar',
     (tester) async {
       final changes = <double>[];
       final commits = <double>[];
@@ -57,9 +57,9 @@ void main() {
       await tester.drag(find.byType(Slider), const Offset(80, 0));
       await tester.pump();
 
-      // Registra o contrato atual antes da correção de atualização ao vivo.
-      expect(changes, isEmpty);
+      expect(changes, isNotEmpty);
       expect(commits, hasLength(1));
+      expect(commits.single, changes.last);
     },
   );
 }
