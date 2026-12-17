@@ -23,7 +23,7 @@ class EpubReaderNavigationController {
 
   Future<List<EpubSearchResult>> searchBook(String query) {
     final normalized = query.trim();
-    if (normalized.isEmpty) return Future.value(const []);
+    if (normalized.isEmpty) return Future.value(const <EpubSearchResult>[]);
     return search(normalized);
   }
 
