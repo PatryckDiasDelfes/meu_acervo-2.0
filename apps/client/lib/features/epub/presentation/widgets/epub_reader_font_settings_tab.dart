@@ -14,8 +14,11 @@ class EpubReaderFontSettingsTab extends StatelessWidget {
     required this.backgroundColor,
     required this.foregroundColor,
     required this.onFontFamilyChanged,
+    required this.onFontSizePreview,
     required this.onFontSizeChanged,
+    required this.onLineHeightPreview,
     required this.onLineHeightChanged,
+    required this.onParagraphSpacingPreview,
     required this.onParagraphSpacingChanged,
   });
 
@@ -27,8 +30,11 @@ class EpubReaderFontSettingsTab extends StatelessWidget {
   final Color backgroundColor;
   final Color foregroundColor;
   final ValueChanged<String> onFontFamilyChanged;
+  final ValueChanged<int> onFontSizePreview;
   final ValueChanged<int> onFontSizeChanged;
+  final ValueChanged<double> onLineHeightPreview;
   final ValueChanged<double> onLineHeightChanged;
+  final ValueChanged<double> onParagraphSpacingPreview;
   final ValueChanged<double> onParagraphSpacingChanged;
 
   @override
@@ -61,7 +67,7 @@ class EpubReaderFontSettingsTab extends StatelessWidget {
           min: 14,
           max: 40,
           divisions: 26,
-          onChanged: (_) {},
+          onChanged: (value) => onFontSizePreview(value.round()),
           onChangeEnd: (value) => onFontSizeChanged(value.round()),
         ),
         EpubReaderSliderControl(
@@ -71,7 +77,7 @@ class EpubReaderFontSettingsTab extends StatelessWidget {
           min: 1,
           max: 2.5,
           divisions: 15,
-          onChanged: (_) {},
+          onChanged: onLineHeightPreview,
           onChangeEnd: onLineHeightChanged,
         ),
         EpubReaderSliderControl(
@@ -81,7 +87,7 @@ class EpubReaderFontSettingsTab extends StatelessWidget {
           min: 0,
           max: 3,
           divisions: 30,
-          onChanged: (_) {},
+          onChanged: onParagraphSpacingPreview,
           onChangeEnd: onParagraphSpacingChanged,
         ),
         const SizedBox(height: 12),
