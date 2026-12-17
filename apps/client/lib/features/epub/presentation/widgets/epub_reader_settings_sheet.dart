@@ -52,6 +52,11 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
           if (!immediate && context.mounted) setSheetState(() {});
         }
 
+        void preview(EpubReaderPreferences next) {
+          widget.bindings.previewPreferences(next);
+          if (context.mounted) setSheetState(() {});
+        }
+
         Widget fontTab() => EpubReaderFontSettingsTab(
           fontFamilies: widget.bindings.fontFamilies,
           selectedFontFamily: widget.bindings.fontFamily,
@@ -69,6 +74,13 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
               ),
             ),
           ),
+          onFontSizePreview: (value) => preview(
+            widget.bindings.preferences.copyWith(
+              fontSize: value,
+              respectPublisherStyles: false,
+              preset: EpubReaderPreset.custom,
+            ),
+          ),
           onFontSizeChanged: (value) => update(
             () => widget.bindings.updatePreferences(
               widget.bindings.preferences.copyWith(
@@ -78,6 +90,13 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
               ),
             ),
           ),
+          onLineHeightPreview: (value) => preview(
+            widget.bindings.preferences.copyWith(
+              lineHeight: value,
+              respectPublisherStyles: false,
+              preset: EpubReaderPreset.custom,
+            ),
+          ),
           onLineHeightChanged: (value) => update(
             () => widget.bindings.updatePreferences(
               widget.bindings.preferences.copyWith(
@@ -85,6 +104,13 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                 respectPublisherStyles: false,
                 preset: EpubReaderPreset.custom,
               ),
+            ),
+          ),
+          onParagraphSpacingPreview: (value) => preview(
+            widget.bindings.preferences.copyWith(
+              paragraphSpacing: value,
+              respectPublisherStyles: false,
+              preset: EpubReaderPreset.custom,
             ),
           ),
           onParagraphSpacingChanged: (value) => update(
@@ -139,6 +165,12 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                 pageMargin: value,
                 preset: EpubReaderPreset.custom,
               ),
+            ),
+          ),
+          onVerticalPageMarginPreview: (value) => preview(
+            widget.bindings.preferences.copyWith(
+              verticalPageMargin: value,
+              preset: EpubReaderPreset.custom,
             ),
           ),
           onVerticalPageMarginChanged: (value) => update(
@@ -206,6 +238,7 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                     EpubReaderMoreSettingsTab(
                       bindings: widget.bindings,
                       update: update,
+                      preview: preview,
                     ),
                   ],
                 ),
@@ -238,7 +271,10 @@ class _EpubReaderSettingsSheetState extends State<EpubReaderSettingsSheet> {
                           min: 0,
                           max: 1,
                           divisions: 20,
-                          onChanged: (_) {},
+                          onChanged: (value) {
+                            widget.bindings.previewApplicationBrightness(value);
+                            if (context.mounted) setSheetState(() {});
+                          },
                           onChangeEnd: (value) => update(
                             () =>
                                 widget.bindings.setApplicationBrightness(value),
