@@ -6,7 +6,7 @@ body{display:flex;flex-direction:column;height:100vh;margin:0;font:16px sans-ser
 foliate-view{display:block;flex:1;min-height:0}
 footer{display:flex;align-items:center;padding:4px;gap:4px}
 footer{justify-content:space-evenly}#chapter,output{font-size:13px;padding:2px 6px;text-align:center;overflow:hidden;white-space:normal;text-overflow:ellipsis}
-button{min-width:44px;height:48px;border:0;border-radius:12px;color:white;background:ACCENT;font-size:18px}
+button{min-width:44px;height:48px;border:0;border-radius:12px;color:white;background:var(--brand);font-size:18px}
 
 nav{display:flex;overflow:auto;gap:5px;padding:5px}
 nav button,dialog button{height:auto;min-height:44px;min-width:max-content;font-size:15px;padding:8px 12px}
@@ -28,11 +28,98 @@ nav{top:0;flex-wrap:wrap;justify-content:center}
 body:not(.show) nav,body:not(.show) #panel{display:none}
 #results button{overflow-wrap:anywhere}
 
+:root{--accent:ACCENT;--brand:var(--accent)}
+body{--muted:#61646a;--line:#dedfe1;--surface:#fff;--wash:#f5f5f6;--ink:#222327}
+body.night{--brand:color-mix(in srgb,var(--accent) 38%,white);--muted:#bbbcc0;--line:#46464a;--surface:#232326;--wash:#303034;--ink:#f3f3f4;color-scheme:dark}
+nav,#panel{background:var(--surface);color:var(--ink)}
+nav{padding:4px 8px;gap:0 4px;align-items:center}
+nav button,footer button,#appearance button{font:500 14px system-ui;color:inherit;background:none;border-radius:9px;min-width:44px;min-height:44px;padding:6px 9px}
+nav button:active,footer button:active,#appearance button:active{background:var(--wash)}
+#theme{font: bold 23px Georgia,serif;color:var(--brand);background:var(--wash)}
+#exit,footer button{font-size:24px}
+#panel{padding-bottom:env(safe-area-inset-bottom)}
+#panel output{display:block;color:var(--muted)}
+#appearance{box-sizing:border-box;width:min(100%,560px);max-width:none;max-height:min(85vh,540px);inset:auto 0 0;margin:0 auto;background:var(--surface);color:var(--ink);padding:0 0 env(safe-area-inset-bottom);border-radius:22px 22px 0 0;box-shadow:0 -4px 30px #0002;font:15px system-ui;overflow:hidden}
+#appearance[open]{display:flex;flex-direction:column}
+#appearance::backdrop{background:#10121a24}
+body:has(#appearance[open]) :is(nav,#panel){visibility:hidden}
+#appearance header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 0}
+#appearance #resetStyle{color:var(--muted);font-size:13px}
+#appearance #done{font-weight:700;color:var(--brand)}
+#appearance [role=tablist]{display:flex;border-bottom:1px solid var(--line);padding:0 16px}
+#appearance [role=tab]{flex:1;color:var(--muted);border-radius:0;border-bottom:3px solid transparent}
+#appearance [aria-selected=true]{border-color:var(--brand);color:var(--ink);font-weight:700}
+#settingsBody{height:286px;padding:0 20px 12px;overflow:auto;overscroll-behavior:contain}
+#settingsBody h3{font-size:14px;font-weight:600;margin:17px 0 10px}
+#settingsBody #layout h3{margin:10px 0 5px}
+#settingsBody #layout button{padding:4px 2px}
+#settingsBody #fonts h3{margin:23px 0 14px}
+#settingsBody #papers h3{margin:20px 0 14px}
+#percent{float:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+#settingsBody div{display:flex;gap:9px;align-items:center}
+#settingsBody button{flex:1;min-width:0;padding:6px 2px;border:1px solid var(--line);font-size:13px}
+#settingsBody button[aria-pressed=true]{outline:2px solid var(--brand);outline-offset:-2px;background:var(--wash);font-weight:650}
+#settingsBody button:disabled{opacity:.35}
+#settingsBody .scale button{flex:0 0 44px;font:18px Georgia,serif}
+#settingsBody .scale #plus{font-size:26px}
+#scale{flex:1;min-width:0;height:44px;margin:0;padding:0;accent-color:var(--brand)}
+#appearance .sample{display:block;font-size:26px;font-weight:400;margin:2px auto 5px}
+#settingsBody [data-pref=paper]{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#settingsBody [data-pref=paper] button{background:var(--paper);color:var(--text);height:97px;position:relative}
+#appearance [data-pref=paper] .sample{font-family:Georgia,serif}
+#appearance [data-pref=paper] [aria-pressed=true]::after{content:'✓';position:absolute;right:8px;top:7px;font-size:16px}
+#appearance svg{display:block;margin:2px auto 5px;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+@media(max-width:350px){#settingsBody{padding-inline:12px}#settingsBody div{gap:6px}#settingsBody button{font-size:12px}}
+@media(prefers-reduced-motion:no-preference){#appearance[open]{animation:rise .18s ease-out}@keyframes rise{from{transform:translateY(20px);opacity:.4}}}
 </style>
 <script type="application/json" id="state"></script>
-<nav><button id="exit" aria-label="Voltar à biblioteca">←</button><button id="toc">Sumário</button><button id="find">Buscar</button><button id="notes">Notas</button><button id="bookmark">Marcar página</button><button id="meter">Paginômetro</button><button id="theme">Tema</button><button id="speak">Ouvir página</button><button id="stop">Parar</button></nav>
+<nav><button id="exit" aria-label="Voltar à biblioteca">←</button><button id="theme" aria-label="Aparência da leitura" aria-haspopup="dialog">Aa</button><button id="toc">Sumário</button><button id="find">Buscar</button><button id="notes">Notas</button><button id="bookmark">Marcar página</button><button id="meter">Paginômetro</button><button id="speak">Ouvir página</button><button id="stop">Parar</button></nav>
+<dialog id="appearance" aria-label="Aparência da leitura">
+<header><button id="resetStyle">Restaurar padrão</button><button id="done">Concluir</button></header>
+<div role="tablist" aria-label="Ajustes">
+<button role="tab" id="fontTab" aria-controls="fonts">Fonte</button>
+<button role="tab" id="layoutTab" aria-controls="layout">Layout</button>
+<button role="tab" id="paperTab" aria-controls="papers">Temas</button>
+</div>
+<div id="settingsBody">
+<section id="fonts" role="tabpanel" aria-labelledby="fontTab">
+<h3>Tipo de letra</h3>
+<div data-pref="font" role="group" aria-label="Tipo de letra">
+<button><span class="sample" aria-hidden="true" style="font-family:serif;font-style:italic">Aa</span>Do livro</button>
+<button><span class="sample" aria-hidden="true" style="font-family:Georgia,serif">Aa</span>Serifada</button>
+<button><span class="sample" aria-hidden="true">Aa</span>Sem serifa</button>
+</div>
+<h3><span id="percent"></span><label for="scale">Tamanho da fonte</label></h3>
+<div class="scale"><button id="minus" aria-label="Diminuir letra">A</button><input type="range" min="70" max="200" step="10" id="scale"><button id="plus" aria-label="Ampliar letra">A</button></div>
+</section>
+<section id="layout" role="tabpanel" aria-labelledby="layoutTab" hidden>
+<h3>Entrelinhas</h3><div data-pref="spacing" role="group" aria-label="Entrelinhas">
+<button><svg aria-hidden="true" width="48" height="24"><path d="M3 8H45M3 12H45M3 16H45"/></svg>Compactas</button>
+<button><svg aria-hidden="true" width="48" height="24"><path d="M3 6H45M3 12H45M3 18H45"/></svg>Normais</button>
+<button><svg aria-hidden="true" width="48" height="24"><path d="M3 4H45M3 12H45M3 20H45"/></svg>Amplas</button>
+</div>
+<h3>Margens</h3><div data-pref="margins" role="group" aria-label="Margens">
+<button><svg aria-hidden="true" width="48" height="24"><path d="M2 6H46M2 12H46M2 18H46"/></svg>Estreitas</button>
+<button><svg aria-hidden="true" width="48" height="24"><path d="M7 6H41M7 12H41M7 18H41"/></svg>Normais</button>
+<button><svg aria-hidden="true" width="48" height="24"><path d="M12 6H36M12 12H36M12 18H36"/></svg>Largas</button>
+</div>
+<h3>Alinhamento</h3><div data-pref="align" role="group" aria-label="Alinhamento">
+<button><span aria-hidden="true" style="display:block;font:italic 21px/31px serif">Aa</span>Do livro</button>
+<button><svg aria-hidden="true" width="48" height="24"><path d="M3 6H45M3 12H33M3 18H39"/></svg>À esquerda</button>
+<button><svg aria-hidden="true" width="48" height="24"><path d="M3 6H45M3 12H45M3 18H45"/></svg>Justificado</button>
+</div>
+
+</section>
+<section id="papers" role="tabpanel" aria-labelledby="paperTab" hidden>
+<h3>Cor da página</h3><div data-pref="paper" role="group" aria-label="Cor da página">
+<button style="--paper:#fff;--text:#232324"><span class="sample" aria-hidden="true">Aa</span>Branco</button>
+<button style="--paper:#f5e9d1;--text:#463726"><span class="sample" aria-hidden="true">Aa</span>Sépia</button>
+<button style="--paper:#e1ebdf;--text:#243a31"><span class="sample" aria-hidden="true">Aa</span>Sálvia</button>
+<button style="--paper:#19191b;--text:#eeeae3"><span class="sample" aria-hidden="true">Aa</span>Noturno</button>
+</div></section>
+</div></dialog>
 <dialog id="tools"><button id="close" aria-label="Fechar">×</button><h2 id="heading"></h2><div id="results"></div></dialog>
 <div id="selection" hidden><button id="mark">Destacar</button> <button id="dict">Dicionário</button> <button id="translate">Traduzir</button> <button id="dismiss" aria-label="Cancelar seleção">×</button></div>
 <foliate-view></foliate-view>
-<div id="panel"><div id="chapter"></div><output></output><footer><button id="back" aria-label="Anterior">‹</button><button id="minus" aria-label="Diminuir letra">A−</button><button id="plus" aria-label="Ampliar letra">A+</button><button id="forward" aria-label="Próxima">›</button></footer></div>
+<div id="panel"><div id="chapter"></div><output></output><footer><button id="back" aria-label="Anterior">‹</button><button id="forward" aria-label="Próxima">›</button></footer></div>
 <script>SOURCE</script></html>

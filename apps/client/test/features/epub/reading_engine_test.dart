@@ -95,7 +95,15 @@ void main() {
     };
     await store.change({'mark': mark});
     await store.change({
-      'prefs': {'dark': true, 'size': 120},
+      'prefs': {
+        'dark': true,
+        'size': 120,
+        'paper': 3,
+        'font': 1,
+        'spacing': 2,
+        'margins': 0,
+        'align': 2,
+      },
     });
     await box.close();
     box = await Hive.openBox<dynamic>('test');
@@ -120,6 +128,20 @@ void main() {
     final restored = FoliateStore(box, 'a', 'abc', sync);
     expect(restored.settings['marks'], [mark]);
     expect(restored.settings['dark'], true);
+    for (final entry in {
+      'paper': 3,
+      'font': 1,
+      'spacing': 2,
+      'margins': 0,
+      'align': 2,
+    }.entries) {
+      expect(restored.readerState[entry.key], entry.value);
+    }
+    await restored.change({
+      'prefs': {'dark': true, 'size': 120, 'font': 99, 'paper': 'url'},
+    });
+    expect(restored.readerState['font'], 1);
+    expect(restored.readerState['paper'], 3);
     await restored.change({'remove': mark['value']});
     expect(restored.settings['marks'], isEmpty);
     await box.put('b', {...book, 'id': 'b'});

@@ -96,6 +96,19 @@ class FoliateStore {
     } else if (prefs is Map && prefs['size'] is int && prefs['dark'] is bool) {
       state['size'] = (prefs['size'] as int).clamp(70, 200);
       state['dark'] = prefs['dark'];
+      const limits = {
+        'paper': 3,
+        'font': 2,
+        'spacing': 2,
+        'margins': 2,
+        'align': 2,
+      };
+      for (final entry in limits.entries) {
+        final value = prefs[entry.key];
+        if (value is int && value >= 0 && value <= entry.value) {
+          state[entry.key] = value;
+        }
+      }
     } else {
       final mark = data['mark'];
       final key = mark is Map ? mark['value'] : data['remove'];

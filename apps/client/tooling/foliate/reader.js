@@ -6,14 +6,14 @@ const status = document.querySelector('output')
 const chapter = document.querySelector('#chapter')
 let span, lastSpan, readable=false
 function visibility(){
-    const visible=!readable || document.hidden || document.querySelector('#tools').open ? null : span
+    const visible=!readable || document.hidden || document.querySelector('dialog[open]') ? null : span
     const key=visible ? [visible.section,visible.start,visible.end].join(':') : null
     if(key===lastSpan)return
     lastSpan=key
     notify({visible})
 }
 document.addEventListener('visibilitychange',visibility)
-new MutationObserver(visibility).observe(document.querySelector('#tools'),{attributes:true,attributeFilter:['open']})
+for(const dialog of document.querySelectorAll('dialog')) new MutationObserver(visibility).observe(dialog,{attributes:true,attributeFilter:['open']})
 let lastCfi
 const notify = data => {
     const value = JSON.stringify(data)

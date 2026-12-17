@@ -1,3 +1,4 @@
+import {appearanceControls} from './appearance.js'
 import { Overlayer } from './overlayer.js'
 
 export function controls(view, send) {
@@ -6,22 +7,8 @@ export function controls(view, send) {
     const list = $('results')
     const initial = JSON.parse($('state').textContent || '{}')
     const marks = new Map((initial.marks ?? []).map(m => [m.value, m]))
-    let size = initial.size ?? 100
-    let dark = initial.dark ?? false
+    const appearance=appearanceControls(view,send,initial)
     let selected, current, revision = 0
-    function appearance() {
-        const ink = dark ? '#f6f2ec' : '#202023'
-        const paper = dark ? '#19191b' : '#ffffff'
-        document.body.style.background = paper
-        document.body.style.color = ink
-        view.renderer.setStyles?.(`html{font-size:${size}%!important}
-            html,body{color:${ink}!important;background:${paper}!important}
-            body{line-height:1.55!important}${dark?'p,span,li{color:inherit!important}a{color:#a2cfff!important}':''}`)
-    }
-    function update() { appearance(); send({prefs:{size,dark}}) }
-    $('minus').onclick = () => {size=Math.max(70,size-10);update()}
-    $('plus').onclick = () => {size=Math.min(200,size+10);update()}
-    $('theme').onclick = () => {dark=!dark;update()}
     const bookmarks=new Set(initial.bookmarks??[])
     function bookmarkLabel(){
         $('bookmark').textContent=bookmarks.has(current?.cfi)?'Remover marcador':'Marcar página'
@@ -47,7 +34,7 @@ export function controls(view, send) {
         document.body.classList.toggle('show')
     }
     document.addEventListener('keydown',e=>{
-        if(dialog.open)return
+        if(dialog.open || $('appearance').open)return
         if(e.key==='Escape')send({exit:true})
         if(e.key==='Enter'&&e.target===document.body)toggle()
     })
