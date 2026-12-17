@@ -17,11 +17,11 @@ import 'package:flutter/foundation.dart'
 import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:uuid/uuid.dart';
+
+import '../../data/epub_library_repository.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_import.dart';
 import 'package:meu_acervo/features/epub/data/epub_binary_store.dart';
-import 'package:meu_acervo/features/epub/data/epub_legacy_library_migration.dart';
 import 'package:meu_acervo/features/epub/presentation/pages/epub_library_statistics_page.dart';
 import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
@@ -53,14 +53,29 @@ class EpubLibraryPage extends StatefulWidget {
 }
 
 class _EpubLibraryPageState extends State<EpubLibraryPage> {
-  static const _layoutKey = '__layout';
+  late final _repository = EpubLibraryRepository(widget.accountId);
   late final Future<Box<dynamic>> _boxFuture = _openLibrary();
-  late final Future<Box<dynamic>> _importQueueFuture = Hive.openBox<dynamic>(
-    'epub_import_queue_${widget.accountId}',
-  );
-  static const _imports = EpubImportQueue();
+
   static const _maxEpubBooks = EpubImportQueue.maxBooks;
   EpubReadingStatus? _filter;
+  bool? _pendingGrid;
+  int _layoutRevision = 0;
+  Future<void> _changeLayout(bool grid) async {
+    final revision = ++_layoutRevision;
+    setState(() => _pendingGrid = grid);
+    try {
+      await _repository.setGrid(grid);
+    } catch (_) {
+      if (mounted && revision == _layoutRevision) {
+        _error = 'Não foi possível salvar o modo de visualização.';
+      }
+    } finally {
+      if (mounted && revision == _layoutRevision) {
+        setState(() => _pendingGrid = null);
+      }
+    }
+  }
+
   List<Map<String, dynamic>>? _cachedBooks;
   Timer? _legacyMigrationTimer;
 
@@ -84,17 +99,15 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   }
 
   Future<Box<dynamic>> _openLibrary() async {
-    final box = await Hive.openBox<dynamic>('epub_library_${widget.accountId}');
-    if (widget.accountId == 'offline-epub-preview') {
-      await EpubLegacyLibraryMigration.migrate(box);
-    }
+    final box = await _repository.library;
+    if (!mounted) return box;
     // Migrações antigas não competem com o primeiro acesso à biblioteca.
     _legacyMigrationTimer?.cancel();
     _legacyMigrationTimer = Timer(
       const Duration(seconds: 2),
       () => unawaited(_loadOlderBookCovers(box)),
     );
-    unawaited(_resumePendingImports(box));
+    unawaited(_resumePendingImports());
     return box;
   }
 
@@ -124,16 +137,15 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         continue;
       }
       if (!mounted || !box.isOpen) return;
-      final current = box.get(key);
-      if (current is! Map) continue;
       try {
-        await box.put(key, {
-          ...current,
+        if (!await _repository.patch(key, book, {
           'title': ?details?.title,
           'cover': ?details?.cover,
           'sha256': ?details?.hash,
           'metadataLoaded': true,
-        });
+        })) {
+          continue;
+        }
       } catch (_) {
         continue;
       }
@@ -154,60 +166,21 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   double? _importProgress;
 
   Future<({int imported, int duplicates, List<String> failures})>
-  _processPendingQueue(
-    Box<dynamic> library,
-    Box<dynamic> queue, {
-    Object? onlyKey,
-  }) async {
-    var imported = 0;
-    var duplicates = 0;
-    final failures = <String>[];
-    final keys = onlyKey == null
-        ? queue.keys.toList(growable: false)
-        : <Object>[onlyKey];
-
-    for (var index = 0; index < keys.length; index++) {
-      if (!mounted ||
-          !library.isOpen ||
-          !queue.isOpen ||
-          _cancelImportRequested) {
-        break;
-      }
-      final key = keys[index];
-      final raw = queue.get(key);
-      if (raw is! Map) {
-        await queue.delete(key);
-        continue;
-      }
+  _processPendingQueue({Object? onlyKey}) => _repository.process(
+    onlyKey: onlyKey,
+    cancelled: () => !mounted || _cancelImportRequested,
+    onImport: () => _cachedBooks = null,
+    progress: (index, total, name) {
       setState(() {
-        if (onlyKey == null) {
-          _importProgress = keys.isEmpty ? 1 : index / keys.length;
-        }
-        _importProgressLabel =
-            'Processando ${index + 1} de ${keys.length}: ${raw['name'] ?? 'EPUB'}';
+        if (onlyKey == null) _importProgress = index / total;
+        _importProgressLabel = 'Processando ${index + 1} de $total: $name';
       });
-
-      final item = Map<String, dynamic>.from(raw);
-      final result = await _imports.importQueuedFile(library, item);
-      if (result.imported) {
-        imported++;
-        _cachedBooks = null;
-        await queue.delete(key);
-      } else if (result.duplicate) {
-        duplicates++;
-        await queue.delete(key);
-      } else {
-        if (result.error != null) failures.add(result.error!);
-        if (!result.retryable) await queue.delete(key);
-      }
-    }
-    return (imported: imported, duplicates: duplicates, failures: failures);
-  }
-
-  Future<void> _resumePendingImports(Box<dynamic> library) async {
+    },
+  );
+  Future<void> _resumePendingImports() async {
     var started = false;
     try {
-      final queue = await _importQueueFuture;
+      final queue = await _repository.queue;
       if (!mounted || !queue.isOpen || queue.isEmpty || _importing) return;
       setState(() {
         _importing = true;
@@ -215,7 +188,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         _importProgressLabel = 'Retomando importação interrompida…';
       });
       started = true;
-      final result = await _processPendingQueue(library, queue);
+      final result = await _processPendingQueue();
       if (!mounted) return;
       setState(() {
         _cachedBooks = null;
@@ -277,7 +250,6 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       if (!mounted) return;
 
       final library = await _boxFuture;
-      final queue = await _importQueueFuture;
       final failures = <String>[];
       var imported = 0;
       var duplicates = 0;
@@ -306,7 +278,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
               'Preparando ${index + 1} de ${files.length}: ${files[index].name}';
         });
 
-        final staged = await _imports.stageFile(queue, files[index]);
+        final staged = await _repository.stage(files[index]);
         if (staged.error != null) {
           failures.add(staged.error!);
           continue;
@@ -315,7 +287,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         if (key == null) continue;
 
         if (!mounted || _cancelImportRequested) break;
-        final result = await _processPendingQueue(library, queue, onlyKey: key);
+        final result = await _processPendingQueue(onlyKey: key);
         imported += result.imported;
         duplicates += result.duplicates;
         failures.addAll(result.failures);
@@ -367,11 +339,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     }
   }
 
-  Future<void> _transfer(
-    Box<dynamic> box,
-    Map<String, dynamic> book,
-    bool restore,
-  ) async {
+  Future<void> _transfer(Map<String, dynamic> book, bool restore) async {
     if (_openingBook || _importing) return;
     setState(() {
       _openingBook = true;
@@ -393,37 +361,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         if (data.length > epubImportLimit) {
           throw const FormatException('EPUB acima do limite de importação.');
         }
-        await restoreEpubFile(
-          book,
-          data,
-          write: (bytes) => saveEpubBinary(const Uuid().v4(), bytes),
-          commit: (updated) async {
-            final latest = box.get(id);
-            if (latest is! Map ||
-                latest['sha256'] != book['sha256'] ||
-                latest['storagePath'] != book['storagePath']) {
-              throw StateError('Registro alterado');
-            }
-            final merged = Map<String, dynamic>.from(latest)
-              ..remove('bytes')
-              ..remove('storagePath');
-            for (final key in ['bytes', 'storagePath']) {
-              if (updated.containsKey(key)) merged[key] = updated[key];
-            }
-            await box.put(id, merged);
-          },
-        );
-        final oldPath = book['storagePath'];
-        if (oldPath is String &&
-            !box.values.whereType<Map>().any(
-              (b) => b['storagePath'] == oldPath,
-            )) {
-          try {
-            await deleteEpubBinary(oldPath);
-          } catch (_) {
-            /* Original already replaced. */
-          }
-        }
+        await _repository.restore(book, data);
         _cachedBooks = null;
         if (mounted) {
           ScaffoldMessenger.of(context)
@@ -471,7 +409,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     }
   }
 
-  Future<void> _removeBook(Box<dynamic> box, String id) async {
+  Future<void> _removeBook(String id) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -490,16 +428,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       ),
     );
     if (confirmed != true) return;
-    final stored = box.get(id);
-    final storagePath = stored is Map ? stored['storagePath'] as String? : null;
-    await box.delete(id);
-    if (storagePath != null) {
-      try {
-        await deleteEpubBinary(storagePath);
-      } catch (_) {
-        // A remoção do livro do catálogo não depende da limpeza física imediata.
-      }
-    }
+    if (!mounted) return;
+    await _repository.remove(id);
     _cachedBooks = null;
     if (mounted) setState(() {});
   }
@@ -568,26 +498,15 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     if (current is! Map) return;
     final changes = await adjustCover(context, current);
     if (changes == null || !mounted) return;
-    final latest = box.get(id);
-    if (latest is! Map || latest['sha256'] != current['sha256']) return;
-    await box.put(id, {...latest, ...changes});
+    await _repository.patch(id, current, changes);
     _cachedBooks = null;
     if (mounted) setState(() {});
   }
 
-  Future<void> _bookAction(
-    Box<dynamic> box,
-    Map<String, dynamic> book,
-    bool remove,
-  ) async {
+  Future<void> _bookAction(Map<String, dynamic> book, bool remove) async {
     final id = book['id'] as String;
-    if (remove) return _removeBook(box, id);
-    final current = box.get(id);
-    if (current is! Map) return;
-    await box.put(id, {
-      ...current,
-      'finished': epubStatus(current) != EpubReadingStatus.finished,
-    });
+    if (remove) return _removeBook(id);
+    await _repository.toggleFinished(id);
     _cachedBooks = null;
     if (mounted) setState(() {});
   }
@@ -600,11 +519,11 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       open: () => unawaited(_openBook(box, book)),
       action: (action) {
         if (action == 'export' || action == 'restore') {
-          unawaited(_transfer(box, book, action == 'restore'));
+          unawaited(_transfer(book, action == 'restore'));
         } else if (action == 'cover') {
           unawaited(_editCover(box, book));
         } else {
-          unawaited(_bookAction(box, book, action == 'remove'));
+          unawaited(_bookAction(book, action == 'remove'));
         }
       },
     );
@@ -634,7 +553,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
             return const Center(child: CircularProgressIndicator());
           }
           final box = snapshot.data!;
-          final grid = box.get(_layoutKey) != 'list';
+          final grid = _pendingGrid ?? _repository.isGrid(box);
           final allBooks = _allBooks(box);
           final books = _filter == null
               ? allBooks
@@ -747,13 +666,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                             label: Text('Lista'),
                           ),
                         ],
-                        onSelectionChanged: (selection) async {
-                          await box.put(
-                            _layoutKey,
-                            selection.single ? 'grid' : 'list',
-                          );
-                          if (mounted) setState(() {});
-                        },
+                        onSelectionChanged: (selection) =>
+                            _changeLayout(selection.single),
                       ),
                       const SizedBox(height: 8),
                       Wrap(

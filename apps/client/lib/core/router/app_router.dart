@@ -1,7 +1,4 @@
-import 'dart:async';
-
-import '../../features/collection/data/background.dart';
-import '../../features/collection/data/offline_library.dart';
+import 'account_library_scope.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,11 +14,7 @@ import 'package:meu_acervo/features/collection/presentation/pages/guest_transfer
 import 'package:meu_acervo/features/account/presentation/pages/account_page.dart';
 import 'package:meu_acervo/features/auth/presentation/pages/recovery_page.dart';
 import 'package:meu_acervo/features/auth/presentation/pages/sign_in_page.dart';
-import 'package:meu_acervo/features/catalog/data/repositories/rest_cover_repository.dart';
-import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
 import 'package:meu_acervo/features/collection/data/repositories/rest_library_repository.dart';
-import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
-import 'package:meu_acervo/features/collection/presentation/pages/workspace_page.dart';
 import 'package:meu_acervo/features/contributions/presentation/pages/contribution_page.dart';
 import 'package:meu_acervo/features/loans/presentation/pages/loans_page.dart';
 import 'package:meu_acervo/features/mascots/presentation/pages/mascot_page.dart';
@@ -155,67 +148,19 @@ GoRouter createAppRouter({
           routes: [
             GoRoute(
               path: '/acervo',
-              builder: (context, _) =>
-                  context.select<SessionController, bool>(
-                    (s) => s.session == null,
-                  )
-                  ? GuestLibraryPage(
-                      library: guestLibrary,
-                      onSignIn: () => context.go('/entrar', extra: '/acervo'),
-                    )
-                  : MultiProvider(
-                      key: ValueKey(
-                        context.read<SessionController>().session!.user.id,
-                      ),
-                      providers: [
-                        ChangeNotifierProvider(
-                          create: (context) {
-                            final id = context
-                                .read<SessionController>()
-                                .session!
-                                .user
-                                .id;
-                            return OfflineLibrary(
-                              transferApi(id),
-                              id,
-                              browseByTitle: true,
-                              schedule: scheduleUpload,
-                              cancel: cancelUpload,
-                            );
-                          },
-                        ),
-                        ChangeNotifierProvider(
-                          create: (scope) {
-                            final id = context
-                                .read<SessionController>()
-                                .session!
-                                .user
-                                .id;
-                            final controller = LibraryController(
-                              RestLibraryRepository(
-                                scope.read<OfflineLibrary>(),
-                              ),
-                              accountId: id,
-                            );
-                            unawaited(controller.initialize());
-                            return controller;
-                          },
-                        ),
-                        ChangeNotifierProvider(
-                          create: (scope) {
-                            final library = scope.read<OfflineLibrary>();
-                            return CoverPreviewsController(
-                              RestCoverRepository(
-                                api,
-                                readCover: library.readCover,
-                                storeCover: library.storeCover,
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                      child: const WorkspacePage(),
-                    ),
+
+              builder: (context, _) {
+                final id = context.select<SessionController, String?>(
+                  (s) => s.session?.user.id,
+                );
+                if (id == null) {
+                  return GuestLibraryPage(
+                    library: guestLibrary,
+                    onSignIn: () => context.go('/entrar', extra: '/acervo'),
+                  );
+                }
+                return AccountLibraryScope(id: id, api: transferApi(id));
+              },
             ),
           ],
         ),

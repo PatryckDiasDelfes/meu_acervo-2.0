@@ -1,3 +1,4 @@
+import '../controllers/registration_controller.dart';
 import '../widgets/library_account_menu.dart';
 
 import 'package:meu_acervo/shared/widgets/library_screen.dart';
@@ -13,7 +14,6 @@ import '../controllers/account_inventory.dart';
 import 'inventory_record_page.dart';
 import '../../../guest_library/presentation/pages/organize_page.dart';
 import '../../../loans/domain/repositories/organization_repository.dart';
-import '../../../catalog/data/book_lookup.dart';
 import '../../../catalog/presentation/pages/scan_page.dart';
 import 'edition_details_page.dart';
 
@@ -361,14 +361,10 @@ class _WorkspacePageState extends State<WorkspacePage>
     final library = context.read<LibraryController>();
     final acervo = library.selected;
     if (acervo == null) return;
-    final id = const Uuid().v4();
-    final bool duplicate;
+    final registration = RegistrationController(library, acervo, store);
+    final ({bool duplicate, Map<String, String> options, String id}) draft;
     try {
-      duplicate = (await library.editionCopies(
-        acervo,
-        edition,
-        firstOnly: true,
-      )).isNotEmpty;
+      draft = await registration.prepare(edition);
     } on LibraryFailure catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -379,15 +375,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     if (!mounted || library.selected?.id != acervo.id) return;
     final db = store;
     var shelf = '';
-    final options = <String, String>{};
-    if (db != null) {
-      final rows =
-          await db.request('collection/acervos/${acervo.id}/shelves') as List;
-      for (final row in rows) {
-        options[row['id']] = row['name'];
-      }
-      if (!mounted || library.selected?.id != acervo.id) return;
-    }
+    final (:duplicate, :options, :id) = draft;
     final added = await showDialog<bool>(
       context: context,
       builder: (_) => LibraryEditDialog(
@@ -411,13 +399,8 @@ class _WorkspacePageState extends State<WorkspacePage>
               ? 'Informe uma quantidade entre 1 e 1.000.'
               : null;
         },
-        submit: (value) => library.register(
-          acervo,
-          id,
-          edition,
-          int.parse(value),
-          initialShelf: shelf.isEmpty ? null : shelf,
-        ),
+        submit: (value) =>
+            registration.submit(id, edition, int.parse(value), shelf),
       ),
     );
     if (mounted && added == true) {
@@ -596,23 +579,15 @@ class _WorkspacePageState extends State<WorkspacePage>
     if (!mounted || codes == null) return;
     setState(() => _working = true);
     try {
-      for (final isbn in codes) {
-        if (!mounted || library.selected != target) return;
-        final page = await library.repository.search(isbn, null, 0);
-        if (!mounted || library.selected != target) return;
-        final edition = page.items
-            .where((e) => validIsbn(e.isbn ?? '') == isbn)
-            .firstOrNull;
+      final registration = RegistrationController(library, target, store);
+      await for (final (:isbn, :edition, :suggestion) in registration.batch(
+        api,
+        codes,
+      )) {
+        if (!mounted || !registration.active) return;
         if (edition != null) {
           await _register(edition);
         } else {
-          ExternalEdition? suggestion;
-          try {
-            suggestion = await ExternalEdition.lookup(api, isbn);
-          } on LibraryFailure catch (e) {
-            if (e.statusCode != 503) rethrow;
-          }
-          if (!mounted || library.selected != target) return;
           await _addManual(suggestion: suggestion, initialIsbn: isbn);
         }
       }

@@ -1,5 +1,13 @@
 # Plano de componentização do Meu Acervo
 
+## Rodada crítica sobre 35f42eb
+
+- AccountLibraryScope monta os providers com a identidade da sessão e cliente de API vinculado à conta. A navegação já tinha uma chave por usuário. A rota do acervo agora também observa diretamente o identificador. O visitante continua com seu próprio adaptador e a mesma LibraryScreen.
+- OfflineLibrary valida caminhos e mantém a serialização e o armazenamento. offline_queries, offline_commands e offline_sync são extensões privadas da mesma biblioteca Dart. A fila e os exemplares continuam na mesma unidade de persistência. As extensões compartilham estado privado e não são repositórios independentes.
+- RegistrationController prepara duplicatas, opções de estante e identidade do cadastro. A busca em lote devolve um resultado por vez, enquanto a página decide qual diálogo abrir. Uma troca de seleção ou descarte do controller interrompe o lote.
+- EpubLibraryRepository concentra as gravações, a fila e a limpeza de arquivos por conta. A tela ainda lê caixas Hive para montar a lista e iniciar a sessão. Remover essas referências exige adaptar também a fronteira com os dois leitores.
+- A medição estática passou para 190 arquivos Dart e 28.079 linhas. Permanecem 16 páginas com referência a data. As próximas avaliações devem separar dependências de leitura, gravação e tipos, além de medir os quadros no Android.
+
 ## Revisão do PR 38 em e692bb5
 
 Esta revisão substitui a ordem de execução abaixo. As seções posteriores registram o levantamento histórico. Escopo estático de apps/client/lib e revisão dirigida dos serviços em apps/api/src. Sem medições em dispositivo.

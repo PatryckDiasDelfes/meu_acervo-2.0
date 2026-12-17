@@ -34,6 +34,7 @@ class LibraryController extends ChangeNotifier {
   int _catalogVersion = 0;
   int _collectionVersion = 0;
   bool _disposed = false;
+  bool get isDisposed => _disposed;
 
   Future<void> initialize() async {
     await loadAcervos();
