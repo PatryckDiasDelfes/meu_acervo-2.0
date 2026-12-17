@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
-import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_system_controller.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_system_controller.dart';
 
 void main() {
   group('EpubReaderSystemController', () {
