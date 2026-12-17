@@ -79,4 +79,3 @@ void main() {
     expect(find.byTooltip('Ocultar senha'), findsOneWidget);
   });
 }
-
