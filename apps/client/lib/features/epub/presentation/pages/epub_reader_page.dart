@@ -142,7 +142,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   bool _failed = false;
   String? _loadErrorMessage;
   late final EpubReaderControlsController _controlsController =
-      EpubReaderControlsController(initiallyVisible: widget.showControlsInitially);
+      EpubReaderControlsController(
+        initiallyVisible: widget.showControlsInitially,
+      );
   bool _locationReady = false;
   bool _hasInitialLocation = false;
   int _locationRevision = 0;
