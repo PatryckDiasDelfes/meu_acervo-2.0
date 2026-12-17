@@ -22,6 +22,7 @@ class EpubReaderLayoutSettingsTab extends StatelessWidget {
     required this.onRespectPublisherStylesChanged,
     required this.onFlowChanged,
     required this.onPageMarginChanged,
+    required this.onVerticalPageMarginPreview,
     required this.onVerticalPageMarginChanged,
     required this.onAlignmentChanged,
     required this.onOrientationLockChanged,
@@ -41,6 +42,7 @@ class EpubReaderLayoutSettingsTab extends StatelessWidget {
   final ValueChanged<bool> onRespectPublisherStylesChanged;
   final ValueChanged<EpubReaderFlow> onFlowChanged;
   final ValueChanged<double> onPageMarginChanged;
+  final ValueChanged<double> onVerticalPageMarginPreview;
   final ValueChanged<double> onVerticalPageMarginChanged;
   final ValueChanged<EpubReaderAlignment> onAlignmentChanged;
   final ValueChanged<EpubReaderOrientationLock> onOrientationLockChanged;
@@ -148,7 +150,8 @@ class EpubReaderLayoutSettingsTab extends StatelessWidget {
           min: 0,
           max: 32,
           divisions: 16,
-          onChanged: onVerticalPageMarginChanged,
+          onChanged: onVerticalPageMarginPreview,
+          onChangeEnd: onVerticalPageMarginChanged,
         ),
         const SizedBox(height: 12),
         const Text('Alinhamento'),
