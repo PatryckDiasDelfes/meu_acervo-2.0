@@ -1,5 +1,29 @@
 # Plano de componentização do Meu Acervo
 
+## Revisão do PR 38 em e692bb5
+
+Esta revisão substitui a ordem de execução abaixo. As seções posteriores registram o levantamento histórico. Escopo estático de apps/client/lib e revisão dirigida dos serviços em apps/api/src. Sem medições em dispositivo.
+
+O inventário de tooling/dev/audit-components.py encontrou 184 arquivos Dart e 27.877 linhas. As cinco maiores unidades somam 4.570 linhas (16,4%). Permanecem 16 páginas com import ou export direto de data. A contagem inclui tipos. Não há pares de features com referências diretas nos dois sentidos pelo critério do script. Ainda há 16 referências de collection para guest_library e 22 para catalog. Não mover contratos para shared apenas para reduzir indicadores.
+
+### Sequência recomendada
+
+Cada etapa admite revisão e reversão isoladas. As linhas indicam a base auditada. Os nomes novos são propostas.
+
+1. **Limite de conta.** Em core/router/app_router.dart:166–208, extrair AccountLibraryScope com a chave por usuário e os providers de armazenamento, acervo e capas. Manter redirects no roteador. Validar login_home_test, offline_router_test e uma troca A → visitante → B com upload ativo. Não transferir dados sem ação explícita. Confirmar descarte e cancelamento sem reaproveitar cache entre usuários.
+2. **Consultas offline.** Em collection/data/offline_library.dart (990 linhas), começar por request:598. Separar interpretação e validação dos caminhos das consultas locais. O ramo de localização usa parts[4] antes de validar o comprimento. Testar caminho curto, exemplar de outra coleção, edição local e fallback com rede lenta. Só depois isolar sync:400. Preservar _locked:318, revisão e a gravação conjunta de fila e dados. Rodar offline_test e comparar os benchmarks antes e depois.
+3. **Acervo compartilhado.** Em workspace_page.dart (918), extrair primeiro a resolução de ISBN e lote de _scanBatch:591 e o cadastro de _register:360. O controller produz resultados tipados por exemplar. A tela decide diálogos. Em build:504, medir reconstruções do watch global antes de introduzir seletores. Manter LibraryScreen compartilhada. Validar shared_screen_test, estante existente ou ausente, ISBN repetido e cancelamento parcial de lote.
+4. **Biblioteca EPUB.** Em epub_library_page.dart (816), reunir Hive, fila e alterações de metadados em um repositório por conta. Começar por _bookAction:578 e _editCover:565. Depois migrar retomada:207, restauração:370 e exclusão:474. Preservar a verificação de hash e caminho antes de substituir arquivos. Testar exclusão durante edição, retomada interrompida e fechamento único da fonte em erro e recuperação.
+5. **Leitor Android.** _openBook:516 usa Foliate por padrão no Android e oferece ClassicReader em recuperação. Extrair de foliate_page.dart a decodificação das mensagens restantes em eventos tipados. Manter limite de tamanho e ponte do documento principal. Testar mensagens inválidas, refluxo, leitura rápida, retomada e cancelamento de voz. A posição CFI nunca incrementa o paginômetro. FoliatePosition mantém a tentativa em memória e não garante recuperação após encerramento forçado. Avaliar diário local por conta e hash com teste de reinício.
+6. **Recuperação clássica.** epub_reader_page.dart (973) abre EpubReaderSettingsSheet (873) na linha 422. Fonte e Layout já têm componentes. Extrair Temas:222 e Mais:450 separadamente, validando perfis e restauração de preferências. Esta mudança não otimiza a interface principal do Foliate.
+7. **API, em paralelo ao cliente.** Em collection.service.ts (392), separar syncPage:44 das mutações register:110 e batch:283. Em portability.service.ts (375), separar transformação de dados da persistência de metadados:254. Propagar o mesmo cliente transacional. Cobrir isolamento de usuário, repetição de lote e rollback. Não alterar contrato HTTP ou schema nesta etapa.
+
+### Critério de acompanhamento
+
+Por etapa, registrar testes novos e existentes, dependências removidas e comportamento preservado. Para afirmar ganho de fluidez, comparar no mesmo Android em profile a abertura da biblioteca, a navegação entre abas e a abertura do mesmo EPUB, com a mesma conta e volume de dados. Coletar duração e quadros lentos em execuções frias e quentes separadas.
+
+## Histórico da auditoria inicial
+
 Base 13eafcc do PR 38. Auditoria estática, com foco no Android. Nenhuma alteração funcional ou de banco nesta etapa.
 
 ## Diagnóstico reproduzível
