@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// Controle deslizante reutilizável para os ajustes do leitor EPUB.
 ///
-/// Quando [onChangeEnd] é informado, o valor visual acompanha o dedo, mas a
-/// operação custosa (persistência/reflow da engine) só ocorre ao soltar.
+/// [onChanged] recebe cada atualização para prévia ao vivo. [onChangeEnd]
+/// permite confirmar/persistir o valor final sem gravar a cada frame.
 class EpubReaderSliderControl extends StatefulWidget {
   const EpubReaderSliderControl({
     super.key,
@@ -64,7 +64,7 @@ class _EpubReaderSliderControlState extends State<EpubReaderSliderControl> {
             semanticFormatterCallback: (_) => widget.value,
             onChanged: (value) {
               setState(() => _draftValue = value);
-              if (widget.onChangeEnd == null) widget.onChanged(value);
+              widget.onChanged(value);
             },
             onChangeEnd: widget.onChangeEnd,
           ),
