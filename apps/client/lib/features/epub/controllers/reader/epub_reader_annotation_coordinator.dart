@@ -1,7 +1,7 @@
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 
-import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_annotation_controller.dart';
-import 'package:meu_acervo/features/epub/presentation/services/epub_reader_annotation_export_service.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_annotation_controller.dart';
+import 'package:meu_acervo/features/epub/services/export/epub_reader_annotation_export_service.dart';
 
 /// Orquestra ações de anotação entre engine, persistência e exportação.
 class EpubReaderAnnotationCoordinator {
