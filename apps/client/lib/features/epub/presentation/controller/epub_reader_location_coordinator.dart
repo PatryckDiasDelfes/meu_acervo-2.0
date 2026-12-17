@@ -28,6 +28,7 @@ class EpubReaderLocationCoordinator {
   final void Function(String message)? onError;
 
   bool isReady = false;
+  bool _hasLocalNavigation = false;
   int _revision = 0;
 
   /// Registra uma navegação local e invalida reconciliações remotas pendentes.
@@ -36,6 +37,7 @@ class EpubReaderLocationCoordinator {
   /// a primeira posição observada também é uma decisão local do leitor e
   /// precisa prevalecer sobre uma resposta remota iniciada anteriormente.
   void registerLocalNavigation() {
+    _hasLocalNavigation = true;
     _revision++;
   }
 
@@ -46,6 +48,7 @@ class EpubReaderLocationCoordinator {
   }
 
   Future<void> reconcileRemotePosition() async {
+    if (_hasLocalNavigation) return;
     final revision = _revision;
     final generation = viewerGeneration();
     try {
