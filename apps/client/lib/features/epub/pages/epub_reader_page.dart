@@ -12,6 +12,7 @@ import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_annotation_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_annotation_coordinator.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_audio_controller.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_audio_actions_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_controls_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_display_controller.dart';
@@ -207,6 +208,27 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           if (mounted) _footerRevision.value++;
         },
       );
+  late final EpubReaderAudioActionsController _audioActionsController =
+      EpubReaderAudioActionsController(
+        availableVoices: _audioController.availableVoices,
+        setVoice: _audioController.setVoice,
+        pause: _audioController.pause,
+        resume: _audioController.resume,
+        isSpeaking: () => _audioController.isSpeaking,
+        stop: _audioController.stop,
+        start: _audioController.start,
+        preferences: () => _readerController.preferences,
+        updatePreferences: _updatePreferences,
+        chooseVoice: (voices, selectedName, selectedLocale) =>
+            EpubReaderAudioDialogs.chooseVoice(
+              context: context,
+              voices: voices,
+              selectedName: selectedName,
+              selectedLocale: selectedLocale,
+            ),
+        isMounted: () => mounted,
+        onMessage: _readerMessage,
+      );
 
   bool get _supportsAndroidReaderControls =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -349,73 +371,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     }
   }
 
-  Future<void> _chooseTtsVoice() async {
-    try {
-      final voices = await _audioController.availableVoices();
-      if (!mounted) return;
-      if (voices.isEmpty) {
-        _readerMessage('Nenhuma voz TTS foi encontrada no aparelho.');
-        return;
-      }
-      final selected = await EpubReaderAudioDialogs.chooseVoice(
-        context: context,
-        voices: voices,
-        selectedName: _readerController.preferences.ttsVoiceName,
-        selectedLocale: _readerController.preferences.ttsVoiceLocale,
-      );
-      if (selected == null || !mounted) return;
-      final name = selected['name'] as String;
-      final locale = selected['locale'] as String;
-      await _audioController.setVoice(name: name, locale: locale);
-      await _updatePreferences(
-        _readerController.preferences.copyWith(
-          ttsVoiceName: name,
-          ttsVoiceLocale: locale,
-        ),
-      );
-    } catch (_) {
-      if (mounted) {
-        _readerMessage('Não foi possível carregar as vozes deste aparelho.');
-      }
-    }
-  }
-
-  Future<void> _pauseTts() async {
-    final paused = await _audioController.pause();
-    if (!paused && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'A pausa não está disponível nesta versão do motor de voz.',
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<void> _resumeTts() async {
-    final resumed = await _audioController.resume();
-    if (!resumed && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível retomar a leitura em voz alta.'),
-        ),
-      );
-    }
-  }
-
-  Future<void> _startOrStopTts() async {
-    if (_audioController.isSpeaking) {
-      await _audioController.stop();
-      return;
-    }
-    final error = await _audioController.start();
-    if (error != null && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
-    }
-  }
-
   Future<void> _setOrientationLock(EpubReaderOrientationLock lock) async {
     if (kIsWeb) return;
     final orientation = MediaQuery.orientationOf(context);
@@ -473,10 +428,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           saveAccountDefaults: _saveAccountDefaults,
           applyAccountDefaults: _applyAccountDefaults,
           setOrientationLock: _setOrientationLock,
-          chooseTtsVoice: _chooseTtsVoice,
-          pauseTts: _pauseTts,
-          resumeTts: _resumeTts,
-          startOrStopTts: _startOrStopTts,
+          chooseTtsVoice: _audioActionsController.chooseVoice,
+          pauseTts: _audioActionsController.pause,
+          resumeTts: _audioActionsController.resume,
+          startOrStopTts: _audioActionsController.toggle,
           previewApplicationBrightness: (value) {
             _previewPreferences(
               _readerController.preferences.copyWith(

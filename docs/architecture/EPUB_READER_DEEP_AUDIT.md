@@ -436,3 +436,12 @@ A Page principal passou a importar diretamente controllers, widgets, diálogos e
 O bloco visual de falha de abertura do EPUB foi extraído para `EpubReaderErrorView`. A Page agora fornece apenas a mensagem e os callbacks de recuperação/retorno; o widget não conhece controller, persistência, engine ou ciclo de vida.
 
 Foi adicionado teste de widget para verificar a mensagem de erro e o encaminhamento das duas ações. A Page continua acima da meta de 500 linhas e a revisão não deve ser considerada concluída até que as responsabilidades restantes sejam avaliadas e extraídas com testes.
+
+
+## 15. Registro de execução — coordenação das ações de áudio
+
+As ações de interface de leitura em voz alta foram extraídas para `EpubReaderAudioActionsController`. O controller coordena seleção de voz, atualização das preferências, pausa, retomada e alternância iniciar/parar. O motor TTS continua isolado em `EpubReaderAudioController`; a apresentação do seletor de voz permanece em `EpubReaderAudioDialogs`, injetada por callback.
+
+A Page apenas injeta as operações e encaminha as ações do painel de configurações. Foram adicionados testes para seleção/persistência de voz, ausência de vozes, pausa/retomada indisponíveis e alternância de fala.
+
+**Validação:** os testes foram adicionados, mas ainda aguardam execução pelo CI. A Page foi reduzida pela remoção da orquestração de áudio, sem transferir a implementação do motor TTS para a camada visual.
