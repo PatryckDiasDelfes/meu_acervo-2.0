@@ -428,7 +428,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
           saveAccountDefaults: _saveAccountDefaults,
           applyAccountDefaults: _applyAccountDefaults,
           setOrientationLock: _setOrientationLock,
-          chooseTtsVoice: _audioActionsController.chooseVoice,
+          chooseTtsVoice: _audioActionsController.chooseVoiceForReader,
           pauseTts: _audioActionsController.pause,
           resumeTts: _audioActionsController.resume,
           startOrStopTts: _audioActionsController.toggle,
