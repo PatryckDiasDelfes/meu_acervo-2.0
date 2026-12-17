@@ -46,3 +46,10 @@ Em collection/data/offline_library.dart (1.187 linhas), conservar a fachada Acer
 ## Critério de entrega
 
 Cada PR deve ter uma responsabilidade, preservar os contratos existentes e passar pela análise estática e pelos testes da área. Ao final, rodar a suíte Flutter, os benchmarks de navegação e páginas filtradas, o smoke do Foliate e o CI da API. Comparar no mesmo Android em profile os tempos de abertura e os quadros lentos antes e depois. Reduzir linhas por arquivo não comprova ganho de desempenho.
+
+## Andamento após 2d495be
+
+- Comunidade. ActivityCard e os diálogos saíram de SocialPage. O envio de comentário distingue a confirmação do servidor da atualização da lista. O rascunho e o identificador da tentativa sobrevivem à falha de envio enquanto o diálogo estiver aberto.
+- Leitura. O intervalo de capítulos retorna um registro tipado. A seleção por arraste só solicita reconstrução ao adicionar capítulos. Os diálogos de páginas e intervalo ficam em reading/presentation/widgets.
+- Foliate. FoliateVoice controla a reprodução. FoliatePosition valida a posição, agrupa eventos por 350 ms e serializa gravações. Uma gravação com erro fica em memória até a próxima tentativa ou posição mais recente. Encerrar o processo antes da persistência ainda pode perder a última posição. ReadingDwell continua recebendo somente os intervalos de conteúdo.
+- Pendências. Concluir a validação das demais mensagens da ponte, separar a composição das rotas por conta e medir a fluidez no Android físico. O leitor clássico permanece como recuperação.

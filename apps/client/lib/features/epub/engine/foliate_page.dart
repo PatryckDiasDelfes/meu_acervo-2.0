@@ -4,7 +4,8 @@ import '../data/range_source.dart';
 import '../../reading/data/epub_meter.dart';
 import 'foliate_store.dart';
 
-import 'package:flutter_tts/flutter_tts.dart';
+import 'foliate_position.dart';
+import 'foliate_voice.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -111,7 +112,7 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     dwell.active(state == AppLifecycleState.resumed);
     if (state != AppLifecycleState.resumed) {
-      unawaited(flush());
+      unawaited(position.flush());
       if (_upload != null) unawaited(syncMeter());
     }
   }
@@ -119,26 +120,16 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
   Widget? host;
   bool failed = false;
   bool ready = false;
-  double progress = 0;
-  FlutterTts? speech;
-  int voiceGeneration = 0;
-  Future<void> speak(String text) async {
-    final generation = ++voiceGeneration;
-    try {
-      final tts = speech ??= FlutterTts();
-      await tts.stop();
-      if (text.isEmpty || !mounted || generation != voiceGeneration) return;
-      await tts.setLanguage('pt-BR');
-      if (mounted && generation == voiceGeneration) await tts.speak(text);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Voz indisponível neste dispositivo.')),
-        );
-      }
+  late final voice = FoliateVoice(() {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Voz indisponível neste dispositivo.')),
+      );
     }
-  }
-
+  });
+  late final position = FoliatePosition(widget.store.save, () {
+    if (mounted) setState(() => saveFailed = true);
+  });
   Future<void> change(Map data) async {
     try {
       await widget.store.change(data);
@@ -147,8 +138,7 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
     }
   }
 
-  Timer? timer, timeout;
-  String? pending;
+  Timer? timeout;
   bool saveFailed = false;
   @override
   void initState() {
@@ -289,8 +279,10 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
         setState(() => ready = true);
         timeout?.cancel();
       }
-      if (data['speak'] is String) unawaited(speak(data['speak']));
-      if (data['stop'] == true && speech != null) unawaited(speak(''));
+      if (data['speak'] is String) unawaited(voice.speak(data['speak']));
+      if (data['stop'] == true && voice.speech != null) {
+        unawaited(voice.speak(''));
+      }
       if (data.containsKey('bookmark') ||
           data.containsKey('mark') ||
           data.containsKey('remove') ||
@@ -313,42 +305,19 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
         );
       }
       if (!ready) return;
-      final cfi = data['cfi'];
-      if (cfi is String &&
-          cfi.length <= 4096 &&
-          cfi.startsWith('epubcfi(') &&
-          cfi.endsWith(')')) {
-        final fraction = data['progress'];
-        if (fraction is num && fraction.isFinite) {
-          progress = fraction.toDouble().clamp(0, 1);
-        }
-        pending = cfi;
-        timer?.cancel();
-        timer = Timer(const Duration(milliseconds: 350), flush);
-      }
+      final location = parsePosition(data);
+      if (location != null) position.schedule(location);
     } on FormatException {
       return;
     }
   }
 
-  Future<void> flush() async {
-    final cfi = pending;
-    if (cfi == null) return;
-    pending = null;
-    try {
-      await widget.store.save(cfi, progress);
-    } catch (_) {
-      if (mounted) setState(() => saveFailed = true);
-    }
-  }
-
   @override
   void dispose() {
-    timer?.cancel();
     timeout?.cancel();
-    unawaited(flush());
+    unawaited(position.flush());
     if (_upload != null) unawaited(syncMeter());
-    if (speech != null) unawaited(speak(''));
+    voice.dispose();
     WidgetsBinding.instance.removeObserver(this);
     if (!kIsWeb) {
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
