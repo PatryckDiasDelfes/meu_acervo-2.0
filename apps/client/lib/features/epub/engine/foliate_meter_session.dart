@@ -11,14 +11,20 @@ class FoliateMeterSession {
     this.remote,
     this.onFailure, {
     Future<EpubMeter>? history,
+    this.onSyncFailure,
+    this.onSyncSuccess,
   }) : _provided = history;
   final String account, hash;
   final EpubPositionSync? remote;
   final void Function() onFailure;
+  final void Function()? onSyncFailure;
+  final void Function()? onSyncSuccess;
   final Future<EpubMeter>? _provided;
   late final history = _provided ?? EpubMeter.open(account);
   late final dwell = ReadingDwell(record);
   Timer? _upload;
+  Timer? _retry;
+  Duration _retryDelay = const Duration(seconds: 30);
   bool _closed = false, _active = true;
   Future<void> _uploads = Future.value();
 
@@ -49,6 +55,7 @@ class FoliateMeterSession {
   Future<void> _exchange() async {
     final remote = this.remote!;
     try {
+      if (remote.client.auth.currentUser?.id != remote.accountId) return;
       final meter = await history;
       await meter.reconcile(hash, (after, events) async {
         if (remote.client.auth.currentUser?.id != remote.accountId) return [];
@@ -64,9 +71,25 @@ class FoliateMeterSession {
             )
             .timeout(const Duration(seconds: 6));
       });
+      _retry?.cancel();
+      _retry = null;
+      _retryDelay = const Duration(seconds: 30);
+      onSyncSuccess?.call();
     } catch (_) {
-      // Keep unacknowledged spans in the local journal.
+      // Keep unacknowledged spans in the local journal and retry with backoff.
+      onSyncFailure?.call();
+      _scheduleRetry();
     }
+  }
+
+  void _scheduleRetry() {
+    if (_closed || remote == null || _retry != null) return;
+    final delay = _retryDelay;
+    _retryDelay = Duration(seconds: (_retryDelay.inSeconds * 2).clamp(30, 900).toInt());
+    _retry = Timer(delay, () {
+      _retry = null;
+      unawaited(sync());
+    });
   }
 
   void active(bool value) {
@@ -78,6 +101,8 @@ class FoliateMeterSession {
 
   void dispose() {
     _closed = true;
+    _retry?.cancel();
+    _retry = null;
     dwell.dispose();
     if (_upload != null) unawaited(sync());
   }
