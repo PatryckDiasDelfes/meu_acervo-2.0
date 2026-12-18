@@ -11,6 +11,7 @@ import { SocialModule } from './social/social.module.js';
 import { CoversModule } from './covers/covers.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { AccountModule } from './account/account.module.js';
+import { AdminModule } from './admin/admin.module.js';
 
 import { Database, DatabaseModule } from './database/database.module.js';
 
@@ -49,5 +50,5 @@ class HealthController {
   }
 }
 
-@Module({ imports: [DatabaseModule, CatalogModule, CollectionModule, ReadingModule, OrganizationModule, PortabilityModule, ContributionsModule, SocialModule, CoversModule, BillingModule, AccountModule], controllers: [HealthController] })
+@Module({ imports: [DatabaseModule, CatalogModule, CollectionModule, ReadingModule, OrganizationModule, PortabilityModule, ContributionsModule, SocialModule, CoversModule, BillingModule, AccountModule, AdminModule], controllers: [HealthController] })
 export class AppModule {}

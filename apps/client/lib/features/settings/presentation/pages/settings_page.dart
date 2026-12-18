@@ -157,6 +157,12 @@ class SettingsPage extends StatelessWidget {
                           label: 'Meu Acervo Premium',
                           path: '/premium',
                         ),
+                        if (session?.isAdmin == true)
+                          (
+                            icon: LucideIcons.shieldCheck,
+                            label: 'Saúde do Catálogo',
+                            path: '/admin/catalog',
+                          ),
                         if (session?.isPremiumAdmin == true)
                           (
                             icon: LucideIcons.settings,
