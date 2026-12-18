@@ -76,9 +76,36 @@ jobs:
             lib/features/epub/controllers/reader/epub_reader_audio_actions_controller.dart \
             test/features/epub/epub_reader_audio_actions_controller_test.dart \
             lib/features/epub/controllers/reader/epub_reader_selection_actions_controller.dart \
-            test/features/epub/epub_reader_selection_actions_controller_test.dart; do
+            test/features/epub/epub_reader_selection_actions_controller_test.dart \
+            lib/features/collection/data/offline_library.dart \
+            lib/features/collection/data/datasources/workspace_catalog_data_source.dart \
+            lib/features/collection/data/datasources/inventory_record_data_source.dart \
+            lib/features/collection/domain/registration_policy.dart \
+            lib/features/collection/domain/workspace_sync_store.dart \
+            lib/features/collection/domain/workspace_lifecycle_store.dart \
+            lib/features/collection/presentation/pages/workspace_page.dart \
+            lib/features/collection/presentation/pages/inventory_record_page.dart \
+            lib/features/collection/presentation/controllers/account_inventory.dart \
+            lib/features/collection/presentation/controllers/workspace_sync_controller.dart \
+            lib/features/collection/presentation/controllers/workspace_revision_controller.dart \
+            lib/features/collection/presentation/controllers/workspace_lifecycle_controller.dart \
+            lib/features/collection/presentation/widgets/workspace_catalog_dialog.dart \
+            lib/features/collection/presentation/widgets/workspace_edition_flow.dart \
+            lib/features/collection/presentation/widgets/workspace_inventory_flow.dart \
+            lib/features/collection/presentation/widgets/workspace_library_view.dart \
+            lib/features/collection/presentation/widgets/workspace_registration_dialogs.dart \
+            lib/features/collection/presentation/widgets/workspace_sync_action.dart \
+            lib/core/router/account_library_scope.dart \
+            test/features/collection/registration_policy_test.dart \
+            test/features/collection/workspace_catalog_data_source_test.dart \
+            test/features/collection/inventory_record_data_source_test.dart \
+            test/features/collection/workspace_sync_controller_test.dart \
+            test/features/collection/workspace_revision_controller_test.dart \
+            test/features/collection/workspace_lifecycle_controller_test.dart \
+            test/features/collection/shared_screen_test.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
+            echo "FORMAT_BASE64:$file:$(base64 -w0 /tmp/formatted.dart)"
           done
       - run: flutter analyze
       - name: Bateria completa de testes Flutter
