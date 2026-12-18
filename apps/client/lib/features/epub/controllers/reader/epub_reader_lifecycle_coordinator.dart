@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart' show AppLifecycleState;
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_lifecycle_controller.dart';
 
 /// Orchestrates reader side effects when the application changes lifecycle.
 class EpubReaderLifecycleCoordinator {
