@@ -1,3 +1,5 @@
+import 'route_access.dart';
+
 import 'package:meu_acervo/features/reading/data/epub_history_store.dart';
 
 import 'account_library_scope.dart';
@@ -37,45 +39,12 @@ GoRouter createAppRouter({
 }) => GoRouter(
   initialLocation: '/',
   refreshListenable: session,
-  redirect: (_, state) {
-    final authenticated = session.session != null;
-    final onSignIn = state.matchedLocation == '/entrar';
-    final recovering = state.matchedLocation == '/recuperar-senha';
-    if (authenticated && session.recovering) {
-      return recovering ? null : '/recuperar-senha';
-    }
-    if (recovering) return authenticated ? '/' : '/entrar';
-    if (!authenticated &&
-        !const {
-          '/',
-          '/acervo',
-          '/leitura',
-          '/perfil',
-          '/configuracoes',
-          '/acervo-local',
-          '/entrar',
-        }.contains(state.matchedLocation)) {
-      final destination = Uri.encodeComponent(state.uri.toString());
-      return '/entrar?redirect=$destination';
-    }
-    if (authenticated && onSignIn) {
-      final requested = state.uri.queryParameters['redirect'];
-      if (requested != null) {
-        final destination = Uri.tryParse(requested);
-        final path = destination?.path ?? '';
-        if (destination != null &&
-            destination.hasScheme == false &&
-            destination.hasAuthority == false &&
-            path.startsWith('/') &&
-            path != '/entrar' &&
-            path != '/recuperar-senha') {
-          return destination.toString();
-        }
-      }
-      return '/';
-    }
-    return null;
-  },
+  redirect: (_, state) => accessRedirect(
+    authenticated: session.session != null,
+    recoveryPending: session.recovering,
+    matchedPath: state.matchedLocation,
+    uri: state.uri,
+  ),
   routes: [
     GoRoute(
       path: '/acervo-local',
@@ -277,16 +246,7 @@ GoRouter createAppRouter({
 GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) =>
     GoRouter(
       initialLocation: '/',
-      redirect: (_, state) =>
-          const {
-            '/',
-            '/acervo',
-            '/leitura',
-            '/perfil',
-            '/configuracoes',
-          }.contains(state.matchedLocation)
-          ? null
-          : '/',
+      redirect: (_, state) => offlineRedirect(state.matchedLocation),
       routes: [
         StatefulShellRoute.indexedStack(
           builder: (context, state, navigationShell) => AcervoNavigation(

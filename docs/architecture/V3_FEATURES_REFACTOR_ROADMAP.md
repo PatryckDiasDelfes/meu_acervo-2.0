@@ -126,6 +126,12 @@ A ordem pode ser ajustada se uma dependência técnica exigir, mas não se deve 
 - A tela de conta delega preferências, exportação e exclusão a um controller e a um repositório. A confirmação destrutiva fica no diálogo, e o encerramento de sessão é condicionado à confirmação da API e à mesma conta.
 - A identidade do perfil é carregada sem consultar o feed comunitário. O diálogo de destaques foi separado, e as rotas renovam as telas de conta e perfil quando muda a identidade autenticada.
 
+### Rodada 10 — Home, configurações e navegação
+
+- A Home compõe o painel de boas-vindas e os cartões de ação. Aparência e conta ficaram em componentes próprios de configurações.
+- As regras de entrada, retorno após login, recuperação de senha e acesso local ficam em funções independentes do GoRouter. O retorno preserva parâmetros de destinos internos e rejeita redirecionamentos externos ou voltados às rotas de autenticação.
+- A leitura da preferência de aparência reconhece o tema Escuro salvo pelo seletor e conserva a compatibilidade com o valor legado.
+
 ### EPUB — em andamento
 
 - A Page ainda coordena abertura da biblioteca, retomada/importação da fila, migração de metadados legados, exportação/restauração, remoção, ajuste de capas e navegação do leitor.
