@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_preferences_coordinator.dart';
+import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
 
 void main() {
   group('EpubReaderPreferencesCoordinator', () {
@@ -52,13 +52,16 @@ void main() {
       expect(events, isNot(contains('persist')));
     });
 
-    test('persists changes and synchronizes the clock after persistence', () async {
+    test(
+      'persists changes and synchronizes the clock after persistence',
+      () async {
       final next = preferences.copyWith(showClock: true);
 
       await coordinator.update(next);
 
       expect(events, ['persist', 'clock:true']);
-    });
+      },
+    );
 
     test('applies orientation only after preference persistence', () async {
       await coordinator.setOrientationLock(EpubReaderOrientationLock.current);
@@ -89,11 +92,14 @@ void main() {
       await webCoordinator.setOrientationLock(EpubReaderOrientationLock.current);
     });
 
-    test('reset restores both display settings and system orientation', () async {
+    test(
+      'reset restores both display settings and system orientation',
+      () async {
       await coordinator.reset();
 
       expect(events, ['reset-display', 'restore-orientation']);
-    });
+      },
+    );
 
     test('ignores updates after the page is unmounted', () async {
       mounted = false;

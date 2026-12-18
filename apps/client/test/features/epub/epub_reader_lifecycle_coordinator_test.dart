@@ -27,7 +27,8 @@ void main() {
         applySavedBrightness: () async => events.add('brightness-apply'),
         flushPosition: () async => events.add('flush'),
         stopAudio: () => events.add('audio-stop'),
-        resetApplicationBrightness: () async => events.add('brightness-reset'),
+        resetApplicationBrightness:
+            () async => events.add('brightness-reset'),
         restoreSystemUi: () async => events.add('system-ui-restore'),
         disposeReader: () async => events.add('reader-dispose'),
         clearPlatformHandler: () => events.add('handler-clear'),
@@ -69,7 +70,9 @@ void main() {
       expect(events, isEmpty);
     });
 
-    test('disposes reader resources and restores orientation when needed', () async {
+    test(
+      'disposes reader resources and restores orientation when needed',
+      () async {
       coordinator.dispose();
       await Future<void>.delayed(Duration.zero);
 
@@ -82,6 +85,7 @@ void main() {
         'brightness-reset',
         'orientation-restore',
       ]);
-    });
+      },
+    );
   });
 }

@@ -278,11 +278,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         isMounted: () => mounted,
         isWeb: kIsWeb,
         currentOrientation: () => MediaQuery.orientationOf(context),
-        applyOrientation: (lock, orientation) =>
-            _systemController.applyOrientation(
-              lock: lock,
-              currentOrientation: orientation,
-            ),
+        applyOrientation: (lock, orientation) => _systemController
+            .applyOrientation(lock: lock, currentOrientation: orientation),
         resetDisplaySettings: _displayController.resetSettings,
         restoreOrientation: _systemController.restoreOrientation,
       );
@@ -298,10 +295,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         applySavedBrightness: _displayController.applySavedBrightness,
         flushPosition: _readerController.flushPosition,
         stopAudio: _stopReaderAudio,
-        resetApplicationBrightness: _displayController.resetApplicationBrightness,
+        resetApplicationBrightness:
+            _displayController.resetApplicationBrightness,
         restoreSystemUi: _systemController.restoreSystemUi,
         disposeReader: _readerController.dispose,
-        clearPlatformHandler: () => _readerPlatformChannel.setMethodCallHandler(null),
+        clearPlatformHandler: () =>
+            _readerPlatformChannel.setMethodCallHandler(null),
         restoreOrientationOnDispose: () =>
             widget.readerViewOverride == null &&
             !kIsWeb &&

@@ -52,7 +52,7 @@ class EpubReaderPreferencesCoordinator {
     if (!isMounted()) return;
     final speechRateChanged = next.speechRate != readPreferences().speechRate;
     if (speechRateChanged && isSpeaking()) {
-      updateSpeechRate(next.speechRate);
+      unawaited(updateSpeechRate(next.speechRate));
     }
     await updateDisplay(next);
     syncClock(showClock: next.showClock);
@@ -61,9 +61,7 @@ class EpubReaderPreferencesCoordinator {
   Future<void> setOrientationLock(EpubReaderOrientationLock lock) async {
     if (isWeb || !isMounted()) return;
     final orientation = currentOrientation();
-    await update(
-      readPreferences().copyWith(orientationLock: lock),
-    );
+    await update(readPreferences().copyWith(orientationLock: lock));
     if (!isMounted()) return;
     await applyOrientation(lock, orientation);
   }
