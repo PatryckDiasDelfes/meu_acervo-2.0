@@ -3158,6 +3158,17 @@
           },
           "originalVolumeEnd": {
             "type": "number"
+          },
+          "metadataSources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "open_library",
+                "brasil_api",
+                "google_books"
+              ]
+            }
           }
         },
         "required": [
@@ -3236,6 +3247,20 @@
           },
           "editorialFormatLabel": {
             "type": "string"
+          },
+          "metadataSources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "metadataOrigin": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "manual",
+              "external"
+            ]
           }
         },
         "required": [
