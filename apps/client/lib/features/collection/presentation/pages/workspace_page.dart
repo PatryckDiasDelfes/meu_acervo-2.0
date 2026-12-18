@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../controllers/library_display_controller.dart';
+import '../controllers/workspace_sync_controller.dart';
 
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
@@ -25,7 +26,6 @@ import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_dialog.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
-import 'package:meu_acervo/features/collection/domain/registration_policy.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/widgets/transfer_dialog.dart';
 import 'package:meu_acervo/features/contributions/presentation/pages/contribution_page.dart';
@@ -326,41 +326,35 @@ class _WorkspacePageState extends State<WorkspacePage>
   }
 
   Future<void> _sync() async {
-    final db = store!;
-    if (db.canCancelMove) {
-      final cancel = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Alteração recusada'),
-          content: Text(
-            '${db.conflict}\nCancelar remove somente esta alteração da fila. A lista será atualizada ao sincronizar.',
+    try {
+      await WorkspaceSyncController(store!).synchronize(
+        confirmCancellation: (conflict) => showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Alteração recusada'),
+            content: Text(
+              '${conflict ?? 'A alteração foi recusada.'}\nCancelar remove somente esta alteração da fila. A lista será atualizada ao sincronizar.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Tentar de novo'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Cancelar alteração'),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Tentar de novo'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Cancelar alteração'),
-            ),
-          ],
         ),
       );
-      if (!mounted || cancel == null) return;
-      if (cancel) {
-        try {
-          await db.cancelRejectedMove();
-        } on LibraryFailure catch (e) {
-          if (mounted) {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(e.message)));
-          }
-        }
-        return;
+    } on LibraryFailure catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message)),
+        );
       }
     }
-    await db.sync();
   }
 
   @override
