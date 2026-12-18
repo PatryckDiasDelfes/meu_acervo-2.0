@@ -15,7 +15,7 @@ select set_config('meu_acervo.account_id', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
 select system.record_catalog_source_result('open_library', 'success', 125);
 select system.record_catalog_source_result('open_library', 'miss', 200);
 
-do $
+do $$
 begin
   if not system.is_admin() or not system.is_admin_owner() then
     raise exception 'O papel proprietário não foi reconhecido.';
