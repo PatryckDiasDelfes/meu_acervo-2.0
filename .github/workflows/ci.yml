@@ -92,7 +92,11 @@ jobs:
             lib/features/collection/presentation/widgets/catalog_panel.dart \
             lib/features/contributions/data/datasources/contributions_remote_datasource.dart \
             lib/features/contributions/presentation/pages/contribution_page.dart \
-            test/features/catalog/book_cover_resolver_test.dart; do
+            test/features/catalog/book_cover_resolver_test.dart \
+            lib/features/admin/data/admin_repository.dart \
+            lib/features/admin/presentation/controllers/admin_controller.dart \
+            lib/features/admin/presentation/pages/admin_dashboard_page.dart \
+            lib/features/auth/presentation/controllers/session_controller.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
           done
