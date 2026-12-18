@@ -63,9 +63,19 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
     widget.store.hash,
     widget.store.sync,
     _saveError,
+    onSyncFailure: _syncError,
+    onSyncSuccess: _syncRecovered,
   );
   void _saveError() {
     if (mounted && !saveFailed) setState(() => saveFailed = true);
+  }
+
+  void _syncError() {
+    if (mounted && !syncPending) setState(() => syncPending = true);
+  }
+
+  void _syncRecovered() {
+    if (mounted && syncPending) setState(() => syncPending = false);
   }
 
   @override
@@ -99,6 +109,7 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
 
   Timer? timeout;
   bool saveFailed = false;
+  bool syncPending = false;
   @override
   void initState() {
     super.initState();
@@ -316,6 +327,13 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
                   const Align(
                     alignment: Alignment.topCenter,
                     child: Material(child: Text('Falha ao salvar a leitura.')),
+                  ),
+                if (syncPending)
+                  const Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Material(
+                      child: Text('Sincronização pendente. A leitura continua salva neste dispositivo.'),
+                    ),
                   ),
               ],
             ),
