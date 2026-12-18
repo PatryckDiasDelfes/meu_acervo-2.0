@@ -466,3 +466,49 @@ Foram adicionados testes para operações de perfil, duplicidade de nomes, confi
 As rotas e os testes da feature passaram a importar as Pages, Controllers, Widgets e Services pelos caminhos Feature-First. Também foram corrigidas dependências internas de engine e widgets que ainda atravessavam as fachadas antigas de `presentation/`.
 
 A migração das páginas da biblioteca corrigiu imports relativos para os diretórios reais `widgets/library/`, e a folha de configurações agora usa diretamente `widgets/settings/` e `services/display/`. As fachadas antigas continuam temporariamente disponíveis para consumidores externos ainda não identificados; sua remoção fica condicionada a uma varredura completa de referências no repositório.
+
+## 19. Fechamento da revisão arquitetural e validação CI — 17/12/2026
+
+### Builds do HEAD 1c5f4c9
+
+A execução `50186819496` terminou com conclusão `success`, no commit `1c5f4c9ee68b9811e5427c6e453eb4735c13bafb`. Todas as etapas do job Flutter foram concluídas com sucesso:
+
+- `flutter pub get --enforce-lockfile`;
+- `dart format --output=none --set-exit-if-changed lib test`;
+- `flutter analyze`;
+- bateria completa de testes Flutter;
+- regressão de navegação e consultas;
+- build Android Debug;
+- publicação do APK de homologação;
+- build Android App Bundle release (não assinado no CI);
+- build Web Release.
+
+Os jobs de API, Supabase, fluxo do catálogo/acervo e verificação de segredos também concluíram com sucesso. O workflow publicou o artefato `meu-acervo-1.0.2-debug-apk` (134.792.403 bytes; validade indicada até 31/12/2026). Esse resultado valida o HEAD acima, não commits posteriores.
+
+### Varredura de imports legados
+
+A varredura dos 50 arquivos Dart de teste fora de `features/epub/` encontrou dois consumidores externos que ainda importavam `features/epub/presentation/pages/epub_library_page.dart`:
+
+- `test/features/offline/offline_router_test.dart`;
+- `test/widget_test.dart`.
+
+Ambos foram migrados para `features/epub/pages/epub_library_page.dart`, em commits posteriores ao HEAD validado pelo CI. Os principais pontos de integração da aplicação também foram inspecionados: `core/router/app_router.dart` já usa o caminho canônico; `main.dart` e os consumidores de leitura verificados não dependem da fachada antiga.
+
+A busca de código do GitHub retornou resultado incompleto (`incomplete_results=true`) e, portanto, não serve como prova de ausência global de referências. Por segurança, os 39 arquivos de compatibilidade em `presentation/` permanecem preservados. A remoção só deve ocorrer após uma varredura local/reprodutível de todos os arquivos Dart do repositório e de todos os testes, com resultado zero de imports antigos. Não remover fachadas com base em uma busca incompleta.
+
+### Revisão residual da Page
+
+A contagem direta do arquivo `pages/epub_reader_page.dart` no HEAD auditado é de **798 linhas físicas** (a descrição anterior da PR mencionava 794; a contagem do conteúdo atual prevalece). A Page já delega persistência, engine, navegação, seleção, áudio, perfis, posição, ciclo de vida e integração de sistema a componentes específicos, mas ainda mantém composição e coordenação de preferências, ciclo de vida, callbacks de sessão e construção do viewer.
+
+A Page continua acima do limite arquitetural de 500 linhas. Não foi feita divisão mecânica nem extração artificial apenas para atingir uma contagem. A revisão identifica esse ponto como **pendência arquitetural explícita**, que exige uma extração adicional coesa, com testes de caracterização, antes de classificar a arquitetura como integralmente aprovada.
+
+### Estado de aprovação
+
+- CI do HEAD `1c5f4c9`: aprovado, incluindo Android e Web.
+- Dois imports externos em testes: migrados em commits posteriores.
+- Fachadas antigas: mantidas temporariamente por falta de prova automatizada de ausência global de consumidores.
+- `EpubReaderPage`: ainda acima de 500 linhas; revisão de redução não concluída.
+- PR #39: permanece aberta e sem merge.
+
+**Parecer:** a validação de build do commit `1c5f4c9` está aprovada. O refactor arquitetural completo ainda não recebe aprovação final enquanto a revisão residual da Page e a varredura global reprodutível das fachadas não forem encerradas. A próxima execução de CI deve validar o HEAD atualizado, após os commits de migração dos testes e a atualização desta documentação.
+
