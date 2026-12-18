@@ -4311,10 +4311,6 @@
           "externalCover": {
             "type": "boolean"
           },
-          "editionId": {
-            "type": "string",
-            "format": "uuid"
-          },
           "subtitle": {
             "type": "string"
           },
@@ -4342,6 +4338,10 @@
           },
           "originalVolumeEnd": {
             "type": "number"
+          },
+          "editionId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
