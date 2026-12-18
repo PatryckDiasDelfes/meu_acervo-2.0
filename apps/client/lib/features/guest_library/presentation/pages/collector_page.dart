@@ -3,7 +3,6 @@ import 'dart:async';
 import '../widgets/collection_views.dart';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/foundation.dart' show compute;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../catalog/presentation/pages/scan_page.dart';
@@ -11,6 +10,7 @@ import '../../data/guest_library.dart';
 import '../../data/inventory.dart';
 import '../../data/sheet.dart';
 import '../../application/controllers/collector_controller.dart';
+import '../../application/guest_library_import_coordinator.dart';
 
 class CollectorPage extends StatefulWidget {
   const CollectorPage(
@@ -31,6 +31,7 @@ class CollectorPage extends StatefulWidget {
 class _CollectorPageState extends State<CollectorPage> {
   CollectorController get c => widget.c;
   final query = TextEditingController();
+  final _imports = GuestLibraryImportCoordinator();
   String mode = 'Todos';
   bool busy = false;
   bool parsing = false;
@@ -188,18 +189,19 @@ class _CollectorPageState extends State<CollectorPage> {
     if (!mounted) return;
     cancelled = false;
     setState(() => parsing = true);
-    final preview =
-        await compute(previewSheet, (
-          file.name.toLowerCase(),
-          await file.readAsBytes(),
-        )).whenComplete(() {
+    final importPreview = await _imports
+        .preview(
+          filename: file.name,
+          bytes: await file.readAsBytes(),
+          collector: c,
+        )
+        .whenComplete(() {
           if (mounted) setState(() => parsing = false);
         });
+    final preview = importPreview.file;
     final rows = preview.books;
     if (!mounted || cancelled || rows.isEmpty) return;
-    final duplicates = rows
-        .where((b) => c.index.containsKey(barcode(b.isbn)))
-        .length;
+    final duplicates = importPreview.duplicateIsbns;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -223,7 +225,11 @@ class _CollectorPageState extends State<CollectorPage> {
       ),
     );
     if (ok != true) return;
-    final n = await widget.guest!.importBooks(widget.collection, rows);
+    final n = await _imports.import(
+      library: widget.guest!,
+      collectionId: widget.collection,
+      books: rows,
+    );
     notify('$n exemplares adicionados.');
     if (mounted) Navigator.pop(context);
   }
