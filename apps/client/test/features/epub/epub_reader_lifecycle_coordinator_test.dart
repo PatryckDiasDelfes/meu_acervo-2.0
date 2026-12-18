@@ -27,8 +27,7 @@ void main() {
         applySavedBrightness: () async => events.add('brightness-apply'),
         flushPosition: () async => events.add('flush'),
         stopAudio: () => events.add('audio-stop'),
-        resetApplicationBrightness:
-            () async => events.add('brightness-reset'),
+        resetApplicationBrightness: () async => events.add('brightness-reset'),
         restoreSystemUi: () async => events.add('system-ui-restore'),
         disposeReader: () async => events.add('reader-dispose'),
         clearPlatformHandler: () => events.add('handler-clear'),

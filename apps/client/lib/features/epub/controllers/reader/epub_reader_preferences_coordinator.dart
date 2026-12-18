@@ -34,7 +34,8 @@ class EpubReaderPreferencesCoordinator {
   final Future<void> Function(
     EpubReaderOrientationLock lock,
     Orientation orientation,
-  ) applyOrientation;
+  )
+  applyOrientation;
   final Future<void> Function() resetDisplaySettings;
   final Future<void> Function() restoreOrientation;
 
