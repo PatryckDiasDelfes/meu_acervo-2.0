@@ -2985,12 +2985,12 @@
           "title": {
             "type": "string"
           },
+          "subtitle": {
+            "type": "string"
+          },
           "publisher": {
             "type": "string",
             "nullable": true
-          },
-          "subtitle": {
-            "type": "string"
           },
           "editorialFormat": {
             "type": "string",
@@ -3042,6 +3042,9 @@
           "title": {
             "type": "string"
           },
+          "subtitle": {
+            "type": "string"
+          },
           "category": {
             "type": "string",
             "enum": [
@@ -3063,9 +3066,6 @@
           "isbn": {
             "type": "string",
             "nullable": true
-          },
-          "subtitle": {
-            "type": "string"
           },
           "editorialFormat": {
             "type": "string",
