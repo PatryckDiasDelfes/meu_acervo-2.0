@@ -8,7 +8,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/epub_position_sync.dart';
-import '../presentation/pages/epub_reader_page.dart';
+import '../pages/epub_reader_page.dart';
 import 'foliate_page.dart';
 
 class ReadingSession {

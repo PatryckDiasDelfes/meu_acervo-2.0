@@ -3,7 +3,7 @@ import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
-import 'package:meu_acervo/features/epub/presentation/services/epub_reader_theme_resolver.dart';
+import 'package:meu_acervo/features/epub/services/display/epub_reader_theme_resolver.dart';
 
 void main() {
   const resolver = EpubReaderThemeResolver();

@@ -1,7 +1,6 @@
 import '../controllers/form_cover.dart';
 
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
-import 'package:meu_acervo/features/catalog/data/book_cover_resolver.dart';
 import 'package:meu_acervo/shared/widgets/collection_selector.dart';
 
 import '../controllers/book_form_controller.dart';
@@ -17,7 +16,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:image_picker/image_picker.dart';
+
+import '../widgets/book_photo_review.dart';
 
 import '../../../catalog/data/book_lookup.dart';
 import '../../data/inventory.dart';
@@ -202,11 +202,7 @@ class _BookFormPageState extends State<BookFormPage> {
   Future<void> _resolve(String isbn) async {
     if (_cover.selection != null) return;
     try {
-      final library = widget.library;
-      final bytes = await BookCoverResolver.shared.resolve(
-        isbn,
-        custom: () => library.cover('isbn:$isbn'),
-      );
+      final bytes = await controller.resolveCover(isbn);
       if (mounted && _cover.suggest(isbn, bytes)) {
         setState(() {});
       }
@@ -269,51 +265,10 @@ class _BookFormPageState extends State<BookFormPage> {
     if (loading) return;
     setState(() => loading = true);
     try {
-      final image = await ImagePicker().pickImage(
-        source: ImageSource.camera,
-        maxWidth: 1200,
-        maxHeight: 1600,
-        imageQuality: 80,
-      );
-      if (image == null || !mounted) return;
-      final lines = await readCover(image.path);
-      if (!mounted) return;
-      final bytes = await image.length() <= 2000000
-          ? await image.readAsBytes()
-          : null;
-      if (!mounted) return;
-      final choice = await showModalBottomSheet<String>(
-        context: context,
-        showDragHandle: true,
-        builder: (ctx) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              const ListTile(
-                title: Text('Revisar fotografia'),
-                subtitle: Text(
-                  'Escolha a linha do título ou um ISBN para consultar. A foto será usada como capa se tiver até 2 MB.',
-                ),
-              ),
-              for (final line in lines)
-                ListTile(
-                  title: Text(line),
-                  subtitle: Text(
-                    printedCode(line) == null
-                        ? 'Usar como título'
-                        : 'Consultar ISBN',
-                  ),
-                  onTap: () => Navigator.pop(ctx, line),
-                ),
-              if (bytes != null)
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, ''),
-                  child: const Text('Usar apenas a fotografia'),
-                ),
-            ],
-          ),
-        ),
-      );
+      final photo = await controller.photograph();
+      if (!mounted || photo == null) return;
+      final choice = await reviewBookPhoto(context, photo);
+      final bytes = photo.bytes;
       if (choice == null || !mounted) return;
       final isbn = printedCode(choice);
       if (bytes != null) _choose(bytes);
@@ -336,16 +291,8 @@ class _BookFormPageState extends State<BookFormPage> {
 
   Future<void> _pick() async {
     try {
-      final file = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 600,
-        maxHeight: 900,
-        imageQuality: 85,
-      );
-      if (file == null) return;
-      if (await file.length() > 2000000) throw const FormatException();
-      final bytes = await file.readAsBytes();
-      if (mounted) _choose(bytes);
+      final bytes = await controller.pickCover();
+      if (mounted && bytes != null) _choose(bytes);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

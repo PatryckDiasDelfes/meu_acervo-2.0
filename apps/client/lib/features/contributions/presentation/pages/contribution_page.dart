@@ -1,256 +1,13 @@
-import 'package:meu_acervo/shared/widgets/form_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:uuid/uuid.dart';
-
 import 'package:meu_acervo/shared/widgets/page_intro.dart';
-import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
-import 'package:meu_acervo/features/catalog/data/external_edition.dart';
-import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
-import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
-import 'package:meu_acervo/features/contributions/domain/repositories/contributions_repository.dart';
 
-import 'package:meu_acervo/features/contributions/presentation/controllers/contributions_controller.dart';
+import '../../data/datasources/contributions_remote_datasource.dart';
+import '../controllers/contribution_queue_controller.dart';
 
-class ManualEditionDialog extends StatefulWidget {
-  const ManualEditionDialog({
-    super.key,
-    this.correction,
-    this.initialTitle,
-    this.initialIsbn,
-    this.suggestion,
-    this.initialCategory,
-  });
-
-  final Edition? correction;
-  final String? initialTitle, initialIsbn;
-  final ExternalEdition? suggestion;
-  final Category? initialCategory;
-
-  @override
-  State<ManualEditionDialog> createState() => _ManualEditionDialogState();
-}
-
-class _ManualEditionDialogState extends State<ManualEditionDialog> {
-  final _form = GlobalKey<FormState>();
-  late final _title = TextEditingController(
-    text:
-        widget.correction?.title ??
-        widget.suggestion?.title ??
-        widget.initialTitle,
-  );
-  late final _label = TextEditingController(
-    text:
-        widget.correction?.label ??
-        widget.suggestion?.isbn ??
-        'Edição não informada',
-  );
-  late final _publisher = TextEditingController(
-    text: widget.correction?.publisher ?? widget.suggestion?.publisher,
-  );
-  late final _isbn = TextEditingController(
-    text:
-        widget.correction?.isbn ??
-        widget.suggestion?.isbn ??
-        widget.initialIsbn,
-  );
-  late final _author = TextEditingController(text: widget.suggestion?.author);
-  bool _automaticCover = false;
-  final _workId = const Uuid().v4();
-  final _editionId = const Uuid().v4();
-  late Category _category =
-      widget.correction?.category ?? widget.initialCategory ?? Category.book;
-  bool _attempted = false;
-
-  late final ContributionsController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = ContributionsController(
-      context.read<ContributionsRepository>(),
-    );
-    _controller.addListener(_onUpdate);
-  }
-
-  void _onUpdate() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    _controller.removeListener(_onUpdate);
-    _controller.dispose();
-    _author.dispose();
-    _title.dispose();
-    _label.dispose();
-    _publisher.dispose();
-    _isbn.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (_controller.busy || !_form.currentState!.validate()) return;
-    setState(() => _attempted = true);
-
-    final correction = widget.correction;
-    if (correction == null) {
-      final edition = await _controller.submitEdition(
-        workId: _workId,
-        editionId: _editionId,
-        title: _title.text.trim(),
-        author: _author.text.trim(),
-        externalCover: _automaticCover,
-        category: _category,
-        label: _label.text.trim(),
-        publisher: _publisher.text.trim(),
-        isbn: _isbn.text.trim(),
-      );
-      if (mounted && edition != null) {
-        Navigator.of(context).pop(edition);
-      }
-    } else {
-      final ok = await _controller.submitCorrection(
-        workId: _workId,
-        editionId: correction.id,
-        title: _title.text.trim(),
-        category: _category,
-        label: _label.text.trim(),
-        publisher: _publisher.text.trim(),
-        isbn: _isbn.text.trim(),
-      );
-      if (mounted && ok) {
-        Navigator.of(context).pop(correction);
-      }
-    }
-  }
-
-  Widget _field(
-    TextEditingController controller,
-    String name,
-    int limit, {
-    bool required = false,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: TextFormField(
-      controller: controller,
-      enabled: !_attempted,
-      maxLength: limit,
-      decoration: InputDecoration(labelText: name, counterText: ''),
-      validator: (value) => required && (value ?? '').trim().isEmpty
-          ? 'Preencha este campo.'
-          : null,
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final c = _controller;
-    return PopScope(
-      canPop: !c.busy,
-      child: FormScreen(
-        busy: c.busy,
-        title: Text(
-          widget.correction == null
-              ? 'Cadastrar título manualmente'
-              : 'Sugerir correção',
-        ),
-        content: SizedBox(
-          width: 460,
-          child: Form(
-            key: _form,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                PageIntro(
-                  eyebrow: 'Dados bibliográficos',
-                  title: widget.correction == null
-                      ? 'Cadastrar edição'
-                      : 'Sugerir correção',
-                  description: widget.correction == null
-                      ? 'Cadastre um título privado e informe os dados da edição.'
-                      : 'Proponha ajustes que serão avaliados antes de atualizar o catálogo.',
-                  icon: Icons.menu_book_outlined,
-                ),
-                Text(
-                  widget.correction == null
-                      ? 'O título fica disponível apenas na sua conta.'
-                      : 'O catálogo é atualizado após aprovação. Alterações no título ou na categoria afetam todas as edições desta obra.',
-                ),
-                if (widget.suggestion != null)
-                  const Text(
-                    'Sugestão externa. Confira os dados da edição antes de salvar.',
-                  ),
-                const SizedBox(height: 14),
-                _field(_title, 'Título', 250, required: true),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: DropdownButtonFormField<Category>(
-                    initialValue: _category,
-                    decoration: const InputDecoration(labelText: 'Categoria'),
-                    items: [
-                      for (final value in Category.values)
-                        DropdownMenuItem(
-                          value: value,
-                          child: Text(value.singular),
-                        ),
-                    ],
-                    onChanged: _attempted
-                        ? null
-                        : (value) {
-                            if (value != null) {
-                              setState(() => _category = value);
-                            }
-                          },
-                  ),
-                ),
-                _field(_label, 'Identificação da edição', 120, required: true),
-                _field(_publisher, 'Editora', 160),
-                _field(_isbn, 'ISBN, se houver', 32),
-                if (widget.correction == null) ...[
-                  _field(_author, 'Autor', 200),
-                  SwitchListTile(
-                    title: const Text('Buscar capa pelo ISBN'),
-                    subtitle: const Text(
-                      'Consulta Google Books, Open Library e BrasilAPI quando a edição não tem capa própria.',
-                    ),
-                    value: _automaticCover,
-                    onChanged: _attempted
-                        ? null
-                        : (v) => setState(() => _automaticCover = v),
-                  ),
-                ],
-                if (c.error case final error?)
-                  Semantics(liveRegion: true, child: Text(error)),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: c.busy ? null : () => Navigator.pop(context),
-            child: const Text('Fechar'),
-          ),
-          FilledButton(
-            onPressed: c.busy ? null : _save,
-            child: Text(
-              c.busy
-                  ? 'Salvando…'
-                  : widget.correction == null
-                  ? 'Salvar título privado'
-                  : 'Enviar sugestão',
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── ContributionsPage ─────────────────────────────────────────────────────────
+export '../widgets/manual_edition_dialog.dart';
 
 class ContributionsPage extends StatefulWidget {
   const ContributionsPage({super.key, required this.api});
@@ -261,53 +18,23 @@ class ContributionsPage extends StatefulWidget {
 }
 
 class _ContributionsPageState extends State<ContributionsPage> {
-  List<dynamic> _rows = [];
-  List<dynamic> _corrections = [];
-  String? _message;
-  bool _busy = false;
-  bool _moderating = false;
+  late final _queue = ContributionQueueController(
+    ContributionsRemoteDataSource(widget.api),
+  );
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _queue.addListener(_refresh);
+    _queue.load();
   }
 
-  Future<void> _load({
-    String? work,
-    String? correction,
-    String? decision,
-  }) async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _message = null;
-    });
-    try {
-      if (work != null && decision != null) {
-        await widget.api.request(
-          'catalog/contributions/$work/review',
-          body: {'status': decision},
-        );
-      }
-      if (correction != null && decision != null) {
-        await widget.api.request(
-          'catalog/contributions/corrections/$correction/review',
-          body: {'status': decision},
-        );
-      }
-      final suffix = _moderating ? '/moderation' : '';
-      final results = await Future.wait([
-        widget.api.request('catalog/contributions$suffix'),
-        widget.api.request('catalog/contributions$suffix/corrections'),
-      ]);
-      _rows = results.first as List<dynamic>;
-      _corrections = results.last as List<dynamic>;
-    } on LibraryFailure catch (failure) {
-      _message = failure.message;
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  void _refresh() => setState(() {});
+
+  @override
+  void dispose() {
+    _queue.dispose();
+    super.dispose();
   }
 
   @override
@@ -336,7 +63,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
               ),
               if (moderator)
                 SegmentedButton<bool>(
-                  selected: {_moderating},
+                  selected: {_queue.moderating},
                   segments: const [
                     ButtonSegment(
                       value: false,
@@ -347,32 +74,25 @@ class _ContributionsPageState extends State<ContributionsPage> {
                       label: Text('Fila de moderação'),
                     ),
                   ],
-                  onSelectionChanged: _busy
+                  onSelectionChanged: _queue.busy
                       ? null
-                      : (values) {
-                          setState(() {
-                            _moderating = values.single;
-                            _rows = [];
-                            _corrections = [];
-                          });
-                          _load();
-                        },
+                      : (values) => _queue.selectQueue(values.single),
                 ),
-              if (_busy) const LinearProgressIndicator(),
-              if (_message case final error?)
+              if (_queue.busy) const LinearProgressIndicator(),
+              if (_queue.message case final error?)
                 ListTile(
                   title: Text(error),
                   trailing: TextButton(
-                    onPressed: _busy ? null : _load,
+                    onPressed: _queue.busy ? null : _queue.load,
                     child: const Text('Tentar novamente'),
                   ),
                 ),
-              if (!_busy &&
-                  _message == null &&
-                  _rows.isEmpty &&
-                  _corrections.isEmpty)
+              if (!_queue.busy &&
+                  _queue.message == null &&
+                  _queue.rows.isEmpty &&
+                  _queue.corrections.isEmpty)
                 const ListTile(title: Text('Nenhuma solicitação.')),
-              for (final item in _corrections)
+              for (final item in _queue.corrections)
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -400,23 +120,23 @@ class _ContributionsPageState extends State<ContributionsPage> {
                           'rejected' => 'Correção recusada',
                           _ => 'Em análise',
                         }),
-                        if (_moderating)
+                        if (_queue.moderating)
                           Wrap(
                             spacing: 8,
                             children: [
                               FilledButton(
-                                onPressed: _busy
+                                onPressed: _queue.busy
                                     ? null
-                                    : () => _load(
+                                    : () => _queue.load(
                                         correction: item['id'] as String,
                                         decision: 'approved',
                                       ),
                                 child: const Text('Aplicar correção'),
                               ),
                               OutlinedButton(
-                                onPressed: _busy
+                                onPressed: _queue.busy
                                     ? null
-                                    : () => _load(
+                                    : () => _queue.load(
                                         correction: item['id'] as String,
                                         decision: 'rejected',
                                       ),
@@ -428,7 +148,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
                     ),
                   ),
                 ),
-              for (final row in _rows)
+              for (final row in _queue.rows)
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -452,23 +172,23 @@ class _ContributionsPageState extends State<ContributionsPage> {
                           'rejected' => 'Mantido em privado',
                           _ => 'Em análise',
                         }),
-                        if (_moderating)
+                        if (_queue.moderating)
                           Wrap(
                             spacing: 12,
                             children: [
                               FilledButton(
-                                onPressed: _busy
+                                onPressed: _queue.busy
                                     ? null
-                                    : () => _load(
+                                    : () => _queue.load(
                                         work: row['workId'] as String,
                                         decision: 'approved',
                                       ),
                                 child: const Text('Publicar no catálogo'),
                               ),
                               OutlinedButton(
-                                onPressed: _busy
+                                onPressed: _queue.busy
                                     ? null
-                                    : () => _load(
+                                    : () => _queue.load(
                                         work: row['workId'] as String,
                                         decision: 'rejected',
                                       ),

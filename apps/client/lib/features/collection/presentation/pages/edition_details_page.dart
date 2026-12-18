@@ -28,9 +28,10 @@ class EditionDetailsPage extends StatelessWidget {
                 height: 140,
                 child: CoverThumbnail(
                   editionId: edition.id,
-                  coverIsbn: edition.isPrivate && edition.externalCover
-                      ? edition.isbn
-                      : null,
+                  allowExternal: edition.allowsExternalCover,
+                  coverIsbn: edition.isbn,
+                  coverAuthor: edition.author,
+                  coverPublisher: edition.publisher,
                   title: edition.title,
                 ),
               ),

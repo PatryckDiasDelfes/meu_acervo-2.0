@@ -148,6 +148,18 @@ class EpubMeter {
     }
   }
 
+  ({int daily, int accumulated}) totals(String day) {
+    var daily = 0, accumulated = 0;
+    for (final value in box.values) {
+      final days = value['days'] as Map;
+      daily += days[day] as int? ?? 0;
+      for (final count in days.values) {
+        accumulated += count as int;
+      }
+    }
+    return (daily: daily, accumulated: accumulated);
+  }
+
   int total({String? day, String? hash}) {
     var sum = 0;
     for (final key in box.keys) {

@@ -17,6 +17,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/errors/library_failure.dart';
 import '../../../core/network/acervo_api.dart';
+import '../domain/workspace_sync_store.dart';
+import '../domain/workspace_lifecycle_store.dart';
 
 part 'offline_commands.dart';
 part 'offline_queries.dart';
@@ -25,7 +27,8 @@ part 'offline_sync.dart';
 typedef _Row = Map<String, dynamic>;
 
 // Only allow replay of explicitly supported operations with stable identities.
-class OfflineLibrary extends ChangeNotifier implements AcervoApi {
+class OfflineLibrary extends ChangeNotifier
+    implements AcervoApi, WorkspaceSyncStore, WorkspaceLifecycleStore {
   OfflineLibrary(
     this.remote,
     this.owner, {
@@ -69,12 +72,16 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   Timer? _timer;
   DateTime? _lastRefresh;
   bool _paused = false;
+  @override
   void pause() {
     _paused = true;
+    if (syncing) _lastRefresh = null;
     _timer?.cancel();
   }
 
+  @override
   void resume() {
+    if (_closed) return;
     _paused = false;
     if (offline ||
         pending > 0 ||
@@ -114,12 +121,17 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   }
 
   bool _rejectedMove = false;
+  @override
   bool get canCancelMove =>
       _review == null && _rejectedMove && pending > 0 && !syncing;
+  @override
   Future<void> cancelRejectedMove() async {
     if (!canCancelMove) return;
+    final rejected = _queue.first;
     await _locked(() async {
-      if (!canCancelMove) return;
+      if (_closed || !canCancelMove || !identical(_queue.first, rejected)) {
+        return;
+      }
       final op = _queue.removeAt(0);
       try {
         await _save({});
@@ -134,6 +146,7 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   }
 
   bool _closed = false, syncing = false, offline = false;
+  @override
   String? conflict;
   int get pending => _queue.length;
   String? collector;
@@ -339,8 +352,11 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
     _timer = Timer(Duration(seconds: seconds), sync);
   }
 
-  Future<void> shutdown() async {
-    if (_closed) return;
+  Future<void>? _closing;
+
+  Future<void> shutdown() => _closing ??= _closeLocalStore();
+
+  Future<void> _closeLocalStore() async {
     _closed = true;
     _timer?.cancel();
     try {
@@ -372,7 +388,9 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi {
   bool _checkpointPending = false;
 
   Future<void>? _inFlight;
+  @override
   Future<void> sync() {
+    if (_closed || _paused) return Future.value();
     final current = _inFlight;
     if (current != null) return current;
     final completion = Completer<void>();

@@ -1,16 +1,24 @@
 import 'package:meu_acervo/core/network/acervo_api.dart';
+import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 
 class ExternalEdition {
   const ExternalEdition({
     required this.isbn,
     required this.title,
+    this.subtitle,
     this.publisher,
     this.author,
+    this.editorialFormat,
+    this.volumeNumber,
+    this.originalVolumeStart,
+    this.originalVolumeEnd,
   });
 
   final String isbn;
   final String title;
-  final String? publisher, author;
+  final String? subtitle, publisher, author, volumeNumber;
+  final EditorialFormat? editorialFormat;
+  final int? originalVolumeStart, originalVolumeEnd;
 
   static Future<ExternalEdition?> lookup(AcervoApi api, String isbn) async {
     final result = await api.request(
@@ -23,9 +31,29 @@ class ExternalEdition {
     return ExternalEdition(
       isbn: data['isbn'] as String,
       title: data['title'] as String,
+      subtitle: data['subtitle'] as String?,
       author: data['author'] as String?,
       publisher: data['publisher'] as String?,
+      editorialFormat: _format(data['editorialFormat']),
+      volumeNumber: data['volumeNumber'] as String?,
+      originalVolumeStart: data['originalVolumeStart'] as int?,
+      originalVolumeEnd: data['originalVolumeEnd'] as int?,
     );
+  }
+
+  static EditorialFormat? _format(Object? value) {
+    if (value is! String) return null;
+    return switch (value) {
+      'standard' => EditorialFormat.standard,
+      'two_in_one' => EditorialFormat.twoInOne,
+      'three_in_one' => EditorialFormat.threeInOne,
+      'omnibus' => EditorialFormat.omnibus,
+      'remix' => EditorialFormat.remix,
+      'special' => EditorialFormat.special,
+      'box' => EditorialFormat.box,
+      'other' => EditorialFormat.other,
+      _ => null,
+    };
   }
 }
 
