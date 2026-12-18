@@ -1,0 +1,164 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
+import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
+import 'package:meu_acervo/features/catalog/presentation/widgets/cover_thumbnail.dart';
+import 'package:meu_acervo/features/collection/data/offline_library.dart';
+import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/library_display_controller.dart';
+import 'package:meu_acervo/shared/widgets/library_book_card.dart';
+import 'package:meu_acervo/shared/widgets/library_notice.dart';
+import 'package:meu_acervo/shared/widgets/library_view.dart';
+
+/// Pure presentation of the collection grid/list and its filtering controls.
+/// All mutations and navigation are delegated to the owning page/controller.
+class WorkspaceLibraryView extends StatelessWidget {
+  const WorkspaceLibraryView({
+    super.key,
+    required this.library,
+    required this.store,
+    required this.display,
+    required this.working,
+    required this.empty,
+    required this.createAcervo,
+    required this.scanBatch,
+    required this.organize,
+    required this.summary,
+    required this.openDetails,
+    required this.openLocal,
+    required this.toggleGrid,
+    required this.resizeColumns,
+  });
+
+  final LibraryController library;
+  final OfflineLibrary? store;
+  final LibraryDisplayController display;
+  final bool working;
+  final bool empty;
+  final VoidCallback createAcervo;
+  final VoidCallback? scanBatch;
+  final VoidCallback? organize;
+  final VoidCallback? summary;
+  final ValueChanged<Edition> openDetails;
+  final VoidCallback openLocal;
+  final VoidCallback toggleGrid;
+  final ValueChanged<int> resizeColumns;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = library.collection?.items ?? const <Copy>[];
+    final groups = library.visibleGroups;
+    Copy at(int i) => groups[i].first;
+    final browse = store?.browse;
+
+    return LibraryView(
+      grid: display.grid,
+      columns: display.columns,
+      count: groups.length,
+      title: (i) => at(i).edition.title,
+      subtitle: (i) {
+        final copy = at(i);
+        return bookSubtitle(
+          author: copy.edition.author,
+          copies: groups[i].length,
+          shelf: copy.shelf,
+        );
+      },
+      cover: (i, width) {
+        final edition = at(i).edition;
+        return SizedBox(
+          width: width,
+          height: width * 1.4,
+          child: CoverThumbnail(
+            editionId: edition.id,
+            coverIsbn: edition.isPrivate && edition.externalCover
+                ? edition.isbn
+                : null,
+            title: edition.title,
+          ),
+        );
+      },
+      open: (i) => () => openDetails(at(i).edition),
+      header: [
+        LibraryHeader(
+          status: 'Salvo neste dispositivo',
+          collections: {for (final item in library.acervos) item.id: item.name},
+          selected: library.selected?.id,
+          count: browse?.count ?? items.length,
+          select: (id) => library.select(
+            library.acervos.firstWhere((item) => item.id == id),
+          ),
+          create: createAcervo,
+          batch: scanBatch,
+          organize: organize,
+          summary: summary,
+          empty: empty,
+          searchable: !empty && library.selected != null,
+          query: library.filter,
+          search: (value) {
+            library.filter = value;
+            library.loadCopies();
+          },
+          shelves: store?.shelfNames(library.selected?.id) ?? const [],
+          shelf: browse?.shelf,
+          filter: (value) {
+            browse?.selectShelf(value);
+            library.loadCopies();
+          },
+          descending: browse?.descending ?? false,
+          sort: () {
+            browse?.reverse();
+            library.loadCopies();
+          },
+          grid: display.grid,
+          toggle: toggleGrid,
+          columns: display.columns,
+          resize: resizeColumns,
+          messages: [
+            if (working || library.isLoadingAcervos && library.acervos.isEmpty)
+              const LinearProgressIndicator(),
+            if (library.collectionCategory case final Category category)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: InputChip(
+                  label: Text(category.plural),
+                  onDeleted: () {
+                    library.collectionCategory = null;
+                    library.loadCopies();
+                  },
+                ),
+              ),
+            if (library.acervoError case final message?) ...[
+              LibraryNotice(message: message, retry: library.loadAcervos),
+              TextButton.icon(
+                onPressed: openLocal,
+                icon: const Icon(Icons.save_outlined),
+                label: const Text('Abrir acervo neste dispositivo'),
+              ),
+            ],
+          ],
+        ),
+      ],
+      footer: [
+        LibraryResultsState(
+          loading: library.isLoadingCollection,
+          error: library.collectionError,
+          retry: () => library.loadCopies(
+            append: library.collection?.nextOffset != null,
+          ),
+          noMatches: library.collection?.items.isEmpty == true &&
+              !empty &&
+              library.acervoError == null,
+        ),
+        if (library.collectionError == null &&
+            library.collection?.nextOffset != null &&
+            !library.isLoadingCollection)
+          TextButton(
+            onPressed: () => library.loadCopies(append: true),
+            child: const Text('Carregar mais exemplares'),
+          ),
+      ],
+    );
+  }
+}
