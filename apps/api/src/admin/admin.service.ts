@@ -17,10 +17,13 @@ export class AdminService {
 
   catalogHealth(request: AccountRequest) {
     return this.database.asUser(request.accountId, async db => {
-      const { rows: [row] } = await db.query<{ overview: Record<string, number> }>(
+      const { rows: [overview] } = await db.query<{ overview: Record<string, number> }>(
         'select system.admin_catalog_overview() as overview',
       );
-      return row.overview;
+      const { rows: [sources] } = await db.query<{ sources: unknown }>(
+        'select system.admin_catalog_source_metrics() as sources',
+      );
+      return { ...overview.overview, sources: sources.sources };
     });
   }
 

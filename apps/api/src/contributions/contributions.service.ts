@@ -31,7 +31,7 @@ export class Contributions {
     let metadataSources: string[] = [];
     if (normalizedIsbn) {
       try {
-        metadataSources = (await this.isbnLookup.lookup(normalizedIsbn)).metadataSources ?? [];
+        metadataSources = (await this.isbnLookup.lookup(normalizedIsbn, owner)).metadataSources ?? [];
       } catch (error) {
         if (!(error instanceof NotFoundException) && !(error instanceof ServiceUnavailableException)) {
           throw error;

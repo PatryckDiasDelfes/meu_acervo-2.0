@@ -171,3 +171,83 @@ end;
 $$;
 revoke all on function system.admin_catalog_overview() from public, anon, authenticated;
 grant execute on function system.admin_catalog_overview() to meu_acervo_api;
+
+
+create table system.catalog_source_metrics (
+  provider text primary key check (provider in ('open_library', 'brasil_api', 'google_books')),
+  request_count bigint not null default 0,
+  success_count bigint not null default 0,
+  miss_count bigint not null default 0,
+  failure_count bigint not null default 0,
+  total_latency_ms bigint not null default 0,
+  last_requested_at timestamptz,
+  last_success_at timestamptz
+);
+alter table system.catalog_source_metrics enable row level security;
+revoke all on system.catalog_source_metrics from public, anon, authenticated;
+
+create function system.record_catalog_source_result(
+  p_provider text,
+  p_outcome text,
+  p_duration_ms integer
+) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_provider not in ('open_library', 'brasil_api', 'google_books') then
+    raise exception 'Fonte ISBN inválida.' using errcode = '22023';
+  end if;
+  if p_outcome not in ('success', 'miss', 'failure') then
+    raise exception 'Resultado de consulta inválido.' using errcode = '22023';
+  end if;
+  if p_duration_ms is null or p_duration_ms < 0 or p_duration_ms > 30000 then
+    raise exception 'Duração inválida.' using errcode = '22023';
+  end if;
+
+  insert into system.catalog_source_metrics(
+    provider, request_count, success_count, miss_count, failure_count,
+    total_latency_ms, last_requested_at, last_success_at
+  ) values (
+    p_provider, 1,
+    case when p_outcome = 'success' then 1 else 0 end,
+    case when p_outcome = 'miss' then 1 else 0 end,
+    case when p_outcome = 'failure' then 1 else 0 end,
+    p_duration_ms, now(),
+    case when p_outcome = 'success' then now() else null end
+  )
+  on conflict (provider) do update set
+    request_count = system.catalog_source_metrics.request_count + 1,
+    success_count = system.catalog_source_metrics.success_count + excluded.success_count,
+    miss_count = system.catalog_source_metrics.miss_count + excluded.miss_count,
+    failure_count = system.catalog_source_metrics.failure_count + excluded.failure_count,
+    total_latency_ms = system.catalog_source_metrics.total_latency_ms + excluded.total_latency_ms,
+    last_requested_at = excluded.last_requested_at,
+    last_success_at = coalesce(excluded.last_success_at, system.catalog_source_metrics.last_success_at);
+end;
+$$;
+revoke all on function system.record_catalog_source_result(text, text, integer) from public, anon, authenticated;
+grant execute on function system.record_catalog_source_result(text, text, integer) to meu_acervo_api;
+
+create function system.admin_catalog_source_metrics() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not system.is_admin() then
+    raise exception 'Acesso administrativo necessário.' using errcode = '42501';
+  end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'provider', provider,
+      'requests', request_count,
+      'successes', success_count,
+      'misses', miss_count,
+      'failures', failure_count,
+      'averageLatencyMs', round(total_latency_ms::numeric / nullif(request_count, 0))::int,
+      'successRate', round(success_count::numeric * 100 / nullif(request_count, 0), 1),
+      'lastRequestedAt', last_requested_at,
+      'lastSuccessAt', last_success_at
+    ) order by provider)
+    from system.catalog_source_metrics
+  ), '[]'::jsonb);
+end;
+$$;
+revoke all on function system.admin_catalog_source_metrics() from public, anon, authenticated;
+grant execute on function system.admin_catalog_source_metrics() to meu_acervo_api;
