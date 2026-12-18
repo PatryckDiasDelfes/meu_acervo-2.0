@@ -76,7 +76,16 @@ jobs:
             lib/features/epub/controllers/reader/epub_reader_audio_actions_controller.dart \
             test/features/epub/epub_reader_audio_actions_controller_test.dart \
             lib/features/epub/controllers/reader/epub_reader_selection_actions_controller.dart \
-            test/features/epub/epub_reader_selection_actions_controller_test.dart; do
+            test/features/epub/epub_reader_selection_actions_controller_test.dart \
+            lib/features/catalog/data/book_cover_resolver.dart \
+            lib/features/catalog/data/cover_sources.dart \
+            lib/features/catalog/data/cover_validation.dart \
+            lib/features/catalog/presentation/controllers/cover_previews_controller.dart \
+            lib/features/catalog/presentation/widgets/cover_options.dart \
+            lib/features/collection/presentation/widgets/catalog_panel.dart \
+            lib/features/contributions/data/datasources/contributions_remote_datasource.dart \
+            lib/features/contributions/presentation/pages/contribution_page.dart \
+            test/features/catalog/book_cover_resolver_test.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
           done
