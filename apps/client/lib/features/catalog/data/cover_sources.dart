@@ -102,7 +102,7 @@ class CoverSources {
 
   String _normalize(String value) => value.toLowerCase()
       .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
-      .replaceAll(RegExp(r'\\s+'), ' ').trim();
+      .replaceAll(RegExp(r'\s+'), ' ').trim();
 
   bool _matches(String candidate, String title, String author) {
     final expected = _normalize(title);

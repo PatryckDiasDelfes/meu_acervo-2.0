@@ -48,8 +48,8 @@ void main() {
     expect(isbn10('9791090636071'), isNull);
     expect(isbn13('9788595084741'), isNull);
   });
-  test('imagem vazia e bytes inválidos são recusados', () async {
-    expect(await validCover(await picture(blank: true)), false);
+  test('capa monocromática válida é aceita e bytes inválidos são recusados', () async {
+    expect(await validCover(await picture(blank: true)), true);
     expect(await validCover(Uint8List(32)), false);
   });
   test('reutiliza consulta, confere edição, prefere alta resolução e reabre offline', () async {
@@ -108,6 +108,48 @@ void main() {
     );
     expect(calls.length, 2);
   });
+  test('encontra capa por título e autor quando o ISBN não existe', () async {
+    final bytes = await picture();
+    final calls = <Uri>[];
+    final resolver = BookCoverResolver(MockClient((request) async {
+      calls.add(request.url);
+      if (request.url.host == 'www.googleapis.com') {
+        return http.Response(jsonEncode({
+          'items': [{
+            'volumeInfo': {
+              'title': 'O Hobbit',
+              'authors': ['J. R. R. Tolkien'],
+              'imageLinks': {'thumbnail': 'https://books.google.com/cover'},
+            },
+          }],
+        }), 200);
+      }
+      if (request.url.host == 'books.google.com') return http.Response.bytes(bytes, 200);
+      return http.Response('', 404);
+    }));
+    expect(await resolver.resolve('', title: 'O Hobbit', author: 'J. R. R. Tolkien'), bytes);
+    expect(calls.any((uri) => uri.host == 'www.googleapis.com' && uri.queryParameters['q']!.contains('intitle:O Hobbit')), isTrue);
+  });
+
+  test('não aceita capa por metadados quando o título diverge', () async {
+    final resolver = BookCoverResolver(MockClient((request) async {
+      if (request.url.host == 'www.googleapis.com') {
+        return http.Response(jsonEncode({
+          'items': [{
+            'volumeInfo': {
+              'title': 'Outro Livro',
+              'authors': ['Autor Correto'],
+              'imageLinks': {'thumbnail': 'https://books.google.com/wrong'},
+            },
+          }],
+        }), 200);
+      }
+      if (request.url.host == 'openlibrary.org') return http.Response(jsonEncode({'docs': []}), 200);
+      return http.Response('', 404);
+    }));
+    expect(await resolver.resolve('', title: 'O Hobbit', author: 'J. R. R. Tolkien'), isNull);
+  });
+
   test('catálogo precede fontes externas e imagem privada não entra no cache público', () async {
     final bytes = await picture();
     final calls = <String>[];
