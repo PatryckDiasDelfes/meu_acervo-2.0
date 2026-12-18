@@ -49,7 +49,7 @@ function formatMetadata(title: string, subtitle?: string): Pick<ExternalEdition,
   else if (/\bremix\b/.test(text)) editorialFormat = 'remix';
   else if (/\bbox(?:\s*set)?\b/.test(text)) editorialFormat = 'box';
   else if (/\b(?:edição|edition)\s+(?:especial|special)\b/.test(text)) editorialFormat = 'special';
-  const volumeMatch = text.match(/\b(?:volume|vol\.?|v\.?)\s*0*(\d{1,4})\b/);
+  const volumeMatch = text.match(/\b(?:volume|vol\.?|v\.?)\s*(\d{1,4})\b/);
   const volumeNumber = volumeMatch?.[1];
   const count = editorialFormat === 'three_in_one' ? 3 : editorialFormat === 'two_in_one' ? 2 : undefined;
   const number = volumeNumber ? Number(volumeNumber) : undefined;
