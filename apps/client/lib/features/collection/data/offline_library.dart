@@ -17,6 +17,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/errors/library_failure.dart';
 import '../../../core/network/acervo_api.dart';
+import '../domain/workspace_sync_store.dart';
 
 part 'offline_commands.dart';
 part 'offline_queries.dart';
@@ -25,7 +26,7 @@ part 'offline_sync.dart';
 typedef _Row = Map<String, dynamic>;
 
 // Only allow replay of explicitly supported operations with stable identities.
-class OfflineLibrary extends ChangeNotifier implements AcervoApi {
+class OfflineLibrary extends ChangeNotifier implements AcervoApi, WorkspaceSyncStore {
   OfflineLibrary(
     this.remote,
     this.owner, {
