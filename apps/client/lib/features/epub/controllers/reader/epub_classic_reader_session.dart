@@ -175,11 +175,8 @@ class EpubClassicReaderSession {
         isMounted: mounted,
         viewerGeneration: () => viewerGeneration(),
         getCurrentLocation: readerController.engine.getCurrentLocation,
-        reconcilePosition: readerController.reconcilePosition,
-        displayCfi: (cfi) => readerController.engine.display(cfi: cfi),
         onRelocated: onRelocated,
         onLocationReady: () => onFooterChanged(),
-        initialCfi: book['cfi'] as String?,
         onError: debugPrint,
       );
   late final EpubReaderSelectionActionsController selectionActionsController =
@@ -280,7 +277,10 @@ class EpubClassicReaderSession {
       box.get(EpubReaderController.accountSettingsKey) is String;
 
   Future<void> loadSettings(VoidCallback ready) async {
-    await displayController.loadSettings();
+    await (
+      displayController.loadSettings(),
+      readerController.prepareInitialPosition(),
+    ).wait;
     if (!mounted()) return;
     lifecycleController.syncClock(
       showClock: readerController.preferences.showClock,

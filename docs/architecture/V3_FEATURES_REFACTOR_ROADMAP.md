@@ -114,6 +114,8 @@ A ordem pode ser ajustada se uma dependência técnica exigir, mas não se deve 
 - Rodapé, ações do painel de ajustes e comportamento de Voltar foram extraídos. Os eventos interativos de um visualizador substituído são descartados pela verificação de geração.
 - A Page passou de 773 para 495 linhas. Com isso, nenhuma Page reconhecida pelo verificador excede 500 linhas. O leitor clássico ainda recebe a caixa Hive pelo contrato existente com a engine.
 
+Na revisão da Rodada 07, o leitor passou a reconciliar o CFI antes de montar o visualizador. Após três segundos ou em caso de falha, a abertura usa o CFI local. Uma resposta que chega após o prazo não altera o registro local. A reconstrução do visualizador usa as preferências atuais, inclusive ao tentar novamente após erro. Os testes simulam a abertura remota, o timeout e a nova tentativa após mudança de fonte.
+
 ### Rodada 08 — leitura e paginômetro
 
 - O roteador injeta o histórico local por um contrato de leitura. A Page compõe o cartão sem acessar a caixa Hive.

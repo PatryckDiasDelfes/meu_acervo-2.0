@@ -48,6 +48,7 @@ class EpubReaderPage extends StatefulWidget {
     required this.box,
     this.positionSync,
     this.readerViewOverride,
+    @visibleForTesting this.viewerBuilder,
     @visibleForTesting this.showControlsInitially = false,
   });
 
@@ -58,6 +59,8 @@ class EpubReaderPage extends StatefulWidget {
   /// Permite testar os controles sem inicializar o WebView nativo.
   final Widget? readerViewOverride;
   @visibleForTesting
+  final Widget Function(EpubReaderViewer)? viewerBuilder;
+  @visibleForTesting
   final bool showControlsInitially;
 
   @override
@@ -66,12 +69,11 @@ class EpubReaderPage extends StatefulWidget {
 
 class _EpubReaderPageState extends State<EpubReaderPage>
     with WidgetsBindingObserver {
+  bool _disposing = false;
   bool _settingsReady = false;
-  EpubDisplaySettings? _initialDisplaySettings;
   bool _viewerReady = false;
-  bool _remoteReconciliationStarted = false;
   int _viewerGeneration = 0;
-  Widget? _cachedViewer;
+  EpubReaderViewer? _cachedViewer;
   bool _failed = false;
   String? _loadErrorMessage;
   EpubTextSelection? _selectedText;
@@ -87,10 +89,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     box: widget.box,
     positionSync: widget.positionSync,
     bookTitle: _title(widget.book),
-    usesPlatformReader: widget.readerViewOverride == null,
+    usesPlatformReader: _usesPlatformReader,
     showControlsInitially: widget.showControlsInitially,
     supportsAndroid: _supportsAndroidReaderControls,
-    mounted: () => mounted,
+    mounted: () => mounted && !_disposing,
     readerFailed: () => _failed,
     viewerReady: () => _viewerReady,
     viewerGeneration: () => _viewerGeneration,
@@ -98,7 +100,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     brightness: () => Theme.of(context).brightness,
     orientation: () => MediaQuery.orientationOf(context),
     onFooterChanged: () {
-      if (mounted) _footerRevision.value++;
+      if (mounted && !_disposing) _footerRevision.value++;
     },
     onFlowChanged: _rebuildViewerForFlowChange,
     onChanged: () {
@@ -126,6 +128,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         EpubReaderProfileDialogs.confirmDelete(context: context, name: name),
   );
 
+  bool get _usesPlatformReader =>
+      widget.readerViewOverride == null && widget.viewerBuilder == null;
+
   bool get _supportsAndroidReaderControls =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -137,9 +142,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       );
 
   void _rebuildViewerForFlowChange() {
-    _initialDisplaySettings = _displaySettingsFor(
-      _session.readerController.preferences,
-    );
     if (!mounted) return;
     setState(() {
       _viewerReady = false;
@@ -149,12 +151,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _loadSettings() => _session.loadSettings(() {
-    setState(() {
-      _initialDisplaySettings = _displaySettingsFor(
-        _session.readerController.preferences,
-      );
-      _settingsReady = true;
-    });
+    setState(() => _settingsReady = true);
   });
 
   Color get _backgroundColor =>
@@ -295,7 +292,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     WidgetsBinding.instance.addObserver(this);
     _session.attachPlatform();
     unawaited(_session.systemController.enterImmersiveMode());
-    if (widget.readerViewOverride == null) {
+    if (_usesPlatformReader) {
       _session.audioController.initialize();
     }
     unawaited(_loadSettings());
@@ -307,12 +304,13 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   void _stopReaderAudio() {
-    if (widget.readerViewOverride != null) return;
+    if (!_usesPlatformReader) return;
     unawaited(_session.audioController.stop());
   }
 
   @override
   void dispose() {
+    _disposing = true;
     WidgetsBinding.instance.removeObserver(this);
     _session.lifecycleController.dispose();
     _locationNotifier.dispose();
@@ -327,13 +325,9 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         _loadErrorMessage ??
         'O arquivo pode estar incompleto ou em um formato não compatível.',
     onRetry: () {
-      setState(() {
-        _failed = false;
-        _loadErrorMessage = null;
-        _viewerReady = false;
-        _cachedViewer = null;
-        _viewerGeneration++;
-      });
+      _failed = false;
+      _loadErrorMessage = null;
+      _rebuildViewerForFlowChange();
     },
     onBack: () => Navigator.of(context).maybePop(),
   );
@@ -351,74 +345,73 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
     final generation = _viewerGeneration;
     bool current() => mounted && generation == _viewerGeneration;
+    final viewer = _cachedViewer ??= EpubReaderViewer(
+      key: ValueKey(_viewerGeneration),
+      controller: _session.readerController.engine,
+      source: _session.readerController.source,
+      initialCfi: _locationNotifier.value?.startCfi ?? cfi,
+      initialLocations: initialLocations,
+      displaySettings: _displaySettingsFor(
+        _session.readerController.preferences,
+      ),
+      onEpubLoaded: () {
+        if (!current()) return;
+        setState(() => _viewerReady = true);
+        unawaited(_restoreAnnotations());
+        unawaited(_session.displayController.applyDisplaySettings());
+      },
+      onLocationLoaded: () async {
+        if (current()) {
+          await _session.locationCoordinator.handleLocationsLoaded();
+        }
+      },
+      onLocationsGenerated: (locations) {
+        if (current()) {
+          unawaited(_session.readerController.saveLocations(locations));
+        }
+      },
+      onChaptersLoaded: (chapters) {
+        if (current()) _session.navigationController.setChapters(chapters);
+      },
+      onTextSelected: (selection) {
+        if (current()) _onTextSelected(selection);
+      },
+      onDeselection: () {
+        if (!current()) return;
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        setState(() {
+          _selectedText = null;
+          _session.controlsController.onSelectionCleared(isWeb: kIsWeb);
+        });
+      },
+      onFootnoteTapped: (note) {
+        if (current()) unawaited(_showFootnote(note));
+      },
+      onRelocated: (location) {
+        if (current()) {
+          _session.locationCoordinator.handleRelocated(location);
+        }
+      },
+      onTouchDown: (x, y) {
+        if (current()) _onReaderTouchDown(x, y);
+      },
+      onTouchUp: (x, y) {
+        if (current()) _onReaderTouchUp(x, y);
+      },
+      onLoadError: (error) {
+        if (!current()) return;
+        setState(() {
+          _failed = true;
+          _viewerReady = true;
+          _session.controlsController.show();
+          _loadErrorMessage = error.message.toString();
+        });
+      },
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
-        _cachedViewer ??= EpubReaderViewer(
-          key: ValueKey(_viewerGeneration),
-          controller: _session.readerController.engine,
-          source: _session.readerController.source,
-          initialCfi: _locationNotifier.value?.startCfi ?? cfi,
-          initialLocations: initialLocations,
-          displaySettings: _initialDisplaySettings!,
-          onEpubLoaded: () {
-            if (!current()) return;
-            setState(() => _viewerReady = true);
-            unawaited(_restoreAnnotations());
-            unawaited(_session.displayController.applyDisplaySettings());
-            if (!_remoteReconciliationStarted) {
-              _remoteReconciliationStarted = true;
-              unawaited(_session.locationCoordinator.reconcileRemotePosition());
-            }
-          },
-          onLocationLoaded: () async {
-            if (current()) {
-              await _session.locationCoordinator.handleLocationsLoaded();
-            }
-          },
-          onLocationsGenerated: (locations) {
-            if (current()) {
-              unawaited(_session.readerController.saveLocations(locations));
-            }
-          },
-          onChaptersLoaded: (chapters) {
-            if (current()) _session.navigationController.setChapters(chapters);
-          },
-          onTextSelected: (selection) {
-            if (current()) _onTextSelected(selection);
-          },
-          onDeselection: () {
-            if (!current()) return;
-            ScaffoldMessenger.of(context).hideCurrentSnackBar();
-            setState(() {
-              _selectedText = null;
-              _session.controlsController.onSelectionCleared(isWeb: kIsWeb);
-            });
-          },
-          onFootnoteTapped: (note) {
-            if (current()) unawaited(_showFootnote(note));
-          },
-          onRelocated: (location) {
-            if (current()) {
-              _session.locationCoordinator.handleRelocated(location);
-            }
-          },
-          onTouchDown: (x, y) {
-            if (current()) _onReaderTouchDown(x, y);
-          },
-          onTouchUp: (x, y) {
-            if (current()) _onReaderTouchUp(x, y);
-          },
-          onLoadError: (error) {
-            if (!current()) return;
-            setState(() {
-              _failed = true;
-              _viewerReady = true;
-              _session.controlsController.show();
-              _loadErrorMessage = error.message.toString();
-            });
-          },
-        ),
+        widget.viewerBuilder?.call(viewer) ?? viewer,
         if (!_viewerReady)
           const IgnorePointer(
             child: Center(child: CircularProgressIndicator()),
