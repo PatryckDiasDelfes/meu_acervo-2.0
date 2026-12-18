@@ -1,6 +1,6 @@
-import 'dart:typed_data';
+import 'package:meu_acervo/core/performance/thumbnail.dart';
 
-import '../../data/book_lookup.dart';
+import 'dart:typed_data';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,11 +14,16 @@ class CoverThumbnail extends StatelessWidget {
     required this.editionId,
     required this.title,
     this.coverIsbn,
+    this.allowExternal = false,
+    this.coverAuthor,
+    this.coverPublisher,
   });
 
+  final bool allowExternal;
   final String editionId;
   final String title;
   final String? coverIsbn;
+  final String? coverAuthor, coverPublisher;
 
   @override
   Widget build(BuildContext context) {
@@ -39,25 +44,32 @@ class CoverThumbnail extends StatelessWidget {
         return ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: FutureBuilder<Uint8List?>(
-            future: controller.load(editionId),
+            key: ValueKey((
+              editionId,
+              coverIsbn,
+              allowExternal,
+              title,
+              coverAuthor,
+              coverPublisher,
+            )),
+            future: controller.thumbnail(
+              editionId,
+              coverIsbn,
+              allowExternal: allowExternal,
+              title: title,
+              author: coverAuthor ?? '',
+              publisher: coverPublisher ?? '',
+            ),
             builder: (context, snapshot) {
               if (snapshot.data case final cover?) {
-                return Image.memory(
-                  cover,
-                  cacheWidth: 320,
-                  fit: BoxFit.cover,
-                  semanticLabel: 'Capa de $title',
-                  errorBuilder: (_, _, _) => placeholder,
-                );
-              }
-              final isbn = validIsbn(coverIsbn ?? '');
-              if (snapshot.connectionState == ConnectionState.done &&
-                  isbn != null) {
-                return Image.network(
-                  'https://covers.openlibrary.org/b/isbn/$isbn-M.jpg?default=false',
-                  cacheWidth: 320,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => placeholder,
+                return SizedCover(
+                  (width) => Image.memory(
+                    cover,
+                    cacheWidth: width,
+                    fit: BoxFit.cover,
+                    semanticLabel: 'Capa de $title',
+                    errorBuilder: (_, _, _) => placeholder,
+                  ),
                 );
               }
               return placeholder;

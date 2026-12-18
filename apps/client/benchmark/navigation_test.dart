@@ -25,5 +25,17 @@ void main() {
       expect(c.groups.length, 20000);
     }
     debugPrint('primeiro $first ms, 10 retornos ${sw.elapsedMicroseconds} us');
+    sw.reset();
+    for (final term in [
+      'livro 1',
+      'livro 12',
+      'livro 123',
+      'livro 1234',
+      'livro 12345',
+    ]) {
+      c.filter = term;
+      expect(c.groups.isNotEmpty, true);
+    }
+    debugPrint('5 buscas ${sw.elapsedMicroseconds} us');
   });
 }

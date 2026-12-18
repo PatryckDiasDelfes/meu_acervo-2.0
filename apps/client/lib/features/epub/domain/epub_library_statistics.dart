@@ -1,3 +1,5 @@
+import 'epub_status.dart';
+
 /// Métricas locais derivadas dos livros importados na biblioteca EPUB.
 class EpubLibraryStatistics {
   const EpubLibraryStatistics({
@@ -30,26 +32,34 @@ class EpubLibraryStatistics {
     var bookmarks = 0;
 
     for (final value in values) {
-      if (value is! Map || value['bytes'] is! List) continue;
-      total++;
-      final rawProgress = value['progress'];
-      final progress = rawProgress is num
-          ? rawProgress.toDouble().clamp(0.0, 1.0).toDouble()
-          : 0.0;
-      progressSum += progress;
-      final isFinished =
-          value['finished'] == true ||
-          (value['finished'] == null && progress >= 1);
-      if (isFinished) {
-        finished++;
-      } else if (progress > 0 ||
-          value['cfi'] is String && (value['cfi'] as String).isNotEmpty) {
-        reading++;
-      } else {
-        unread++;
+      if (value is! Map ||
+          (value['bytes'] is! List && value['storagePath'] is! String)) {
+        continue;
       }
-      annotations += _validEntries(value['annotations']);
-      bookmarks += _validEntries(value['bookmarks']);
+      total++;
+      progressSum += epubProgress(value);
+      switch (epubStatus(value)) {
+        case EpubReadingStatus.finished:
+          finished++;
+        case EpubReadingStatus.reading:
+          reading++;
+        case EpubReadingStatus.unread:
+          unread++;
+      }
+      final state = value['foliateState'];
+      annotations += _validEntries(
+        state is Map &&
+                value['foliateStateHash'] == value['sha256'] &&
+                state['legacyImported'] == true
+            ? state['marks']
+            : value['annotations'],
+      );
+      bookmarks +=
+          state is Map &&
+              value['foliateStateHash'] == value['sha256'] &&
+              state['bookmarks'] is List
+          ? (state['bookmarks'] as List).length
+          : _validEntries(value['bookmarks']);
     }
 
     return EpubLibraryStatistics(

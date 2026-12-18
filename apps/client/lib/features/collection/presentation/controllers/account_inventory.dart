@@ -4,8 +4,11 @@ import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/data/inventory.dart';
 import 'package:meu_acervo/features/loans/domain/repositories/organization_repository.dart';
 
-import 'organizer.dart';
+import '../../../guest_library/presentation/controllers/organizer.dart';
 import 'library_controller.dart';
+
+export '../../data/datasources/inventory_record_data_source.dart'
+    show InventoryRecord;
 
 class AccountInventory implements Organizer {
   AccountInventory(this.api, this.repo, LibraryController library)
@@ -102,27 +105,5 @@ class AccountInventory implements Organizer {
       ..clear()
       ..addAll(results);
     if (organize) locations = await shelves(selected.id);
-  }
-}
-
-class InventoryRecord {
-  InventoryRecord(this.api, String collection, String copy)
-    : path = 'collection/acervos/$collection/copies/$copy/inventory';
-  final AcervoApi api;
-  final String path;
-  String? _id;
-  Map<String, dynamic>? _previous;
-  Future<Map<String, dynamic>> load() async =>
-      await api.request(path) as Map<String, dynamic>;
-  Future<void> save(Inventory inventory, String condition) async {
-    final body = inventory.toJson()
-      ..remove('history')
-      ..['condition'] = condition;
-    if (_previous == null ||
-        body.entries.any((item) => _previous![item.key] != item.value)) {
-      _id = const Uuid().v4();
-    }
-    _previous = body;
-    await api.request('$path/$_id', body: body);
   }
 }

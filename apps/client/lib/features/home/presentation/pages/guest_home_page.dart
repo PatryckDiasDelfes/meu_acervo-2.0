@@ -1,3 +1,6 @@
+import '../widgets/home_welcome_panel.dart';
+import '../widgets/home_action_card.dart';
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,96 +44,7 @@ class GuestHomePage extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
             children: [
-              Container(
-                padding: const EdgeInsets.all(28),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      colors.primaryContainer,
-                      colors.surfaceContainerLow,
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(26),
-                  border: Border.all(color: colors.outlineVariant),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final compact = constraints.maxWidth < 620;
-                    final intro = Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'BEM-VINDO AO SEU UNIVERSO LITERÁRIO',
-                          style: text.labelSmall?.copyWith(
-                            color: colors.onPrimaryContainer,
-                            letterSpacing: 1.2,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Toda grande história merece um lugar.',
-                          style: text.headlineLarge?.copyWith(
-                            color: colors.onPrimaryContainer,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 560),
-                          child: Text(
-                            'Organize sua coleção, acompanhe suas leituras e construa sua identidade literária em um só lugar.',
-                            style: text.bodyLarge?.copyWith(
-                              color: colors.onPrimaryContainer,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 22),
-                        FilledButton.icon(
-                          onPressed: onOpenLibrary,
-                          icon: const Icon(LucideIcons.library),
-                          label: const Text('Explorar meu acervo'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: colors.primary,
-                            foregroundColor: colors.onPrimary,
-                          ),
-                        ),
-                      ],
-                    );
-                    final artwork = Container(
-                      width: compact ? double.infinity : 210,
-                      height: compact ? 120 : 190,
-                      decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: Icon(
-                        LucideIcons.bookOpen,
-                        size: compact ? 58 : 92,
-                        color: colors.primary,
-                      ),
-                    );
-                    return compact
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              artwork,
-                              const SizedBox(height: 22),
-                              intro,
-                            ],
-                          )
-                        : Row(
-                            children: [
-                              Expanded(child: intro),
-                              const SizedBox(width: 28),
-                              artwork,
-                            ],
-                          );
-                  },
-                ),
-              ),
+              HomeWelcomePanel(onOpenLibrary: onOpenLibrary),
               if (notice != null) ...[
                 const SizedBox(height: 16),
                 Card(
@@ -166,7 +80,7 @@ class GuestHomePage extends StatelessWidget {
                     children: [
                       SizedBox(
                         width: itemWidth,
-                        child: _HomeActionCard(
+                        child: HomeActionCard(
                           icon: LucideIcons.library,
                           title: 'Meu Acervo',
                           description: 'Cadastre livros, organize exemplares e estantes.',
@@ -176,7 +90,7 @@ class GuestHomePage extends StatelessWidget {
                       ),
                       SizedBox(
                         width: itemWidth,
-                        child: _HomeActionCard(
+                        child: HomeActionCard(
                           icon: LucideIcons.bookOpenText,
                           title: 'Leitura',
                           description: 'Acesse sua experiência de leitura e seus arquivos.',
@@ -188,7 +102,7 @@ class GuestHomePage extends StatelessWidget {
                       ),
                       SizedBox(
                         width: itemWidth,
-                        child: _HomeActionCard(
+                        child: HomeActionCard(
                           icon: LucideIcons.users,
                           title: 'Comunidade',
                           description:
@@ -240,69 +154,6 @@ class GuestHomePage extends StatelessWidget {
                     ],
                   ],
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HomeActionCard extends StatelessWidget {
-  const _HomeActionCard({
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.actionLabel,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String description;
-  final String actionLabel;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: colors.primary, size: 28),
-              const SizedBox(height: 18),
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 6),
-              Text(
-                description,
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: colors.onSurfaceVariant),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      actionLabel,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: colors.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    LucideIcons.arrowUpRight,
-                    color: colors.primary,
-                    size: 18,
-                  ),
-                ],
               ),
             ],
           ),

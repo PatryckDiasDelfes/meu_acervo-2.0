@@ -43,6 +43,15 @@ class SocialController extends ChangeNotifier {
     }
   }
 
+  Future<void> loadProfileIdentity() => _run(() async {
+    final (profile, accounts) = await (
+      _repository.loadPreferences(),
+      _repository.loadFollowing(),
+    ).wait;
+    preferences = profile;
+    following = accounts;
+  });
+
   Future<void> loadOwnPosts({bool append = false}) async {
     if (ownPostsBusy) return;
     final offset = append ? ownPostsNextOffset : 0;
@@ -267,13 +276,16 @@ class CommentsController extends ChangeNotifier {
     await _run(() => _loadPage(append: append));
   }
 
-  Future<void> addComment(String commentId, String message) async {
+  Future<bool> addComment(String commentId, String message) async {
+    bool sent = false;
     await _run(() async {
       await _repository.addComment(_postId, commentId, message);
+      sent = true;
       // Refresh inside the current operation. Calling public load() here would
       // be ignored because this controller is already busy.
       await _loadPage();
     });
+    return sent;
   }
 
   Future<void> removeComment(String commentId) async {

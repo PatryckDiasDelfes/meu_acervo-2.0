@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
   push:
-    branches: [main, dev, dev-off]
+    branches: [main, dev, dev-off, v3]
 
 permissions:
   contents: read
@@ -16,6 +16,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  arquitetura:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 -m unittest discover -s tooling/dev -p "test_check_architecture.py"
+      - run: python3 tooling/dev/check_architecture.py
+
   api:
     runs-on: ubuntu-latest
     defaults:
@@ -62,27 +69,58 @@ jobs:
         if: failure()
         run: |
           for file in \
-            lib/core/theme/app_theme.dart \
+            lib/features/epub/controllers/reader/epub_reader_controls_controller.dart \
+            lib/features/epub/controllers/reader/epub_reader_system_controller.dart \
+            lib/features/epub/pages/epub_reader_page.dart \
+            lib/features/epub/widgets/settings/epub_reader_more_settings_tab.dart \
+            test/features/epub/epub_reader_controls_controller_test.dart \
+            test/features/epub/epub_reader_location_coordinator_test.dart \
+            test/features/epub/epub_reader_slider_control_test.dart \
+            test/features/epub/epub_reader_system_controller_test.dart \
+            test/features/epub/epub_reader_text_selection_controller_test.dart \
+            lib/features/epub/controllers/reader/epub_reader_profile_actions_controller.dart \
+            test/features/epub/epub_reader_profile_actions_controller_test.dart \
+            lib/features/epub/controllers/reader/epub_reader_audio_actions_controller.dart \
+            test/features/epub/epub_reader_audio_actions_controller_test.dart \
+            lib/features/epub/controllers/reader/epub_reader_selection_actions_controller.dart \
+            test/features/epub/epub_reader_selection_actions_controller_test.dart \
+            lib/features/catalog/data/book_cover_resolver.dart \
+            lib/features/catalog/data/cover_sources.dart \
+            lib/features/catalog/data/cover_validation.dart \
+            lib/features/catalog/presentation/controllers/cover_previews_controller.dart \
+            lib/features/catalog/presentation/widgets/cover_options.dart \
+            lib/features/collection/presentation/widgets/catalog_panel.dart \
+            lib/features/contributions/data/datasources/contributions_remote_datasource.dart \
+            lib/features/contributions/presentation/pages/contribution_page.dart \
+            test/features/catalog/book_cover_resolver_test.dart \
+            lib/features/admin/data/admin_repository.dart \
+            lib/features/admin/presentation/controllers/admin_controller.dart \
+            lib/features/admin/presentation/pages/admin_dashboard_page.dart \
             lib/features/auth/presentation/controllers/session_controller.dart \
-            lib/features/auth/presentation/pages/sign_in_page.dart \
-            test/features/auth/sign_in_page_test.dart \
-            lib/features/collection/presentation/pages/workspace_page.dart \
-            lib/features/epub/presentation/pages/epub_library_page.dart \
-            lib/features/guest_library/presentation/controllers/book_list_controller.dart \
-            test/features/epub/epub_library_page_test.dart \
-            test/core/theme/theme_controller_test.dart; do
+            lib/features/admin/domain/entities/catalog_health.dart \
+            lib/features/admin/domain/entities/catalog_source_health.dart \
+            lib/features/admin/presentation/pages/admin_dashboard_page.dart \
+            lib/features/catalog/domain/entities/edition.dart \
+            lib/features/catalog/data/edition_mapper.dart \
+            lib/features/catalog/data/external_edition.dart \
+            lib/features/collection/presentation/widgets/catalog_panel.dart \
+            lib/features/collection/presentation/pages/edition_details_page.dart \
+            lib/features/contributions/presentation/widgets/manual_edition_dialog.dart \
+            test/features/admin/admin_controller_test.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
           done
       - run: flutter analyze
       - name: Bateria completa de testes Flutter
         run: flutter test --concurrency=1 --reporter expanded --timeout 2m test
+      - name: Regressão de navegação e consultas
+        run: flutter test --no-pub --reporter expanded benchmark/navigation_test.dart benchmark/filtered_pages_test.dart
       - name: Build Android debug
         run: flutter build apk --debug
       - name: Publicar APK de homologação
         uses: actions/upload-artifact@v6
         with:
-          name: meu-acervo-1.0.1-debug-apk
+          name: meu-acervo-1.0.2-debug-apk
           path: apps/client/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -128,6 +166,7 @@ jobs:
       - name: Verificar autenticação, catálogo e acervo
         run: |
           curl -fsS --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:55421/auth/v1/health > /dev/null
+          docker exec -i meu-acervo-dev-db-1 sh -ec 'PGPASSWORD="${POSTGRES_PASSWORD:?}" psql -w -U postgres -d postgres -v ON_ERROR_STOP=1' < supabase/migrations/20261218172908_admin_roles_and_catalog_health.sql
           curl -fsS -D - -o /dev/null -X OPTIONS \
             -H 'Origin: http://127.0.0.1:8080' \
             -H 'Access-Control-Request-Method: POST' \

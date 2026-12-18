@@ -32,7 +32,7 @@ export class CollectionService {
           join catalog.editions e on e.id=r.edition_id join catalog.works w on w.id=e.work_id
           left join collection.copy_locations l on l.copy_id=c.id
         )
-        select a.id,a.name,500 as "syncPageSize",md5(concat_ws('|',a.id,a.name,
+        select a.id,a.name,500 as "syncPageSize",md5(concat_ws('|','editorial-v1',a.id,a.name,
           (select string_agg(concat_ws(':',s.id,s.xmin),',' order by s.id) from collection.shelves s where s.acervo_id=a.id),
           string_agg(f.stamp,',' order by f.id))) as revision
         from collection.acervos a left join fingerprints f on f.aid=a.id
@@ -49,7 +49,11 @@ export class CollectionService {
                 exists(select 1 from loans.loans loan where loan.copy_id=c.id and loan.state not in ('returned','cancelled')) as loaned,
                 json_build_object('id', e.id, 'workId', w.id, 'title', w.title,
                   'category', w.category, 'label', e.label, 'publisher', e.publisher,
-                  'isbn', e.isbn, 'author',e.author,'externalCover',e.external_cover,'isPrivate', w.publication='private') as edition,
+                  'isbn', e.isbn, 'author',e.author,'externalCover',e.external_cover,'isPrivate', w.publication='private',
+                  'subtitle', w.subtitle, 'editorialFormat', e.editorial_format,
+                  'editorialFormatLabel', e.editorial_format_label, 'volumeNumber', e.volume_number,
+                  'originalVolumeStart', e.original_volume_start, 'originalVolumeEnd', e.original_volume_end, 'metadataSources', e.metadata_sources,
+                  'metadataOrigin', e.metadata_origin) as edition,
                 (select row_to_json(i) from (select c.id,w.title,e.author,s.name as location,
           coalesce(a.series,'') series,coalesce(a.volume,0) volume,coalesce(a.total,0) total,
           coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
@@ -362,7 +366,11 @@ export class CollectionService {
                 exists(select 1 from loans.loans loan where loan.copy_id=c.id and loan.state not in ('returned','cancelled')) as loaned,
                 json_build_object('id', e.id, 'workId', w.id, 'title', w.title,
                   'category', w.category, 'label', e.label, 'publisher', e.publisher,
-                  'isbn', e.isbn, 'author',e.author,'externalCover',e.external_cover,'isPrivate', w.publication='private') as edition
+                  'isbn', e.isbn, 'author',e.author,'externalCover',e.external_cover,'isPrivate', w.publication='private',
+                  'subtitle', w.subtitle, 'editorialFormat', e.editorial_format,
+                  'editorialFormatLabel', e.editorial_format_label, 'volumeNumber', e.volume_number,
+                  'originalVolumeStart', e.original_volume_start, 'originalVolumeEnd', e.original_volume_end, 'metadataSources', e.metadata_sources,
+                  'metadataOrigin', e.metadata_origin) as edition
            from collection.copies c
            join collection.registrations r on r.id = c.registration_id
            join catalog.editions e on e.id = r.edition_id

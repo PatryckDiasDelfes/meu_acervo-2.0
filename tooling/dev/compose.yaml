@@ -45,6 +45,7 @@ services:
       - ../../supabase/migrations/20261213003100_copy_revisions.sql:/docker-entrypoint-initdb.d/049-revisions.sql:ro
       - ../../supabase/migrations/20261215174248_imported_copy_payloads.sql:/docker-entrypoint-initdb.d/050-imported-copy-payloads.sql:ro
       - ../../supabase/migrations/20261215174253_social_featured_works.sql:/docker-entrypoint-initdb.d/051-social-featured-works.sql:ro
+      - ../../supabase/migrations/20261218123020_editorial_edition_metadata.sql:/docker-entrypoint-initdb.d/052-editorial-edition-metadata.sql:ro
       - ./init-roles.sh:/docker-entrypoint-initdb.d/040-roles.sh:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]

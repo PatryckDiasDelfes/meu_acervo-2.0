@@ -166,6 +166,10 @@ class _CopyActionsDialogState extends State<CopyActionsDialog> {
                     height: 132,
                     child: CoverThumbnail(
                       editionId: widget.copy.edition.id,
+                      allowExternal: widget.copy.edition.allowsExternalCover,
+                      coverIsbn: widget.copy.edition.isbn,
+                      coverAuthor: widget.copy.edition.author,
+                      coverPublisher: widget.copy.edition.publisher,
                       title: widget.copy.edition.title,
                     ),
                   ),

@@ -10,30 +10,42 @@ import 'package:meu_acervo/features/guest_library/data/inventory.dart';
 import 'package:meu_acervo/features/guest_library/presentation/controllers/inventory_controller.dart';
 
 void main() {
-  test(
-    'ISBN, correspondência exata, autor e capa com falha da primeira fonte',
-    () async {
-      expect(validIsbn('9788595084741'), isNull);
-      expect(validIsbn('0-8044-2957-X'), '080442957X');
-      final lookup = BookLookup(
-        MockClient(
-          (req) async => switch (req.url.host) {
-            'openlibrary.org' => http.Response('', 429),
-            'brasilapi.com.br' => http.Response(
-              '{"isbn":"9788595084742","title":"Teste","authors":["A"]}',
-              200,
-            ),
-            'covers.openlibrary.org' => http.Response.bytes([1, 2], 200),
-            _ => throw StateError('Fonte inesperada'),
-          },
-        ),
-      );
-      final result = await lookup.lookup('978-85-9508-474-2');
-      expect(result?.author, 'A');
-      expect(result?.cover, [1, 2]);
-      lookup.close();
-    },
-  );
+  test('capa pessoal também aparece para o ISBN equivalente', () async {
+    final box = await Hive.openBox<String>('personal', bytes: Uint8List(0));
+    addTearDown(box.close);
+    final library = GuestLibrary(() async => box);
+    expect(await library.cover('isbn:9780804429573'), isNull);
+    await library.save(
+      title: 'Livro',
+      author: '',
+      location: '',
+      isbn: '080442957X',
+      coverBytes: Uint8List.fromList([1, 2, 3]),
+    );
+    expect(await library.cover('isbn:9780804429573'), [1, 2, 3]);
+  });
+
+  test('ISBN, correspondência exata, autor sem aguardar capa com falha da primeira fonte', () async {
+    expect(validIsbn('9788595084741'), isNull);
+    expect(validIsbn('0-8044-2957-X'), '080442957X');
+    final lookup = BookLookup(
+      MockClient(
+        (req) async => switch (req.url.host) {
+          'openlibrary.org' => http.Response('', 429),
+          'brasilapi.com.br' => http.Response(
+            '{"isbn":"9788595084742","title":"Teste","authors":["A"]}',
+            200,
+          ),
+
+          _ => throw StateError('Fonte inesperada'),
+        },
+      ),
+    );
+    final result = await lookup.lookup('978-85-9508-474-2');
+    expect(result?.author, 'A');
+    expect(result?.title, 'Teste');
+    lookup.close();
+  });
   test('centavos exatos, lacunas de série e cópias duplicadas', () {
     expect(cents('12,50'), 1250);
     expect(cents('3.2'), 320);

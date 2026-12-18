@@ -1,3 +1,4 @@
+import 'package:meu_acervo/features/catalog/data/edition_mapper.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
@@ -24,7 +25,7 @@ class RestLibraryRepository implements LibraryRepository {
         if (category != null) 'category': category.name,
       },
     );
-    return _page(response, decodeEdition);
+    return _page(response, EditionMapper.decode);
   }
 
   @override
@@ -65,7 +66,7 @@ class RestLibraryRepository implements LibraryRepository {
         shelf: data['shelf'] as String?,
         ordinal: data['ordinal'] as int,
         quantity: data['quantity'] as int,
-        edition: decodeEdition(data['edition'] as Map<String, dynamic>),
+        edition: EditionMapper.decode(data['edition'] as Map<String, dynamic>),
       ),
     );
   }
@@ -108,17 +109,4 @@ class RestLibraryRepository implements LibraryRepository {
       nextOffset: data['nextOffset'] as int?,
     );
   }
-
-  static Edition decodeEdition(Map<String, dynamic> data) => Edition(
-    id: data['id'] as String,
-    title: data['title'] as String,
-    workId: data['workId'] as String,
-    category: Category.values.byName(data['category'] as String),
-    label: data['label'] as String,
-    author: data['author'] as String?,
-    externalCover: data['externalCover'] == true,
-    publisher: data['publisher'] as String?,
-    isbn: data['isbn'] as String?,
-    isPrivate: data['isPrivate'] == true,
-  );
 }

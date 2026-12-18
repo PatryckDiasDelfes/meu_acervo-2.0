@@ -17,12 +17,18 @@ class ContributionsController extends ChangeNotifier {
     required String workId,
     required String editionId,
     required String title,
-    String author = "",
+    String subtitle = '',
+    String author = '',
     bool externalCover = false,
     required Category category,
     required String label,
     required String publisher,
     required String isbn,
+    EditorialFormat? editorialFormat,
+    String editorialFormatLabel = '',
+    String volumeNumber = '',
+    int? originalVolumeStart,
+    int? originalVolumeEnd,
   }) async {
     Edition? result;
     await _run(() async {
@@ -30,12 +36,18 @@ class ContributionsController extends ChangeNotifier {
         workId: workId,
         editionId: editionId,
         title: title,
+        subtitle: subtitle,
         author: author,
         externalCover: externalCover,
         category: category,
         label: label,
         publisher: publisher,
         isbn: isbn,
+        editorialFormat: editorialFormat,
+        editorialFormatLabel: editorialFormatLabel,
+        volumeNumber: volumeNumber,
+        originalVolumeStart: originalVolumeStart,
+        originalVolumeEnd: originalVolumeEnd,
       );
     });
     return result;

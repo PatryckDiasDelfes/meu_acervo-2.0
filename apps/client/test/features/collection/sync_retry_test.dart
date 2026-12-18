@@ -218,7 +218,9 @@ void main() {
       final db = OfflineLibrary(api, 'test', vaultFactory: () async => vault);
       addTearDown(db.shutdown);
       await db.open();
-      await db.sync();
+      final pending = db.sync();
+      expect(db.sync(), same(pending));
+      await pending;
       expect(db.offline, true);
       await db.sync();
       expect(first, 1);

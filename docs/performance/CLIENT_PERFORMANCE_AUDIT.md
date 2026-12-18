@@ -14,7 +14,7 @@ Priorizar fluidez percebida e estabilidade de frame. A conclusão do CI não sub
 
 **Problema observado:** o callback de progresso do `FlutterTts` atualizava a página inteira por `setState`. O callback pode ocorrer várias vezes durante a fala. A página raiz constrói novamente a árvore que contém o `EpubViewer`, embora a mudança necessária seja apenas no rodapé (palavra atual/estado da fala). O timer do relógio também fazia `setState` na página inteira.
 
-**Correção aplicada:** as atualizações de TTS e do relógio agora incrementam um `ValueNotifier` dedicado ao rodapé. O `ValueListenableBuilder` reconstrói apenas os controles inferiores; a árvore do viewer não precisa ser reconstruída por cada palavra pronunciada ou atualização do relógio.
+**Correção aplicada:** as atualizações de TTS e do relógio agora incrementam um `ValueNotifier` dedicado ao rodapé. O `ValueListenableBuilder` reconstrói apenas os controles inferiores; a árvore do viewer não precisa ser reconstruída por cada palavra pronunciada ou atualização do relógio. Nesta branch, as barras superior e inferior também passaram a ser overlays com animação de opacidade/deslocamento, sem entrar e sair do layout do viewer.
 
 **Validação necessária:** executar leitura TTS contínua e observar no Flutter DevTools que o viewer não reconstrói a cada callback; conferir paginação e seleção de texto durante TTS.
 
@@ -30,7 +30,7 @@ Priorizar fluidez percebida e estabilidade de frame. A conclusão do CI não sub
 
 **Problema observado:** cada rebuild da biblioteca convertia todos os valores do Hive em mapas e ordenava novamente a coleção, inclusive em mudanças que não alteram a lista (por exemplo, alternar layout ou filtro).
 
-**Correção aplicada:** a lista normalizada e ordenada agora é armazenada em cache. O cache é invalidado quando livros são importados/removidos/alterados, quando o leitor retorna ou quando a migração de metadados termina. Trocar layout ou filtro reutiliza a ordenação. A seleção de arquivos agora usa `openFiles`, permitindo escolher vários EPUBs numa operação. O lote processa um arquivo por vez, valida cada ZIP/XML, calcula o hash fora da UI, deduplica por SHA-256 e persiste cada item antes de iniciar o próximo. Falhas individuais não cancelam o restante do lote; a interface informa progresso, importados, duplicados e falhas.
+**Correção aplicada:** a lista normalizada e ordenada agora é armazenada em cache. O cache é invalidado quando livros são importados/removidos/alterados, quando o leitor retorna ou quando a migração de metadados termina. Trocar layout ou filtro reutiliza a ordenação. A seleção de arquivos agora usa `openFiles`, permitindo escolher vários EPUBs numa operação. Nesta branch, cada EPUB é gravado temporariamente e processado imediatamente antes de preparar o próximo; o lote não acumula os bytes de todos os arquivos na fila Hive. No Android e demais plataformas com sistema de arquivos, o binário final é armazenado em arquivo de suporte e o Hive mantém apenas metadados, hash e caminho; somente o livro aberto é carregado em memória. No Web, os bytes continuam no armazenamento local do navegador. A inspeção ZIP/XML e o hash continuam fora da UI; duplicatas são identificadas por SHA-256. Falhas individuais não cancelam o restante do lote; falhas de persistência permanecem pendentes para retomada.
 
 **Validação necessária:** verificar lista e grade, filtro de status, importação, remoção, retorno do leitor e progresso atualizado.
 
@@ -48,7 +48,7 @@ Priorizar fluidez percebida e estabilidade de frame. A conclusão do CI não sub
 
 - O projeto já utiliza `StatefulShellRoute.indexedStack`, a estratégia correta para preservar o estado das abas e evitar reconstrução completa a cada troca.
 - A navegação global é relativamente enxuta e mantém a shell persistente.
-- A lentidão de troca de abas deve ser investigada junto ao custo de build da página de destino, trabalho assíncrono disparado ao entrar nela e tarefas de fundo concorrentes; não há evidência para atribuir o problema apenas ao roteador.
+- A lentidão de troca de abas deve ser investigada junto ao custo de build da página de destino, trabalho assíncrono disparado ao entrar nela e tarefas de fundo concorrentes; não há evidência para atribuir o problema apenas ao roteador. Esta branch ainda não contém medição de p50/p95 em aparelho físico.
 - O acervo autenticado usa paginação de 50 itens e `LibraryView` usa slivers lazy, o que reduz o número de cards construídos.
 - A biblioteca visitante carrega e agrupa dados localmente. A indexação aplicada reduz custo repetido de busca, mas filtros de dezenas de milhares de exemplares ainda precisam de profiling real.
 
@@ -126,3 +126,41 @@ A homologação deve registrar dispositivo, versão do Android/Flutter, modo pro
 ## Limites desta revisão
 
 Esta foi uma revisão estática orientada aos caminhos críticos de navegação, biblioteca, persistência e EPUB. Formatter, analyzer, testes e builds estão sendo validados pela CI desta branch; profiling e homologação em dispositivo físico permanecem pendentes. Não há benchmark de aparelho real nesta entrega.
+
+
+### Inicialização offline-first
+
+O bootstrap agora renderiza a experiência local no primeiro frame e inicia `Supabase.initialize` somente após esse frame. Se a inicialização conectada falhar, a biblioteca local permanece disponível e o estado é informado na Home. O worker de sincronização só é iniciado após o cliente conectado ficar pronto. Isso remove a inicialização do Supabase do caminho crítico de apresentação, mas ainda não comprova o tempo total em dispositivo: medir cold start e warm start em Android físico continua obrigatório.
+
+## Revisão de navegação e leitura no PR 38
+
+O início do app espera Hive e preferências em paralelo. As rotas selecionam só o estado de autenticação ou o identificador da conta. O acervo conectado reutiliza a lista de exemplares ativos na paginação sem filtros após a primeira consulta. Escritas e substituições do acervo invalidam a lista. No acervo visitante, a ordenação prepara títulos em minúsculas uma vez por exemplar e a busca usa os resultados anteriores quando a consulta se torna mais específica na mesma estante.
+
+Em apps/client, flutter test benchmark/navigation_test.dart com 20 mil exemplares registrou 95 ms antes e 54 ms depois no primeiro agrupamento. Cinco buscas progressivas levaram 24.444 e 8.261 microssegundos, respectivamente. Dez leituras do resultado pronto passaram de 298 para 392 microssegundos. São amostras locais de processamento em teste, com atribuição direta da lista. Não medem FPS, memória ou latência de navegação no aparelho.
+
+## Paginação e paginômetro
+
+O Foliate abre por padrão livros novos em Android e Web. Uma posição clássica anterior continua acessível pelo leitor clássico. O menu da biblioteca permite escolher o leitor. A página lógica e o total lógico são localizações do Foliate baseadas no tamanho das seções. O número de telas do capítulo depende da diagramação. A estimativa de tempo é do motor. Nenhum desses números alimenta a contagem.
+
+O paginômetro local do Foliate usa o hash do arquivo, índice da seção e intervalos de texto UTF-16 no corpo do capítulo. Uma página fixa sem intervalo usa a seção como unidade. Por conta e aparelho, o Hive guarda cobertura e totais diários juntos por capítulo. A posição sincronizada não importa contagens. O registro físico manual permanece separado. Outro arquivo, mesmo com título idêntico, tem histórico próprio.
+
+A regra operacional estima leitura após oito segundos contínuos com o leitor ativo e sem diálogo. Trechos já cobertos são descontados. Mais da metade da tela precisa ser inédita para somar uma unidade. A cobertura é consolidada mesmo quando a fração nova é menor. Não há crédito por saltos intermediários ou por períodos incompletos ao encerrar o app. Reabrir recupera os registros já gravados. Permanência é uma aproximação, não prova de atenção. A contagem não é compartilhada entre dispositivos nem realizada no leitor clássico.
+
+## Segunda rodada de medições no PR 38
+
+Em apps/client, execute `flutter test --no-pub -r expanded benchmark/filtered_pages_test.dart`. O cenário abre uma conta com armazenamento simulado, 20 mil exemplares e autores alternados. Cada rodada percorre 200 páginas de 50 resultados e verifica todos os IDs. O relógio exclui a abertura da conta. Na mesma máquina, a implementação anterior levou 709, 661 e 668 ms. Com CopyPages levou 78, 24 e 52 ms. A mediana caiu 92%. O cursor avança conforme a demanda e retém referências de apenas uma consulta por conta. Alterações persistidas, reversões e substituições de dados descartam o cursor. O primeiro filtro sem resultados ainda pode percorrer a coleção inteira.
+
+O cofre serializa um registro de cada vez, reutiliza os bytes no cálculo da assinatura e na criptografia e mantém as alterações cifradas até a transação. A mudança preserva o formato de armazenamento e a recuperação. Não foi medido o pico de memória.
+
+No Chromium, três séries de 64 blocos de 128 KiB de dados sintéticos levaram 526, 424 e 356 ms com Uint8Array.from e atob, 20, 20 e 20 ms com Uint8Array.fromBase64 e 35, 33 e 34 ms com o laço de compatibilidade. O teste isola a conversão JavaScript e exclui o transporte pela ponte Android e a renderização. O teste tooling/foliate/smoke.py compara os bytes reconstruídos nos dois caminhos e abre um EPUB de teste.
+
+Para a próxima avaliação, medir em modo profile no aparelho de referência. Separar abertura fria, troca de abas, digitação, rolagem com capas e abertura de EPUBs com imagens. Registrar p50 e p95 de tempo de quadro, memória antes e depois de dez ciclos e tempo até o primeiro texto. Priorizar consulta paginada no armazenamento ou leitura de EPUB por arquivo conforme o gargalo observado.
+
+## Validação da 1.0.2
+
+- Execute em apps/client os testes de navegação e consulta com `flutter test benchmark/navigation_test.dart benchmark/filtered_pages_test.dart`. Os números medem lógica em memória em modo de teste. Compare o mesmo aparelho e a mesma compilação. O CI também verifica resultados e ordem.
+- Em dispositivo real, rode `flutter run --profile --dart-define=PROFILE_FRAMES=true` com as configurações de homologação. No DevTools, filtre Logging por `acervo.performance`. A cada 120 quadros renderizados, veja quantos excederam o orçamento da tela em construção ou rasterização, o pior tempo em microssegundos e a memória residente do processo. Inspecione também o processo WebView no Android. Uma tela parada não gera amostras. Compare em Performance os tempos de abertura, rolagem, retorno entre abas e troca de capítulos, com e sem rede.
+- Com 2 mil exemplares ou mais, a consulta sem filtros usa um índice SQLite temporário de ordinais por acervo. A primeira página e buscas filtradas usam o cursor local. A sincronização ainda mantém os documentos decifrados em memória. O índice é descartado após mudanças.
+- O Foliate no Android valida o SHA-256 em fluxo antes de abrir arquivos locais com hash conhecido. Lê o ZIP por intervalos de até 128 KiB. A verificação ainda percorre todo o arquivo. O leitor clássico, arquivos legados sem hash e o navegador mantêm a abertura anterior. Execute `python tooling/foliate/smoke.py` em ambiente com Playwright e Chromium.
+- Aplique a migração 20261218000000 primeiro em homologação. Abra o mesmo arquivo em duas instalações da mesma conta, avance rapidamente e permaneça em um trecho por oito segundos. Feche o leitor, reabra no outro aparelho, altere fonte e volte ao trecho. Confira os totais após reconectar e reabrir. A fila transfere trechos novos por livro em lotes de até 100 na abertura, após um minuto com registros ou na saída. Posição e páginas físicas são independentes. O histórico anterior permanece local porque os totais diários antigos não possuem eventos individuais para reconstrução.
+- No workflow APK Android, a opção split gera arquivos separados por ABI em debug. Para comparar tamanho, instale somente a arquitetura do aparelho. O padrão continua universal.

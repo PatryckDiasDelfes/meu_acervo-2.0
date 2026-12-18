@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
-import 'package:meu_acervo/features/epub/presentation/services/epub_reader_display_settings_factory.dart';
+import 'package:meu_acervo/features/epub/services/display/epub_reader_display_settings_factory.dart';
 
 void main() {
   const factory = EpubReaderDisplaySettingsFactory();
