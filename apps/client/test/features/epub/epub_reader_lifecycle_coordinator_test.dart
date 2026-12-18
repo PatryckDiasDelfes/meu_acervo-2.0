@@ -30,7 +30,7 @@ void main() {
         resetApplicationBrightness: () async => events.add('brightness-reset'),
         restoreSystemUi: () async => events.add('system-ui-restore'),
         disposeReader: () async => events.add('reader-dispose'),
-        clearPlatformHandler: () async => events.add('handler-clear'),
+        clearPlatformHandler: () => events.add('handler-clear'),
         restoreOrientationOnDispose: () => true,
         restoreOrientation: () async => events.add('orientation-restore'),
       );

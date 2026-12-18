@@ -35,7 +35,7 @@ class EpubReaderLifecycleCoordinator {
   final Future<void> Function() resetApplicationBrightness;
   final Future<void> Function() restoreSystemUi;
   final Future<void> Function() disposeReader;
-  final Future<void> Function() clearPlatformHandler;
+  final void Function() clearPlatformHandler;
   final bool Function() restoreOrientationOnDispose;
   final Future<void> Function() restoreOrientation;
 
