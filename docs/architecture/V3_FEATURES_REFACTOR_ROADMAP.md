@@ -71,6 +71,25 @@ Contagem física de linhas obtida do conteúdo versionado no baseline. As contag
 
 A ordem pode ser ajustada se uma dependência técnica exigir, mas não se deve fazer refatorações simultâneas que concorram pelos mesmos contratos.
 
+
+## Registro de execução
+
+### EPUB — em andamento
+
+- A Page ainda coordena abertura da biblioteca, retomada/importação da fila, migração de metadados legados, exportação/restauração, remoção, ajuste de capas e navegação do leitor.
+- `EpubLibraryRepository` já isola caixas Hive por conta, fila persistente, atualização otimista, restauração e descarte de binários sem referências.
+- `EpubImportQueue` já isola preparação, validação, limite de 10 livros, detecção de duplicatas e gravação dos arquivos.
+- Extraída para `domain/epub_library_catalog.dart` a projeção de ordenação e filtragem por situação; testes unitários adicionados. A Page mantém cache e estado visual, mas delega as regras de projeção ao domínio.
+- A primeira execução de CI do código extraído parou exclusivamente na verificação de formatação do novo teste. A formatação foi corrigida no commit seguinte; análise, testes e builds ainda aguardam nova execução integral. Não marcar a feature como validada até a CI confirmar.
+
+### Guest Library — auditoria em andamento
+
+- `CollectorPage` ainda coordena seleção e prévia de CSV/XLSX/JSON, recuperação de backup, lixeira, leitura de ISBN, conferência de exemplares, lista de desejos, filtros, ordenação e estado de tela.
+- `presentation/controllers/collector.dart` contém normalização de ISBN, índice de duplicatas, busca e regras de filtros/ordenação, além de persistência por callback. A localização atual mistura coordenação de estado com regras de domínio.
+- `data/guest_library.dart` concentra modelo `GuestCopy`, serialização, persistência Hive e operações de coleção. `data/sheet.dart` e `data/backup.dart` já isolam parsing e formato de backup, com testes de integridade e recuperação.
+- Próxima extração deve preservar os formatos de backup v1/v2, IDs, ISBN equivalentes, marcações de conferência e compatibilidade das importações; não duplicar os serviços de planilha/backup existentes.
+
+
 ## Critérios de conclusão por feature
 
 - Auditoria de Page, widgets, controllers, domain, data, serviços e dependências cruzadas.
