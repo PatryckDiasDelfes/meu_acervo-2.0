@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:meu_acervo/features/guest_library/data/sheet.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
-import 'package:meu_acervo/features/guest_library/presentation/controllers/collector.dart';
+import 'package:meu_acervo/features/guest_library/application/controllers/collector_controller.dart';
 
 void main() {
   test(
@@ -93,7 +93,7 @@ void main() {
           isbn: i < 2 ? '080442957X' : '',
         ),
       );
-      final c = Collector(items, (_) async {});
+      final c = CollectorController(items, (_) async {});
       expect(c.index['9780804429573'], hasLength(2));
       expect(c.matches('', 'Duplicados'), hasLength(2));
       await c.update({'tag:4': 'Raro', 'seen:4': true});
