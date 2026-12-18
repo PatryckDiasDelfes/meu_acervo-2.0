@@ -120,7 +120,7 @@ class CoverSources {
     final actual = _normalize(authors);
     if (expected.length < 3 || actual.isEmpty) return false;
     return actual.contains(expected) ||
-        expected.split(' ').where((part) => part.length > 2).every(actual.contains);
+        expected.split(' ').where((part) => part.length > 2).every((part) => actual.contains(part));
   }
 
   /// Searches by bibliographic metadata when an ISBN is absent or has no cover.

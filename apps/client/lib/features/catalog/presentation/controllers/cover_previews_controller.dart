@@ -50,7 +50,7 @@ class CoverPreviewsController extends ChangeNotifier {
     final code = isbn13(isbn ?? "");
     if (code == null) {
       return _external.load(
-        '$id:meta:${title.toLowerCase()}',
+        '$id:meta:${title.toLowerCase()}:${author.toLowerCase()}:${publisher.toLowerCase()}',
         () => BookCoverResolver.shared.resolve(
           '',
           custom: () async {

@@ -14,11 +14,14 @@ class CoverThumbnail extends StatelessWidget {
     required this.editionId,
     required this.title,
     this.coverIsbn,
+    this.coverAuthor,
+    this.coverPublisher,
   });
 
   final String editionId;
   final String title;
   final String? coverIsbn;
+  final String? coverAuthor, coverPublisher;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +43,13 @@ class CoverThumbnail extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           child: FutureBuilder<Uint8List?>(
             key: ValueKey((editionId, coverIsbn)),
-            future: controller.thumbnail(editionId, coverIsbn, title: title),
+            future: controller.thumbnail(
+              editionId,
+              coverIsbn,
+              title: title,
+              author: coverAuthor ?? '',
+              publisher: coverPublisher ?? '',
+            ),
             builder: (context, snapshot) {
               if (snapshot.data case final cover?) {
                 return SizedCover(
