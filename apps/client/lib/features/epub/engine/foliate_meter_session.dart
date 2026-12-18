@@ -71,6 +71,7 @@ class FoliateMeterSession {
             )
             .timeout(const Duration(seconds: 6));
       });
+      if (remote.client.auth.currentUser?.id != remote.accountId) return;
       _retry?.cancel();
       _retry = null;
       _retryDelay = const Duration(seconds: 30);
