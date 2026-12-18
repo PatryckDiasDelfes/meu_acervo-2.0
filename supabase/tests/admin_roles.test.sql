@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(16);
+select plan(18);
 
 insert into auth.users(id, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values
@@ -26,10 +26,16 @@ select is(
   'new accounts do not receive the admin claim'
 );
 
-set local role meu_acervo_api;
 set local "meu_acervo.account_id" = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-
 select ok(system.is_admin() and system.is_admin_owner(), 'owner is recognized as administrator and owner');
+select ok(
+  has_function_privilege('meu_acervo_api', 'system.record_catalog_source_result(text,text,integer)', 'EXECUTE'),
+  'backend role can record provider metrics'
+);
+select ok(
+  not has_function_privilege('authenticated', 'system.record_catalog_source_result(text,text,integer)', 'EXECUTE'),
+  'authenticated clients cannot record provider metrics directly'
+);
 select lives_ok(
   $$select system.record_catalog_source_result('open_library', 'success', 125)$$,
   'successful provider metrics can be recorded'
