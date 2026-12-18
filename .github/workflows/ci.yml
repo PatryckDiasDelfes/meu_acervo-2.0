@@ -76,9 +76,11 @@ jobs:
             lib/features/epub/controllers/reader/epub_reader_audio_actions_controller.dart \
             test/features/epub/epub_reader_audio_actions_controller_test.dart \
             lib/features/epub/controllers/reader/epub_reader_selection_actions_controller.dart \
-            test/features/epub/epub_reader_selection_actions_controller_test.dart; do
+            test/features/epub/epub_reader_selection_actions_controller_test.dart \
+            lib/features/collection/presentation/pages/workspace_page.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
+            echo "FORMAT_BASE64:$file:$(base64 -w0 /tmp/formatted.dart)"
           done
       - run: flutter analyze
       - name: Bateria completa de testes Flutter
