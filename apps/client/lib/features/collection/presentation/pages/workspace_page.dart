@@ -1,6 +1,5 @@
 import 'package:meu_acervo/features/collection/data/local/display_preferences.dart';
 
-import '../controllers/registration_controller.dart';
 import '../widgets/library_account_menu.dart';
 
 import 'package:meu_acervo/shared/widgets/library_screen.dart';
@@ -12,7 +11,6 @@ import '../../../contributions/data/repositories/rest_contributions_repository.d
 import '../../../contributions/domain/repositories/contributions_repository.dart';
 
 import 'package:go_router/go_router.dart';
-import 'package:meu_acervo/shared/widgets/library_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -503,5 +501,4 @@ class _WorkspacePageState extends State<WorkspacePage>
       _catalogDialogOpen = false;
     }
   }
-}  }
 }
