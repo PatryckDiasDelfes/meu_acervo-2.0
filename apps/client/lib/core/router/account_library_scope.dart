@@ -9,6 +9,8 @@ import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/catalog/data/repositories/rest_cover_repository.dart';
 import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
 import 'package:meu_acervo/features/collection/data/repositories/rest_library_repository.dart';
+import 'package:meu_acervo/features/collection/data/local/display_preferences.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/library_display_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/pages/workspace_page.dart';
 
@@ -41,6 +43,9 @@ class AccountLibraryScope extends StatelessWidget {
           unawaited(controller.initialize());
           return controller;
         },
+      ),
+      Provider<LibraryDisplayController>(
+        create: (_) => LibraryDisplayController(DisplayPreferences(id)),
       ),
       ChangeNotifierProvider(
         create: (scope) {
