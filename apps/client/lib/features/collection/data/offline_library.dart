@@ -75,11 +75,13 @@ class OfflineLibrary extends ChangeNotifier
   @override
   void pause() {
     _paused = true;
+    if (syncing) _lastRefresh = null;
     _timer?.cancel();
   }
 
   @override
   void resume() {
+    if (_closed) return;
     _paused = false;
     if (offline ||
         pending > 0 ||
@@ -125,8 +127,11 @@ class OfflineLibrary extends ChangeNotifier
   @override
   Future<void> cancelRejectedMove() async {
     if (!canCancelMove) return;
+    final rejected = _queue.first;
     await _locked(() async {
-      if (!canCancelMove) return;
+      if (_closed || !canCancelMove || !identical(_queue.first, rejected)) {
+        return;
+      }
       final op = _queue.removeAt(0);
       try {
         await _save({});
@@ -347,8 +352,11 @@ class OfflineLibrary extends ChangeNotifier
     _timer = Timer(Duration(seconds: seconds), sync);
   }
 
-  Future<void> shutdown() async {
-    if (_closed) return;
+  Future<void>? _closing;
+
+  Future<void> shutdown() => _closing ??= _closeLocalStore();
+
+  Future<void> _closeLocalStore() async {
     _closed = true;
     _timer?.cancel();
     try {
@@ -382,6 +390,7 @@ class OfflineLibrary extends ChangeNotifier
   Future<void>? _inFlight;
   @override
   Future<void> sync() {
+    if (_closed || _paused) return Future.value();
     final current = _inFlight;
     if (current != null) return current;
     final completion = Completer<void>();

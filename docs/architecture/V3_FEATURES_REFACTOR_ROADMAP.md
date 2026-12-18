@@ -94,6 +94,14 @@ A ordem pode ser ajustada se uma dependência técnica exigir, mas não se deve 
 - O formulário delega a captura, a seleção e a consulta de capas ao controller. A revisão de texto da fotografia tem um widget próprio.
 - As duas Pages ficaram abaixo de 500 linhas e saíram da lista de exceções.
 
+### Rodada 05 — acervo local e sincronização
+
+- A pausa impede novos envios e a aplicação de dados baixados. Uma operação já enviada pode concluir e gravar seu recibo se a conta ainda estiver ativa. A retomada reavalia a fila e a atualização do acervo.
+- O acesso às páginas de sincronização persistidas e os checkpoints passam pela fila de operações do armazenamento. Chamadas concorrentes de encerramento aguardam a mesma conclusão.
+- A confirmação de envio e o cancelamento de movimento conferem se o item ainda está à frente da fila. A troca de conta preserva a operação não confirmada para uma futura retomada.
+- A revisão local avança assim que o novo acervo é persistido. Se o checkpoint falhar, a tentativa seguinte pode repetir o checkpoint sem ocultar os dados já gravados.
+- As rotinas mantêm os formatos de dados existentes e usam o mesmo contrato de sincronização no Workspace.
+
 ### EPUB — em andamento
 
 - A Page ainda coordena abertura da biblioteca, retomada/importação da fila, migração de metadados legados, exportação/restauração, remoção, ajuste de capas e navegação do leitor.
