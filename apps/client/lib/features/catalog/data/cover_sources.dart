@@ -104,15 +104,23 @@ class CoverSources {
       .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
       .replaceAll(RegExp(r'\s+'), ' ').trim();
 
-  bool _matches(String candidate, String title, String author) {
+  bool _matchesTitle(String candidate, String title) {
     final expected = _normalize(title);
     final actual = _normalize(candidate);
     if (expected.length < 3 || actual.length < 3) return false;
-    final titleMatch = actual == expected || actual.contains(expected) || expected.contains(actual);
-    if (!titleMatch) return false;
-    if (author.trim().isEmpty) return true;
-    final normalizedAuthor = _normalize(author);
-    return normalizedAuthor.length < 3 || _normalize(candidate).isNotEmpty;
+    return actual == expected || actual.contains(expected) || expected.contains(actual);
+  }
+
+  bool _matchesAuthor(Object? rawAuthors, String expectedAuthor) {
+    if (expectedAuthor.trim().isEmpty) return true;
+    final authors = rawAuthors is List
+        ? rawAuthors.join(' ')
+        : rawAuthors?.toString() ?? '';
+    final expected = _normalize(expectedAuthor);
+    final actual = _normalize(authors);
+    if (expected.length < 3 || actual.isEmpty) return false;
+    return actual.contains(expected) ||
+        expected.split(' ').where((part) => part.length > 2).every(actual.contains);
   }
 
   /// Searches by bibliographic metadata when an ISBN is absent or has no cover.
@@ -137,9 +145,9 @@ class CoverSources {
       }));
       for (final item in (json['items'] as List? ?? []).whereType<Map>()) {
         final info = item['volumeInfo'];
-        if (info is! Map || !_matches(info['title']?.toString() ?? '', cleanTitle, author)) continue;
+        if (info is! Map || !_matchesTitle(info['title']?.toString() ?? '', cleanTitle)) continue;
         final authors = (info['authors'] as List? ?? []).join(' ');
-        if (author.isNotEmpty && !_matches(authors, author, '')) continue;
+        if (!_matchesAuthor(authors, author)) continue;
         final links = info['imageLinks'];
         if (links is! Map) continue;
         for (final size in ['extraLarge','large','medium','small','thumbnail','smallThumbnail']) {
@@ -162,7 +170,8 @@ class CoverSources {
           'limit': '10', 'fields': 'title,author_name,cover_i',
         }));
         for (final item in (json['docs'] as List? ?? []).whereType<Map>()) {
-          if (!_matches(item['title']?.toString() ?? '', cleanTitle, author)) continue;
+          if (!_matchesTitle(item['title']?.toString() ?? '', cleanTitle)) continue;
+          if (!_matchesAuthor(item['author_name'], author)) continue;
           final coverId = item['cover_i'];
           if (coverId is! int || coverId <= 0) continue;
           try {

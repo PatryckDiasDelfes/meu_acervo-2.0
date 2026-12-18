@@ -18,6 +18,7 @@ class BookCoverResolver {
   static final shared = BookCoverResolver(http.Client());
   final CoverSources _sources;
   final _pending = <String, Future<Uint8List?>>{};
+  final _metadataMisses = <String, DateTime>{};
   final _waiting = Queue<Completer<void>>();
   int _active = 0;
 
@@ -58,11 +59,20 @@ class BookCoverResolver {
   }) async {
     if (title.trim().length < 3) return null;
     final key = _metadataKey(title, author, publisher);
+    final missUntil = _metadataMisses[key];
+    if (missUntil != null) {
+      if (missUntil.isAfter(DateTime.now())) return null;
+      _metadataMisses.remove(key);
+    }
     final cached = await _cached(key);
     if (cached != null) return cached;
     return _pending[key] ??= _limited(() async {
       final options = await _sources.byMetadata(title:title, author:author, publisher:publisher);
-      if (options.isEmpty) return null;
+      if (options.isEmpty) {
+        _metadataMisses[key] = DateTime.now().add(const Duration(minutes: 30));
+        return null;
+      }
+      _metadataMisses.remove(key);
       final bytes = options.first.bytes;
       try { await (await _disk()).put(key, bytes); } catch (_) {}
       return bytes;
