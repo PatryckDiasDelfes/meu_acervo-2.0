@@ -150,6 +150,36 @@ void main() {
     expect(await resolver.resolve('', title: 'O Hobbit', author: 'J. R. R. Tolkien'), isNull);
   });
 
+  test('não aceita capa de título igual com autor divergente', () async {
+    final resolver = BookCoverResolver(MockClient((request) async {
+      if (request.url.host == 'www.googleapis.com') {
+        return http.Response(jsonEncode({
+          'items': [{
+            'volumeInfo': {
+              'title': 'O Hobbit',
+              'authors': ['Outro Autor'],
+              'imageLinks': {'thumbnail': 'https://books.google.com/wrong-author'},
+            },
+          }],
+        }), 200);
+      }
+      if (request.url.host == 'openlibrary.org') {
+        return http.Response(jsonEncode({
+          'docs': [{
+            'title': 'O Hobbit',
+            'author_name': ['Outro Autor'],
+            'cover_i': 123,
+          }],
+        }), 200);
+      }
+      return http.Response('', 404);
+    }));
+    expect(
+      await resolver.resolve('', title: 'O Hobbit', author: 'J. R. R. Tolkien'),
+      isNull,
+    );
+  });
+
   test('catálogo precede fontes externas e imagem privada não entra no cache público', () async {
     final bytes = await picture();
     final calls = <String>[];
