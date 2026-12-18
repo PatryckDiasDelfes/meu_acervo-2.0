@@ -85,7 +85,9 @@ class FoliateMeterSession {
   void _scheduleRetry() {
     if (_closed || remote == null || _retry != null) return;
     final delay = _retryDelay;
-    _retryDelay = Duration(seconds: (_retryDelay.inSeconds * 2).clamp(30, 900).toInt());
+    _retryDelay = Duration(
+      seconds: (_retryDelay.inSeconds * 2).clamp(30, 900).toInt(),
+    );
     _retry = Timer(delay, () {
       _retry = null;
       unawaited(sync());
