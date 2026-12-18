@@ -19,6 +19,8 @@ Administradores veem métricas agregadas do catálogo e pendências globais. A g
 ## Proveniência dos metadados
 A busca ISBN agrega os provedores que retornaram registros válidos. As chamadas externas alimentam métricas agregadas de sucesso, ausência, falha e latência por provedor; consultas atendidas pelo cache não são contabilizadas. A origem é persistida por edição como `external` com a lista de fontes, `manual` quando não houve fonte externa utilizável e `unknown` para registros anteriores à migração. Usuários consultam essa informação na ficha/listagem de seus livros; o painel administrativo apresenta os totais agregados. A lista identifica fontes que retornaram dados para a edição, não atribui individualmente cada campo nem substitui uma trilha de correções por campo.
 
+No stack Docker local isolado, a migração que depende da tabela `auth.users` é aplicada depois que o serviço GoTrue fica saudável. O script `tooling/dev/apply-post-auth-migrations.sh` executa essa etapa; o CI executa o mesmo procedimento. No Supabase CLI, a migração é aplicada normalmente pelo `supabase start`.
+
 ## Auditoria
 Toda concessão ou revogação registra ator, conta-alvo, e-mail, papel aplicado e horário em `system.audit_logs`.
 
