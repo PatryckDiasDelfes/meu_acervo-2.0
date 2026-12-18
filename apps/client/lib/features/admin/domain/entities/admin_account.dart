@@ -3,6 +3,7 @@ class AdminAccount {
     required this.id,
     required this.email,
     required this.role,
+    this.isOwner = false,
     this.createdAt,
     this.lastSignInAt,
   });
@@ -10,6 +11,7 @@ class AdminAccount {
   final String id;
   final String email;
   final String role;
+  final bool isOwner;
   final DateTime? createdAt;
   final DateTime? lastSignInAt;
 
@@ -19,6 +21,7 @@ class AdminAccount {
     id: json['id'] as String,
     email: json['email'] as String? ?? '',
     role: json['role'] as String? ?? 'user',
+    isOwner: json['isOwner'] == true,
     createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
     lastSignInAt: DateTime.tryParse(json['lastSignInAt'] as String? ?? ''),
   );

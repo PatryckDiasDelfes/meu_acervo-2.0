@@ -229,8 +229,14 @@ class _AccountTile extends StatelessWidget {
           account.isAdmin ? Icons.admin_panel_settings : Icons.person_outline,
         ),
         title: Text(account.email),
-        subtitle: Text(account.isAdmin ? 'Administrador' : 'Usuário comum'),
-        trailing: canManage
+        subtitle: Text(
+          account.isOwner
+              ? 'Administrador proprietário'
+              : account.isAdmin
+              ? 'Administrador'
+              : 'Usuário comum',
+        ),
+        trailing: canManage && !account.isOwner
             ? PopupMenuButton<String>(
                 enabled: !controller.saving,
                 tooltip: 'Alterar permissões',

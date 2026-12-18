@@ -72,7 +72,7 @@ begin
   end if;
   return coalesce((
     select jsonb_agg(jsonb_build_object(
-      'id', u.id, 'email', u.email, 'role', coalesce(r.role, 'user'),
+      'id', u.id, 'email', u.email, 'role', coalesce(r.role, 'user'), 'isOwner', coalesce(r.is_owner, false),
       'createdAt', u.created_at, 'lastSignInAt', u.last_sign_in_at
     ) order by u.created_at desc)
     from auth.users u left join system.account_roles r on r.user_id = u.id
