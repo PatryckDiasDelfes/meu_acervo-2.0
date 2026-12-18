@@ -15,7 +15,7 @@ select set_config('meu_acervo.account_id', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
 select system.record_catalog_source_result('open_library', 'success', 125);
 select system.record_catalog_source_result('open_library', 'miss', 200);
 
-do $$
+do $
 begin
   if not system.is_admin() or not system.is_admin_owner() then
     raise exception 'O papel proprietário não foi reconhecido.';
@@ -23,8 +23,14 @@ begin
   if (select (value->>'requests')::int from jsonb_array_elements(system.admin_catalog_source_metrics()) as metrics(value) where value->>'provider'='open_library') <> 2 then
     raise exception 'As métricas agregadas da fonte ISBN não foram registradas.';
   end if;
+  begin
+    perform system.admin_set_account_role('rbac-owner-test@meuacervo.invalid', 'user');
+    raise exception 'A conta proprietária foi rebaixada indevidamente.';
+  exception
+    when check_violation then null;
+  end;
 end;
-$$;
+$;
 
 select system.admin_set_account_role('rbac-admin-test@meuacervo.invalid', 'admin');
 
