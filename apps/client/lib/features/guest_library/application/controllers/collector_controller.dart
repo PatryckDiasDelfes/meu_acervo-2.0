@@ -59,7 +59,7 @@ class CollectorController {
   }
 
   List<GuestCopy> matches(String query, String mode) {
-    final terms = query.toLowerCase().trim().split(RegExp(r'\\s+'));
+    final terms = query.toLowerCase().trim().split(RegExp(r'\s+'));
     if (mode == 'Todos' && query.isEmpty) return List.of(books);
     final year = mode == 'Este ano' ? DateTime.now().year.toString() : '';
     final result = books.where((b) {
