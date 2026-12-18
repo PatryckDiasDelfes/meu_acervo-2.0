@@ -11,7 +11,9 @@ class RestAdminRepository implements AdminRepository {
 
   @override
   Future<bool> loadOwnerPermission() async =>
-      ((await _api.request('admin/access') as Map<String, dynamic>)['isOwner']) == true;
+      ((await _api.request('admin/access')
+          as Map<String, dynamic>)['isOwner']) ==
+      true;
 
   @override
   Future<CatalogHealth> loadCatalogHealth() async => CatalogHealth.fromJson(
