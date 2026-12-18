@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/reading/data/epub_history_store.dart';
+
 import 'account_library_scope.dart';
 
 import 'package:go_router/go_router.dart';
@@ -117,7 +119,8 @@ GoRouter createAppRouter({
     ),
     GoRoute(
       path: '/paginometro',
-      builder: (_, _) => const ReadingPage(meterOnly: true),
+      builder: (_, _) =>
+          const ReadingPage(meterOnly: true, epubHistory: EpubHistoryStore()),
     ),
     GoRoute(path: '/emprestimos', builder: (_, _) => const LoansPage()),
     GoRoute(path: '/mascote', builder: (_, _) => const MascotPage()),

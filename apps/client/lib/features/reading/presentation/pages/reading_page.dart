@@ -1,5 +1,6 @@
+import '../../domain/repositories/epub_history_repository.dart';
 import '../widgets/reading_dialogs.dart';
-import '../../data/epub_meter.dart';
+import '../widgets/epub_history_card.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
@@ -17,11 +18,13 @@ class ReadingPage extends StatefulWidget {
   const ReadingPage({
     super.key,
     this.meterOnly = false,
+    this.epubHistory,
     this.initialWork,
     this.initialTitle,
   });
 
   final bool meterOnly;
+  final EpubHistoryRepository? epubHistory;
   final String? initialWork;
   final String? initialTitle;
 
@@ -37,11 +40,6 @@ class _ReadingPageState extends State<ReadingPage> {
   Offset? _drag;
 
   late final ReadingController _controller;
-  late final _meter = EpubMeter.open(
-    context.read<SessionController>().session?.user.id ??
-        'offline-epub-preview',
-  );
-
   @override
   void initState() {
     super.initState();
@@ -184,27 +182,14 @@ class _ReadingPageState extends State<ReadingPage> {
                               .formatMediumDate(c.selectedDate!),
                   ),
                 ),
-              if (widget.meterOnly)
-                FutureBuilder<EpubMeter>(
-                  future: _meter,
-                  builder: (context, snapshot) {
-                    final meter = snapshot.data;
-                    if (meter == null) {
-                      return snapshot.hasError
-                          ? const Text('Histórico EPUB indisponível')
-                          : const SizedBox.shrink();
-                    }
-                    return Card(
-                      child: ListTile(
-                        title: Text(
-                          'EPUB · ${meter.total(day: c.day)} páginas no dia',
-                        ),
-                        subtitle: Text(
-                          'Foliate neste aparelho · ${meter.total()} páginas acumuladas. Contagem separada dos registros manuais.',
-                        ),
-                      ),
-                    );
-                  },
+              if (widget.meterOnly && widget.epubHistory != null)
+                EpubHistoryCard(
+                  owner: context.select<SessionController, String>(
+                    (session) =>
+                        session.session?.user.id ?? 'offline-epub-preview',
+                  ),
+                  day: c.day,
+                  history: widget.epubHistory!,
                 ),
               if (c.pages != null)
                 PageMeter(

@@ -114,6 +114,12 @@ A ordem pode ser ajustada se uma dependência técnica exigir, mas não se deve 
 - Rodapé, ações do painel de ajustes e comportamento de Voltar foram extraídos. Os eventos interativos de um visualizador substituído são descartados pela verificação de geração.
 - A Page passou de 773 para 495 linhas. Com isso, nenhuma Page reconhecida pelo verificador excede 500 linhas. O leitor clássico ainda recebe a caixa Hive pelo contrato existente com a engine.
 
+### Rodada 08 — leitura e paginômetro
+
+- O roteador injeta o histórico local por um contrato de leitura. A Page compõe o cartão sem acessar a caixa Hive.
+- O cartão reage a gravações locais e troca de assinatura ao mudar de dia ou conta. Os totais diário e acumulado vêm do jornal de trechos contabilizados e continuam separados da posição do leitor, das metas e dos registros manuais.
+- O teste de integração local cobre agregação por dia, atualização após a primeira emissão e isolamento entre contas.
+
 ### EPUB — em andamento
 
 - A Page ainda coordena abertura da biblioteca, retomada/importação da fila, migração de metadados legados, exportação/restauração, remoção, ajuste de capas e navegação do leitor.
