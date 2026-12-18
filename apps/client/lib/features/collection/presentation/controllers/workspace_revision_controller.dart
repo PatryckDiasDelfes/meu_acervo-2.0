@@ -5,7 +5,6 @@ class WorkspaceRevisionController {
   WorkspaceRevisionController({
     required int initialRevision,
     required this.onRevisionChanged,
-    required int initialRevision,
   }) : _revision = initialRevision;
 
   int _revision;
