@@ -81,6 +81,34 @@ void main() {
     expect(meter.total(hash: hash), 1);
   });
 
+  test('acknowledges an event already present before the local cursor', () async {
+    await meter.record(
+      hash,
+      (section: 0, start: 0, end: 100),
+      DateTime.utc(2026, 12, 18),
+      enqueue: true,
+    );
+    box.data['cursor:$hash'] = {'seq': 50};
+
+    await meter.reconcile(hash, (after, pending) async {
+      expect(after, 50);
+      expect(pending, hasLength(1));
+      return [
+        {
+          'seq': 20,
+          'section': 0,
+          'lo': 0,
+          'hi': 100,
+          'read_day': '2026-12-18',
+        },
+      ];
+    });
+
+    expect(box.data['$hash/0']['pending'], isNull);
+    expect(box.data['$hash/0']['ranges'], [0, 100]);
+    expect(box.data['cursor:$hash']['seq'], 50);
+  });
+
   test('rejects invalid ranges and section indexes', () async {
     expect(
       await meter.record(
