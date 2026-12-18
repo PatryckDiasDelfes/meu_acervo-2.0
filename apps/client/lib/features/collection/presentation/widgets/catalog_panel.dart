@@ -260,7 +260,7 @@ class _EditionTile extends StatelessWidget {
       if (edition.isPrivate) 'Privado',
       edition.label,
       if (edition.volumeNumber != null) 'Volume ${edition.volumeNumber}',
-      if (_editorialFormatName(edition) case final format?) format,
+      ?_editorialFormatName(edition),
       if (edition.originalVolumeStart != null &&
           edition.originalVolumeEnd != null)
         'Originais ${edition.originalVolumeStart}–${edition.originalVolumeEnd}',

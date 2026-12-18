@@ -63,8 +63,9 @@ class CoverPreviewsController extends ChangeNotifier {
             try {
               return await load(id);
             } on LibraryFailure catch (e) {
-              if (e.kind == LibraryFailureKind.network || e.statusCode == 503)
+              if (e.kind == LibraryFailureKind.network || e.statusCode == 503) {
                 return null;
+              }
               rethrow;
             }
           },

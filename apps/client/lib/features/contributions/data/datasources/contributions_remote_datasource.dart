@@ -39,9 +39,8 @@ class ContributionsRemoteDataSource {
         if (editorialFormatLabel.trim().isNotEmpty)
           'editorialFormatLabel': editorialFormatLabel.trim(),
         if (volumeNumber.trim().isNotEmpty) 'volumeNumber': volumeNumber.trim(),
-        if (originalVolumeStart != null)
-          'originalVolumeStart': originalVolumeStart,
-        if (originalVolumeEnd != null) 'originalVolumeEnd': originalVolumeEnd,
+        'originalVolumeStart': originalVolumeStart,
+        'originalVolumeEnd': originalVolumeEnd,
       },
     ) as Map<String, dynamic>;
   }

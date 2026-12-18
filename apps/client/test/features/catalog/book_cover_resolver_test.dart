@@ -135,8 +135,9 @@ void main() {
             200,
           );
         }
-        if (request.url.host == 'books.google.com')
+        if (request.url.host == 'books.google.com') {
           return http.Response.bytes(bytes, 200);
+        }
         return http.Response('', 404);
       }),
     );
@@ -175,8 +176,9 @@ void main() {
             200,
           );
         }
-        if (request.url.host == 'openlibrary.org')
+        if (request.url.host == 'openlibrary.org') {
           return http.Response(jsonEncode({'docs': []}), 200);
+        }
         return http.Response('', 404);
       }),
     );

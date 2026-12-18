@@ -65,8 +65,9 @@ class CoverSources {
     if (uri == null ||
         !['http', 'https'].contains(uri.scheme) ||
         uri.userInfo.isNotEmpty ||
-        uri.hasPort)
+        uri.hasPort) {
       return null;
+    }
     if (!uri.host.endsWith('.archive.org') &&
         !const {
           'archive.org',
@@ -79,8 +80,9 @@ class CoverSources {
           'images-na.ssl-images-amazon.com',
           'm.media-amazon.com',
           'images.isbndb.com',
-        }.contains(uri.host))
+        }.contains(uri.host)) {
       return null;
+    }
     return uri.replace(scheme: 'https');
   }
 
@@ -98,8 +100,9 @@ class CoverSources {
           if (info is! Map || info['imageLinks'] is! Map) continue;
           if (!(info['industryIdentifiers'] as List? ?? [])
               .whereType<Map>()
-              .any((id) => isbn13(id['identifier'].toString()) == code))
+              .any((id) => isbn13(id['identifier'].toString()) == code)) {
             continue;
+          }
           final urls = <Uri>{
             for (final size in [
               'extraLarge',
@@ -187,8 +190,9 @@ class CoverSources {
       for (final item in (json['items'] as List? ?? []).whereType<Map>()) {
         final info = item['volumeInfo'];
         if (info is! Map ||
-            !_matchesTitle(info['title']?.toString() ?? '', cleanTitle))
+            !_matchesTitle(info['title']?.toString() ?? '', cleanTitle)) {
           continue;
+        }
         final authors = (info['authors'] as List? ?? []).join(' ');
         if (!_matchesAuthor(authors, author)) continue;
         final links = info['imageLinks'];
@@ -205,8 +209,9 @@ class CoverSources {
           if (uri == null) continue;
           try {
             final bytes = await _get(uri, 2000000);
-            if (await validCover(bytes))
+            if (await validCover(bytes)) {
               results.add((bytes: bytes, source: 'Google Books'));
+            }
             break;
           } catch (_) {}
         }
@@ -225,8 +230,9 @@ class CoverSources {
           }),
         );
         for (final item in (json['docs'] as List? ?? []).whereType<Map>()) {
-          if (!_matchesTitle(item['title']?.toString() ?? '', cleanTitle))
+          if (!_matchesTitle(item['title']?.toString() ?? '', cleanTitle)) {
             continue;
+          }
           if (!_matchesAuthor(item['author_name'], author)) continue;
           final coverId = item['cover_i'];
           if (coverId is! int || coverId <= 0) continue;
@@ -237,8 +243,9 @@ class CoverSources {
               }),
               2000000,
             );
-            if (await validCover(bytes))
+            if (await validCover(bytes)) {
               results.add((bytes: bytes, source: 'Open Library'));
+            }
           } catch (_) {}
           if (results.length >= 6) break;
         }

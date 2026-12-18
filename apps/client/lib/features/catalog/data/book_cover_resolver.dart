@@ -159,8 +159,9 @@ class BookCoverResolver {
         publisher: publisher,
       );
       for (final item in extra) {
-        if (!result.any((existing) => listEquals(existing.bytes, item.bytes)))
+        if (!result.any((existing) => listEquals(existing.bytes, item.bytes))) {
           result.add(item);
+        }
         if (result.length >= 6) break;
       }
     }

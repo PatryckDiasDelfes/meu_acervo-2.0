@@ -17,8 +17,9 @@ Future<bool> validCover(Uint8List bytes) async {
         height < 90 ||
         width * height > 12000000 ||
         width / height > 1.6 ||
-        height / width > 3.5)
+        height / width > 3.5) {
       return false;
+    }
     codec = await descriptor.instantiateCodec();
     return codec.frameCount == 1;
   } catch (_) {
