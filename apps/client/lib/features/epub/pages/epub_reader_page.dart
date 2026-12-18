@@ -20,6 +20,7 @@ import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_location
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_lifecycle_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_navigation_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_profile_actions_controller.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_preferences_coordinator.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_session_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_selection_actions_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_system_controller.dart';
@@ -265,6 +266,26 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         onMessage: _readerMessage,
       );
 
+  late final EpubReaderPreferencesCoordinator _preferencesCoordinator =
+      EpubReaderPreferencesCoordinator(
+        readPreferences: () => _readerController.preferences,
+        previewDisplay: _displayController.previewPreferences,
+        updateDisplay: _displayController.updatePreferences,
+        syncClock: _lifecycleController.syncClock,
+        isSpeaking: () => _audioController.isSpeaking,
+        updateSpeechRate: _audioController.updateSpeechRate,
+        isMounted: () => mounted,
+        isWeb: kIsWeb,
+        currentOrientation: () => MediaQuery.orientationOf(context),
+        applyOrientation: (lock, orientation) =>
+            _systemController.applyOrientation(
+              lock: lock,
+              currentOrientation: orientation,
+            ),
+        resetDisplaySettings: _displayController.resetSettings,
+        restoreOrientation: _systemController.restoreOrientation,
+      );
+
   bool get _supportsAndroidReaderControls =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -311,54 +332,14 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     );
   }
 
-  void _previewPreferences(EpubReaderPreferences next) {
-    final speechRateChanged =
-        next.speechRate != _readerController.preferences.speechRate;
-    _displayController.previewPreferences(next);
-    _lifecycleController.syncClock(showClock: next.showClock);
-    if (speechRateChanged && _audioController.isSpeaking) {
-      unawaited(_audioController.updateSpeechRate(next.speechRate));
-    }
-  }
+  void _previewPreferences(EpubReaderPreferences next) =>
+      _preferencesCoordinator.preview(next);
 
-  Future<void> _updatePreferences(EpubReaderPreferences next) async {
-    final speechRateChanged =
-        next.speechRate != _readerController.preferences.speechRate;
-    if (speechRateChanged && _audioController.isSpeaking) {
-      unawaited(_audioController.updateSpeechRate(next.speechRate));
-    }
-    await _displayController.updatePreferences(next);
-    _lifecycleController.syncClock(showClock: next.showClock);
-  }
+  Future<void> _updatePreferences(EpubReaderPreferences next) =>
+      _preferencesCoordinator.update(next);
 
-  Future<void> _syncVolumePageTurning() =>
-      _displayController.syncVolumePageTurning();
-
-  Future<void> _applySavedBrightness() =>
-      _displayController.applySavedBrightness();
-
-  Future<void> _resetApplicationBrightness() =>
-      _displayController.resetApplicationBrightness();
-
-  Future<void> _setApplicationBrightness(double value) async {
-    final applied = await _displayController.setApplicationBrightness(value);
-    if (!applied && mounted && _supportsAndroidReaderControls) {
-      _readerMessage('Não foi possível ajustar o brilho neste aparelho.');
-    }
-  }
-
-  Future<void> _setOrientationLock(EpubReaderOrientationLock lock) async {
-    if (kIsWeb) return;
-    final orientation = MediaQuery.orientationOf(context);
-    await _updatePreferences(
-      _readerController.preferences.copyWith(orientationLock: lock),
-    );
-    if (!mounted) return;
-    await _systemController.applyOrientation(
-      lock: lock,
-      currentOrientation: orientation,
-    );
-  }
+  Future<void> _setOrientationLock(EpubReaderOrientationLock lock) =>
+      _preferencesCoordinator.setOrientationLock(lock);
 
   Color get _backgroundColor =>
       _displayController.backgroundColor(Theme.of(context).brightness);
@@ -372,10 +353,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   Future<void> _applyDisplaySettings() =>
       _displayController.applyDisplaySettings();
 
-  Future<void> _resetSettings() async {
-    await _displayController.resetSettings();
-    await _systemController.restoreOrientation();
-  }
+  Future<void> _resetSettings() => _preferencesCoordinator.reset();
 
   Future<void> _showReadingSettings() async {
     await showModalBottomSheet<void>(
