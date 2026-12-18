@@ -96,4 +96,3 @@ class _InventoryRecordPageState extends State<InventoryRecordPage> {
     ),
   );
 }
-Formatted 1 file (0 changed) in 0.01 seconds.

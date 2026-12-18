@@ -104,4 +104,3 @@ class AccountInventory implements Organizer {
     if (organize) locations = await shelves(selected.id);
   }
 }
-Formatted 1 file (1 changed) in 0.01 seconds.
