@@ -22,6 +22,7 @@ import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_lifecycl
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_navigation_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_profile_actions_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_preferences_coordinator.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_reading_activity_coordinator.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_session_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_selection_actions_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_system_controller.dart';
@@ -518,18 +519,21 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     }
   }
 
+  late final EpubReaderReadingActivityCoordinator<EpubLocation>
+  _readingActivityCoordinator = EpubReaderReadingActivityCoordinator(
+    isMounted: () => mounted,
+    isApplyingDisplay: () => _displayController.isApplyingDisplay,
+    isSpeaking: () => _audioController.isSpeaking,
+    stopAudio: _audioController.stop,
+    readProgress: (location) => location.progress,
+    onProgressChanged: _sessionController.onProgressChanged,
+    savePosition: _savePosition,
+  );
+
   void _applyRelocatedLocation(EpubLocation location) {
     if (!mounted) return;
     _locationNotifier.value = location;
-
-    // Reflow and flow changes update the footer but are not reading activity.
-    if (_displayController.isApplyingDisplay) return;
-
-    if (_audioController.isSpeaking) {
-      unawaited(_audioController.stop());
-    }
-    _sessionController.onProgressChanged(location.progress);
-    unawaited(_savePosition(location));
+    _readingActivityCoordinator.handle(location);
   }
 
   Future<void> _saveLocations(String locations) =>
