@@ -66,6 +66,10 @@ select id, 'user' from auth.users on conflict (user_id) do nothing;
 
 -- Em ambientes limpos (DEV/CI) a conta proprietária pode ainda não existir.
 -- Quando a conta está presente (como no Supabase hospedado verificado), é promovida abaixo.
+update auth.users
+set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
+  || jsonb_build_object('meu_acervo_admin', false);
+
 update system.account_roles r
 set role = 'admin', is_owner = true, granted_by = r.user_id, updated_at = now()
 from auth.users u
@@ -74,6 +78,12 @@ update auth.users u
 set raw_app_meta_data = coalesce(u.raw_app_meta_data, '{}'::jsonb)
   || jsonb_build_object('meu_acervo_admin', true)
 where lower(u.email) = lower('delfesne@gmail.com');
+
+insert into system.audit_logs(account_id, operation, entity, entity_id, details)
+select id, 'admin_role_bootstrapped', 'account_role', id::text,
+       jsonb_build_object('email', email, 'role', 'admin')
+from auth.users
+where lower(email) = lower('delfesne@gmail.com');
 
 create function system.admin_list_accounts() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -102,7 +112,7 @@ begin
   if not system.is_admin_owner() then
     raise exception 'Somente a conta proprietária pode conceder ou revogar administradores.' using errcode = '42501';
   end if;
-  if p_role not in ('user', 'admin') then
+  if p_role is null or p_role not in ('user', 'admin') then
     raise exception 'Papel inválido.' using errcode = '22023';
   end if;
   if p_email is null or length(trim(p_email)) = 0 then
