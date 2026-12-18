@@ -17,7 +17,6 @@ import '../controllers/workspace_revision_controller.dart';
 import '../controllers/workspace_lifecycle_controller.dart';
 import '../controllers/workspace_sync_controller.dart';
 
-
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
@@ -36,7 +35,6 @@ import '../widgets/workspace_sync_action.dart';
 import '../widgets/workspace_edition_flow.dart';
 import '../widgets/workspace_inventory_flow.dart';
 import '../widgets/workspace_registration_dialogs.dart';
-
 
 class WorkspacePage extends StatefulWidget {
   const WorkspacePage({super.key});
@@ -347,9 +345,8 @@ class _WorkspacePageState extends State<WorkspacePage>
       );
     } on LibraryFailure catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
       }
     }
   }
@@ -375,8 +372,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     return LibraryScreen(
       name: library.selected?.name ?? 'Meu Acervo',
       actions: [
-        if (store != null)
-          WorkspaceSyncAction(store: store!, onPressed: _sync),
+        if (store != null) WorkspaceSyncAction(store: store!, onPressed: _sync),
         if (_display.shortcut case final route?)
           IconButton(
             tooltip: _shortcuts[route]!,
@@ -485,3 +481,4 @@ class _WorkspacePageState extends State<WorkspacePage>
     }
   }
 }
+Formatted 1 file (1 changed) in 0.01 seconds.

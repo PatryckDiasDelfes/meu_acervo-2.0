@@ -18,14 +18,15 @@ class WorkspaceSyncAction extends StatelessWidget {
     builder: (_, _) {
       final db = store;
       return IconButton(
-        tooltip: db.conflict ??
+        tooltip:
+            db.conflict ??
             (db.syncing
                 ? 'Sincronizando…'
                 : db.offline
-                    ? 'Sem conexão · Tentar novamente'
-                    : db.pending > 0
-                        ? 'Salvo no aparelho · ${db.pending} pendente(s) · Sincronizar'
-                        : 'Sincronizar acervo'),
+                ? 'Sem conexão · Tentar novamente'
+                : db.pending > 0
+                ? 'Salvo no aparelho · ${db.pending} pendente(s) · Sincronizar'
+                : 'Sincronizar acervo'),
         onPressed: db.syncing ? null : onPressed,
         icon: Badge(
           isLabelVisible: db.pending > 0 || db.conflict != null,
@@ -36,3 +37,4 @@ class WorkspaceSyncAction extends StatelessWidget {
     },
   );
 }
+Formatted 1 file (1 changed) in 0.00 seconds.

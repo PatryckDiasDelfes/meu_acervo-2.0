@@ -46,9 +46,8 @@ class WorkspaceRegistrationDialogs {
       draft = await registration.prepare(edition);
     } on LibraryFailure catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
       }
       return;
     }
@@ -95,3 +94,4 @@ class WorkspaceRegistrationDialogs {
     }
   }
 }
+Formatted 1 file (1 changed) in 0.01 seconds.

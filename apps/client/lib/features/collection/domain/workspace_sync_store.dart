@@ -5,3 +5,4 @@ abstract interface class WorkspaceSyncStore {
   Future<void> cancelRejectedMove();
   Future<void> sync();
 }
+Formatted 1 file (0 changed) in 0.00 seconds.

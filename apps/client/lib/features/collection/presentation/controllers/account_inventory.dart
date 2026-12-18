@@ -4,7 +4,8 @@ import 'package:meu_acervo/features/loans/domain/repositories/organization_repos
 import '../../../guest_library/presentation/controllers/organizer.dart';
 import 'library_controller.dart';
 
-export '../../data/datasources/inventory_record_data_source.dart' show InventoryRecord;
+export '../../data/datasources/inventory_record_data_source.dart'
+    show InventoryRecord;
 
 class AccountInventory implements Organizer {
   AccountInventory(this.api, this.repo, LibraryController library)
@@ -103,4 +104,4 @@ class AccountInventory implements Organizer {
     if (organize) locations = await shelves(selected.id);
   }
 }
-
+Formatted 1 file (1 changed) in 0.01 seconds.

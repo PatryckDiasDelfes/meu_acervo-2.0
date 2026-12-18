@@ -12,7 +12,8 @@ class _UnusedClient extends http.BaseClient {
 }
 
 class _RecordingApi extends AcervoApi {
-  _RecordingApi() : super('https://example.invalid', _UnusedClient(), () => 'test-token');
+  _RecordingApi()
+    : super('https://example.invalid', _UnusedClient(), () => 'test-token');
 
   final calls = <({String path, Map<String, Object?>? body})>[];
 
@@ -53,11 +54,10 @@ void main() {
     final call = api.calls.single;
     expect(
       call.path,
-      startsWith(
-        'collection/acervos/collection-1/copies/copy-2/inventory/',
-      ),
+      startsWith('collection/acervos/collection-1/copies/copy-2/inventory/'),
     );
     expect(call.body?['condition'], 'Bom');
     expect(call.body?.containsKey('history'), isFalse);
   });
 }
+Formatted 1 file (1 changed) in 0.00 seconds.

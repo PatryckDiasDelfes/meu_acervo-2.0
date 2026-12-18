@@ -73,7 +73,8 @@ void main() {
           ChangeNotifierProvider(
             create: (_) => CoverPreviewsController(_NoCover()),
             child: Provider<LibraryDisplayController>(
-              create: (_) => LibraryDisplayController(DisplayPreferences('test')),
+              create: (_) =>
+                  LibraryDisplayController(DisplayPreferences('test')),
               child: ChangeNotifierProvider.value(
                 value: c,
                 child: const WorkspacePage(),
@@ -154,3 +155,4 @@ void main() {
     },
   );
 }
+Formatted 1 file (1 changed) in 0.01 seconds.

@@ -79,7 +79,8 @@ class WorkspaceLibraryView extends StatelessWidget {
           ),
         );
       },
-      open: (i) => () => openDetails(at(i).edition),
+      open: (i) =>
+          () => openDetails(at(i).edition),
       header: [
         LibraryHeader(
           status: 'Salvo neste dispositivo',
@@ -147,7 +148,8 @@ class WorkspaceLibraryView extends StatelessWidget {
           retry: () => library.loadCopies(
             append: library.collection?.nextOffset != null,
           ),
-          noMatches: library.collection?.items.isEmpty == true &&
+          noMatches:
+              library.collection?.items.isEmpty == true &&
               !empty &&
               library.acervoError == null,
         ),
@@ -162,3 +164,4 @@ class WorkspaceLibraryView extends StatelessWidget {
     );
   }
 }
+Formatted 1 file (1 changed) in 0.01 seconds.

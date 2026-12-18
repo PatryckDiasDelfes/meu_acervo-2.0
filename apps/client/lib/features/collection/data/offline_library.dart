@@ -27,7 +27,8 @@ part 'offline_sync.dart';
 typedef _Row = Map<String, dynamic>;
 
 // Only allow replay of explicitly supported operations with stable identities.
-class OfflineLibrary extends ChangeNotifier implements AcervoApi, WorkspaceSyncStore, WorkspaceLifecycleStore {
+class OfflineLibrary extends ChangeNotifier
+    implements AcervoApi, WorkspaceSyncStore, WorkspaceLifecycleStore {
   OfflineLibrary(
     this.remote,
     this.owner, {
@@ -447,3 +448,4 @@ class OfflineLibrary extends ChangeNotifier implements AcervoApi, WorkspaceSyncS
     return result;
   }
 }
+Formatted 1 file (1 changed) in 0.01 seconds.

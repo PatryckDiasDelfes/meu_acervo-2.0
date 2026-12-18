@@ -51,9 +51,8 @@ class WorkspaceInventoryFlow {
       if (context.mounted) await library.loadCopies();
     } on LibraryFailure catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
       }
     } finally {
       if (context.mounted) onBusyChanged(false);
@@ -69,7 +68,8 @@ class WorkspaceInventoryFlow {
     required Future<void> Function({
       ExternalEdition? suggestion,
       String? initialIsbn,
-    }) addManual,
+    })
+    addManual,
   }) async {
     final target = library.selected;
     if (target == null) return;
@@ -92,12 +92,12 @@ class WorkspaceInventoryFlow {
       }
     } on LibraryFailure catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
       }
     } finally {
       if (context.mounted) onBusyChanged(false);
     }
   }
 }
+Formatted 1 file (1 changed) in 0.00 seconds.

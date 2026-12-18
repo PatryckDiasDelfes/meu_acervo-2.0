@@ -110,9 +110,8 @@ class WorkspaceEditionFlow {
       }
     } on LibraryFailure catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
       }
     }
   }
@@ -133,9 +132,7 @@ class WorkspaceEditionFlow {
         child: Provider<OrganizationRepository>.value(
           value: store == null
               ? context.read<OrganizationRepository>()
-              : RestOrganizationRepository(
-                  OrganizationRemoteDataSource(store),
-                ),
+              : RestOrganizationRepository(OrganizationRemoteDataSource(store)),
           child: CopyActionsDialog(
             acervo: acervo,
             copy: copy,
@@ -159,12 +156,12 @@ class WorkspaceEditionFlow {
         }
       } on LibraryFailure catch (error) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(error.message)),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(error.message)));
         }
       }
     }
     if (context.mounted) await library.loadCopies();
   }
 }
+Formatted 1 file (1 changed) in 0.01 seconds.

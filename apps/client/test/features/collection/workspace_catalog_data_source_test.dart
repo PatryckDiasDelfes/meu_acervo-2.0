@@ -13,7 +13,8 @@ class _UnusedClient extends http.BaseClient {
 }
 
 class _RecordingApi extends AcervoApi {
-  _RecordingApi() : super('https://example.invalid', _UnusedClient(), () => 'test-token');
+  _RecordingApi()
+    : super('https://example.invalid', _UnusedClient(), () => 'test-token');
 
   String? path;
   Map<String, Object?>? body;
@@ -52,3 +53,4 @@ void main() {
     expect(api.body, isEmpty);
   });
 }
+Formatted 1 file (1 changed) in 0.00 seconds.
