@@ -1,7 +1,9 @@
+import '../../domain/repositories/contribution_queue_repository.dart';
+
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 
-class ContributionsRemoteDataSource {
+class ContributionsRemoteDataSource implements ContributionQueueRepository {
   ContributionsRemoteDataSource(this._api);
   final AcervoApi _api;
 
@@ -75,6 +77,36 @@ class ContributionsRemoteDataSource {
         'publisher': publisher,
         'isbn': isbn,
       },
+    );
+  }
+
+  @override
+  Future<ContributionQueue> queue({
+    required bool moderating,
+    String? work,
+    String? correction,
+    String? decision,
+  }) async {
+    if (work != null && decision != null) {
+      await _api.request(
+        'catalog/contributions/$work/review',
+        body: {'status': decision},
+      );
+    }
+    if (correction != null && decision != null) {
+      await _api.request(
+        'catalog/contributions/corrections/$correction/review',
+        body: {'status': decision},
+      );
+    }
+    final suffix = moderating ? '/moderation' : '';
+    final results = await Future.wait([
+      _api.request('catalog/contributions$suffix'),
+      _api.request('catalog/contributions$suffix/corrections'),
+    ]);
+    return (
+      rows: results.first as List<dynamic>,
+      corrections: results.last as List<dynamic>,
     );
   }
 }

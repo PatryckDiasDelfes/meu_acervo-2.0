@@ -82,6 +82,12 @@ A ordem pode ser ajustada se uma dependência técnica exigir, mas não se deve 
 - Validação local da rodada concluída com 330 testes Flutter, três benchmarks, teste do Foliate em Chromium, 29 testes da API com autenticação local, análise estática e comparação do OpenAPI. Não houve homologação em Android físico.
 - Ainda pendentes a fiscalização do teto de 500 linhas e a refatoração das Pages. Os inventários anteriores representam os respectivos commits de referência.
 
+### Rodada 03 — cadastro e contribuições
+
+- O diálogo de cadastro e correção tem seu próprio widget. A validação da abrangência dos volumes originais fica no domínio.
+- A fila de contribuições e a moderação passam pelo controller e pelo contrato de acesso a dados. A Page ficou abaixo de 500 linhas e saiu da lista de exceções.
+- A listagem e a sincronização de exemplares retornam os dados editoriais da edição. A revisão do acervo muda na implantação para atualizar caches que ainda usavam o formato anterior.
+
 ### EPUB — em andamento
 
 - A Page ainda coordena abertura da biblioteca, retomada/importação da fila, migração de metadados legados, exportação/restauração, remoção, ajuste de capas e navegação do leitor.

@@ -394,7 +394,12 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     }});
     const submissions = '/catalog/contributions';
     const workId = randomUUID();
+    const editorial = {
+      subtitle: 'Coleção de teste', editorialFormat: 'three_in_one',
+      volumeNumber: '01', originalVolumeStart: 1, originalVolumeEnd: 3,
+    };
     const manual = {
+      ...editorial,
       editionId: randomUUID(), title: `Manual ${workId}`, author:'Autora de teste', category: 'book', label: '1ª edição',
     };
     const createManual = await request(`${submissions}/${workId}`, one, manual);
@@ -407,6 +412,18 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal((await request(`${acervo}/registrations/${randomUUID()}`, one, {
       editionId: manual.editionId, quantity: 1,
     })).status, 200);
+
+    const manualCopies = await request(`${acervo}/copies?editionId=${manual.editionId}`, one);
+    assert.equal(manualCopies.status, 200);
+    assert.equal(manualCopies.body.items.length, 1);
+    const synced = await request(syncPath, one, { known: [] });
+    assert.equal(synced.status, 200);
+    const syncedEdition = synced.body.items.find(row => row.edition.id === manual.editionId)?.edition;
+    assert.ok(syncedEdition);
+    for (const [key, value] of Object.entries(editorial)) {
+      assert.equal(manualCopies.body.items[0].edition[key], value, key);
+      assert.equal(syncedEdition[key], value, key);
+    }
 
     if (process.env.TEST_LIVE_AUTH === '1') {
       const outsiderWorkId = randomUUID();
