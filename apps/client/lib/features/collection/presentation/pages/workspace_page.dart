@@ -1,6 +1,7 @@
 import '../widgets/library_account_menu.dart';
 
 import 'package:meu_acervo/shared/widgets/library_screen.dart';
+import 'package:meu_acervo/shared/widgets/library_view.dart';
 
 import '../../data/offline_library.dart';
 import '../../data/datasources/workspace_catalog_data_source.dart';
@@ -423,7 +424,8 @@ class _WorkspacePageState extends State<WorkspacePage>
         addManual: _addManual,
       );
 
-  Widget _acervoPanel(LibraryController library) => WorkspaceLibraryView(
+  LibraryView _acervoPanel(LibraryController library) =>
+      WorkspaceLibraryView(
     library: library,
     store: store,
     display: _display,
@@ -447,7 +449,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     resizeColumns: (columns) => setState(() {
       _display.changeColumns(columns);
     }),
-  );
+  ).build();
 
   Future<void> _details(LibraryController library, Edition edition) =>
       WorkspaceEditionFlow.openDetails(
