@@ -1,0 +1,87 @@
+# Plano de Refatoração Arquitetural — 15 Features (V3)
+
+**Branch:** `v3`  
+**Baseline:** `f6ead3f37fc25b31af02dfa8834dd984b6f13a4b`  
+**Data:** 2026-12-18  
+**Status:** auditoria global inicial concluída; refatoração por feature em andamento.
+
+## Objetivo
+
+Auditar as 15 features Flutter e corrigir responsabilidades mal posicionadas sem alterar contratos de produto ou comportamento observável. Cada feature será avaliada individualmente; não será criada camada vazia apenas para cumprir convenção.
+
+## Invariantes obrigatórios
+
+1. A biblioteca local/offline continua sendo a fonte canônica para operações locais.
+2. Login/logout não pode trocar a experiência principal do acervo nem descartar dados locais.
+3. Sincronização é uma operação explícita de integração; não pode substituir silenciosamente dados locais.
+4. Regras de domínio não dependem de Flutter, widgets, Supabase ou APIs concretas.
+5. Pages compõem a tela, conectam estado e encaminham eventos; não devem concentrar persistência ou regras.
+6. Toda extração comportamental deve ter testes focados e regressão dos fluxos afetados.
+7. Não remover compatibilidade pública/imports nem fazer merge sem validação e autorização.
+
+## Inventário confirmado
+
+- 15 features: account, auth, catalog, collection, contributions, epub, guest_library, home, loans, mascots, premium, profile, reading, settings e social.
+- 246 arquivos Dart sob `apps/client/lib/features/` na árvore atual.
+- 31 caminhos de Pages encontrados, incluindo duas fachadas EPUB de reexportação.
+- PR #39 permanece aberto; branch de trabalho é `v3`.
+- CI do commit-base acima concluiu com sucesso.
+
+## Pages prioritárias
+
+Contagem física de linhas obtida do conteúdo versionado no baseline. As contagens são indicadores de inspeção, não metas artificiais de redução.
+
+| Prioridade | Feature / Page | Linhas | Motivo inicial |
+|---|---|---:|---|
+| P0 | epub / epub_reader_page.dart | 774 | Estado/lifecycle complexos; revisar extrações já existentes antes de novas mudanças |
+| P0 | epub / epub_library_page.dart | 731 | Importação, persistência e orquestração assíncrona |
+| P0 | guest_library / collector_page.dart | 525 | Operações de biblioteca e processamento assíncrono |
+| P0 | guest_library / book_form_page.dart | 505 | Formulário e regras de cadastro |
+| P1 | contributions / contribution_page.dart | 490 | Orquestração de contribuição |
+| P1 | reading / reading_page.dart | 413 | Estado e fluxos de leitura |
+| P1 | collection / guest_transfer_page.dart | 377 | Transferência e integridade dos dados |
+| P1 | auth / sign_in_page.dart | 331 | Estado de autenticação e integração |
+| P1 | social / social_page.dart | 330 | Dados e estado de feed |
+| P1 | premium / premium_admin_page.dart | 327 | Operações administrativas |
+| P2 | home / guest_home_page.dart | 314 | Composição e apresentação |
+| P2 | profile / profile_page.dart | 284 | Estado e integração de perfil |
+| P2 | guest_library / organize_page.dart | 276 | Regras de organização |
+| P2 | loans / loans_page.dart | 239 | Fluxos de empréstimo |
+| P2 | settings / settings_page.dart | 216 | Preferências e integrações |
+| P2 | collection / sync_page.dart | 209 | Coordenação de sincronização |
+| P2 | account / account_page.dart | 208 | Estado de conta |
+| P2 | epub / epub_library_statistics_page.dart | 158 | Apresentação de estatísticas |
+| P2 | premium / premium_page.dart | 162 | Fluxos de premium |
+| P2 | catalog / scan_page.dart | 143 | Captura e consulta |
+| P3 | collection / edition_details_page.dart | 102 | Página compacta; validar domínio |
+| P3 | collection / inventory_record_page.dart | 99 | Página compacta; validar persistência |
+| P3 | guest_library / book_details_page.dart | 93 | Página compacta; validar apresentação |
+| P3 | auth / recovery_page.dart | 92 | Página compacta; validar integração |
+| P3 | collection / recovery_page.dart | 89 | Página compacta; validar recuperação |
+| P3 | home / guest_access_page.dart | 80 | Página de acesso |
+| P3 | epub / presentation/pages/* | 2 cada | Fachadas de exportação; avaliar consumidores antes de remoção |
+
+## Ordem de trabalho
+
+1. **Acervo e integridade:** collection, guest_library, catalog e contributions.
+2. **Leitura:** epub e reading.
+3. **Identidade e acesso:** auth, account e profile.
+4. **Experiência e preferências:** home e settings.
+5. **Recursos conectados:** social, loans, mascots e premium.
+
+A ordem pode ser ajustada se uma dependência técnica exigir, mas não se deve fazer refatorações simultâneas que concorram pelos mesmos contratos.
+
+## Critérios de conclusão por feature
+
+- Auditoria de Page, widgets, controllers, domain, data, serviços e dependências cruzadas.
+- Mapa explícito do estado, regras, persistência e efeitos colaterais.
+- Extração apenas de responsabilidades coesas e justificadas.
+- Testes unitários para regras e coordenações extraídas; testes de integração para persistência/fluxos quando necessário.
+- Formatação, análise estática e testes afetados aprovados.
+- Regressão de navegação e fluxos offline/online aplicáveis.
+- Builds Android Debug, Android Release/App Bundle e Web na validação consolidada.
+- Documentação atualizada com achados, mudanças e limitações de validação.
+
+## Regra de qualidade
+
+Uma feature não será marcada como concluída apenas por reduzir linhas ou criar diretórios. O comportamento anterior deve ser preservado, os limites entre camadas precisam ser reais e os testes devem demonstrar as responsabilidades extraídas. Profiling em dispositivo físico será distinguido de benchmarks automatizados.
