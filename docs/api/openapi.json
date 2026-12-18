@@ -2988,6 +2988,31 @@
           "publisher": {
             "type": "string",
             "nullable": true
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "editorialFormat": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "two_in_one",
+              "three_in_one",
+              "omnibus",
+              "remix",
+              "special",
+              "box",
+              "other"
+            ]
+          },
+          "volumeNumber": {
+            "type": "string"
+          },
+          "originalVolumeStart": {
+            "type": "number"
+          },
+          "originalVolumeEnd": {
+            "type": "number"
           }
         },
         "required": [
@@ -3038,6 +3063,34 @@
           "isbn": {
             "type": "string",
             "nullable": true
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "editorialFormat": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "two_in_one",
+              "three_in_one",
+              "omnibus",
+              "remix",
+              "special",
+              "box",
+              "other"
+            ]
+          },
+          "volumeNumber": {
+            "type": "string"
+          },
+          "originalVolumeStart": {
+            "type": "number"
+          },
+          "originalVolumeEnd": {
+            "type": "number"
+          },
+          "editorialFormatLabel": {
+            "type": "string"
           }
         },
         "required": [
@@ -4261,6 +4314,34 @@
           "editionId": {
             "type": "string",
             "format": "uuid"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "editorialFormat": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "two_in_one",
+              "three_in_one",
+              "omnibus",
+              "remix",
+              "special",
+              "box",
+              "other"
+            ]
+          },
+          "editorialFormatLabel": {
+            "type": "string"
+          },
+          "volumeNumber": {
+            "type": "string"
+          },
+          "originalVolumeStart": {
+            "type": "number"
+          },
+          "originalVolumeEnd": {
+            "type": "number"
           }
         },
         "required": [
