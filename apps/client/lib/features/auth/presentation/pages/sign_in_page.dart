@@ -1,7 +1,9 @@
+import '../widgets/sign_in_password_field.dart';
+import '../controllers/auth_form_controller.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
@@ -18,127 +20,26 @@ class _SignInPageState extends State<SignInPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
 
-  bool _creating = false;
-  bool _loading = false;
-  bool _obscurePassword = true;
-  String? _message;
+  late final AuthFormController _auth;
 
-  Future<void> _submit() async {
-    if (_loading || !_form.currentState!.validate()) return;
-    final auth = context.read<SessionController>();
-    setState(() {
-      _loading = true;
-      _message = null;
-    });
-
-    try {
-      if (_creating) {
-        final signedIn = await auth.signUp(_email.text.trim(), _password.text);
-        if (mounted && !signedIn) {
-          setState(() {
-            _message = 'Confirme seu e-mail antes de entrar.';
-            _creating = false;
-          });
-        }
-      } else {
-        await auth.signIn(_email.text.trim(), _password.text);
-      }
-    } on AuthException catch (error) {
-      if (mounted) {
-        setState(
-          () => _message = switch (error.code) {
-            'invalid_credentials' => 'E-mail ou senha inválidos.',
-            'email_not_confirmed' => 'Confirme seu e-mail antes de entrar.',
-            'user_already_exists' => 'Já existe uma conta com este e-mail.',
-            'weak_password' => 'Use uma senha mais forte.',
-            _ => 'Não foi possível acessar sua conta. Tente novamente.',
-          },
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _message = 'Não foi possível conectar. Tente novamente.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+  @override
+  void initState() {
+    super.initState();
+    _auth = AuthFormController(context.read<SessionController>())
+      ..addListener(_refresh);
   }
 
-  Future<void> _signInWithGoogle() async {
-    if (_loading) return;
-    setState(() {
-      _loading = true;
-      _message = null;
-    });
-    try {
-      final started = await context
-          .read<SessionController>()
-          .signInWithGoogle();
-      if (mounted && !started) {
-        setState(
-          () => _message =
-              'Não foi possível iniciar o acesso com Google. Tente novamente.',
-        );
-      }
-    } on AuthException catch (_) {
-      if (mounted) {
-        setState(
-          () => _message = 'Login Google indisponível. Verifique a configuração OAuth do projeto.',
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _message =
-              'Não foi possível iniciar o acesso com Google. Tente novamente.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
+  void _refresh() => setState(() {});
 
-  Future<void> _recover() async {
-    final email = _email.text.trim();
-    if (!email.contains('@')) {
-      setState(() => _message = 'Informe seu e-mail para recuperar a senha.');
-      return;
+  void _submit() {
+    if (_form.currentState!.validate()) {
+      _auth.submit(_email.text, _password.text);
     }
-    setState(() {
-      _loading = true;
-      _message = null;
-    });
-    try {
-      await context.read<SessionController>().sendPasswordReset(email);
-      if (mounted) {
-        setState(
-          () => _message =
-              'Se houver uma conta para este e-mail, você receberá um link.',
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () =>
-              _message = 'Não foi possível solicitar o link. Tente novamente.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  void _toggleMode() {
-    setState(() {
-      _creating = !_creating;
-      _message = null;
-    });
   }
 
   @override
   void dispose() {
+    _auth.dispose();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -164,18 +65,20 @@ class _SignInPageState extends State<SignInPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           PageIntro(
-                            eyebrow: _creating ? 'Faça parte' : 'Bem-vindo',
-                            title: _creating
+                            eyebrow: _auth.creating
+                                ? 'Faça parte'
+                                : 'Bem-vindo',
+                            title: _auth.creating
                                 ? 'Crie seu espaço literário'
                                 : 'Seu universo literário',
-                            description: _creating
+                            description: _auth.creating
                                 ? 'Crie sua conta para acompanhar sua leitura e manter seu acervo conectado.'
                                 : 'Entre na sua conta para acessar sua biblioteca em todos os seus dispositivos.',
                             icon: Icons.auto_stories_outlined,
                           ),
                           const SizedBox(height: 8),
                           OutlinedButton(
-                            onPressed: _loading ? null : _signInWithGoogle,
+                            onPressed: _auth.busy ? null : _auth.google,
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
@@ -215,7 +118,7 @@ class _SignInPageState extends State<SignInPage> {
                           const SizedBox(height: 20),
                           TextFormField(
                             controller: _email,
-                            enabled: !_loading,
+                            enabled: !_auth.busy,
                             decoration: const InputDecoration(
                               labelText: 'E-mail',
                               prefixIcon: Icon(Icons.mail_outline),
@@ -229,41 +132,13 @@ class _SignInPageState extends State<SignInPage> {
                                 : 'Informe um e-mail válido.',
                           ),
                           const SizedBox(height: 14),
-                          TextFormField(
+                          SignInPasswordField(
                             controller: _password,
-                            enabled: !_loading,
-                            decoration: InputDecoration(
-                              labelText: 'Senha',
-                              prefixIcon: const Icon(Icons.lock_outline),
-                              suffixIcon: IconButton(
-                                tooltip: _obscurePassword
-                                    ? 'Mostrar senha'
-                                    : 'Ocultar senha',
-                                onPressed: _loading
-                                    ? null
-                                    : () => setState(
-                                        () => _obscurePassword =
-                                            !_obscurePassword,
-                                      ),
-                                icon: Icon(
-                                  _obscurePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                ),
-                              ),
-                            ),
-                            obscureText: _obscurePassword,
-                            autofillHints: [
-                              _creating
-                                  ? AutofillHints.newPassword
-                                  : AutofillHints.password,
-                            ],
-                            onFieldSubmitted: (_) => _submit(),
-                            validator: (value) => (value ?? '').isEmpty
-                                ? 'Informe sua senha.'
-                                : null,
+                            enabled: !_auth.busy,
+                            creating: _auth.creating,
+                            submit: _submit,
                           ),
-                          if (_message != null) ...[
+                          if (_auth.message != null) ...[
                             const SizedBox(height: 14),
                             Semantics(
                               liveRegion: true,
@@ -274,7 +149,7 @@ class _SignInPageState extends State<SignInPage> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
-                                  _message!,
+                                  _auth.message!,
                                   style: TextStyle(
                                     color: colors.onErrorContainer,
                                   ),
@@ -284,32 +159,34 @@ class _SignInPageState extends State<SignInPage> {
                           ],
                           const SizedBox(height: 20),
                           FilledButton(
-                            onPressed: _loading ? null : _submit,
+                            onPressed: _auth.busy ? null : _submit,
                             child: Text(
-                              _loading
+                              _auth.busy
                                   ? 'Aguarde…'
-                                  : (_creating ? 'Criar conta' : 'Entrar'),
+                                  : (_auth.creating ? 'Criar conta' : 'Entrar'),
                             ),
                           ),
-                          if (!_creating)
+                          if (!_auth.creating)
                             Align(
                               alignment: Alignment.center,
                               child: TextButton(
-                                onPressed: _loading ? null : _recover,
+                                onPressed: _auth.busy
+                                    ? null
+                                    : () => _auth.recover(_email.text),
                                 child: const Text('Esqueci minha senha'),
                               ),
                             ),
                           TextButton(
-                            onPressed: _loading ? null : _toggleMode,
+                            onPressed: _auth.busy ? null : _auth.toggleMode,
                             child: Text(
-                              _creating
+                              _auth.creating
                                   ? 'Já tenho conta · Entrar'
                                   : 'Ainda não tenho conta · Criar conta',
                             ),
                           ),
                           const SizedBox(height: 8),
                           TextButton.icon(
-                            onPressed: _loading
+                            onPressed: _auth.busy
                                 ? null
                                 : () => context.go('/acervo-local'),
                             icon: const Icon(Icons.phone_android),

@@ -120,6 +120,12 @@ A ordem pode ser ajustada se uma dependência técnica exigir, mas não se deve 
 - O cartão reage a gravações locais e troca de assinatura ao mudar de dia ou conta. Os totais diário e acumulado vêm do jornal de trechos contabilizados e continuam separados da posição do leitor, das metas e dos registros manuais.
 - O teste de integração local cobre agregação por dia, atualização após a primeira emissão e isolamento entre contas.
 
+### Rodada 09 — autenticação, conta e perfil
+
+- Login, cadastro, Google e recuperação usam um controller de formulário para operações, mensagens e controle de concorrência. O campo de senha tem seu próprio widget.
+- A tela de conta delega preferências, exportação e exclusão a um controller e a um repositório. A confirmação destrutiva fica no diálogo, e o encerramento de sessão é condicionado à confirmação da API e à mesma conta.
+- A identidade do perfil é carregada sem consultar o feed comunitário. O diálogo de destaques foi separado, e as rotas renovam as telas de conta e perfil quando muda a identidade autenticada.
+
 ### EPUB — em andamento
 
 - A Page ainda coordena abertura da biblioteca, retomada/importação da fila, migração de metadados legados, exportação/restauração, remoção, ajuste de capas e navegação do leitor.

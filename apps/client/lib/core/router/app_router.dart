@@ -106,7 +106,14 @@ GoRouter createAppRouter({
       builder: (_, _) => PremiumAdminPage(api: api),
     ),
     GoRoute(path: '/recuperar-senha', builder: (_, _) => const RecoveryPage()),
-    GoRoute(path: '/conta', builder: (_, _) => const AccountPage()),
+    GoRoute(
+      path: '/conta',
+      builder: (context, _) => AccountPage(
+        key: ValueKey(
+          context.select<SessionController, String?>((s) => s.session?.user.id),
+        ),
+      ),
+    ),
 
     GoRoute(path: '/epubs', redirect: (_, _) => '/leitura'),
     GoRoute(
@@ -222,7 +229,13 @@ GoRouter createAppRouter({
                       description: 'Crie sua identidade literária, destaque livros da sua coleção e acompanhe suas atividades.',
                       onSignIn: () => context.go('/entrar', extra: '/perfil'),
                     )
-                  : const ProfilePage(),
+                  : ProfilePage(
+                      key: ValueKey(
+                        context.select<SessionController, String?>(
+                          (s) => s.session?.user.id,
+                        ),
+                      ),
+                    ),
             ),
           ],
         ),
