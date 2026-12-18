@@ -96,7 +96,17 @@ jobs:
             lib/features/admin/data/admin_repository.dart \
             lib/features/admin/presentation/controllers/admin_controller.dart \
             lib/features/admin/presentation/pages/admin_dashboard_page.dart \
-            lib/features/auth/presentation/controllers/session_controller.dart; do
+            lib/features/auth/presentation/controllers/session_controller.dart \
+            lib/features/admin/domain/entities/catalog_health.dart \
+            lib/features/admin/domain/entities/catalog_source_health.dart \
+            lib/features/admin/presentation/pages/admin_dashboard_page.dart \
+            lib/features/catalog/domain/entities/edition.dart \
+            lib/features/catalog/data/edition_mapper.dart \
+            lib/features/catalog/data/external_edition.dart \
+            lib/features/collection/presentation/widgets/catalog_panel.dart \
+            lib/features/collection/presentation/pages/edition_details_page.dart \
+            lib/features/contributions/presentation/widgets/manual_edition_dialog.dart \
+            test/features/admin/admin_controller_test.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
           done
