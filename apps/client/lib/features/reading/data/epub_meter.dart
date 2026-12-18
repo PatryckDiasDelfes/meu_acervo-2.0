@@ -109,8 +109,8 @@ class EpubMeter {
         int last = after;
         for (final event in rows.cast<Map>()) {
           final next = event['seq'] as int;
-          if (next <= last) throw const FormatException('Sequência inválida');
-          last = next;
+          if (next <= 0) throw const FormatException('Sequência inválida');
+          if (next > last) last = next;
           (groups[event['section']] ??= []).add(event);
         }
         for (final entry in groups.entries) {
@@ -130,7 +130,10 @@ class EpubMeter {
           for (final event in entry.value) {
             base = apply(base, event);
             queue.removeWhere(
-              (e) => e['lo'] == event['lo'] && e['hi'] == event['hi'],
+              (e) =>
+                  e['lo'] == event['lo'] &&
+                  e['hi'] == event['hi'] &&
+                  e['read_day'] == event['read_day'],
             );
           }
           final visible = queue.fold<Map>(base, apply);
