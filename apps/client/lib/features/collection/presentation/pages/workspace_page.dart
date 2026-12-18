@@ -9,6 +9,7 @@ import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 import '../../../loans/data/datasources/organization_remote_datasource.dart';
 import '../../../loans/data/repositories/rest_organization_repository.dart';
 import '../../data/offline_library.dart';
+import '../../data/datasources/workspace_catalog_data_source.dart';
 import '../../../contributions/data/datasources/contributions_remote_datasource.dart';
 import '../../../contributions/data/repositories/rest_contributions_repository.dart';
 import '../../../contributions/domain/repositories/contributions_repository.dart';
@@ -35,19 +36,19 @@ import 'package:meu_acervo/features/catalog/data/external_edition.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_dialog.dart';
-import 'package:meu_acervo/features/catalog/presentation/widgets/cover_thumbnail.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
 import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
+import 'package:meu_acervo/features/collection/domain/registration_policy.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/widgets/copy_actions_dialog.dart';
 import 'package:meu_acervo/features/collection/presentation/widgets/transfer_dialog.dart';
 import 'package:meu_acervo/features/contributions/presentation/pages/contribution_page.dart';
 
-import '../widgets/catalog_panel.dart';
+import '../widgets/workspace_library_view.dart';
+import '../widgets/workspace_catalog_dialog.dart';
+import '../widgets/workspace_sync_action.dart';
 import '../widgets/library_edit_dialog.dart';
 
-import 'package:meu_acervo/shared/widgets/library_notice.dart';
-import 'package:meu_acervo/shared/widgets/library_book_card.dart';
 
 class WorkspacePage extends StatefulWidget {
   const WorkspacePage({super.key});
@@ -222,7 +223,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     final api = context.read<AcervoApi>();
     _externalBusy.value = true;
     try {
-      final edition = await ExternalEdition.lookup(api, isbn);
+      final edition = await WorkspaceCatalogDataSource(api).lookup(isbn);
       if (!mounted ||
           library.query != query ||
           library.searchCategory != category ||
@@ -303,10 +304,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     );
     if (!mounted || confirmed != true) return;
     try {
-      await api.request(
-        'catalog/contributions/${edition.workId}/publication',
-        body: const {},
-      );
+      await WorkspaceCatalogDataSource(api).requestPublication(edition);
       if (mounted) context.push('/solicitacoes');
     } on LibraryFailure catch (failure) {
       if (mounted) {
@@ -352,14 +350,13 @@ class _WorkspacePageState extends State<WorkspacePage>
         maximumLength: 4,
         keyboard: TextInputType.number,
         button: duplicate ? 'Adicionar exemplar' : 'Salvar no acervo',
-        validate: (value) {
-          final quantity = int.tryParse(value);
-          return quantity == null || quantity < 1 || quantity > 1000
-              ? 'Informe uma quantidade entre 1 e 1.000.'
-              : null;
-        },
-        submit: (value) =>
-            registration.submit(id, edition, int.parse(value), shelf),
+        validate: RegistrationPolicy.validateQuantity,
+        submit: (value) => registration.submit(
+          id,
+          edition,
+          RegistrationPolicy.parseQuantity(value),
+          shelf,
+        ),
       ),
     );
     if (mounted && added == true) {
@@ -463,29 +460,7 @@ class _WorkspacePageState extends State<WorkspacePage>
       name: library.selected?.name ?? 'Meu Acervo',
       actions: [
         if (store != null)
-          ListenableBuilder(
-            listenable: store!,
-            builder: (_, _) {
-              final db = store!;
-              return IconButton(
-                tooltip:
-                    db.conflict ??
-                    (db.syncing
-                        ? 'Sincronizando…'
-                        : db.offline
-                        ? 'Sem conexão · Tentar novamente'
-                        : db.pending > 0
-                        ? 'Salvo no aparelho · ${db.pending} pendente(s) · Sincronizar'
-                        : 'Sincronizar acervo'),
-                onPressed: db.syncing ? null : _sync,
-                icon: Badge(
-                  isLabelVisible: db.pending > 0 || db.conflict != null,
-                  label: Text(db.conflict != null ? '!' : '${db.pending}'),
-                  child: Icon(db.offline ? Icons.cloud_off : Icons.sync),
-                ),
-              );
-            },
-          ),
+          WorkspaceSyncAction(store: store!, onPressed: _sync),
         if (_display.shortcut case final route?)
           IconButton(
             tooltip: _shortcuts[route]!,
@@ -575,134 +550,33 @@ class _WorkspacePageState extends State<WorkspacePage>
     }
   }
 
-  LibraryView _acervoPanel(LibraryController library) {
-    final items = library.collection?.items ?? const <Copy>[];
-    final groups = library.visibleGroups;
-    Copy at(int i) => groups[i].first;
-    final browse = store?.browse;
-    return LibraryView(
-      grid: _display.grid,
-      columns: _display.columns,
-      count: groups.length,
-      title: (i) => at(i).edition.title,
-      subtitle: (i) {
-        final copy = at(i);
-        return bookSubtitle(
-          author: copy.edition.author,
-          copies: groups[i].length,
-          shelf: copy.shelf,
-        );
-      },
-      cover: (i, width) {
-        final edition = at(i).edition;
-        return SizedBox(
-          width: width,
-          height: width * 1.4,
-          child: CoverThumbnail(
-            editionId: edition.id,
-            coverIsbn: edition.isPrivate && edition.externalCover
-                ? edition.isbn
-                : null,
-            title: edition.title,
-          ),
-        );
-      },
-      open: (i) =>
-          () => _details(library, at(i).edition),
-      header: [
-        LibraryHeader(
-          status: 'Salvo neste dispositivo',
-          collections: {for (final item in library.acervos) item.id: item.name},
-          selected: library.selected?.id,
-          count: browse?.count ?? items.length,
-          select: (id) => library.select(
-            library.acervos.firstWhere((item) => item.id == id),
-          ),
-          create: _createAcervo,
-          batch: library.selected == null || _working
-              ? null
-              : () => _scanBatch(library),
-          organize: library.selected == null || _working
-              ? null
-              : () => _inventory(library, true),
-          summary: library.selected == null || _working
-              ? null
-              : () => _inventory(library, false),
-          empty: _empty(library),
-          searchable: !_empty(library) && library.selected != null,
-          query: library.filter,
-          search: (v) {
-            library.filter = v;
-            library.loadCopies();
-          },
-          shelves: store?.shelfNames(library.selected?.id) ?? const [],
-          shelf: browse?.shelf,
-          filter: (v) {
-            browse?.selectShelf(v);
-            library.loadCopies();
-          },
-          descending: browse?.descending ?? false,
-          sort: () {
-            browse?.reverse();
-            library.loadCopies();
-          },
-          grid: _display.grid,
-          toggle: () => setState(() {
-            _display.changeGrid(!_display.grid);
-          }),
-          columns: _display.columns,
-          resize: (n) => setState(() {
-            _display.changeColumns(n);
-          }),
-          messages: [
-            if (_working || library.isLoadingAcervos && library.acervos.isEmpty)
-              const LinearProgressIndicator(),
-            if (library.collectionCategory case final category?)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: InputChip(
-                  label: Text(category.plural),
-                  onDeleted: () {
-                    library.collectionCategory = null;
-                    library.loadCopies();
-                  },
-                ),
-              ),
-            if (library.acervoError case final message?) ...[
-              LibraryNotice(message: message, retry: library.loadAcervos),
-              TextButton.icon(
-                onPressed: () => context.push('/acervo-local'),
-                icon: const Icon(Icons.save_outlined),
-                label: const Text('Abrir acervo neste dispositivo'),
-              ),
-            ],
-          ],
-        ),
-      ],
-      footer: [
-        LibraryResultsState(
-          loading: library.isLoadingCollection,
-          error: library.collectionError,
-          retry: () => library.loadCopies(
-            append: library.collection?.nextOffset != null,
-          ),
-          noMatches:
-              library.collection?.items.isEmpty == true &&
-              !_empty(library) &&
-              library.acervoError == null,
-        ),
-        if (library.collectionError == null &&
-            library.collection?.nextOffset != null &&
-            !library.isLoadingCollection)
-          TextButton(
-            onPressed: () => library.loadCopies(append: true),
-            child: const Text('Carregar mais exemplares'),
-          ),
-      ],
-    );
-  }
+  Widget _acervoPanel(LibraryController library) => WorkspaceLibraryView(
+    library: library,
+    store: store,
+    display: _display,
+    working: _working,
+    empty: _empty(library),
+    createAcervo: _createAcervo,
+    scanBatch: library.selected == null || _working
+        ? null
+        : () => _scanBatch(library),
+    organize: library.selected == null || _working
+        ? null
+        : () => _inventory(library, true),
+    summary: library.selected == null || _working
+        ? null
+        : () => _inventory(library, false),
+    openDetails: (edition) => _details(library, edition),
+    openLocal: () => context.push('/acervo-local'),
+    toggleGrid: () => setState(() {
+      _display.changeGrid(!_display.grid);
+    }),
+    resizeColumns: (columns) => setState(() {
+      _display.changeColumns(columns);
+    }),
+  );
 
-  Future<void> _details(LibraryController library, Edition edition) async {
+    Future<void> _details(LibraryController library, Edition edition) async {
     final acervo = library.selected;
     if (acervo == null) return;
     try {
@@ -833,44 +707,21 @@ class _WorkspacePageState extends State<WorkspacePage>
     _catalogDialogOpen = true;
     _ensureCatalog(library);
     try {
-      await showDialog<void>(
+      await showWorkspaceCatalogDialog(
         context: context,
-        builder: (dialogContext) => Dialog.fullscreen(
-          child: Scaffold(
-            appBar: AppBar(
-              title: const Text('Adicionar livro'),
-              leading: IconButton(
-                tooltip: 'Fechar catálogo',
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.pop(dialogContext),
-              ),
-            ),
-            body: SafeArea(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: CatalogPanel(
-                      library: library,
-                      query: _query,
-                      busy: _externalBusy,
-                      manual: _addManual,
-                      lookup: _lookupExternal,
-                      cover: _cover,
-                      correct: _correct,
-                      register: _register,
-                      publish: _requestPublication,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        library: library,
+        query: _query,
+        busy: _externalBusy,
+        manual: _addManual,
+        lookup: _lookupExternal,
+        cover: _cover,
+        correct: _correct,
+        register: _register,
+        publish: _requestPublication,
       );
     } finally {
       _catalogDialogOpen = false;
     }
   }
+}  }
 }
