@@ -88,6 +88,8 @@ A ordem pode ser ajustada se uma dependência técnica exigir, mas não se deve 
 - O controller foi movido para `application/controllers/collector_controller.dart`, e Page/widgets/testes passaram a consumir o novo caminho. A antiga localização permanece como export de compatibilidade; comportamento e formato de persistência foram mantidos. A lógica pura de ISBN e filtros ainda será avaliada para extração de domínio em etapa posterior.
 - `data/guest_library.dart` concentra modelo `GuestCopy`, serialização, persistência Hive e operações de coleção. `data/sheet.dart` e `data/backup.dart` já isolam parsing e formato de backup, com testes de integridade e recuperação.
 - Próxima extração deve preservar os formatos de backup v1/v2, IDs, ISBN equivalentes, marcações de conferência e compatibilidade das importações; não duplicar os serviços de planilha/backup existentes.
+- Criado `application/guest_library_import_coordinator.dart`: a prévia de CSV/XLSX/JSON continua usando o parser existente em isolate, a contagem de ISBNs presentes é centralizada na aplicação e a gravação é delegada ao `GuestLibrary` após confirmação. Page não executa mais diretamente parsing/contagem/gravação do fluxo de importação.
+- Testes adicionados para prévia, contagem de duplicatas e persistência confirmada. A validação integral desta extração ainda depende da CI; não considerar concluída antes de análise, testes e builds.
 
 
 ## Critérios de conclusão por feature
