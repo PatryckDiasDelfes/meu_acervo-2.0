@@ -1,3 +1,4 @@
+import '../widgets/library/epub_book_shelf.dart';
 import '../domain/epub_status.dart';
 import '../domain/epub_library_catalog.dart';
 import '../widgets/library/epub_book_tile.dart';
@@ -8,23 +9,22 @@ import '../engine/reading_engine.dart';
 
 import 'dart:async';
 
-import 'package:file_saver/file_saver.dart';
+import '../controllers/epub_library_operations_controller.dart';
 
 import 'dart:developer' as developer;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart'
-    show compute, kIsWeb, defaultTargetPlatform, TargetPlatform;
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/epub_library_repository.dart';
 
-import 'package:meu_acervo/features/epub/data/epub_import.dart';
-import 'package:meu_acervo/features/epub/data/epub_binary_store.dart';
 import 'package:meu_acervo/features/epub/pages/epub_library_statistics_page.dart';
-import 'package:meu_acervo/shared/widgets/page_intro.dart';
+
+import '../widgets/library/epub_library_header.dart';
 
 /// Biblioteca local de arquivos EPUB.
 ///
@@ -55,6 +55,7 @@ class EpubLibraryPage extends StatefulWidget {
 
 class _EpubLibraryPageState extends State<EpubLibraryPage> {
   late final _repository = EpubLibraryRepository(widget.accountId);
+  late final _controller = EpubLibraryOperationsController(_repository);
   late final Future<Box<dynamic>> _boxFuture = _openLibrary();
 
   static const _maxEpubBooks = EpubImportQueue.maxBooks;
@@ -80,19 +81,8 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   List<Map<String, dynamic>>? _cachedBooks;
   Timer? _legacyMigrationTimer;
 
-  List<Map<String, dynamic>> _allBooks(Box<dynamic> box) {
-    final cached = _cachedBooks;
-    if (cached != null) return cached;
-
-    final books = orderEpubBooks(
-      box.values
-          .whereType<Map>()
-          .where(isEpubRecord)
-          .map(Map<String, dynamic>.from),
-    );
-    _cachedBooks = books;
-    return books;
-  }
+  List<Map<String, dynamic>> _allBooks(Box<dynamic> box) =>
+      _cachedBooks ??= _controller.books(box);
 
   Future<Box<dynamic>> _openLibrary() async {
     final box = await _repository.library;
@@ -101,58 +91,17 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     _legacyMigrationTimer?.cancel();
     _legacyMigrationTimer = Timer(
       const Duration(seconds: 2),
-      () => unawaited(_loadOlderBookCovers(box)),
+      () => unawaited(
+        _controller.migrateLegacy(
+          box,
+          active: () => mounted,
+          busy: () => _importing || _openingBook,
+          changed: () => setState(() => _cachedBooks = null),
+        ),
+      ),
     );
     unawaited(_resumePendingImports());
     return box;
-  }
-
-  Future<void> _loadOlderBookCovers(Box<dynamic> box) async {
-    var updated = false;
-    for (final key in box.keys.toList()) {
-      while (mounted && (_importing || _openingBook)) {
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-      }
-      if (!mounted || !box.isOpen) return;
-      final book = box.get(key);
-      if (book is! Map ||
-          book['metadataLoaded'] == true ||
-          book['bytes'] is! List) {
-        continue;
-      }
-
-      EpubDetails? details;
-      try {
-        details = await compute(
-          inspectEpubBook,
-          bookBytes(book['bytes'] as List),
-        );
-      } on FormatException {
-        // Keep the original record when an older EPUB cannot be inspected.
-      } catch (_) {
-        continue;
-      }
-      if (!mounted || !box.isOpen) return;
-      try {
-        if (!await _repository.patch(key, book, {
-          'title': ?details?.title,
-          'cover': ?details?.cover,
-          'sha256': ?details?.hash,
-          'metadataLoaded': true,
-        })) {
-          continue;
-        }
-      } catch (_) {
-        continue;
-      }
-      updated = true;
-      // Entrega tempo de CPU e I/O à navegação/leitura entre registros legados.
-      await Future<void>.delayed(const Duration(milliseconds: 35));
-    }
-    if (updated && mounted) {
-      _cachedBooks = null;
-      setState(() {});
-    }
   }
 
   bool _importing = false;
@@ -246,48 +195,17 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       if (!mounted) return;
 
       final library = await _boxFuture;
-      final failures = <String>[];
-      var imported = 0;
-      var duplicates = 0;
-
-      // A biblioteca aceita no máximo 10 EPUBs no total. Duplicatas não
-      // consomem vagas; cada novo livro ocupa uma vaga após ser salvo.
-      final existingCount = _allBooks(library).length;
-      if (existingCount >= _maxEpubBooks) {
-        setState(() {
-          _error =
-              'Limite de $_maxEpubBooks EPUBs atingido. Remova um livro para importar outro.';
-        });
-        return;
-      }
-      for (var index = 0; index < files.length; index++) {
-        if (_allBooks(library).length >= _maxEpubBooks) {
-          failures.add(
-            'Limite de $_maxEpubBooks EPUBs atingido; os arquivos restantes não foram importados.',
-          );
-          break;
-        }
-        if (!mounted || _cancelImportRequested) break;
-        setState(() {
-          _importProgress = index / files.length;
-          _importProgressLabel =
-              'Preparando ${index + 1} de ${files.length}: ${files[index].name}';
-        });
-
-        final staged = await _repository.stage(files[index]);
-        if (staged.error != null) {
-          failures.add(staged.error!);
-          continue;
-        }
-        final key = staged.id;
-        if (key == null) continue;
-
-        if (!mounted || _cancelImportRequested) break;
-        final result = await _processPendingQueue(onlyKey: key);
-        imported += result.imported;
-        duplicates += result.duplicates;
-        failures.addAll(result.failures);
-      }
+      if (!mounted) return;
+      final (:imported, :duplicates, :failures) = await _controller.importBatch(
+        library,
+        files,
+        cancelled: () => !mounted || _cancelImportRequested,
+        preparing: (index, total, name) => setState(() {
+          _importProgress = index / total;
+          _importProgressLabel = 'Preparando ${index + 1} de $total: $name';
+        }),
+        process: (key) => _processPendingQueue(onlyKey: key),
+      );
 
       if (!mounted) return;
       if (_cancelImportRequested) {
@@ -342,7 +260,6 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
       _error = null;
     });
     try {
-      final id = book['id'] as String;
       if (restore) {
         final file = await openFile(
           acceptedTypeGroups: const [
@@ -350,50 +267,18 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
           ],
         );
         if (file == null || !mounted) return;
-        if (await file.length() > epubImportLimit) {
-          throw const FormatException('EPUB acima do limite de importação.');
-        }
-        final data = await file.readAsBytes();
-        if (data.length > epubImportLimit) {
-          throw const FormatException('EPUB acima do limite de importação.');
-        }
-        await _repository.restore(book, data);
-        _cachedBooks = null;
-        if (mounted) {
+        final restored = await _controller.restore(
+          book,
+          file,
+          active: () => mounted,
+        );
+        if (restored && mounted) {
+          _cachedBooks = null;
           ScaffoldMessenger.of(context)
               .showSnackBar(const SnackBar(content: Text('EPUB restaurado.')));
         }
       } else {
-        final bytes = book['bytes'] is List
-            ? bookBytes(book['bytes'] as List)
-            : await readEpubBinary(book['storagePath'] as String);
-        if (bytes == null) {
-          throw const FormatException(
-            'Arquivo ausente. Use Restaurar EPUB original.',
-          );
-        }
-        if (book['sha256'] != null &&
-            await compute(epubHash, bytes) != book['sha256']) {
-          throw const FormatException(
-            'Arquivo alterado. Use Restaurar EPUB original.',
-          );
-        }
-        final name = 'livro-${id.replaceAll(RegExp('[^a-zA-Z0-9-]'), '')}';
-        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-          await FileSaver.instance.saveAs(
-            name: name,
-            bytes: bytes,
-            fileExtension: 'epub',
-            mimeType: MimeType.epub,
-          );
-        } else {
-          await FileSaver.instance.saveFile(
-            name: name,
-            bytes: bytes,
-            fileExtension: 'epub',
-            mimeType: MimeType.epub,
-          );
-        }
+        await _controller.export(book);
       }
     } on FormatException catch (e) {
       _error = e.message;
@@ -558,160 +443,36 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      PageIntro(
-                        eyebrow: 'Biblioteca digital',
-                        title: 'Continue de onde parou',
-                        description:
-                            '${allBooks.length} de $_maxEpubBooks EPUBs',
-                        icon: Icons.auto_stories_outlined,
+                  child: EpubLibraryHeader(
+                    count: allBooks.length,
+                    capacity: _maxEpubBooks,
+                    importing: _importing,
+                    opening: _openingBook,
+                    offlineMode: widget.offlineMode,
+                    grid: grid,
+                    filter: _filter,
+                    errorMessage: _error,
+                    progress: _importProgress,
+                    progressLabel: _importProgressLabel,
+                    importBooks: _importBook,
+                    pauseImport: _cancelImport,
+                    openMeter: () => context.push('/paginometro'),
+                    openChapters: () => context.push('/leitura/capitulos'),
+                    openStatistics: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => EpubLibraryStatisticsPage(library: box),
                       ),
-
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          FilledButton.icon(
-                            onPressed:
-                                _importing || allBooks.length >= _maxEpubBooks
-                                ? null
-                                : _importBook,
-                            icon: const Icon(Icons.file_upload_outlined),
-                            label: const Text('Importar EPUBs'),
-                          ),
-                          if (_importing)
-                            TextButton.icon(
-                              onPressed: _cancelImport,
-                              icon: const Icon(Icons.pause_circle_outline),
-                              label: const Text('Pausar importação'),
-                            ),
-                          if (!widget.offlineMode)
-                            OutlinedButton.icon(
-                              onPressed: () => context.push('/paginometro'),
-                              icon: const Icon(Icons.speed_outlined),
-                              label: const Text('Paginômetro'),
-                            ),
-                          OutlinedButton.icon(
-                            onPressed: () => Navigator.of(context).push<void>(
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    EpubLibraryStatisticsPage(library: box),
-                              ),
-                            ),
-                            icon: const Icon(Icons.insights_outlined),
-                            label: const Text('Estatísticas'),
-                          ),
-                          if (!widget.offlineMode)
-                            OutlinedButton.icon(
-                              onPressed: () =>
-                                  context.push('/leitura/capitulos'),
-                              icon: const Icon(Icons.format_list_numbered),
-                              label: const Text('Capítulos e volumes'),
-                            ),
-                        ],
-                      ),
-                      if (_importing) ...[
-                        const SizedBox(height: 12),
-                        LinearProgressIndicator(
-                          value: _importProgress,
-                          semanticsLabel: 'Importando vários arquivos EPUB',
-                        ),
-                        if (_importProgressLabel != null) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            _importProgressLabel!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ],
-                      if (_openingBook) ...[
-                        const SizedBox(height: 8),
-                        const LinearProgressIndicator(
-                          semanticsLabel: 'Preparando abertura do EPUB',
-                        ),
-                      ],
-                      if (_error case final error?) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          error,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      SegmentedButton<bool>(
-                        selected: {grid},
-                        segments: const [
-                          ButtonSegment(
-                            value: true,
-                            icon: Icon(Icons.grid_view),
-                            label: Text('Grade'),
-                          ),
-                          ButtonSegment(
-                            value: false,
-                            icon: Icon(Icons.view_list),
-                            label: Text('Lista'),
-                          ),
-                        ],
-                        onSelectionChanged: (selection) =>
-                            _changeLayout(selection.single),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final status in [
-                            null,
-                            ...EpubReadingStatus.values,
-                          ])
-                            ChoiceChip(
-                              label: Text(status?.filterLabel ?? 'Todos'),
-                              selected: _filter == status,
-                              onSelected: (_) =>
-                                  setState(() => _filter = status),
-                            ),
-                        ],
-                      ),
-                    ],
+                    ),
+                    changeLayout: _changeLayout,
+                    changeFilter: (status) => setState(() => _filter = status),
                   ),
                 ),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                sliver: books.isEmpty
-                    ? SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 24),
-                          child: Text(
-                            _filter == null
-                                ? 'Importe um EPUB para começar sua biblioteca digital.'
-                                : 'Nenhum livro neste filtro.',
-                          ),
-                        ),
-                      )
-                    : grid
-                    ? SliverGrid.builder(
-                        gridDelegate:
-                            const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 180,
-                              mainAxisExtent: 208,
-                              mainAxisSpacing: 8,
-                              crossAxisSpacing: 8,
-                            ),
-                        itemCount: books.length,
-                        itemBuilder: (_, index) =>
-                            _bookTile(box, books[index], true),
-                      )
-                    : SliverList.builder(
-                        itemCount: books.length,
-                        itemBuilder: (_, index) =>
-                            _bookTile(box, books[index], false),
-                      ),
+              EpubBookShelf(
+                count: books.length,
+                grid: grid,
+                filtered: _filter != null,
+                itemBuilder: (_, index) => _bookTile(box, books[index], grid),
               ),
             ],
           );

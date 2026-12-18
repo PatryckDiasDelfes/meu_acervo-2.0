@@ -102,6 +102,12 @@ A ordem pode ser ajustada se uma dependência técnica exigir, mas não se deve 
 - A revisão local avança assim que o novo acervo é persistido. Se o checkpoint falhar, a tentativa seguinte pode repetir o checkpoint sem ocultar os dados já gravados.
 - As rotinas mantêm os formatos de dados existentes e usam o mesmo contrato de sincronização no Workspace.
 
+### Rodada 06 — biblioteca EPUB
+
+- O controller coordena a preparação de lotes, a atualização de registros antigos, a restauração e a exportação de arquivos. A Page conserva o estado visual e a navegação.
+- O cabeçalho e a estante são widgets independentes. A Page passou de 722 para 483 linhas e saiu da lista de exceções.
+- A abertura dos leitores e as estatísticas ainda usam a caixa Hive existente. O teste de regressão verifica que pausar após persistir um arquivo na fila o deixa disponível para retomada.
+
 ### EPUB — em andamento
 
 - A Page ainda coordena abertura da biblioteca, retomada/importação da fila, migração de metadados legados, exportação/restauração, remoção, ajuste de capas e navegação do leitor.
