@@ -64,7 +64,21 @@ begin
   return query
   select e.seq, e.section, e.lo, e.hi, e.read_day
   from public.epub_meter_events e
-  where e.owner_id = auth.uid() and e.book_hash = p_book and e.seq > p_after
+  where e.owner_id = auth.uid()
+    and e.book_hash = p_book
+    and (
+      e.seq > p_after
+      or exists (
+        select 1
+        from jsonb_to_recordset(p_events) as pending(
+          section integer, lo integer, hi integer, read_day date
+        )
+        where pending.section = e.section
+          and pending.lo = e.lo
+          and pending.hi = e.hi
+          and pending.read_day = e.read_day
+      )
+    )
   order by e.seq limit 100;
 end;
 $$;
