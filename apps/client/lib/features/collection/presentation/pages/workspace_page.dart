@@ -158,7 +158,7 @@ class _WorkspacePageState extends State<WorkspacePage>
   Future<void> _createAcervo() =>
       WorkspaceRegistrationDialogs.createCollection(context);
 
-    Future<void> _addManual({
+  Future<void> _addManual({
     ExternalEdition? suggestion,
     String? initialIsbn,
   }) async {
@@ -300,7 +300,7 @@ class _WorkspacePageState extends State<WorkspacePage>
         },
       );
 
-    Future<void> _transfer(Acervo acervo) async {
+  Future<void> _transfer(Acervo acervo) async {
     final library = context.read<LibraryController>();
     final changed = await showDialog<bool>(
       context: context,
@@ -424,7 +424,7 @@ class _WorkspacePageState extends State<WorkspacePage>
         },
       );
 
-    Future<void> _scanBatch(LibraryController library) =>
+  Future<void> _scanBatch(LibraryController library) =>
       WorkspaceInventoryFlow.scanBatch(
         context: context,
         library: library,
@@ -436,7 +436,7 @@ class _WorkspacePageState extends State<WorkspacePage>
         addManual: _addManual,
       );
 
-    Widget _acervoPanel(LibraryController library) => WorkspaceLibraryView(
+  Widget _acervoPanel(LibraryController library) => WorkspaceLibraryView(
     library: library,
     store: store,
     display: _display,
@@ -462,7 +462,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     }),
   );
 
-    Future<void> _details(LibraryController library, Edition edition) =>
+  Future<void> _details(LibraryController library, Edition edition) =>
       WorkspaceEditionFlow.openDetails(
         context: context,
         library: library,
@@ -472,15 +472,7 @@ class _WorkspacePageState extends State<WorkspacePage>
         cover: _cover,
       );
 
-  Future<void> _openCopy(LibraryController library, Copy copy) =>
-      WorkspaceEditionFlow.openCopy(
-        context: context,
-        library: library,
-        store: store,
-        copy: copy,
-      );
-
-    Future<void> _openCatalog(LibraryController library) async {
+  Future<void> _openCatalog(LibraryController library) async {
     if (_catalogDialogOpen) return;
     _catalogDialogOpen = true;
     _ensureCatalog(library);
