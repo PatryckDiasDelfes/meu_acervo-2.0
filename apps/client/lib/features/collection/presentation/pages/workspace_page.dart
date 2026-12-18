@@ -1,5 +1,3 @@
-import 'package:meu_acervo/features/collection/data/local/display_preferences.dart';
-
 import '../widgets/library_account_menu.dart';
 
 import 'package:meu_acervo/shared/widgets/library_screen.dart';
@@ -15,6 +13,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../controllers/library_display_controller.dart';
+import '../controllers/workspace_revision_controller.dart';
+import '../controllers/workspace_lifecycle_controller.dart';
 import '../controllers/workspace_sync_controller.dart';
 
 
@@ -48,27 +48,17 @@ class WorkspacePage extends StatefulWidget {
 class _WorkspacePageState extends State<WorkspacePage>
     with WidgetsBindingObserver {
   OfflineLibrary? store;
-  int revision = 0;
+  late final WorkspaceRevisionController _revisionController;
+  late final WorkspaceLifecycleController _lifecycleController;
+
   void changed() {
-    if (!mounted) return;
-    final db = store!;
-    if (db.revision != revision) {
-      revision = db.revision;
-      final c = context.read<LibraryController>();
-      c.loadAcervos().then((_) {
-        if (mounted) c.loadCopies();
-      });
-    }
+    if (!mounted || store == null) return;
+    _revisionController.handle(store!.revision);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      store?.resume();
-    } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      store?.pause();
-    }
+    _lifecycleController.handle(state);
   }
 
   final _query = TextEditingController();
@@ -91,9 +81,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     '/conta': 'Conta',
     '/emprestimos': 'Empréstimos',
   };
-  late final _display = LibraryDisplayController(
-    DisplayPreferences(context.read<LibraryController>().accountId),
-  );
+  late final _display = context.read<LibraryDisplayController>();
   Future<void> _restoreDisplay() async {
     if (await _display.restore(_shortcuts.keys.toSet()) && mounted) {
       setState(() {});
@@ -141,6 +129,15 @@ class _WorkspacePageState extends State<WorkspacePage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     store = context.read<OfflineLibrary?>();
+    _revisionController = WorkspaceRevisionController(
+      initialRevision: store?.revision ?? 0,
+      onRevisionChanged: () async {
+        final library = context.read<LibraryController>();
+        await library.loadAcervos();
+        if (mounted) await library.loadCopies();
+      },
+    );
+    _lifecycleController = WorkspaceLifecycleController(store);
     store?.addListener(changed);
     _restoreDisplay();
   }
