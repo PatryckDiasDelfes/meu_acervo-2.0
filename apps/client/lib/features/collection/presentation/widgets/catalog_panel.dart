@@ -273,7 +273,8 @@ class _EditionTile extends StatelessWidget {
         'Originais ${edition.originalVolumeStart}–${edition.originalVolumeEnd}',
       ?edition.publisher,
       ?edition.isbn,
-      if (edition.metadataOrigin == 'external' && edition.metadataSources.isNotEmpty)
+      if (edition.metadataOrigin == 'external' &&
+          edition.metadataSources.isNotEmpty)
         'Fontes: ${edition.metadataSources.map(_metadataSourceLabel).join(', ')}'
       else if (edition.metadataOrigin == 'manual')
         'Cadastro manual'

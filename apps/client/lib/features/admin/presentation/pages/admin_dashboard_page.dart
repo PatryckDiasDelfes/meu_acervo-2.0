@@ -93,16 +93,27 @@ class _AdminDashboardContent extends StatelessWidget {
                   total: health.editions,
                 ),
                 const SizedBox(height: 20),
-                Text('Saúde das fontes ISBN', style: theme.textTheme.titleLarge),
+                Text(
+                  'Saúde das fontes ISBN',
+                  style: theme.textTheme.titleLarge,
+                ),
                 const SizedBox(height: 8),
-                const Text('Métricas agregadas das consultas externas; consultas atendidas pelo cache não entram nesta contagem.'),
+                const Text(
+                  'Métricas agregadas das consultas externas; consultas atendidas pelo cache não entram nesta contagem.',
+                ),
                 if (health.sources.isEmpty)
-                  const Card(child: ListTile(title: Text('Nenhuma consulta externa registrada ainda.'))),
+                  const Card(
+                    child: ListTile(
+                      title: Text('Nenhuma consulta externa registrada ainda.'),
+                    ),
+                  ),
                 for (final source in health.sources)
                   Card(
                     child: ListTile(
                       title: Text(_sourceName(source.provider)),
-                      subtitle: Text('${source.successRate.toStringAsFixed(1)}% de sucesso · ${source.averageLatencyMs} ms médios · ${source.failures} falhas · ${source.misses} ISBNs ausentes'),
+                      subtitle: Text(
+                        '${source.successRate.toStringAsFixed(1)}% de sucesso · ${source.averageLatencyMs} ms médios · ${source.failures} falhas · ${source.misses} ISBNs ausentes',
+                      ),
                       trailing: Text('${source.requests} consultas'),
                     ),
                   ),
@@ -176,7 +187,10 @@ class _HealthSummary extends StatelessWidget {
       _MetricCard(label: 'Edições completas', value: health.completeMetadata),
       _MetricCard(label: 'Metadados externos', value: health.externalMetadata),
       _MetricCard(label: 'Cadastros manuais', value: health.manualMetadata),
-      _MetricCard(label: 'Origem desconhecida', value: health.unknownMetadataOrigin),
+      _MetricCard(
+        label: 'Origem desconhecida',
+        value: health.unknownMetadataOrigin,
+      ),
       _MetricCard(
         label: 'Pendências',
         value: health.pendingCorrections + health.pendingPublications,

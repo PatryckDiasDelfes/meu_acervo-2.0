@@ -37,7 +37,8 @@ class CatalogHealth {
     completeMetadata: (json['completeMetadata'] as num?)?.toInt() ?? 0,
     externalMetadata: (json['externalMetadata'] as num?)?.toInt() ?? 0,
     manualMetadata: (json['manualMetadata'] as num?)?.toInt() ?? 0,
-    unknownMetadataOrigin: (json['unknownMetadataOrigin'] as num?)?.toInt() ?? 0,
+    unknownMetadataOrigin:
+        (json['unknownMetadataOrigin'] as num?)?.toInt() ?? 0,
     missingIsbn: (json['missingIsbn'] as num?)?.toInt() ?? 0,
     missingAuthor: (json['missingAuthor'] as num?)?.toInt() ?? 0,
     missingPublisher: (json['missingPublisher'] as num?)?.toInt() ?? 0,

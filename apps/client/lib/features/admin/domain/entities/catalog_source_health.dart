@@ -30,7 +30,11 @@ class CatalogSourceHealth {
         failures: (json['failures'] as num?)?.toInt() ?? 0,
         averageLatencyMs: (json['averageLatencyMs'] as num?)?.toInt() ?? 0,
         successRate: (json['successRate'] as num?)?.toDouble() ?? 0,
-        lastRequestedAt: DateTime.tryParse(json['lastRequestedAt'] as String? ?? ''),
-        lastSuccessAt: DateTime.tryParse(json['lastSuccessAt'] as String? ?? ''),
+        lastRequestedAt: DateTime.tryParse(
+          json['lastRequestedAt'] as String? ?? '',
+        ),
+        lastSuccessAt: DateTime.tryParse(
+          json['lastSuccessAt'] as String? ?? '',
+        ),
       );
 }

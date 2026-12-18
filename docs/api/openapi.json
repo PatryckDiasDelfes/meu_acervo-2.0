@@ -3004,45 +3004,7 @@
                     "sources": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "properties": {
-                          "provider": {
-                            "type": "string",
-                            "enum": [
-                              "open_library",
-                              "brasil_api",
-                              "google_books"
-                            ]
-                          },
-                          "requests": {
-                            "type": "integer"
-                          },
-                          "successes": {
-                            "type": "integer"
-                          },
-                          "misses": {
-                            "type": "integer"
-                          },
-                          "failures": {
-                            "type": "integer"
-                          },
-                          "averageLatencyMs": {
-                            "type": "integer"
-                          },
-                          "successRate": {
-                            "type": "number"
-                          },
-                          "lastRequestedAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "nullable": true
-                          },
-                          "lastSuccessAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "nullable": true
-                          }
-                        }
+                        "type": "object"
                       }
                     }
                   },
