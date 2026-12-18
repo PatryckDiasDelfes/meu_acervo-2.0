@@ -72,11 +72,13 @@ class OfflineLibrary extends ChangeNotifier
   Timer? _timer;
   DateTime? _lastRefresh;
   bool _paused = false;
+  @override
   void pause() {
     _paused = true;
     _timer?.cancel();
   }
 
+  @override
   void resume() {
     _paused = false;
     if (offline ||
@@ -117,8 +119,10 @@ class OfflineLibrary extends ChangeNotifier
   }
 
   bool _rejectedMove = false;
+  @override
   bool get canCancelMove =>
       _review == null && _rejectedMove && pending > 0 && !syncing;
+  @override
   Future<void> cancelRejectedMove() async {
     if (!canCancelMove) return;
     await _locked(() async {
@@ -137,6 +141,7 @@ class OfflineLibrary extends ChangeNotifier
   }
 
   bool _closed = false, syncing = false, offline = false;
+  @override
   String? conflict;
   int get pending => _queue.length;
   String? collector;
@@ -375,6 +380,7 @@ class OfflineLibrary extends ChangeNotifier
   bool _checkpointPending = false;
 
   Future<void>? _inFlight;
+  @override
   Future<void> sync() {
     final current = _inFlight;
     if (current != null) return current;
