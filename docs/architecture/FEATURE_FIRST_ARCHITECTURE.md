@@ -237,3 +237,21 @@ A arquitetura deve servir à clareza do código e à evolução do produto — n
 ---
 
 **Resumo da convenção:** Feature-First; Pages para apresentação; Widgets para composição reutilizável; Controllers para estado e lógica; Data para persistência quando necessária; teto absoluto de 500 linhas por Page, fiscalizado pelo CI.
+
+### Execução da fiscalização na V3
+
+Execute `python3 tooling/dev/check_architecture.py` na raiz. O CI usa o
+mesmo comando e executa os testes do verificador com
+`python3 -m unittest discover -s tooling/dev -p test_check_architecture.py`.
+
+O verificador conta linhas físicas de arquivos com classes Page derivadas
+dos tipos de Widget reconhecidos. Fachadas de exportação ficam fora da
+contagem. A partir de 400 linhas, o relatório pede revisão. As cinco
+exceções transitórias em `tooling/dev/page_size_baseline.json` registram os
+limites atuais. O CI bloqueia novos excessos e o crescimento acima desses
+limites. Remova a entrada assim que o arquivo voltar a 500 linhas ou menos.
+Use `--strict` para conferir o teto absoluto.
+
+Os avisos de diretórios, nomenclatura de Pages e imports sinalizam pontos
+para revisão. A análise é estática e heurística. A revisão da mudança
+continua responsável por avaliar o comportamento e os limites entre camadas.
