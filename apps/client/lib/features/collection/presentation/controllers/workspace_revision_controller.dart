@@ -4,9 +4,9 @@ import 'dart:async';
 class WorkspaceRevisionController {
   WorkspaceRevisionController({
     required int initialRevision,
-    required Future<void> Function() onRevisionChanged,
-  }) : _revision = initialRevision,
-       onRevisionChanged = onRevisionChanged;
+    required this.onRevisionChanged,
+    required int initialRevision,
+  }) : _revision = initialRevision;
 
   int _revision;
   final Future<void> Function() onRevisionChanged;
