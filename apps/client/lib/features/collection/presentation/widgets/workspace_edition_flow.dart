@@ -127,9 +127,7 @@ class WorkspaceEditionFlow {
       builder: (_) => ChangeNotifierProvider.value(
         value: previews,
         child: Provider<OrganizationRepository>.value(
-          value: store == null
-              ? context.read<OrganizationRepository>()
-              : RestOrganizationRepository(OrganizationRemoteDataSource(store)),
+          value: context.read<OrganizationRepository>(),
           child: CopyActionsDialog(
             acervo: acervo,
             copy: copy,
