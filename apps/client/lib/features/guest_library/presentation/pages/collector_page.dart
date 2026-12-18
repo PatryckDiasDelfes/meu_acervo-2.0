@@ -1,3 +1,5 @@
+import '../widgets/collector_results.dart';
+
 import 'dart:async';
 
 import '../widgets/collection_views.dart';
@@ -262,6 +264,23 @@ class _CollectorPageState extends State<CollectorPage> {
     }
   }
 
+  void _reorder(int old, int next) {
+    if (busy) return;
+    if (query.text.isNotEmpty) {
+      notify('Limpe a pesquisa para ordenar todo o acervo.');
+      return;
+    }
+    run(() => c.reorder(visible, old, next));
+  }
+
+  void _annotate(GuestCopy book) => run(() async {
+    final tag = await edit('Etiquetas e coleção virtual', c.tag(book));
+    if (!mounted || tag == null) return;
+    final position = await edit('Prateleira e posição', c.position(book));
+    if (!mounted || position == null) return;
+    await c.update({'tag:${book.id}': tag, 'position:${book.id}': position});
+  });
+
   @override
   Widget build(BuildContext context) {
     final wishes = c.wishes;
@@ -418,101 +437,18 @@ class _CollectorPageState extends State<CollectorPage> {
                 ),
               ),
             Expanded(
-              child: mode == 'Desejos' && wishes.isEmpty
-                  ? const Center(
-                      child: Text('Use o menu para adicionar um desejo.'),
-                    )
-                  : mode != 'Desejos' && visible.isEmpty
-                  ? const Center(child: Text('Nenhum exemplar neste filtro.'))
-                  : mode == 'Estante'
-                  ? VirtualShelf(visible, c)
-                  : mode == 'Aquisições'
-                  ? _review ?? const SizedBox.shrink()
-                  : mode == 'Minha ordem'
-                  ? ReorderableListView.builder(
-                      itemCount: visible.length,
-                      onReorderItem: (old, next) {
-                        if (busy) return;
-                        if (query.text.isNotEmpty) {
-                          notify(
-                            'Limpe a pesquisa para ordenar todo o acervo.',
-                          );
-                          return;
-                        }
-                        final order = visible.map((e) => e.id).toList();
-                        order.insert(next, order.removeAt(old));
-                        run(() => c.update({'order': order}));
-                      },
-                      itemBuilder: (_, i) => ListTile(
-                        key: ValueKey(visible[i].id),
-                        leading: Text('${i + 1}'),
-                        title: Text(visible[i].title),
-                        subtitle: Text(visible[i].location),
-                        trailing: ReorderableDragStartListener(
-                          index: i,
-                          child: const Icon(Icons.drag_handle),
-                        ),
-                      ),
-                    )
-                  : mode == 'Desejos'
-                  ? ListView.builder(
-                      itemCount: wishes.length,
-                      itemBuilder: (_, i) => ListTile(
-                        title: Text(wishes[i]),
-                        subtitle: Text(
-                          c.index.containsKey(barcode(wishes[i]))
-                              ? 'Já cadastrado'
-                              : 'Na lista de desejos',
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.remove_circle_outline),
-                          onPressed: () => run(
-                            () => c.update({'wishes': wishes..removeAt(i)}),
-                          ),
-                        ),
-                      ),
-                    )
-                  : ListView.builder(
-                      itemCount: visible.length,
-                      itemBuilder: (_, i) {
-                        final b = visible[i];
-                        return ListTile(
-                          leading: Checkbox(
-                            value: c.checked(b),
-                            onChanged: (v) =>
-                                run(() => c.update({'seen:${b.id}': v})),
-                          ),
-                          title: Text(b.title),
-                          subtitle: Text(
-                            [
-                              b.author,
-                              b.location,
-                              c.position(b),
-                              c.tag(b),
-                              b.inventory.date,
-                            ].where((e) => e.isNotEmpty).join(' • '),
-                          ),
-                          trailing: const Icon(Icons.edit_outlined),
-                          onTap: () => run(() async {
-                            final tag = await edit(
-                              'Etiquetas e coleção virtual',
-                              c.tag(b),
-                            );
-                            if (!mounted || tag == null) return;
-                            final pos = await edit(
-                              'Prateleira e posição',
-                              c.position(b),
-                            );
-                            if (pos != null) {
-                              await c.update({
-                                'tag:${b.id}': tag,
-                                'position:${b.id}': pos,
-                              });
-                            }
-                          }),
-                        );
-                      },
-                    ),
+              child: CollectorResults(
+                mode: mode,
+                visible: visible,
+                wishes: wishes,
+                c: c,
+                review: _review,
+                reorder: _reorder,
+                removeWish: (index) => run(() => c.removeWish(index)),
+                check: (book, value) =>
+                    run(() => c.update({'seen:${book.id}': value})),
+                annotate: _annotate,
+              ),
             ),
             Padding(
               padding: const EdgeInsets.all(10),

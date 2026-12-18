@@ -88,6 +88,12 @@ A ordem pode ser ajustada se uma dependência técnica exigir, mas não se deve 
 - A fila de contribuições e a moderação passam pelo controller e pelo contrato de acesso a dados. A Page ficou abaixo de 500 linhas e saiu da lista de exceções.
 - A listagem e a sincronização de exemplares retornam os dados editoriais da edição. A revisão do acervo muda na implantação para atualizar caches que ainda usavam o formato anterior.
 
+### Rodada 04 — Collector e formulário de livros
+
+- O Collector delega a visualização de listas, estantes e desejos a um widget, com callbacks para as ações. O controller aplica a ordenação manual, remove desejos e reutiliza a normalização de ISBN do catálogo.
+- O formulário delega a captura, a seleção e a consulta de capas ao controller. A revisão de texto da fotografia tem um widget próprio.
+- As duas Pages ficaram abaixo de 500 linhas e saíram da lista de exceções.
+
 ### EPUB — em andamento
 
 - A Page ainda coordena abertura da biblioteca, retomada/importação da fila, migração de metadados legados, exportação/restauração, remoção, ajuste de capas e navegação do leitor.

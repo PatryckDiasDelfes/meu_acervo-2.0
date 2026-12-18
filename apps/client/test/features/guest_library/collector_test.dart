@@ -101,4 +101,30 @@ void main() {
       expect(c.matches('raro', 'Pendentes'), isEmpty);
     },
   );
+  test(
+    'persiste ordem manual e remoção de desejo mantendo outros dados',
+    () async {
+      final books = [
+        for (final id in ['a', 'b'])
+          GuestCopy(id: id, title: id, author: '', location: ''),
+      ];
+      String? saved;
+      final collector = CollectorController(books, (value) async {
+        saved = value;
+      });
+      await collector.update({
+        'wishes': ['A', 'B'],
+        'filter': 'Sala',
+      });
+      await collector.reorder(books, 1, 0);
+      await collector.removeWish(0);
+      final reopened = CollectorController(books, (_) async {})..load(saved);
+      expect(reopened.matches('', 'Minha ordem').map((book) => book.id), [
+        'b',
+        'a',
+      ]);
+      expect(reopened.wishes, ['B']);
+      expect(reopened.filter, 'Sala');
+    },
+  );
 }

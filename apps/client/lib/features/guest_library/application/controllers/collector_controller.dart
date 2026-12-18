@@ -3,17 +3,7 @@ import 'dart:convert';
 import '../../../catalog/data/book_lookup.dart';
 import '../../data/guest_library.dart';
 
-String barcode(String raw) {
-  final code = validIsbn(raw);
-  if (code == null) return '';
-  if (code.length == 13) return code;
-  final prefix = '978${code.substring(0, 9)}';
-  var sum = 0;
-  for (final (i, digit) in prefix.split('').indexed) {
-    sum += int.parse(digit) * (i.isEven ? 1 : 3);
-  }
-  return '$prefix${(10 - sum % 10) % 10}';
-}
+String barcode(String raw) => isbn13(raw) ?? '';
 
 /// Coordena o estado de conferência e as projeções da coleção do visitante.
 ///
@@ -56,6 +46,17 @@ class CollectorController {
       await save(jsonEncode(next));
     }
     data = next;
+  }
+
+  Future<void> removeWish(int index) {
+    final updated = wishes..removeAt(index);
+    return update({'wishes': updated});
+  }
+
+  Future<void> reorder(List<GuestCopy> visible, int old, int next) {
+    final order = visible.map((book) => book.id).toList();
+    order.insert(next, order.removeAt(old));
+    return update({'order': order});
   }
 
   List<GuestCopy> matches(String query, String mode) {
