@@ -10,7 +10,6 @@ import 'package:meu_acervo/features/collection/data/offline_library.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/account_inventory.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/registration_controller.dart';
-import 'package:meu_acervo/features/collection/presentation/pages/inventory_record_page.dart';
 import 'package:meu_acervo/features/guest_library/presentation/pages/organize_page.dart';
 import 'package:meu_acervo/features/loans/data/datasources/organization_remote_datasource.dart';
 import 'package:meu_acervo/features/loans/data/repositories/rest_organization_repository.dart';
