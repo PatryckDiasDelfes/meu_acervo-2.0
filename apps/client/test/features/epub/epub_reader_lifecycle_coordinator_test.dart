@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_lifecycle_coordinator.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/\n    epub_reader_lifecycle_coordinator.dart';
 
 void main() {
   group('EpubReaderLifecycleCoordinator', () {
@@ -73,18 +73,18 @@ void main() {
     test(
       'disposes reader resources and restores orientation when needed',
       () async {
-      coordinator.dispose();
-      await Future<void>.delayed(Duration.zero);
+        coordinator.dispose();
+        await Future<void>.delayed(Duration.zero);
 
-      expect(events, [
-        'system-ui-restore',
-        'reader-dispose',
-        'audio-stop',
-        'handler-clear',
-        'volume',
-        'brightness-reset',
-        'orientation-restore',
-      ]);
+        expect(events, [
+          'system-ui-restore',
+          'reader-dispose',
+          'audio-stop',
+          'handler-clear',
+          'volume',
+          'brightness-reset',
+          'orientation-restore',
+        ]);
       },
     );
   });
