@@ -1,42 +1,26 @@
+import '../widgets/settings/epub_classic_settings_bindings.dart';
+import '../controllers/reader/epub_classic_reader_session.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform, visibleForTesting;
-import 'package:flutter/services.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_annotation_controller.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_annotation_coordinator.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_audio_controller.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_audio_actions_controller.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_controller.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_controls_controller.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_display_controller.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_location_coordinator.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_lifecycle_controller.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_lifecycle_coordinator.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_navigation_controller.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_profile_actions_controller.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_preferences_coordinator.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_reading_activity_coordinator.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_session_controller.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_selection_actions_controller.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_system_controller.dart';
-import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_text_selection_controller.dart';
 import 'package:meu_acervo/features/epub/widgets/dialogs/epub_reader_annotation_dialogs.dart';
 import 'package:meu_acervo/features/epub/widgets/dialogs/epub_reader_audio_dialogs.dart';
 import 'package:meu_acervo/features/epub/widgets/dialogs/epub_reader_navigation_dialogs.dart';
 import 'package:meu_acervo/features/epub/widgets/dialogs/epub_reader_profile_dialogs.dart';
-import 'package:meu_acervo/features/epub/services/export/epub_reader_annotation_export_service.dart';
 import 'package:meu_acervo/features/epub/services/display/epub_reader_display_settings_factory.dart';
-import 'package:meu_acervo/features/epub/services/platform/epub_reader_platform_adapter.dart';
-import 'package:meu_acervo/features/epub/services/platform/epub_reader_text_selection_service.dart';
 import 'package:meu_acervo/features/epub/widgets/reader/epub_reader_app_bar.dart';
-import 'package:meu_acervo/features/epub/widgets/reader/epub_reader_footer.dart';
+
+import '../widgets/reader/epub_classic_reader_footer.dart';
+
 import 'package:meu_acervo/features/epub/widgets/reader/epub_reader_error_view.dart';
 import 'package:meu_acervo/features/epub/widgets/reader/epub_reader_selection_actions.dart';
 import 'package:meu_acervo/features/epub/widgets/settings/epub_reader_settings_sheet.dart';
@@ -82,238 +66,68 @@ class EpubReaderPage extends StatefulWidget {
 
 class _EpubReaderPageState extends State<EpubReaderPage>
     with WidgetsBindingObserver {
-  static const _readerPlatformChannel = MethodChannel(
-    'app.meuacervo/epub_reader',
-  );
-  late final EpubReaderPlatformAdapter _platformAdapter =
-      EpubReaderPlatformAdapter(
-        channel: _readerPlatformChannel,
-        supported:
-            widget.readerViewOverride == null &&
-            !kIsWeb &&
-            defaultTargetPlatform == TargetPlatform.android,
-      );
-  final EpubReaderAnnotationExportService _annotationExportService =
-      const EpubReaderAnnotationExportService();
-  final EpubReaderTextSelectionService _textSelectionService =
-      EpubReaderTextSelectionService(channel: _readerPlatformChannel);
-  late final EpubReaderTextSelectionController _textSelectionController =
-      EpubReaderTextSelectionController(
-        service: _textSelectionService,
-        bookTitle: _title(widget.book),
-        isWeb: kIsWeb,
-      );
-  final EpubReaderSessionController _sessionController =
-      EpubReaderSessionController();
-  late final EpubReaderNavigationController _navigationController =
-      EpubReaderNavigationController(
-        search: (query) => _readerController.engine.search(query: query),
-        displayCfi: (cfi) => _readerController.engine.display(cfi: cfi),
-      );
-  late final EpubReaderController _readerController = EpubReaderController(
-    book: widget.book,
-    library: widget.box,
-    positionSync: widget.positionSync,
-  );
-  late final EpubReaderSystemController _systemController =
-      EpubReaderSystemController(
-        isWeb: kIsWeb,
-        supportsImmersiveMode:
-            _supportsAndroidReaderControls && widget.readerViewOverride == null,
-        volumePageTurningEnabled: () =>
-            _readerController.preferences.volumePageTurning,
-        isPaginated: () =>
-            _readerController.preferences.flow == EpubReaderFlow.paginated,
-        readerFailed: () => _failed,
-        onNextPage: _readerController.engine.next,
-        onPreviousPage: _readerController.engine.prev,
-      );
-  late final EpubReaderDisplayController _displayController =
-      EpubReaderDisplayController(
-        reader: _readerController,
-        platform: _platformAdapter,
-        isMounted: () => mounted,
-        isActive: () => _lifecycleController.isActive,
-        isViewerReady: () => _viewerReady,
-        systemBrightness: () => Theme.of(context).brightness,
-        onFlowChanged: _rebuildViewerForFlowChange,
-        onChanged: () {
-          if (mounted) {
-            _lifecycleController.syncClock(
-              showClock: _readerController.preferences.showClock,
-            );
-            setState(() {});
-          }
-        },
-      );
-  late final EpubReaderAnnotationController _annotationController =
-      EpubReaderAnnotationController(
-        bookId: widget.book['id'] as String,
-        library: widget.box,
-        engine: _readerController.engine,
-      );
-  late final EpubReaderAnnotationCoordinator _annotationCoordinator =
-      EpubReaderAnnotationCoordinator(
-        annotations: _annotationController,
-        engine: _readerController.engine,
-        exportService: _annotationExportService,
-        bookId: widget.book['id'] as String,
-        bookTitle: _title(widget.book),
-        isMounted: () => mounted,
-        onSelectionCleared: () {
-          if (mounted) setState(() => _selectedText = null);
-        },
-        onMessage: _readerMessage,
-      );
-  late final EpubReaderAnnotationDialogs _annotationDialogs =
-      EpubReaderAnnotationDialogs(
-        annotations: _annotationController,
-        engine: _readerController.engine,
-      );
   bool _settingsReady = false;
   EpubDisplaySettings? _initialDisplaySettings;
   bool _viewerReady = false;
   bool _remoteReconciliationStarted = false;
   int _viewerGeneration = 0;
   Widget? _cachedViewer;
-  late final EpubReaderLifecycleController _lifecycleController =
-      EpubReaderLifecycleController(
-        onClockChanged: () {
-          if (mounted) _footerRevision.value++;
-        },
-      );
   bool _failed = false;
   String? _loadErrorMessage;
-  late final EpubReaderControlsController _controlsController =
-      EpubReaderControlsController(
-        initiallyVisible: widget.showControlsInitially,
-      );
-  late final EpubReaderLocationCoordinator _locationCoordinator =
-      EpubReaderLocationCoordinator(
-        isMounted: () => mounted,
-        viewerGeneration: () => _viewerGeneration,
-        getCurrentLocation: _readerController.engine.getCurrentLocation,
-        reconcilePosition: _readerController.reconcilePosition,
-        displayCfi: (cfi) => _readerController.engine.display(cfi: cfi),
-        onRelocated: _applyRelocatedLocation,
-        onLocationReady: () => _footerRevision.value++,
-        initialCfi: widget.book['cfi'] as String?,
-        onError: debugPrint,
-      );
-  final ValueNotifier<EpubLocation?> _locationNotifier = ValueNotifier(null);
   EpubTextSelection? _selectedText;
-  late final EpubReaderSelectionActionsController _selectionActionsController =
-      EpubReaderSelectionActionsController(
-        selection: () => _selectedText,
-        copy: _textSelectionController.copy,
-        share: _textSelectionController.share,
-        lookup: _textSelectionController.lookup,
-        isMounted: () => mounted,
-        onMessage: _readerMessage,
-      );
+  final ValueNotifier<EpubLocation?> _locationNotifier = ValueNotifier(null);
   final ValueNotifier<int> _footerRevision = ValueNotifier(0);
-  late final EpubReaderAudioController _audioController =
-      EpubReaderAudioController(
-        engine: _readerController.engine,
-        audio: _readerController.audio,
-        preferences: () => _readerController.preferences,
-        isActive: () => mounted && _lifecycleController.isActive,
-        onChanged: () {
-          if (mounted) _footerRevision.value++;
-        },
+  late final EpubReaderAnnotationDialogs _annotationDialogs =
+      EpubReaderAnnotationDialogs(
+        annotations: _session.annotationController,
+        engine: _session.readerController.engine,
       );
-  late final EpubReaderAudioActionsController _audioActionsController =
-      EpubReaderAudioActionsController(
-        availableVoices: _audioController.availableVoices,
-        setVoice: _audioController.setVoice,
-        pauseAudio: _audioController.pause,
-        resumeAudio: _audioController.resume,
-        isSpeaking: () => _audioController.isSpeaking,
-        stopAudio: _audioController.stop,
-        startAudio: _audioController.start,
-        preferences: () => _readerController.preferences,
-        updatePreferences: _updatePreferences,
-        chooseVoice: (voices, selectedName, selectedLocale) =>
-            EpubReaderAudioDialogs.chooseVoice(
-              context: context,
-              voices: voices,
-              selectedName: selectedName,
-              selectedLocale: selectedLocale,
-            ),
-        isMounted: () => mounted,
-        onMessage: _readerMessage,
-      );
-  late final EpubReaderProfileActionsController _profileActionsController =
-      EpubReaderProfileActionsController(
-        preferences: () => _readerController.preferences,
-        saveProfile: _readerController.saveProfile,
-        renameProfile: _readerController.renameProfile,
-        deleteProfile: _readerController.deleteProfile,
-        persistAccountDefaults: _readerController.saveAccountDefaults,
-        loadAccountDefaults: _readerController.loadAccountDefaults,
-        updatePreferences: _updatePreferences,
-        askName: (initialValue) => EpubReaderProfileDialogs.askName(
+  late final _session = EpubClassicReaderSession(
+    book: widget.book,
+    box: widget.box,
+    positionSync: widget.positionSync,
+    bookTitle: _title(widget.book),
+    usesPlatformReader: widget.readerViewOverride == null,
+    showControlsInitially: widget.showControlsInitially,
+    supportsAndroid: _supportsAndroidReaderControls,
+    mounted: () => mounted,
+    readerFailed: () => _failed,
+    viewerReady: () => _viewerReady,
+    viewerGeneration: () => _viewerGeneration,
+    selection: () => _selectedText,
+    brightness: () => Theme.of(context).brightness,
+    orientation: () => MediaQuery.orientationOf(context),
+    onFooterChanged: () {
+      if (mounted) _footerRevision.value++;
+    },
+    onFlowChanged: _rebuildViewerForFlowChange,
+    onChanged: () {
+      if (mounted) setState(() {});
+    },
+    stopAudio: _stopReaderAudio,
+    clearSelection: () {
+      if (mounted) setState(() => _selectedText = null);
+    },
+    onRelocated: _applyRelocatedLocation,
+    onMessage: _readerMessage,
+    chooseVoice: (voices, selectedName, selectedLocale) =>
+        EpubReaderAudioDialogs.chooseVoice(
           context: context,
-          initialValue: initialValue,
-          isProfile: true,
+          voices: voices,
+          selectedName: selectedName,
+          selectedLocale: selectedLocale,
         ),
-        confirmDelete: (name) => EpubReaderProfileDialogs.confirmDelete(
-          context: context,
-          name: name,
-        ),
-        isMounted: () => mounted,
-        onChanged: () {
-          if (mounted) setState(() {});
-        },
-        onMessage: _readerMessage,
-      );
-
-  late final EpubReaderPreferencesCoordinator _preferencesCoordinator =
-      EpubReaderPreferencesCoordinator(
-        readPreferences: () => _readerController.preferences,
-        previewDisplay: _displayController.previewPreferences,
-        updateDisplay: _displayController.updatePreferences,
-        syncClock: _lifecycleController.syncClock,
-        isSpeaking: () => _audioController.isSpeaking,
-        updateSpeechRate: _audioController.updateSpeechRate,
-        isMounted: () => mounted,
-        isWeb: kIsWeb,
-        currentOrientation: () => MediaQuery.orientationOf(context),
-        applyOrientation: (lock, orientation) => _systemController
-            .applyOrientation(lock: lock, currentOrientation: orientation),
-        resetDisplaySettings: _displayController.resetSettings,
-        restoreOrientation: _systemController.restoreOrientation,
-      );
-
-  late final EpubReaderLifecycleCoordinator _lifecycleCoordinator =
-      EpubReaderLifecycleCoordinator(
-        isActive: () => _lifecycleController.isActive,
-        setActive: _lifecycleController.setActive,
-        showClock: () => _readerController.preferences.showClock,
-        setSessionActive: _sessionController.setActive,
-        syncVolumePageTurning: _displayController.syncVolumePageTurning,
-        enterImmersiveMode: _systemController.enterImmersiveMode,
-        applySavedBrightness: _displayController.applySavedBrightness,
-        flushPosition: _readerController.flushPosition,
-        stopAudio: _stopReaderAudio,
-        resetApplicationBrightness:
-            _displayController.resetApplicationBrightness,
-        restoreSystemUi: _systemController.restoreSystemUi,
-        disposeReader: _readerController.dispose,
-        clearPlatformHandler: () =>
-            _readerPlatformChannel.setMethodCallHandler(null),
-        restoreOrientationOnDispose: () =>
-            widget.readerViewOverride == null &&
-            !kIsWeb &&
-            _readerController.preferences.orientationLock ==
-                EpubReaderOrientationLock.current,
-        restoreOrientation: _systemController.restoreOrientation,
-      );
+    askName: (initialValue) => EpubReaderProfileDialogs.askName(
+      context: context,
+      initialValue: initialValue,
+      isProfile: true,
+    ),
+    confirmDelete: (name) =>
+        EpubReaderProfileDialogs.confirmDelete(context: context, name: name),
+  );
 
   bool get _supportsAndroidReaderControls =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-
-  String get _fontFamily => _displayController.fontFamily;
 
   EpubDisplaySettings _displaySettingsFor(EpubReaderPreferences preferences) =>
       const EpubReaderDisplaySettingsFactory().create(
@@ -324,7 +138,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   void _rebuildViewerForFlowChange() {
     _initialDisplaySettings = _displaySettingsFor(
-      _readerController.preferences,
+      _session.readerController.preferences,
     );
     if (!mounted) return;
     setState(() {
@@ -334,50 +148,23 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     });
   }
 
-  Future<void> _loadSettings() async {
-    await _displayController.loadSettings();
-    if (!mounted) return;
-    _initialDisplaySettings = _displaySettingsFor(
-      _readerController.preferences,
-    );
-    _lifecycleController.syncClock(
-      showClock: _readerController.preferences.showClock,
-    );
-    setState(() => _settingsReady = true);
-    if (widget.readerViewOverride != null ||
-        kIsWeb ||
-        _readerController.preferences.orientationLock !=
-            EpubReaderOrientationLock.current) {
-      return;
-    }
-    await _systemController.applyOrientation(
-      lock: EpubReaderOrientationLock.current,
-      currentOrientation: MediaQuery.orientationOf(context),
-    );
-  }
-
-  void _previewPreferences(EpubReaderPreferences next) =>
-      _preferencesCoordinator.preview(next);
-
-  Future<void> _updatePreferences(EpubReaderPreferences next) =>
-      _preferencesCoordinator.update(next);
-
-  Future<void> _setOrientationLock(EpubReaderOrientationLock lock) =>
-      _preferencesCoordinator.setOrientationLock(lock);
+  Future<void> _loadSettings() => _session.loadSettings(() {
+    setState(() {
+      _initialDisplaySettings = _displaySettingsFor(
+        _session.readerController.preferences,
+      );
+      _settingsReady = true;
+    });
+  });
 
   Color get _backgroundColor =>
-      _displayController.backgroundColor(Theme.of(context).brightness);
+      _session.displayController.backgroundColor(Theme.of(context).brightness);
 
   Color get _foregroundColor =>
-      _displayController.foregroundColor(Theme.of(context).brightness);
+      _session.displayController.foregroundColor(Theme.of(context).brightness);
 
   EpubTheme _buildTheme() =>
-      _displayController.buildTheme(Theme.of(context).brightness);
-
-  Future<void> _applyDisplaySettings() =>
-      _displayController.applyDisplaySettings();
-
-  Future<void> _resetSettings() => _preferencesCoordinator.reset();
+      _session.displayController.buildTheme(Theme.of(context).brightness);
 
   Future<void> _showReadingSettings() async {
     await showModalBottomSheet<void>(
@@ -386,47 +173,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       useSafeArea: true,
       showDragHandle: true,
       builder: (_) => EpubReaderSettingsSheet(
-        bindings: EpubReaderSettingsBindings(
-          readPreferences: () => _readerController.preferences,
-          readProfiles: _readerController.readProfiles,
-          hasAccountDefaults: () =>
-              widget.box.get(EpubReaderController.accountSettingsKey) is String,
-          fontFamilies: EpubReaderDisplayController.fontFamilies,
-          readFontFamily: () => _fontFamily,
-          supportsAndroidReaderControls: _supportsAndroidReaderControls,
-          isWeb: kIsWeb,
-          readFailed: () => _failed,
-          readIsSpeaking: () => _audioController.isSpeaking,
-          readIsPaused: () => _audioController.isPaused,
-          previewPreferences: _previewPreferences,
-          updatePreferences: _updatePreferences,
-          saveReadingProfile: _profileActionsController.saveReadingProfile,
-          renameReadingProfile: _profileActionsController.renameReadingProfile,
-          deleteReadingProfile: _profileActionsController.deleteReadingProfile,
-          saveAccountDefaults: _profileActionsController.saveAccountDefaults,
-          applyAccountDefaults: _profileActionsController.applyAccountDefaults,
-          setOrientationLock: _setOrientationLock,
-          chooseTtsVoice: _audioActionsController.chooseVoiceForReader,
-          pauseTts: _audioActionsController.pause,
-          resumeTts: _audioActionsController.resume,
-          startOrStopTts: _audioActionsController.toggle,
-          previewApplicationBrightness: (value) {
-            _previewPreferences(
-              _readerController.preferences.copyWith(
-                screenBrightness: value,
-                screenBrightnessEnabled: true,
-              ),
-            );
-            unawaited(_platformAdapter.setBrightness(value).then<void>((_) {}));
-          },
-          setApplicationBrightness: _displayController.setApplicationBrightness,
-          resetSettings: _resetSettings,
-        ),
+        bindings: classicSettingsBindings(_session, () => _failed),
       ),
     );
   }
-
-  Future<void> _addBookmark() => _annotationCoordinator.addBookmark();
 
   Future<void> _showBookmarks() => _annotationDialogs.showBookmarks(context);
 
@@ -443,28 +193,28 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   Future<void> _showContents() => EpubReaderNavigationDialogs.showContents(
     context: context,
-    chapters: _navigationController.chapters,
-    onChapterSelected: _navigationController.navigateTo,
+    chapters: _session.navigationController.chapters,
+    onChapterSelected: _session.navigationController.navigateTo,
     onMessage: _readerMessage,
   );
 
   Future<void> _searchBook() => EpubReaderNavigationDialogs.searchBook(
     context: context,
-    search: _navigationController.searchBook,
-    onResultSelected: _navigationController.navigateTo,
+    search: _session.navigationController.searchBook,
+    onResultSelected: _session.navigationController.navigateTo,
   );
 
   Future<void> _saveAnnotation({
     required bool underline,
     int color = 0xFFFFE082,
-  }) => _annotationCoordinator.saveAnnotation(
+  }) => _session.annotationCoordinator.saveAnnotation(
     selection: _selectedText,
     underline: underline,
     color: color,
   );
 
   Future<void> _restoreAnnotations() =>
-      _annotationCoordinator.restoreAnnotations();
+      _session.annotationCoordinator.restoreAnnotations();
 
   void _readerMessage(String message) {
     if (mounted) {
@@ -474,60 +224,63 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   }
 
   Future<void> _exportAnnotations() =>
-      _annotationCoordinator.exportAnnotations();
+      _session.annotationCoordinator.exportAnnotations();
 
   Widget _selectionActions() => EpubReaderSelectionMenu(
-    onDictionary: () =>
-        _selectionActionsController.lookupSelectedText(translate: false),
+    onDictionary: () => _session.selectionActionsController.lookupSelectedText(
+      translate: false,
+    ),
     onTranslate: () =>
-        _selectionActionsController.lookupSelectedText(translate: true),
-    onCopy: _selectionActionsController.copySelectedText,
-    onShare: _selectionActionsController.shareSelectedText,
+        _session.selectionActionsController.lookupSelectedText(translate: true),
+    onCopy: _session.selectionActionsController.copySelectedText,
+    onShare: _session.selectionActionsController.shareSelectedText,
     onUnderline: () => _saveAnnotation(underline: true),
   );
 
   void _onTextSelected(EpubTextSelection selection) {
-    if (!mounted || !_readerController.preferences.annotationSelectionMenu) {
+    if (!mounted ||
+        !_session.readerController.preferences.annotationSelectionMenu) {
       return;
     }
     if (_selectedText == null) {
-      _controlsController.onSelectionStarted(isWeb: kIsWeb);
+      _session.controlsController.onSelectionStarted(isWeb: kIsWeb);
     }
     setState(() => _selectedText = selection);
     EpubReaderSelectionFeedback.show(
       context: context,
       isWeb: kIsWeb,
       selectionMenu: _selectionActions(),
-      preferredHighlightColor: _readerController.preferences.highlightColor,
+      preferredHighlightColor:
+          _session.readerController.preferences.highlightColor,
       onHighlight: (color) => _saveAnnotation(underline: false, color: color),
     );
   }
 
   void _onReaderTouchDown(double x, double y) {
-    _controlsController.onTouchDown(x, y);
+    _session.controlsController.onTouchDown(x, y);
   }
 
   void _onReaderTouchUp(double x, double y) {
     if (!mounted) return;
-    final shouldToggle = _controlsController.onTouchUp(
+    final shouldToggle = _session.controlsController.onTouchUp(
       x,
       y,
       selectionActive: _selectedText != null,
     );
     if (shouldToggle) {
-      setState(_controlsController.toggle);
+      setState(_session.controlsController.toggle);
     }
   }
 
   late final EpubReaderReadingActivityCoordinator<EpubLocation>
   _readingActivityCoordinator = EpubReaderReadingActivityCoordinator(
     isMounted: () => mounted,
-    isApplyingDisplay: () => _displayController.isApplyingDisplay,
-    isSpeaking: () => _audioController.isSpeaking,
-    stopAudio: _audioController.stop,
+    isApplyingDisplay: () => _session.displayController.isApplyingDisplay,
+    isSpeaking: () => _session.audioController.isSpeaking,
+    stopAudio: _session.audioController.stop,
     readProgress: (location) => location.progress,
-    onProgressChanged: _sessionController.onProgressChanged,
-    savePosition: _savePosition,
+    onProgressChanged: _session.sessionController.onProgressChanged,
+    savePosition: _session.readerController.savePosition,
   );
 
   void _applyRelocatedLocation(EpubLocation location) {
@@ -536,79 +289,36 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     _readingActivityCoordinator.handle(location);
   }
 
-  Future<void> _saveLocations(String locations) =>
-      _readerController.saveLocations(locations);
-
-  Future<void> _savePosition(EpubLocation location) =>
-      _readerController.savePosition(location);
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _readerPlatformChannel.setMethodCallHandler(
-      _systemController.handlePlatformCall,
-    );
-    unawaited(_systemController.enterImmersiveMode());
+    _session.attachPlatform();
+    unawaited(_session.systemController.enterImmersiveMode());
     if (widget.readerViewOverride == null) {
-      _audioController.initialize();
+      _session.audioController.initialize();
     }
     unawaited(_loadSettings());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _lifecycleCoordinator.handle(state);
+    _session.lifecycleCoordinator.handle(state);
   }
 
   void _stopReaderAudio() {
     if (widget.readerViewOverride != null) return;
-    unawaited(_audioController.stop());
+    unawaited(_session.audioController.stop());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _lifecycleController.dispose();
+    _session.lifecycleController.dispose();
     _locationNotifier.dispose();
     _footerRevision.dispose();
-    _lifecycleCoordinator.dispose();
+    _session.lifecycleCoordinator.dispose();
     super.dispose();
-  }
-
-  String get _clockLabel =>
-      '${_lifecycleController.clockNow.hour.toString().padLeft(2, '0')}:${_lifecycleController.clockNow.minute.toString().padLeft(2, '0')}';
-
-  Widget _readerFooter() {
-    return ValueListenableBuilder<int>(
-      valueListenable: _footerRevision,
-      builder: (context, _, _) => ValueListenableBuilder<EpubLocation?>(
-        valueListenable: _locationNotifier,
-        builder: (context, location, _) => EpubReaderFooter(
-          backgroundColor: _backgroundColor,
-          foregroundColor: _foregroundColor,
-          progress: location?.progress ?? _progress(widget.book),
-          progressDisplay: _readerController.preferences.progressDisplay,
-          locationReady: _locationCoordinator.isReady,
-          pageLabel:
-              location != null &&
-                  location.chapterPage != null &&
-                  location.chapterTotalPages != null
-              ? 'Página ${location.chapterPage} de ${location.chapterTotalPages} do capítulo'
-              : null,
-          ttsSpeaking: _audioController.isSpeaking,
-          spokenWord: _audioController.spokenWord,
-          estimatedRemainingLabel: _sessionController.estimatedRemainingLabel(
-            location?.progress,
-          ),
-          showClock: _readerController.preferences.showClock,
-          clockLabel: _clockLabel,
-          failed: _failed,
-          onPrevious: _readerController.engine.prev,
-          onNext: _readerController.engine.next,
-        ),
-      ),
-    );
   }
 
   Widget _readerErrorView() => EpubReaderErrorView(
@@ -646,8 +356,8 @@ class _EpubReaderPageState extends State<EpubReaderPage>
       children: [
         _cachedViewer ??= EpubReaderViewer(
           key: ValueKey(_viewerGeneration),
-          controller: _readerController.engine,
-          source: _readerController.source,
+          controller: _session.readerController.engine,
+          source: _session.readerController.source,
           initialCfi: _locationNotifier.value?.startCfi ?? cfi,
           initialLocations: initialLocations,
           displaySettings: _initialDisplaySettings!,
@@ -655,42 +365,56 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             if (!current()) return;
             setState(() => _viewerReady = true);
             unawaited(_restoreAnnotations());
-            unawaited(_applyDisplaySettings());
+            unawaited(_session.displayController.applyDisplaySettings());
             if (!_remoteReconciliationStarted) {
               _remoteReconciliationStarted = true;
-              unawaited(_locationCoordinator.reconcileRemotePosition());
+              unawaited(_session.locationCoordinator.reconcileRemotePosition());
             }
           },
           onLocationLoaded: () async {
-            if (current()) await _locationCoordinator.handleLocationsLoaded();
+            if (current()) {
+              await _session.locationCoordinator.handleLocationsLoaded();
+            }
           },
           onLocationsGenerated: (locations) {
-            if (current()) unawaited(_saveLocations(locations));
+            if (current()) {
+              unawaited(_session.readerController.saveLocations(locations));
+            }
           },
           onChaptersLoaded: (chapters) {
-            if (current()) _navigationController.setChapters(chapters);
+            if (current()) _session.navigationController.setChapters(chapters);
           },
-          onTextSelected: _onTextSelected,
+          onTextSelected: (selection) {
+            if (current()) _onTextSelected(selection);
+          },
           onDeselection: () {
             if (!current()) return;
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
             setState(() {
               _selectedText = null;
-              _controlsController.onSelectionCleared(isWeb: kIsWeb);
+              _session.controlsController.onSelectionCleared(isWeb: kIsWeb);
             });
           },
-          onFootnoteTapped: _showFootnote,
-          onRelocated: (location) {
-            if (current()) _locationCoordinator.handleRelocated(location);
+          onFootnoteTapped: (note) {
+            if (current()) unawaited(_showFootnote(note));
           },
-          onTouchDown: _onReaderTouchDown,
-          onTouchUp: _onReaderTouchUp,
+          onRelocated: (location) {
+            if (current()) {
+              _session.locationCoordinator.handleRelocated(location);
+            }
+          },
+          onTouchDown: (x, y) {
+            if (current()) _onReaderTouchDown(x, y);
+          },
+          onTouchUp: (x, y) {
+            if (current()) _onReaderTouchUp(x, y);
+          },
           onLoadError: (error) {
             if (!current()) return;
             setState(() {
               _failed = true;
               _viewerReady = true;
-              _controlsController.show();
+              _session.controlsController.show();
               _loadErrorMessage = error.message.toString();
             });
           },
@@ -707,13 +431,13 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   Widget build(BuildContext context) {
     // CFI and generated locations are tied to the exact EPUB bytes.
     // A replaced edition must never reopen with stale offsets or locations.
-    final cfi = _readerController.resumableCfi;
-    final initialLocations = _readerController.cachedLocations;
+    final cfi = _session.readerController.resumableCfi;
+    final initialLocations = _session.readerController.cachedLocations;
     final reader = _buildReader(cfi: cfi, initialLocations: initialLocations);
 
     final page = EpubReaderShell(
       backgroundColor: _backgroundColor,
-      appBar: _controlsController.isVisible
+      appBar: _session.controlsController.isVisible
           ? EpubReaderAppBar(
               backgroundColor: _backgroundColor,
               foregroundColor: _foregroundColor,
@@ -738,36 +462,34 @@ class _EpubReaderPageState extends State<EpubReaderPage>
               onHighlight: (color) =>
                   _saveAnnotation(underline: false, color: color),
               onUnderline: () => _saveAnnotation(underline: true),
-              onCopySelection: _selectionActionsController.copySelectedText,
-              onAddBookmark: _addBookmark,
+              onCopySelection:
+                  _session.selectionActionsController.copySelectedText,
+              onAddBookmark: _session.annotationCoordinator.addBookmark,
               onOpenSettings: _showReadingSettings,
             )
           : null,
       reader: reader,
       showRuler:
-          _readerController.preferences.rulerEnabled &&
+          _session.readerController.preferences.rulerEnabled &&
           _supportsAndroidReaderControls,
-      rulerHeight: _readerController.preferences.rulerHeight,
+      rulerHeight: _session.readerController.preferences.rulerHeight,
       rulerColor: Color(
-        _parseReaderHexColor(_readerController.preferences.rulerColor) ??
+        _parseReaderHexColor(
+              _session.readerController.preferences.rulerColor,
+            ) ??
             0xFFF5D76E,
-      ).withValues(alpha: _readerController.preferences.rulerOpacity),
-      showFooter: _controlsController.isVisible,
-      footer: _readerFooter(),
+      ).withValues(alpha: _session.readerController.preferences.rulerOpacity),
+      showFooter: _session.controlsController.isVisible,
+      footer: EpubClassicReaderFooter(
+        session: _session,
+        revision: _footerRevision,
+        locationNotifier: _locationNotifier,
+        backgroundColor: _backgroundColor,
+        foregroundColor: _foregroundColor,
+        initialProgress: _progress(widget.book),
+        failed: _failed,
+      ),
     );
-    if (Router.maybeOf(context) == null) return page;
-    return BackButtonListener(
-      onBackButtonPressed: () async {
-        // Let dialogs, sheets and other routes above the reader handle Back first.
-        if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
-          return false;
-        }
-        final navigator = Navigator.of(context);
-        if (!navigator.canPop()) return false;
-        navigator.pop();
-        return true;
-      },
-      child: page,
-    );
+    return EpubReaderBackNavigation(child: page);
   }
 }

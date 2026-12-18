@@ -102,3 +102,27 @@ class EpubReaderShell extends StatelessWidget {
     );
   }
 }
+
+/// Gives dialogs and sheets above the reader priority when handling Back.
+class EpubReaderBackNavigation extends StatelessWidget {
+  const EpubReaderBackNavigation({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (Router.maybeOf(context) == null) return child;
+    return BackButtonListener(
+      onBackButtonPressed: () async {
+        // Let dialogs, sheets and other routes above the reader handle Back first.
+        if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) {
+          return false;
+        }
+        final navigator = Navigator.of(context);
+        if (!navigator.canPop()) return false;
+        navigator.pop();
+        return true;
+      },
+      child: child,
+    );
+  }
+}
