@@ -95,11 +95,13 @@ class _AdminDashboardContent extends StatelessWidget {
               const SizedBox(height: 24),
               Text('Administradores e usuários', style: theme.textTheme.titleLarge),
               const SizedBox(height: 8),
-              const Text('Novas contas recebem acesso comum. Somente um administrador pode conceder ou revogar o papel administrativo.'),
+              Text(controller.isOwner
+                  ? 'Novas contas recebem acesso comum. Somente esta conta proprietária pode conceder ou revogar o papel administrativo.'
+                  : 'Você pode consultar os papéis, mas somente delfesne@gmail.com pode conceder ou revogar o papel administrativo.'),
               if (controller.accounts.isEmpty && !controller.loading)
                 const Card(child: ListTile(title: Text('Nenhuma conta encontrada.'))),
               for (final account in controller.accounts)
-                _AccountTile(account: account),
+                _AccountTile(account: account, canManage: controller.isOwner),
             ],
           ),
         ),
@@ -180,8 +182,9 @@ class _MetricRow extends StatelessWidget {
 }
 
 class _AccountTile extends StatelessWidget {
-  const _AccountTile({required this.account});
+  const _AccountTile({required this.account, required this.canManage});
   final AdminAccount account;
+  final bool canManage;
 
   @override
   Widget build(BuildContext context) {
@@ -191,7 +194,7 @@ class _AccountTile extends StatelessWidget {
         leading: Icon(account.isAdmin ? Icons.admin_panel_settings : Icons.person_outline),
         title: Text(account.email),
         subtitle: Text(account.isAdmin ? 'Administrador' : 'Usuário comum'),
-        trailing: PopupMenuButton<String>(
+        trailing: canManage ? PopupMenuButton<String>(
           enabled: !controller.saving,
           tooltip: 'Alterar permissões',
           onSelected: (role) async {
@@ -227,7 +230,7 @@ class _AccountTile extends StatelessWidget {
             else
               const PopupMenuItem(value: 'user', child: Text('Revogar administrador')),
           ],
-        ),
+        ) : null,
       ),
     );
   }

@@ -9,6 +9,10 @@ class RestAdminRepository implements AdminRepository {
   final AcervoApi _api;
 
   @override
+  Future<bool> loadOwnerPermission() async =>
+      ((await _api.request('admin/access') as Map<String, dynamic>)['isOwner']) == true;
+
+  @override
   Future<CatalogHealth> loadCatalogHealth() async => CatalogHealth.fromJson(
     await _api.request('admin/catalog/health') as Map<String, dynamic>,
   );

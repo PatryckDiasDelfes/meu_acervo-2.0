@@ -11,6 +11,7 @@ class AdminController extends ChangeNotifier {
   List<AdminAccount> accounts = const [];
   bool loading = false;
   bool saving = false;
+  bool isOwner = false;
   String? error;
   String? message;
 
@@ -22,9 +23,11 @@ class AdminController extends ChangeNotifier {
       final results = await Future.wait<Object>([
         _repository.loadCatalogHealth(),
         _repository.loadAccounts(),
+        _repository.loadOwnerPermission(),
       ]);
       health = results[0] as CatalogHealth;
       accounts = results[1] as List<AdminAccount>;
+      isOwner = results[2] as bool;
     } catch (exception) {
       error = exception.toString();
     } finally {
