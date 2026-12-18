@@ -20,7 +20,7 @@ begin
   if not system.is_admin() or not system.is_admin_owner() then
     raise exception 'O papel proprietário não foi reconhecido.';
   end if;
-  if (select (item->>'requests')::int from jsonb_array_elements(system.admin_catalog_source_metrics()) item where item->>'provider'='open_library') <> 2 then
+  if (select (value->>'requests')::int from jsonb_array_elements(system.admin_catalog_source_metrics()) as metrics(value) where value->>'provider'='open_library') <> 2 then
     raise exception 'As métricas agregadas da fonte ISBN não foram registradas.';
   end if;
 end;

@@ -122,7 +122,7 @@ export class IsbnLookupService {
         };
       }
     }));
-    await this.recordMetrics(accountId, measurements);
+    void this.recordMetrics(accountId, measurements);
     const editions = measurements.flatMap(item =>
       item.value ? [{ ...item.value, metadataSources: [item.providerId] }] : [],
     );
