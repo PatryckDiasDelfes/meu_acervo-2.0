@@ -1,4 +1,5 @@
 import '../domain/epub_status.dart';
+import '../domain/epub_library_catalog.dart';
 import '../widgets/library/epub_book_tile.dart';
 import '../widgets/library/cover_adjustment.dart';
 import '../data/epub_open.dart';
@@ -83,17 +84,12 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     final cached = _cachedBooks;
     if (cached != null) return cached;
 
-    final books =
-        box.values
-            .whereType<Map>()
-            .where(isEpubRecord)
-            .map(Map<String, dynamic>.from)
-            .toList()
-          ..sort(
-            (a, b) => (b['addedAt'] as String? ?? '').compareTo(
-              a['addedAt'] as String? ?? '',
-            ),
-          );
+    final books = orderEpubBooks(
+      box.values
+          .whereType<Map>()
+          .where(isEpubRecord)
+          .map(Map<String, dynamic>.from),
+    );
     _cachedBooks = books;
     return books;
   }
@@ -555,11 +551,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
           final box = snapshot.data!;
           final grid = _pendingGrid ?? _repository.isGrid(box);
           final allBooks = _allBooks(box);
-          final books = _filter == null
-              ? allBooks
-              : allBooks
-                    .where((book) => epubStatus(book) == _filter)
-                    .toList(growable: false);
+          final books = filterEpubBooks(allBooks, _filter);
 
           return CustomScrollView(
             slivers: [
