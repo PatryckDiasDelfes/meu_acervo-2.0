@@ -1,6 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/account_inventory.dart';
+import 'package:meu_acervo/features/collection/presentation/pages/inventory_record_page.dart';
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
