@@ -423,32 +423,31 @@ class _WorkspacePageState extends State<WorkspacePage>
         addManual: _addManual,
       );
 
-  LibraryView _acervoPanel(LibraryController library) =>
-      WorkspaceLibraryView(
-        library: library,
-        store: store,
-        display: _display,
-        working: _working,
-        empty: _empty(library),
-        createAcervo: _createAcervo,
-        scanBatch: library.selected == null || _working
-            ? null
-            : () => _scanBatch(library),
-        organize: library.selected == null || _working
-            ? null
-            : () => _inventory(library, true),
-        summary: library.selected == null || _working
-            ? null
-            : () => _inventory(library, false),
-        openDetails: (edition) => _details(library, edition),
-        openLocal: () => context.push('/acervo-local'),
-        toggleGrid: () => setState(() {
-          _display.changeGrid(!_display.grid);
-        }),
-        resizeColumns: (columns) => setState(() {
-          _display.changeColumns(columns);
-        }),
-      ).build();
+  LibraryView _acervoPanel(LibraryController library) => WorkspaceLibraryView(
+    library: library,
+    store: store,
+    display: _display,
+    working: _working,
+    empty: _empty(library),
+    createAcervo: _createAcervo,
+    scanBatch: library.selected == null || _working
+        ? null
+        : () => _scanBatch(library),
+    organize: library.selected == null || _working
+        ? null
+        : () => _inventory(library, true),
+    summary: library.selected == null || _working
+        ? null
+        : () => _inventory(library, false),
+    openDetails: (edition) => _details(library, edition),
+    openLocal: () => context.push('/acervo-local'),
+    toggleGrid: () => setState(() {
+      _display.changeGrid(!_display.grid);
+    }),
+    resizeColumns: (columns) => setState(() {
+      _display.changeColumns(columns);
+    }),
+  ).build();
 
   Future<void> _details(LibraryController library, Edition edition) =>
       WorkspaceEditionFlow.openDetails(
