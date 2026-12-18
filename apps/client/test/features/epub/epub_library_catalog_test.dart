@@ -43,21 +43,24 @@ void main() {
 
     test('filtra livros em andamento', () {
       expect(
-        filterEpubBooks(books, EpubReadingStatus.reading).map((book) => book['id']),
+        filterEpubBooks(books, EpubReadingStatus.reading)
+            .map((book) => book['id']),
         ['em-leitura'],
       );
     });
 
     test('filtra livros concluídos', () {
       expect(
-        filterEpubBooks(books, EpubReadingStatus.finished).map((book) => book['id']),
+        filterEpubBooks(books, EpubReadingStatus.finished)
+            .map((book) => book['id']),
         ['concluido'],
       );
     });
 
     test('filtra livros ainda não iniciados', () {
       expect(
-        filterEpubBooks(books, EpubReadingStatus.unread).map((book) => book['id']),
+        filterEpubBooks(books, EpubReadingStatus.unread)
+            .map((book) => book['id']),
         ['nao-iniciado'],
       );
     });
