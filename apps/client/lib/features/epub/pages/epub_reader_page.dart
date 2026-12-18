@@ -418,7 +418,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
             );
             unawaited(_platformAdapter.setBrightness(value).then<void>((_) {}));
           },
-          setApplicationBrightness: _setApplicationBrightness,
+          setApplicationBrightness: _displayController.setApplicationBrightness,
           resetSettings: _resetSettings,
         ),
       ),
@@ -534,8 +534,6 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   Future<void> _saveLocations(String locations) =>
       _readerController.saveLocations(locations);
-
-  Future<void> _flushPosition() => _readerController.flushPosition();
 
   Future<void> _savePosition(EpubLocation location) =>
       _readerController.savePosition(location);
