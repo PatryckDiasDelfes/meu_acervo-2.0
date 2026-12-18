@@ -1,3 +1,5 @@
+import 'catalog_source_health.dart';
+
 class CatalogHealth {
   const CatalogHealth({
     required this.works,
@@ -12,6 +14,7 @@ class CatalogHealth {
     required this.missingFormat,
     required this.pendingCorrections,
     required this.pendingPublications,
+    this.sources = const [],
   });
 
   final int works;
@@ -26,6 +29,7 @@ class CatalogHealth {
   final int missingFormat;
   final int pendingCorrections;
   final int pendingPublications;
+  final List<CatalogSourceHealth> sources;
 
   factory CatalogHealth.fromJson(Map<String, dynamic> json) => CatalogHealth(
     works: (json['works'] as num?)?.toInt() ?? 0,
@@ -40,5 +44,9 @@ class CatalogHealth {
     missingFormat: (json['missingFormat'] as num?)?.toInt() ?? 0,
     pendingCorrections: (json['pendingCorrections'] as num?)?.toInt() ?? 0,
     pendingPublications: (json['pendingPublications'] as num?)?.toInt() ?? 0,
+    sources: (json['sources'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(CatalogSourceHealth.fromJson)
+        .toList(growable: false),
   );
 }

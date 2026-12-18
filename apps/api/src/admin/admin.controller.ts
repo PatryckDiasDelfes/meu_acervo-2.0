@@ -22,7 +22,7 @@ export class AdminController {
   @Get('catalog/health')
   @UseGuards(AdminGuard)
   @Header('Cache-Control', 'private, no-store')
-  @ApiOkResponse({ schema: { type: 'object', additionalProperties: { type: 'number' } } })
+  @ApiOkResponse({ schema: { type: 'object', properties: { sources: { type: 'array', items: { type: 'object' } } }, additionalProperties: { type: 'number' } } })
   catalogHealth(@Req() request: AccountRequest) {
     return this.admin.catalogHealth(request);
   }

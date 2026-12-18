@@ -93,6 +93,20 @@ class _AdminDashboardContent extends StatelessWidget {
                   total: health.editions,
                 ),
                 const SizedBox(height: 20),
+                Text('Saúde das fontes ISBN', style: theme.textTheme.titleLarge),
+                const SizedBox(height: 8),
+                const Text('Métricas agregadas das consultas externas; consultas atendidas pelo cache não entram nesta contagem.'),
+                if (health.sources.isEmpty)
+                  const Card(child: ListTile(title: Text('Nenhuma consulta externa registrada ainda.'))),
+                for (final source in health.sources)
+                  Card(
+                    child: ListTile(
+                      title: Text(_sourceName(source.provider)),
+                      subtitle: Text('${source.successRate.toStringAsFixed(1)}% de sucesso · ${source.averageLatencyMs} ms médios · ${source.failures} falhas · ${source.misses} ISBNs ausentes'),
+                      trailing: Text('${source.requests} consultas'),
+                    ),
+                  ),
+                const SizedBox(height: 20),
                 Text('Fila de revisão', style: theme.textTheme.titleLarge),
                 Card(
                   child: Column(
@@ -136,6 +150,13 @@ class _AdminDashboardContent extends StatelessWidget {
     );
   }
 }
+
+String _sourceName(String provider) => switch (provider) {
+  'open_library' => 'Open Library',
+  'brasil_api' => 'Brasil API',
+  'google_books' => 'Google Books',
+  _ => provider,
+};
 
 class _HealthSummary extends StatelessWidget {
   const _HealthSummary({required this.health});

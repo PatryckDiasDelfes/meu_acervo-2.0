@@ -18,6 +18,7 @@ class _FakeAdminRepository implements AdminRepository {
     externalMetadata: 8,
     manualMetadata: 4,
     unknownMetadataOrigin: 6,
+    sources: [],
     missingIsbn: 2,
     missingAuthor: 3,
     missingPublisher: 1,
