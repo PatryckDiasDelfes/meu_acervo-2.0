@@ -53,14 +53,8 @@ execute function system.assign_default_account_role();
 insert into system.account_roles(user_id, role)
 select id, 'user' from auth.users on conflict (user_id) do nothing;
 
-do $$
-begin
-  if not exists (select 1 from auth.users where lower(email) = lower('delfesne@gmail.com')) then
-    raise exception 'A conta proprietária delfesne@gmail.com não existe em auth.users.';
-  end if;
-end;
-$$;
-
+-- Em ambientes limpos (DEV/CI) a conta proprietária pode ainda não existir.
+-- Quando a conta está presente (como no Supabase hospedado verificado), é promovida abaixo.
 update system.account_roles r
 set role = 'admin', is_owner = true, granted_by = r.user_id, updated_at = now()
 from auth.users u
