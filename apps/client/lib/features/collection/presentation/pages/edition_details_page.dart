@@ -3,6 +3,13 @@ import 'package:meu_acervo/features/catalog/presentation/widgets/cover_thumbnail
 
 import '../../domain/entities/copy.dart';
 
+String _metadataSourceLabel(String source) => switch (source) {
+  'open_library' => 'Open Library',
+  'brasil_api' => 'Brasil API',
+  'google_books' => 'Google Books',
+  _ => source,
+};
+
 enum EditionAction { add, cover, edit, history, archive, reading }
 
 typedef EditionChoice = ({EditionAction action, Copy copy});
@@ -53,6 +60,19 @@ class EditionDetailsPage extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: const Text('Origem dos metadados'),
+              subtitle: Text(switch (edition.metadataOrigin) {
+                'external' when edition.metadataSources.isNotEmpty =>
+                  'Fontes que retornaram dados: ${edition.metadataSources.map(_metadataSourceLabel).join(', ')}',
+                'manual' => 'Cadastro preenchido manualmente.',
+                _ => 'Origem não registrada para esta edição.',
+              }),
+            ),
           ),
           const SizedBox(height: 18),
           Text('Exemplares (${copies.length})', style: text.titleLarge),
