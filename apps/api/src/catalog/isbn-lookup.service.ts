@@ -15,6 +15,7 @@ export class ExternalEdition {
   @ApiProperty({ type: String, required: false }) declare volumeNumber?: string;
   @ApiProperty({ type: Number, required: false }) declare originalVolumeStart?: number;
   @ApiProperty({ type: Number, required: false }) declare originalVolumeEnd?: number;
+  @ApiProperty({ type: [String], required: false, enum: ['open_library', 'brasil_api', 'google_books'] }) declare metadataSources?: string[];
 }
 
 type CacheEntry = { edition: ExternalEdition | null; expiresAt: number };
@@ -42,6 +43,7 @@ function mergeMetadata(results: ExternalEdition[]): ExternalEdition | null {
     ...(first('volumeNumber') ? { volumeNumber: first('volumeNumber') } : {}),
     ...(first('originalVolumeStart') !== undefined ? { originalVolumeStart: first('originalVolumeStart') } : {}),
     ...(first('originalVolumeEnd') !== undefined ? { originalVolumeEnd: first('originalVolumeEnd') } : {}),
+    metadataSources: [...new Set(results.flatMap((item) => item.metadataSources ?? []))],
   };
 }
 
@@ -77,7 +79,12 @@ export class IsbnLookupService {
     const settled = await Promise.allSettled(
       isbnProviders.map((provider) => provider(isbn, AbortSignal.timeout(4500))),
     );
-    const editions = settled.flatMap((result) => result.status === 'fulfilled' && result.value ? [result.value] : []);
+    const providerIds = ['open_library', 'brasil_api', 'google_books'] as const;
+    const editions = settled.flatMap((result, index) =>
+      result.status === 'fulfilled' && result.value
+        ? [{ ...result.value, metadataSources: [providerIds[index]] }]
+        : [],
+    );
     const failed = settled.some((result) => result.status === 'rejected');
     const merged = mergeMetadata(editions);
     if (merged) return merged;

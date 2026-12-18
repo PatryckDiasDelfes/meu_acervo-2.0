@@ -5,5 +5,5 @@ import { CatalogService } from './catalog.service.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { Module } from '@nestjs/common';
 
-@Module({ imports: [AuthModule, DatabaseModule], controllers: [CatalogController], providers: [CatalogService, IsbnLookupService] })
+@Module({ imports: [AuthModule, DatabaseModule], controllers: [CatalogController], providers: [CatalogService, IsbnLookupService], exports: [IsbnLookupService] })
 export class CatalogModule {}
