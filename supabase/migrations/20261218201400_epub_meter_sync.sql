@@ -41,15 +41,24 @@ begin
     raise exception 'Lote de leitura inválido.' using errcode = '22023';
   end if;
 
+  if exists (
+    select 1
+    from jsonb_to_recordset(p_events) as event(
+      section integer, lo integer, hi integer, read_day date
+    )
+    where event.section is null or event.section < 0
+       or event.lo is null or event.lo < 0
+       or event.hi is null or event.hi <= event.lo
+       or event.read_day is null
+  ) then
+    raise exception 'Evento de leitura inválido.' using errcode = '22023';
+  end if;
+
   insert into public.epub_meter_events (owner_id, book_hash, section, lo, hi, read_day)
   select auth.uid(), p_book, event.section, event.lo, event.hi, event.read_day
   from jsonb_to_recordset(p_events) as event(
     section integer, lo integer, hi integer, read_day date
   )
-  where event.section is not null and event.section >= 0
-    and event.lo is not null and event.lo >= 0
-    and event.hi is not null and event.hi > event.lo
-    and event.read_day is not null
   on conflict (owner_id, book_hash, section, lo, hi, read_day) do nothing;
 
   return query
