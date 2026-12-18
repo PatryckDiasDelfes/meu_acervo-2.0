@@ -332,7 +332,9 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
                   const Align(
                     alignment: Alignment.bottomCenter,
                     child: Material(
-                      child: Text('Sincronização pendente. A leitura continua salva neste dispositivo.'),
+                      child: Text(
+                        'Sincronização pendente. A leitura continua salva neste dispositivo.',
+                      ),
                     ),
                   ),
               ],
