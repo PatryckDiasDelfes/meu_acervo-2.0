@@ -40,7 +40,7 @@ class CoverThumbnail extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           child: FutureBuilder<Uint8List?>(
             key: ValueKey((editionId, coverIsbn)),
-            future: controller.thumbnail(editionId, coverIsbn),
+            future: controller.thumbnail(editionId, coverIsbn, title: title),
             builder: (context, snapshot) {
               if (snapshot.data case final cover?) {
                 return SizedCover(

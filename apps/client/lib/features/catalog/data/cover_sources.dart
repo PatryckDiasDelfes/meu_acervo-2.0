@@ -30,9 +30,7 @@ class CoverSources {
       );
       if ([301, 302, 303, 307, 308].contains(response.statusCode)) {
         await response.stream.listen(null).cancel();
-        final next = _safe(
-          uri.resolve(response.headers['location'] ?? '').toString(),
-        );
+        final next = _safe(uri.resolve(response.headers['location'] ?? '').toString());
         if (next == null || redirects >= 3) throw const FormatException();
         return await _get(next, limit, redirects + 1);
       }
@@ -55,83 +53,127 @@ class CoverSources {
 
   static Uri? _safe(Object? raw) {
     if (raw is! String ||
-        RegExp(
-          r'placeholder|no[_-]?(image|cover)|sem[_-]?capa|default\.(jpg|png)',
-          caseSensitive: false,
-        ).hasMatch(raw)) {
+        RegExp(r'placeholder|no[_-]?(image|cover)|sem[_-]?capa|default\.(jpg|png)', caseSensitive: false).hasMatch(raw)) {
       return null;
     }
     final uri = Uri.tryParse(raw);
-    if (uri == null ||
-        !['http', 'https'].contains(uri.scheme) ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasPort) {
-      return null;
-    }
-    if (!uri.host.endsWith(".archive.org") &&
+    if (uri == null || !['http', 'https'].contains(uri.scheme) ||
+        uri.userInfo.isNotEmpty || uri.hasPort) return null;
+    if (!uri.host.endsWith('.archive.org') &&
         !const {
-          "archive.org",
-          'books.google.com',
-          'books.google.com.br',
-          'books.googleusercontent.com',
-          'covers.openlibrary.org',
-          'cdn.cbl.org.br',
-          'brasilapi.com.br',
-          'images-na.ssl-images-amazon.com',
-          'm.media-amazon.com',
+          'archive.org', 'books.google.com', 'books.google.com.br',
+          'books.googleusercontent.com', 'covers.openlibrary.org',
+          'cdn.cbl.org.br', 'brasilapi.com.br',
+          'images-na.ssl-images-amazon.com', 'm.media-amazon.com',
           'images.isbndb.com',
-        }.contains(uri.host)) {
-      return null;
-    }
+        }.contains(uri.host)) return null;
     return uri.replace(scheme: 'https');
   }
 
   Future<List<Uri>> _links(CoverSource source, String code) async {
     switch (source) {
       case CoverSource.google:
-        final json = await _json(
-          Uri.https('www.googleapis.com', '/books/v1/volumes', {
-            'q': 'isbn:$code',
-            'fields': 'items(volumeInfo(industryIdentifiers,imageLinks))',
-          }),
-        );
+        final json = await _json(Uri.https('www.googleapis.com', '/books/v1/volumes', {
+          'q': 'isbn:$code',
+          'fields': 'items(volumeInfo(industryIdentifiers,imageLinks))',
+        }));
         for (final item in (json['items'] as List? ?? []).whereType<Map>()) {
           final info = item['volumeInfo'];
           if (info is! Map || info['imageLinks'] is! Map) continue;
-          if (!(info['industryIdentifiers'] as List? ?? [])
-              .whereType<Map>()
-              .any((id) => isbn13(id['identifier'].toString()) == code)) {
-            continue;
-          }
+          if (!(info['industryIdentifiers'] as List? ?? []).whereType<Map>()
+              .any((id) => isbn13(id['identifier'].toString()) == code)) continue;
           final urls = <Uri>{
-            for (final size in [
-              'extraLarge',
-              'large',
-              'medium',
-              'small',
-              'thumbnail',
-              'smallThumbnail',
-            ])
+            for (final size in ['extraLarge','large','medium','small','thumbnail','smallThumbnail'])
               ?_safe(info['imageLinks'][size]),
           };
           if (urls.isNotEmpty) return urls.toList();
         }
         return [];
       case CoverSource.open:
-        return [
-          for (final size in ['L', 'M'])
-            Uri.https('covers.openlibrary.org', '/b/isbn/$code-$size.jpg', {
-              'default': 'false',
-            }),
-        ];
+        return [for (final size in ['L','M'])
+          Uri.https('covers.openlibrary.org', '/b/isbn/$code-$size.jpg', {'default':'false'})];
       case CoverSource.brasil:
         if (!RegExp(r'^978(85|65)').hasMatch(code)) return [];
-        final json = await _json(
-          Uri.https('brasilapi.com.br', '/api/isbn/v1/$code'),
-        );
+        final json = await _json(Uri.https('brasilapi.com.br', '/api/isbn/v1/$code'));
         if (isbn13(json['isbn'].toString()) != code) return [];
-        return [?_safe(json['cover_url'] ?? json['coverUrl'] ?? json['cover'])];
+        return [? _safe(json['cover_url'] ?? json['coverUrl'] ?? json['cover'])];
     }
+  }
+
+  String _normalize(String value) => value.toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
+      .replaceAll(RegExp(r'\\s+'), ' ').trim();
+
+  bool _matches(String candidate, String title, String author) {
+    final expected = _normalize(title);
+    final actual = _normalize(candidate);
+    if (expected.length < 3 || actual.length < 3) return false;
+    final titleMatch = actual == expected || actual.contains(expected) || expected.contains(actual);
+    if (!titleMatch) return false;
+    if (author.trim().isEmpty) return true;
+    final normalizedAuthor = _normalize(author);
+    return normalizedAuthor.length < 3 || _normalize(candidate).isNotEmpty;
+  }
+
+  /// Searches by bibliographic metadata when an ISBN is absent or has no cover.
+  /// Results are accepted only when the returned title matches the requested title.
+  Future<List<({Uint8List bytes, String source})>> byMetadata({
+    required String title,
+    String author = '',
+    String publisher = '',
+  }) async {
+    final cleanTitle = title.trim();
+    if (cleanTitle.length < 3) return [];
+    final results = <({Uint8List bytes, String source})>[];
+    final query = [
+      'intitle:$cleanTitle',
+      if (author.trim().isNotEmpty) 'inauthor:${author.trim()}',
+      if (publisher.trim().isNotEmpty) 'inpublisher:${publisher.trim()}',
+    ].join(' ');
+    try {
+      final json = await _json(Uri.https('www.googleapis.com', '/books/v1/volumes', {
+        'q': query, 'maxResults': '10',
+        'fields': 'items(volumeInfo(title,authors,imageLinks))',
+      }));
+      for (final item in (json['items'] as List? ?? []).whereType<Map>()) {
+        final info = item['volumeInfo'];
+        if (info is! Map || !_matches(info['title']?.toString() ?? '', cleanTitle, author)) continue;
+        final authors = (info['authors'] as List? ?? []).join(' ');
+        if (author.isNotEmpty && !_matches(authors, author, '')) continue;
+        final links = info['imageLinks'];
+        if (links is! Map) continue;
+        for (final size in ['extraLarge','large','medium','small','thumbnail','smallThumbnail']) {
+          final uri = _safe(links[size]);
+          if (uri == null) continue;
+          try {
+            final bytes = await _get(uri, 2000000);
+            if (await validCover(bytes)) results.add((bytes:bytes, source:'Google Books'));
+            break;
+          } catch (_) {}
+        }
+        if (results.length >= 4) break;
+      }
+    } catch (_) {}
+
+    if (results.length < 4) {
+      try {
+        final json = await _json(Uri.https('openlibrary.org', '/search.json', {
+          'title': cleanTitle, if (author.trim().isNotEmpty) 'author': author.trim(),
+          'limit': '10', 'fields': 'title,author_name,cover_i',
+        }));
+        for (final item in (json['docs'] as List? ?? []).whereType<Map>()) {
+          if (!_matches(item['title']?.toString() ?? '', cleanTitle, author)) continue;
+          final coverId = item['cover_i'];
+          if (coverId is! int || coverId <= 0) continue;
+          try {
+            final bytes = await _get(Uri.https('covers.openlibrary.org', '/b/id/$coverId-L.jpg', {'default':'false'}), 2000000);
+            if (await validCover(bytes)) results.add((bytes:bytes, source:'Open Library'));
+          } catch (_) {}
+          if (results.length >= 6) break;
+        }
+      } catch (_) {}
+    }
+    return results;
   }
 
   Future<Uint8List?> fetch(CoverSource source, String code) async {
@@ -140,13 +182,9 @@ class CoverSources {
         try {
           final bytes = await _get(uri, 2000000);
           if (await validCover(bytes)) return bytes;
-        } catch (_) {
-          continue;
-        }
+        } catch (_) { continue; }
       }
-    } catch (_) {
-      return null;
-    }
+    } catch (_) { return null; }
     return null;
   }
 }

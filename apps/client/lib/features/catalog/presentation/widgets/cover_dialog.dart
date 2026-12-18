@@ -131,6 +131,9 @@ class _CoverDialogState extends State<CoverDialog> {
               if (!_busy)
                 CoverOptions(
                   isbn: widget.edition.isbn ?? '',
+                  title: widget.edition.title,
+                  author: widget.edition.author ?? '',
+                  publisher: widget.edition.publisher ?? '',
                   maxBytes: _maxBytes ?? 2000000,
                   select: (bytes) => setState(() => _candidate = bytes),
                 ),

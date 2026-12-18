@@ -46,14 +46,17 @@ class CoverPreviewsController extends ChangeNotifier {
   );
 
   final _external = CoverCache(cacheMisses: false);
-  Future<Uint8List?> thumbnail(String id, String? isbn) {
+  Future<Uint8List?> thumbnail(String id, String? isbn, {String title = '', String author = '', String publisher = ''}) {
     final code = isbn13(isbn ?? "");
-    if (code == null) return load(id);
+    if (code == null) return BookCoverResolver.shared.resolve('', custom: () => load(id), title: title, author: author, publisher: publisher);
     final repository = _repository;
     return _external.load(
       '$id:$code',
       () => BookCoverResolver.shared.resolve(
         code,
+        title: title,
+        author: author,
+        publisher: publisher,
         custom: () async {
           try {
             return await load(id);

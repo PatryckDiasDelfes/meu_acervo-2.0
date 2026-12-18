@@ -10,20 +10,24 @@ class CoverOptions extends StatelessWidget {
     super.key,
     required this.isbn,
     required this.select,
+    this.title = '',
+    this.author = '',
+    this.publisher = '',
     this.maxBytes = 2000000,
   });
   final String isbn;
   final ValueChanged<Uint8List> select;
   final int maxBytes;
+  final String title, author, publisher;
   @override
   Widget build(BuildContext context) {
     final code = isbn13(isbn);
-    if (code == null) return const SizedBox.shrink();
+    if (code == null && title.trim().length < 3) return const SizedBox.shrink();
     return TextButton.icon(
       icon: const Icon(Icons.collections_outlined),
-      label: const Text('Buscar outras capas'),
+      label: const Text('Buscar capas por ISBN, título e autor'),
       onPressed: () async {
-        final options = BookCoverResolver.shared.options(code);
+        final options = BookCoverResolver.shared.options(isbn, title: title, author: author, publisher: publisher);
         final result = await showDialog<Uint8List>(
           context: context,
           builder: (dialog) => AlertDialog(
@@ -42,7 +46,7 @@ class CoverOptions extends StatelessWidget {
                     [];
                 if (items.isEmpty) {
                   return const Text(
-                    'Nenhuma capa disponível para esta edição. Confira o ISBN e a conexão ou escolha uma foto.',
+                    'Nenhuma capa correspondente foi encontrada. Confira os dados bibliográficos, a conexão ou escolha uma foto.',
                   );
                 }
                 return Wrap(

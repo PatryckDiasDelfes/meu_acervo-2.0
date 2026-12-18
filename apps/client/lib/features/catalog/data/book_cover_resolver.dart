@@ -28,87 +28,106 @@ class BookCoverResolver {
       final gate = Completer<void>();
       _waiting.add(gate);
       await gate.future;
-    } else {
-      _active++;
-    }
-    try {
-      return await action();
-    } finally {
-      if (_waiting.isEmpty) {
-        _active--;
-      } else {
-        _waiting.removeFirst().complete();
-      }
+    } else { _active++; }
+    try { return await action(); }
+    finally {
+      if (_waiting.isEmpty) { _active--; }
+      else { _waiting.removeFirst().complete(); }
     }
   }
 
-  // Only validated public images go here. Private editions stay in their vault.
-  Future<LazyBox<Uint8List>> _disk() =>
-      Hive.openLazyBox<Uint8List>('public_isbn_covers_v1');
-  Future<Uint8List?> _cached(String code) async {
+  Future<LazyBox<Uint8List>> _disk() => Hive.openLazyBox<Uint8List>('public_isbn_covers_v1');
+
+  Future<Uint8List?> _cached(String key) async {
     try {
       final box = await _disk();
-      final bytes = await box.get(code);
+      final bytes = await box.get(key);
       if (bytes != null) {
         if (await validCover(bytes)) return bytes;
-        await box.delete(code);
+        await box.delete(key);
       }
-    } catch (_) {
-      /* optional cache */
-    }
+    } catch (_) {}
     return null;
+  }
+
+  String _metadataKey(String title, String author, String publisher) =>
+      'meta:${title.trim().toLowerCase()}|${author.trim().toLowerCase()}|${publisher.trim().toLowerCase()}';
+
+  Future<Uint8List?> _metadata({
+    required String title, String author = '', String publisher = '',
+  }) async {
+    if (title.trim().length < 3) return null;
+    final key = _metadataKey(title, author, publisher);
+    final cached = await _cached(key);
+    if (cached != null) return cached;
+    return _pending[key] ??= _limited(() async {
+      final options = await _sources.byMetadata(title:title, author:author, publisher:publisher);
+      if (options.isEmpty) return null;
+      final bytes = options.first.bytes;
+      try { await (await _disk()).put(key, bytes); } catch (_) {}
+      return bytes;
+    }).whenComplete(() => _pending.remove(key));
   }
 
   Future<Uint8List?> resolve(
     String raw, {
     CoverRead? custom,
     CoverRead? catalog,
+    String title = '',
+    String author = '',
+    String publisher = '',
   }) async {
     final chosen = await custom?.call();
     if (chosen != null) return chosen;
     final code = isbn13(raw);
-    if (code == null) return catalog?.call();
+    if (code == null) {
+      final local = await catalog?.call();
+      if (local != null) return local;
+      return _metadata(title:title, author:author, publisher:publisher);
+    }
     if (catalog != null) {
       final cached = await _cached(code);
       if (cached != null) return cached;
       final local = await _limited(catalog);
       if (local != null) return local;
     }
-    return _pending[code] ??=
-        _limited(() async {
-          if (catalog == null) {
-            final cached = await _cached(code);
-            if (cached != null) return cached;
-          }
-          for (final source in CoverSource.values) {
-            final bytes = await _sources.fetch(source, code);
-            if (bytes == null) continue;
-            try {
-              await (await _disk()).put(code, bytes);
-            } catch (_) {
-              /* full or unavailable */
-            }
-            return bytes;
-          }
-          return null;
-        }).whenComplete(() {
-          _pending.remove(code);
-        });
-  }
-
-  Future<List<CoverOption>> options(String raw) async {
-    final code = isbn13(raw);
-    if (code == null) return [];
-    return _limited(() async {
-      final result = <CoverOption>[];
+    final found = await (_pending[code] ??= _limited(() async {
+      if (catalog == null) {
+        final cached = await _cached(code);
+        if (cached != null) return cached;
+      }
       for (final source in CoverSource.values) {
         final bytes = await _sources.fetch(source, code);
-        if (bytes != null &&
-            !result.any((item) => listEquals(item.bytes, bytes))) {
-          result.add((bytes: bytes, source: source.label));
+        if (bytes == null) continue;
+        try { await (await _disk()).put(code, bytes); } catch (_) {}
+        return bytes;
+      }
+      return null;
+    }).whenComplete(() => _pending.remove(code)));
+    if (found != null) return found;
+    return _metadata(title:title, author:author, publisher:publisher);
+  }
+
+  Future<List<CoverOption>> options(
+    String raw, {String title = '', String author = '', String publisher = ''}
+  ) async {
+    final code = isbn13(raw);
+    final result = <CoverOption>[];
+    if (code != null) {
+      for (final source in CoverSource.values) {
+        final bytes = await _sources.fetch(source, code);
+        if (bytes != null && !result.any((item) => listEquals(item.bytes, bytes))) {
+          result.add((bytes:bytes, source:source.label));
         }
       }
-      return result;
-    });
+    }
+    if (result.length < 4 && title.trim().length >= 3) {
+      final extra = await _sources.byMetadata(title:title, author:author, publisher:publisher);
+      for (final item in extra) {
+        if (!result.any((existing) => listEquals(existing.bytes,item.bytes))) result.add(item);
+        if (result.length >= 6) break;
+      }
+    }
+    return result;
   }
 }
