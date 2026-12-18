@@ -19,6 +19,10 @@ abstract final class EditionMapper {
     originalVolumeStart: data['originalVolumeStart'] as int?,
     originalVolumeEnd: data['originalVolumeEnd'] as int?,
     editorialFormatLabel: data['editorialFormatLabel'] as String?,
+    metadataSources: (data['metadataSources'] as List<dynamic>? ?? const [])
+        .whereType<String>()
+        .toList(growable: false),
+    metadataOrigin: data['metadataOrigin'] as String? ?? 'unknown',
   );
 
   static EditorialFormat? _format(Object? value) {

@@ -19,6 +19,7 @@ import 'package:meu_acervo/features/contributions/presentation/pages/contributio
 import 'package:meu_acervo/features/loans/presentation/pages/loans_page.dart';
 import 'package:meu_acervo/features/mascots/presentation/pages/mascot_page.dart';
 import 'package:meu_acervo/features/premium/presentation/pages/premium_admin_page.dart';
+import 'package:meu_acervo/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:meu_acervo/features/premium/presentation/pages/premium_page.dart';
 import 'package:meu_acervo/features/reading/presentation/pages/reading_page.dart';
 import 'package:meu_acervo/features/epub/pages/epub_library_page.dart';
@@ -97,6 +98,11 @@ GoRouter createAppRouter({
           repository: RestLibraryRepository(accountApi),
         );
       },
+    ),
+    GoRoute(
+      path: '/admin/catalog',
+      redirect: (_, _) => session.isAdmin ? null : '/',
+      builder: (_, _) => AdminDashboardPage(api: api),
     ),
     GoRoute(
       path: '/admin/premium',

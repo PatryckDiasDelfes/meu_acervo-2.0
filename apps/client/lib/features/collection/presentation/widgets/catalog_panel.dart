@@ -220,6 +220,13 @@ class _Panel extends StatelessWidget {
   );
 }
 
+String _metadataSourceLabel(String source) => switch (source) {
+  'open_library' => 'Open Library',
+  'brasil_api' => 'Brasil API',
+  'google_books' => 'Google Books',
+  _ => source,
+};
+
 String? _editorialFormatName(Edition edition) =>
     switch (edition.editorialFormat) {
       EditorialFormat.standard => 'Volume convencional',
@@ -266,6 +273,13 @@ class _EditionTile extends StatelessWidget {
         'Originais ${edition.originalVolumeStart}–${edition.originalVolumeEnd}',
       ?edition.publisher,
       ?edition.isbn,
+      if (edition.metadataOrigin == 'external' &&
+          edition.metadataSources.isNotEmpty)
+        'Fontes: ${edition.metadataSources.map(_metadataSourceLabel).join(', ')}'
+      else if (edition.metadataOrigin == 'manual')
+        'Cadastro manual'
+      else
+        'Origem não registrada',
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),

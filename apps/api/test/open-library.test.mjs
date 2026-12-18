@@ -41,6 +41,7 @@ test('consulta todas as fontes e combina metadados sem misturar colaboradores', 
   assert.equal(result.volumeNumber, '01');
   assert.equal(result.originalVolumeStart, 1);
   assert.equal(result.originalVolumeEnd, 3);
+  assert.deepEqual(result.metadataSources, ['open_library', 'brasil_api', 'google_books']);
   await service.lookup(isbn);
   assert.equal(provider.mock.callCount(), 3);
 });
@@ -57,6 +58,7 @@ test('mantém metadados encontrados quando outra fonte falha', async t => {
   const result = await new IsbnLookupService().lookup(isbn);
   assert.equal(result.title, 'Entre Serpentes');
   assert.equal(result.author, 'Autora principal');
+  assert.deepEqual(result.metadataSources, ['open_library']);
 });
 
 test('distingue ausência, ISBN inválido e indisponibilidade', async t => {

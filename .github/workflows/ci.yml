@@ -92,7 +92,21 @@ jobs:
             lib/features/collection/presentation/widgets/catalog_panel.dart \
             lib/features/contributions/data/datasources/contributions_remote_datasource.dart \
             lib/features/contributions/presentation/pages/contribution_page.dart \
-            test/features/catalog/book_cover_resolver_test.dart; do
+            test/features/catalog/book_cover_resolver_test.dart \
+            lib/features/admin/data/admin_repository.dart \
+            lib/features/admin/presentation/controllers/admin_controller.dart \
+            lib/features/admin/presentation/pages/admin_dashboard_page.dart \
+            lib/features/auth/presentation/controllers/session_controller.dart \
+            lib/features/admin/domain/entities/catalog_health.dart \
+            lib/features/admin/domain/entities/catalog_source_health.dart \
+            lib/features/admin/presentation/pages/admin_dashboard_page.dart \
+            lib/features/catalog/domain/entities/edition.dart \
+            lib/features/catalog/data/edition_mapper.dart \
+            lib/features/catalog/data/external_edition.dart \
+            lib/features/collection/presentation/widgets/catalog_panel.dart \
+            lib/features/collection/presentation/pages/edition_details_page.dart \
+            lib/features/contributions/presentation/widgets/manual_edition_dialog.dart \
+            test/features/admin/admin_controller_test.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
           done
@@ -152,6 +166,7 @@ jobs:
       - name: Verificar autenticação, catálogo e acervo
         run: |
           curl -fsS --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:55421/auth/v1/health > /dev/null
+          docker exec -i meu-acervo-dev-db-1 sh -ec 'PGPASSWORD="${POSTGRES_PASSWORD:?}" psql -w -U postgres -d postgres -v ON_ERROR_STOP=1' < supabase/migrations/20261218150000_admin_roles_and_catalog_health.sql
           curl -fsS -D - -o /dev/null -X OPTIONS \
             -H 'Origin: http://127.0.0.1:8080' \
             -H 'Access-Control-Request-Method: POST' \

@@ -19,7 +19,8 @@ export class CatalogService {
         `select e.id, w.id as "workId", w.title, w.subtitle, w.category, e.label, e.publisher, e.isbn, e.author,
                 e.editorial_format as "editorialFormat", e.editorial_format_label as "editorialFormatLabel",
                 e.volume_number as "volumeNumber", e.original_volume_start as "originalVolumeStart",
-                e.original_volume_end as "originalVolumeEnd",
+                e.original_volume_end as "originalVolumeEnd", e.metadata_sources as "metadataSources",
+                e.metadata_origin as "metadataOrigin",
                 e.external_cover "externalCover", w.publication='private' as "isPrivate"
            from catalog.editions e join catalog.works w on w.id = e.work_id
           where ($1::text is null or w.category = $1)

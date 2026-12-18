@@ -50,6 +50,17 @@ export class Database implements OnModuleDestroy {
             has_column_privilege('catalog.editions','author','SELECT') and
             has_column_privilege('catalog.editions','editorial_format','SELECT') and
             has_column_privilege('catalog.editions','volume_number','SELECT') and
+            has_column_privilege('catalog.editions','metadata_sources','SELECT') and
+            has_column_privilege('catalog.editions','metadata_sources','INSERT') and
+            has_column_privilege('catalog.editions','metadata_origin','SELECT') and
+            has_column_privilege('catalog.editions','metadata_origin','INSERT') and
+            has_function_privilege('system.is_admin()','EXECUTE') and
+            has_function_privilege('system.is_admin_owner()','EXECUTE') and
+            has_function_privilege('system.admin_catalog_overview()','EXECUTE') and
+            has_function_privilege('system.admin_catalog_source_metrics()','EXECUTE') and
+            has_function_privilege('system.record_catalog_source_result(text,text,integer)','EXECUTE') and
+            has_function_privilege('system.admin_list_accounts()','EXECUTE') and
+            has_function_privilege('system.admin_set_account_role(text,text)','EXECUTE') and
             has_column_privilege('catalog.works','subtitle','SELECT') and
             has_column_privilege('collection.acquisition_history','series','SELECT') and
             has_table_privilege('collection.copy_revisions','INSERT') and
