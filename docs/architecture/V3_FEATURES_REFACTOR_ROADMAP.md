@@ -102,6 +102,38 @@ A ordem pode ser ajustada se uma dependência técnica exigir, mas não se deve 
 - A revisão local avança assim que o novo acervo é persistido. Se o checkpoint falhar, a tentativa seguinte pode repetir o checkpoint sem ocultar os dados já gravados.
 - As rotinas mantêm os formatos de dados existentes e usam o mesmo contrato de sincronização no Workspace.
 
+### Rodada 06 — biblioteca EPUB
+
+- O controller coordena a preparação de lotes, a atualização de registros antigos, a restauração e a exportação de arquivos. A Page conserva o estado visual e a navegação.
+- O cabeçalho e a estante são widgets independentes. A Page passou de 722 para 483 linhas e saiu da lista de exceções.
+- A abertura dos leitores e as estatísticas ainda usam a caixa Hive existente. O teste de regressão verifica que pausar após persistir um arquivo na fila o deixa disponível para retomada.
+
+### Rodada 07 — leitor EPUB clássico
+
+- A sessão agrupa os controllers de plataforma, áudio, preferências, anotações, navegação e ciclo de vida. A tela fornece os callbacks de interface e mantém a composição do leitor.
+- Rodapé, ações do painel de ajustes e comportamento de Voltar foram extraídos. Os eventos interativos de um visualizador substituído são descartados pela verificação de geração.
+- A Page passou de 773 para 495 linhas. Com isso, nenhuma Page reconhecida pelo verificador excede 500 linhas. O leitor clássico ainda recebe a caixa Hive pelo contrato existente com a engine.
+
+Na revisão da Rodada 07, o leitor passou a reconciliar o CFI antes de montar o visualizador. Após três segundos ou em caso de falha, a abertura usa o CFI local. Uma resposta que chega após o prazo não altera o registro local. A reconstrução do visualizador usa as preferências atuais, inclusive ao tentar novamente após erro. Os testes simulam a abertura remota, o timeout e a nova tentativa após mudança de fonte.
+
+### Rodada 08 — leitura e paginômetro
+
+- O roteador injeta o histórico local por um contrato de leitura. A Page compõe o cartão sem acessar a caixa Hive.
+- O cartão reage a gravações locais e troca de assinatura ao mudar de dia ou conta. Os totais diário e acumulado vêm do jornal de trechos contabilizados e continuam separados da posição do leitor, das metas e dos registros manuais.
+- O teste de integração local cobre agregação por dia, atualização após a primeira emissão e isolamento entre contas.
+
+### Rodada 09 — autenticação, conta e perfil
+
+- Login, cadastro, Google e recuperação usam um controller de formulário para operações, mensagens e controle de concorrência. O campo de senha tem seu próprio widget.
+- A tela de conta delega preferências, exportação e exclusão a um controller e a um repositório. A confirmação destrutiva fica no diálogo, e o encerramento de sessão é condicionado à confirmação da API e à mesma conta.
+- A identidade do perfil é carregada sem consultar o feed comunitário. O diálogo de destaques foi separado, e as rotas renovam as telas de conta e perfil quando muda a identidade autenticada.
+
+### Rodada 10 — Home, configurações e navegação
+
+- A Home compõe o painel de boas-vindas e os cartões de ação. Aparência e conta ficaram em componentes próprios de configurações.
+- As regras de entrada, retorno após login, recuperação de senha e acesso local ficam em funções independentes do GoRouter. O retorno preserva parâmetros de destinos internos e rejeita redirecionamentos externos ou voltados às rotas de autenticação.
+- A leitura da preferência de aparência reconhece o tema Escuro salvo pelo seletor e conserva a compatibilidade com o valor legado.
+
 ### EPUB — em andamento
 
 - A Page ainda coordena abertura da biblioteca, retomada/importação da fila, migração de metadados legados, exportação/restauração, remoção, ajuste de capas e navegação do leitor.

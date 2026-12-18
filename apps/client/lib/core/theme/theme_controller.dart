@@ -17,7 +17,7 @@ class ThemeController extends ChangeNotifier {
     try {
       selected = switch (preferences.getString(preferenceKey)) {
         'snapchat' => AppearanceTheme.snapchat,
-        'dark' => AppearanceTheme.escuro,
+        'escuro' || 'dark' => AppearanceTheme.escuro,
         'instagram2016' || 'light' => AppearanceTheme.instagram2016,
         'claro' => AppearanceTheme.claro,
         // A configuração automática antiga não deve trocar a identidade visual
