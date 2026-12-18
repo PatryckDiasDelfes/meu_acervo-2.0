@@ -3,15 +3,47 @@ import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableE
 import { ApiProperty } from '@nestjs/swagger';
 import { normalizeIsbn } from './isbn.js';
 
+export type EditorialFormat = 'standard' | 'two_in_one' | 'three_in_one' | 'omnibus' | 'remix' | 'special' | 'box' | 'other';
+
 export class ExternalEdition {
   @ApiProperty() declare isbn: string;
-  @ApiProperty({required:false,type:String}) declare author?: string;
+  @ApiProperty({ required: false, type: String }) declare author?: string;
   @ApiProperty() declare title: string;
+  @ApiProperty({ type: String, required: false }) declare subtitle?: string;
   @ApiProperty({ type: String, nullable: true }) declare publisher: string | null;
+  @ApiProperty({ enum: ['standard', 'two_in_one', 'three_in_one', 'omnibus', 'remix', 'special', 'box', 'other'], required: false }) declare editorialFormat?: EditorialFormat;
+  @ApiProperty({ type: String, required: false }) declare volumeNumber?: string;
+  @ApiProperty({ type: Number, required: false }) declare originalVolumeStart?: number;
+  @ApiProperty({ type: Number, required: false }) declare originalVolumeEnd?: number;
 }
 
 type CacheEntry = { edition: ExternalEdition | null; expiresAt: number };
 const unavailable = 'A busca externa está indisponível. Tente novamente ou cadastre o livro manualmente.';
+
+function mergeMetadata(results: ExternalEdition[]): ExternalEdition | null {
+  if (!results.length) return null;
+  const primary = results[0];
+  const titleVotes = new Map<string, { title: string; count: number; order: number }>();
+  results.forEach((item, order) => {
+    const key = item.title.trim().toLocaleLowerCase();
+    const current = titleVotes.get(key);
+    titleVotes.set(key, { title: current?.title ?? item.title, count: (current?.count ?? 0) + 1, order: current?.order ?? order });
+  });
+  const consensusTitle = [...titleVotes.values()].sort((a, b) => b.count - a.count || a.order - b.order)[0].title;
+  const first = <K extends keyof ExternalEdition>(key: K): ExternalEdition[K] | undefined =>
+    results.find((item) => item[key] !== undefined && item[key] !== null && item[key] !== '')?.[key];
+  return {
+    isbn: primary.isbn,
+    title: consensusTitle,
+    publisher: first('publisher') ?? null,
+    ...(first('author') ? { author: first('author') } : {}),
+    ...(first('subtitle') ? { subtitle: first('subtitle') } : {}),
+    ...(first('editorialFormat') ? { editorialFormat: first('editorialFormat') } : {}),
+    ...(first('volumeNumber') ? { volumeNumber: first('volumeNumber') } : {}),
+    ...(first('originalVolumeStart') !== undefined ? { originalVolumeStart: first('originalVolumeStart') } : {}),
+    ...(first('originalVolumeEnd') !== undefined ? { originalVolumeEnd: first('originalVolumeEnd') } : {}),
+  };
+}
 
 @Injectable()
 export class IsbnLookupService {
@@ -23,9 +55,7 @@ export class IsbnLookupService {
     if (!isbn) throw new BadRequestException('Informe um ISBN válido de 10 ou 13 caracteres.');
     const entry = this.cache.get(isbn);
     const result = entry && entry.expiresAt > Date.now() ? entry : await this.load(isbn);
-    if (!result.edition) {
-      throw new NotFoundException('ISBN não encontrado nas fontes externas.');
-    }
+    if (!result.edition) throw new NotFoundException('ISBN não encontrado nas fontes externas.');
     return result.edition;
   }
 
@@ -44,15 +74,13 @@ export class IsbnLookupService {
   }
 
   private async fetchEdition(isbn: string): Promise<ExternalEdition | null> {
-    let failed = false;
-    for (const provider of isbnProviders) {
-      try {
-        const edition = await provider(isbn, AbortSignal.timeout(4500));
-        if (edition) return edition;
-      } catch {
-        failed = true;
-      }
-    }
+    const settled = await Promise.allSettled(
+      isbnProviders.map((provider) => provider(isbn, AbortSignal.timeout(4500))),
+    );
+    const editions = settled.flatMap((result) => result.status === 'fulfilled' && result.value ? [result.value] : []);
+    const failed = settled.some((result) => result.status === 'rejected');
+    const merged = mergeMetadata(editions);
+    if (merged) return merged;
     if (failed) throw new ServiceUnavailableException(unavailable);
     return null;
   }

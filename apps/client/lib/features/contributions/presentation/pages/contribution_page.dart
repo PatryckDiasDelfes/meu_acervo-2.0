@@ -57,6 +57,12 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
         widget.initialIsbn,
   );
   late final _author = TextEditingController(text: widget.suggestion?.author);
+  late final _subtitle = TextEditingController(text: widget.suggestion?.subtitle);
+  late final _volumeNumber = TextEditingController(text: widget.suggestion?.volumeNumber);
+  late final _formatLabel = TextEditingController();
+  late final _originalVolumeStart = TextEditingController(text: widget.suggestion?.originalVolumeStart?.toString());
+  late final _originalVolumeEnd = TextEditingController(text: widget.suggestion?.originalVolumeEnd?.toString());
+  EditorialFormat? _editorialFormat;
   bool _automaticCover = false;
   final _workId = const Uuid().v4();
   final _editionId = const Uuid().v4();
@@ -69,6 +75,7 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
   @override
   void initState() {
     super.initState();
+    _editorialFormat = widget.suggestion?.editorialFormat;
     _controller = ContributionsController(
       context.read<ContributionsRepository>(),
     );
@@ -85,6 +92,11 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
     _controller.dispose();
     _author.dispose();
     _title.dispose();
+    _subtitle.dispose();
+    _volumeNumber.dispose();
+    _formatLabel.dispose();
+    _originalVolumeStart.dispose();
+    _originalVolumeEnd.dispose();
     _label.dispose();
     _publisher.dispose();
     _isbn.dispose();
@@ -93,20 +105,36 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
 
   Future<void> _save() async {
     if (_controller.busy || !_form.currentState!.validate()) return;
+    final startText = _originalVolumeStart.text.trim();
+    final endText = _originalVolumeEnd.text.trim();
+    final start = int.tryParse(startText);
+    final end = int.tryParse(endText);
+    if ((startText.isEmpty != endText.isEmpty) ||
+        (startText.isNotEmpty && (start == null || end == null || start < 1 || end < start))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Informe uma abrangência original válida: início e fim.')),
+      );
+      return;
+    }
     setState(() => _attempted = true);
-
     final correction = widget.correction;
     if (correction == null) {
       final edition = await _controller.submitEdition(
         workId: _workId,
         editionId: _editionId,
         title: _title.text.trim(),
+        subtitle: _subtitle.text.trim(),
         author: _author.text.trim(),
         externalCover: _automaticCover,
         category: _category,
         label: _label.text.trim(),
         publisher: _publisher.text.trim(),
         isbn: _isbn.text.trim(),
+        editorialFormat: _editorialFormat,
+        editorialFormatLabel: _formatLabel.text.trim(),
+        volumeNumber: _volumeNumber.text.trim(),
+        originalVolumeStart: start,
+        originalVolumeEnd: end,
       );
       if (mounted && edition != null) {
         Navigator.of(context).pop(edition);
@@ -132,12 +160,14 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
     String name,
     int limit, {
     bool required = false,
+    TextInputType? keyboard,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: TextFormField(
       controller: controller,
       enabled: !_attempted,
       maxLength: limit,
+      keyboardType: keyboard,
       decoration: InputDecoration(labelText: name, counterText: ''),
       validator: (value) => required && (value ?? '').trim().isEmpty
           ? 'Preencha este campo.'
@@ -186,6 +216,8 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
                   ),
                 const SizedBox(height: 14),
                 _field(_title, 'Título', 250, required: true),
+                if (widget.correction == null)
+                  _field(_subtitle, 'Subtítulo (opcional)', 250),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: DropdownButtonFormField<Category>(
@@ -212,6 +244,39 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
                 _field(_isbn, 'ISBN, se houver', 32),
                 if (widget.correction == null) ...[
                   _field(_author, 'Autor', 200),
+                  const SizedBox(height: 4),
+                  Text('Formato editorial', style: Theme.of(context).textTheme.titleSmall),
+                  DropdownButtonFormField<EditorialFormat?>(
+                    initialValue: _editorialFormat,
+                    decoration: const InputDecoration(labelText: 'Formato identificado pela API ou preenchido manualmente'),
+                    items: [
+                      const DropdownMenuItem<EditorialFormat?>(value: null, child: Text('Não identificado')),
+                      for (final format in EditorialFormat.values)
+                        DropdownMenuItem<EditorialFormat?>(
+                          value: format,
+                          child: Text(switch (format) {
+                            EditorialFormat.standard => 'Volume convencional',
+                            EditorialFormat.twoInOne => '2 em 1',
+                            EditorialFormat.threeInOne => '3 em 1',
+                            EditorialFormat.omnibus => 'Omnibus',
+                            EditorialFormat.remix => 'Remix',
+                            EditorialFormat.special => 'Edição especial',
+                            EditorialFormat.box => 'Box',
+                            EditorialFormat.other => 'Outro formato',
+                          }),
+                        ),
+                    ],
+                    onChanged: _attempted ? null : (value) => setState(() => _editorialFormat = value),
+                  ),
+                  if (_editorialFormat == EditorialFormat.other)
+                    _field(_formatLabel, 'Descreva o formato', 80, required: true),
+                  _field(_volumeNumber, 'Número da edição comercial', 32),
+                  Row(children: [
+                    Expanded(child: _field(_originalVolumeStart, 'Volume original inicial', 5, keyboard: TextInputType.number)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _field(_originalVolumeEnd, 'Volume original final', 5, keyboard: TextInputType.number)),
+                  ]),
+                  const Text('A numeração da edição comercial é independente da abrangência dos volumes originais. Deixe a abrangência vazia quando não se aplicar.'),
                   SwitchListTile(
                     title: const Text('Buscar capa pelo ISBN'),
                     subtitle: const Text(

@@ -5,6 +5,7 @@ import '../../../catalog/presentation/pages/scan_page.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
+import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 
 import 'package:meu_acervo/shared/widgets/library_notice.dart';
@@ -219,6 +220,18 @@ class _Panel extends StatelessWidget {
   );
 }
 
+String? _editorialFormatName(Edition edition) => switch (edition.editorialFormat) {
+  EditorialFormat.standard => 'Volume convencional',
+  EditorialFormat.twoInOne => '2 em 1',
+  EditorialFormat.threeInOne => '3 em 1',
+  EditorialFormat.omnibus => 'Omnibus',
+  EditorialFormat.remix => 'Remix',
+  EditorialFormat.special => 'Edição especial',
+  EditorialFormat.box => 'Box',
+  EditorialFormat.other => edition.editorialFormatLabel ?? 'Outro formato',
+  null => null,
+};
+
 class _EditionTile extends StatelessWidget {
   const _EditionTile({
     super.key,
@@ -245,6 +258,10 @@ class _EditionTile extends StatelessWidget {
       edition.category.singular,
       if (edition.isPrivate) 'Privado',
       edition.label,
+      if (edition.volumeNumber != null) 'Volume ${edition.volumeNumber}',
+      if (_editorialFormatName(edition) case final format?) format,
+      if (edition.originalVolumeStart != null && edition.originalVolumeEnd != null)
+        'Originais ${edition.originalVolumeStart}–${edition.originalVolumeEnd}',
       ?edition.publisher,
       ?edition.isbn,
     ].join(' · ');
@@ -258,7 +275,10 @@ class _EditionTile extends StatelessWidget {
         child: ListTile(
           onTap: add ?? open,
           title: Text(edition.title),
-          subtitle: Text(metadata),
+          subtitle: Text([
+            if (edition.category != Category.manga && edition.subtitle?.isNotEmpty == true) edition.subtitle!,
+            metadata,
+          ].join(' · ')),
           trailing:
               add == null &&
                   publication == null &&
