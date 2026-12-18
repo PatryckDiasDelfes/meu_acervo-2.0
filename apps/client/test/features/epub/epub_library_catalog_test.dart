@@ -11,11 +11,9 @@ void main() {
         {'id': 'intermediario', 'addedAt': '2026-06-01T10:00:00.000'},
       ]);
 
-      expect(books.map((book) => book['id']), [
-        'recente',
-        'intermediario',
-        'antigo',
-      ]);
+      expect(books[0]['id'], 'recente');
+      expect(books[1]['id'], 'intermediario');
+      expect(books[2]['id'], 'antigo');
     });
 
     test('não altera a coleção original', () {
@@ -26,7 +24,8 @@ void main() {
 
       orderEpubBooks(original);
 
-      expect(original.map((book) => book['id']), ['antigo', 'recente']);
+      expect(original[0]['id'], 'antigo');
+      expect(original[1]['id'], 'recente');
     });
   });
 
@@ -42,27 +41,21 @@ void main() {
     });
 
     test('filtra livros em andamento', () {
-      expect(
-        filterEpubBooks(books, EpubReadingStatus.reading)
-            .map((book) => book['id']),
-        ['em-leitura'],
-      );
+      final result = filterEpubBooks(books, EpubReadingStatus.reading);
+      expect(result, hasLength(1));
+      expect(result.single['id'], 'em-leitura');
     });
 
     test('filtra livros concluídos', () {
-      expect(
-        filterEpubBooks(books, EpubReadingStatus.finished)
-            .map((book) => book['id']),
-        ['concluido'],
-      );
+      final result = filterEpubBooks(books, EpubReadingStatus.finished);
+      expect(result, hasLength(1));
+      expect(result.single['id'], 'concluido');
     });
 
     test('filtra livros ainda não iniciados', () {
-      expect(
-        filterEpubBooks(books, EpubReadingStatus.unread)
-            .map((book) => book['id']),
-        ['nao-iniciado'],
-      );
+      final result = filterEpubBooks(books, EpubReadingStatus.unread);
+      expect(result, hasLength(1));
+      expect(result.single['id'], 'nao-iniciado');
     });
   });
 }
