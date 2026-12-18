@@ -6,16 +6,16 @@ class WorkspaceRevisionController {
     required int initialRevision,
     required Future<void> Function() onRevisionChanged,
   }) : _revision = initialRevision,
-       _onRevisionChanged = onRevisionChanged;
+       onRevisionChanged = onRevisionChanged;
 
   int _revision;
-  final Future<void> Function() _onRevisionChanged;
+  final Future<void> Function() onRevisionChanged;
 
   int get revision => _revision;
 
   void handle(int revision) {
     if (revision == _revision) return;
     _revision = revision;
-    unawaited(_onRevisionChanged());
+    unawaited(onRevisionChanged());
   }
 }
