@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:meu_acervo/features/epub/controllers/reader/\n    epub_reader_lifecycle_coordinator.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_lifecycle_coordinator.dart';
 
 void main() {
   group('EpubReaderLifecycleCoordinator', () {
