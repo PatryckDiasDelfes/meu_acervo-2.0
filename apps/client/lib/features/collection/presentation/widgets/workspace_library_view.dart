@@ -10,12 +10,12 @@ import 'package:meu_acervo/features/collection/presentation/controllers/library_
 import 'package:meu_acervo/shared/widgets/library_book_card.dart';
 import 'package:meu_acervo/shared/widgets/library_notice.dart';
 import 'package:meu_acervo/shared/widgets/library_view.dart';
+import 'package:meu_acervo/shared/widgets/library_screen.dart';
 
 /// Pure presentation of the collection grid/list and its filtering controls.
 /// All mutations and navigation are delegated to the owning page/controller.
-class WorkspaceLibraryView extends StatelessWidget {
+class WorkspaceLibraryView {
   const WorkspaceLibraryView({
-    super.key,
     required this.library,
     required this.store,
     required this.display,
@@ -45,8 +45,7 @@ class WorkspaceLibraryView extends StatelessWidget {
   final VoidCallback toggleGrid;
   final ValueChanged<int> resizeColumns;
 
-  @override
-  Widget build(BuildContext context) {
+  LibraryView build() {
     final items = library.collection?.items ?? const <Copy>[];
     final groups = library.visibleGroups;
     Copy at(int i) => groups[i].first;
