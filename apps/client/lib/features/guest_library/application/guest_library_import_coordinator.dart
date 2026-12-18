@@ -7,10 +7,7 @@ import '../data/guest_library.dart';
 import '../data/sheet.dart';
 import 'controllers/collector_controller.dart';
 
-typedef GuestLibraryImportPreview = ({
-  ImportPreview file,
-  int duplicateIsbns,
-});
+typedef GuestLibraryImportPreview = ({ImportPreview file, int duplicateIsbns});
 
 /// Orquestra a prévia e a confirmação de importações do acervo local.
 ///
@@ -22,10 +19,7 @@ class GuestLibraryImportCoordinator {
     required Uint8List bytes,
     required CollectorController collector,
   }) async {
-    final file = await compute(
-      previewSheet,
-      (filename.toLowerCase(), bytes),
-    );
+    final file = await compute(previewSheet, (filename.toLowerCase(), bytes));
     final duplicateIsbns = file.books
         .where((book) => collector.index.containsKey(barcode(book.isbn)))
         .length;
