@@ -18,6 +18,7 @@ import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_controls
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_display_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_location_coordinator.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_lifecycle_controller.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_lifecycle_coordinator.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_navigation_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_profile_actions_controller.dart';
 import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_preferences_coordinator.dart';
@@ -286,6 +287,29 @@ class _EpubReaderPageState extends State<EpubReaderPage>
         restoreOrientation: _systemController.restoreOrientation,
       );
 
+  late final EpubReaderLifecycleCoordinator _lifecycleCoordinator =
+      EpubReaderLifecycleCoordinator(
+        isActive: () => _lifecycleController.isActive,
+        setActive: _lifecycleController.setActive,
+        showClock: () => _readerController.preferences.showClock,
+        setSessionActive: _sessionController.setActive,
+        syncVolumePageTurning: _displayController.syncVolumePageTurning,
+        enterImmersiveMode: _systemController.enterImmersiveMode,
+        applySavedBrightness: _displayController.applySavedBrightness,
+        flushPosition: _readerController.flushPosition,
+        stopAudio: _stopReaderAudio,
+        resetApplicationBrightness: _displayController.resetApplicationBrightness,
+        restoreSystemUi: _systemController.restoreSystemUi,
+        disposeReader: _readerController.dispose,
+        clearPlatformHandler: () => _readerPlatformChannel.setMethodCallHandler(null),
+        restoreOrientationOnDispose: () =>
+            widget.readerViewOverride == null &&
+            !kIsWeb &&
+            _readerController.preferences.orientationLock ==
+                EpubReaderOrientationLock.current,
+        restoreOrientation: _systemController.restoreOrientation,
+      );
+
   bool get _supportsAndroidReaderControls =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -533,22 +557,7 @@ class _EpubReaderPageState extends State<EpubReaderPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final isActive = state == AppLifecycleState.resumed;
-    if (_lifecycleController.isActive == isActive) return;
-    _lifecycleController.setActive(
-      isActive,
-      showClock: _readerController.preferences.showClock,
-    );
-    _sessionController.setActive(isActive);
-    unawaited(_syncVolumePageTurning());
-    if (isActive) {
-      unawaited(_systemController.enterImmersiveMode());
-      unawaited(_applySavedBrightness());
-    } else {
-      unawaited(_flushPosition());
-      _stopReaderAudio();
-      unawaited(_resetApplicationBrightness());
-    }
+    _lifecycleCoordinator.handle(state);
   }
 
   void _stopReaderAudio() {
@@ -559,22 +568,10 @@ class _EpubReaderPageState extends State<EpubReaderPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _lifecycleController.setActive(false, showClock: false);
     _lifecycleController.dispose();
     _locationNotifier.dispose();
     _footerRevision.dispose();
-    unawaited(_systemController.restoreSystemUi());
-    unawaited(_readerController.dispose());
-    _stopReaderAudio();
-    _readerPlatformChannel.setMethodCallHandler(null);
-    unawaited(_syncVolumePageTurning());
-    unawaited(_resetApplicationBrightness());
-    if (widget.readerViewOverride == null &&
-        !kIsWeb &&
-        _readerController.preferences.orientationLock ==
-            EpubReaderOrientationLock.current) {
-      unawaited(_systemController.restoreOrientation());
-    }
+    _lifecycleCoordinator.dispose();
     super.dispose();
   }
 
