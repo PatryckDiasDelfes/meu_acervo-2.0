@@ -11,8 +11,6 @@ import 'package:meu_acervo/features/collection/presentation/controllers/account_
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/registration_controller.dart';
 import 'package:meu_acervo/features/guest_library/presentation/pages/organize_page.dart';
-import 'package:meu_acervo/features/loans/data/datasources/organization_remote_datasource.dart';
-import 'package:meu_acervo/features/loans/data/repositories/rest_organization_repository.dart';
 import 'package:meu_acervo/features/loans/domain/repositories/organization_repository.dart';
 
 /// Presentation-level navigation flows for inventory and batch ISBN capture.
@@ -30,9 +28,7 @@ class WorkspaceInventoryFlow {
     onBusyChanged(true);
     final account = AccountInventory(
       store ?? context.read<AcervoApi>(),
-      store == null
-          ? context.read<OrganizationRepository>()
-          : RestOrganizationRepository(OrganizationRemoteDataSource(store)),
+      context.read<OrganizationRepository>(),
       library,
     );
     try {

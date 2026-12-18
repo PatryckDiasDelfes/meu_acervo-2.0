@@ -5,8 +5,6 @@ import 'package:meu_acervo/shared/widgets/library_view.dart';
 
 import '../../data/offline_library.dart';
 import '../../data/datasources/workspace_catalog_data_source.dart';
-import '../../../contributions/data/datasources/contributions_remote_datasource.dart';
-import '../../../contributions/data/repositories/rest_contributions_repository.dart';
 import '../../../contributions/domain/repositories/contributions_repository.dart';
 
 import 'package:go_router/go_router.dart';
@@ -159,6 +157,9 @@ class _WorkspacePageState extends State<WorkspacePage>
     String? initialIsbn,
   }) async {
     final library = context.read<LibraryController>();
+    final contributions = store == null
+        ? null
+        : context.read<ContributionsRepository>();
     final saved = await showDialog<Edition>(
       context: context,
       builder: (_) {
@@ -169,9 +170,7 @@ class _WorkspacePageState extends State<WorkspacePage>
         );
         if (store == null) return dialog;
         return Provider<ContributionsRepository>.value(
-          value: RestContributionsRepository(
-            ContributionsRemoteDataSource(store!),
-          ),
+          value: contributions!,
           child: dialog,
         );
       },

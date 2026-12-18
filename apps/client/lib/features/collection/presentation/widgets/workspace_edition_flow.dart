@@ -14,8 +14,6 @@ import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/pages/edition_details_page.dart';
 import 'package:meu_acervo/features/collection/presentation/widgets/copy_actions_dialog.dart';
-import 'package:meu_acervo/features/loans/data/datasources/organization_remote_datasource.dart';
-import 'package:meu_acervo/features/loans/data/repositories/rest_organization_repository.dart';
 import 'package:meu_acervo/features/loans/domain/repositories/organization_repository.dart';
 
 /// Dialog and navigation flows associated with a selected edition/copy.
