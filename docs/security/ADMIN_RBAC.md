@@ -17,7 +17,7 @@ A tabela de papéis não é exposta pela Data API. As operações administrativa
 Administradores veem métricas agregadas do catálogo e pendências globais. A gestão de papéis é exclusiva da conta proprietária. Os indicadores não incluem exemplares, histórico de leitura ou outros dados privados dos usuários. O modo offline e o acervo local não dependem do painel.
 
 ## Proveniência dos metadados
-A busca ISBN agrega os provedores que retornaram registros válidos. A origem é persistida por edição como `external` com a lista de fontes, `manual` quando não houve fonte externa utilizável e `unknown` para registros anteriores à migração. Usuários consultam essa informação na ficha/listagem de seus livros; o painel administrativo apresenta os totais agregados. A lista identifica fontes que retornaram dados para a edição, não atribui individualmente cada campo nem substitui uma trilha de correções por campo.
+A busca ISBN agrega os provedores que retornaram registros válidos. As chamadas externas alimentam métricas agregadas de sucesso, ausência, falha e latência por provedor; consultas atendidas pelo cache não são contabilizadas. A origem é persistida por edição como `external` com a lista de fontes, `manual` quando não houve fonte externa utilizável e `unknown` para registros anteriores à migração. Usuários consultam essa informação na ficha/listagem de seus livros; o painel administrativo apresenta os totais agregados. A lista identifica fontes que retornaram dados para a edição, não atribui individualmente cada campo nem substitui uma trilha de correções por campo.
 
 ## Auditoria
 Toda concessão ou revogação registra ator, conta-alvo, e-mail, papel aplicado e horário em `system.audit_logs`.

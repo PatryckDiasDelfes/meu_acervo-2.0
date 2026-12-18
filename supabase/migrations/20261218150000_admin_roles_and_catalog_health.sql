@@ -193,10 +193,10 @@ create function system.record_catalog_source_result(
 ) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  if p_provider not in ('open_library', 'brasil_api', 'google_books') then
+  if p_provider is null or p_provider not in ('open_library', 'brasil_api', 'google_books') then
     raise exception 'Fonte ISBN inválida.' using errcode = '22023';
   end if;
-  if p_outcome not in ('success', 'miss', 'failure') then
+  if p_outcome is null or p_outcome not in ('success', 'miss', 'failure') then
     raise exception 'Resultado de consulta inválido.' using errcode = '22023';
   end if;
   if p_duration_ms is null or p_duration_ms < 0 or p_duration_ms > 30000 then
