@@ -29,4 +29,3 @@ Future<bool> validCover(Uint8List bytes) async {
     buffer?.dispose();
   }
 }
-Formatted 1 file (1 changed) in 0.01 seconds.

@@ -59,4 +59,3 @@ class EpubReaderControlsController {
     return x > 0.35 && x < 0.65 && y > 0.2 && y < 0.8;
   }
 }
-

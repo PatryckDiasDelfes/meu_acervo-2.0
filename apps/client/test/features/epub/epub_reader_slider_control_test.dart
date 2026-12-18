@@ -62,4 +62,3 @@ void main() {
     expect(commits.single, changes.last);
   });
 }
-

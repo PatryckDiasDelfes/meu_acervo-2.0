@@ -598,4 +598,3 @@ class _ContributionsPageState extends State<ContributionsPage> {
     );
   }
 }
-Formatted 1 file (1 changed) in 0.04 seconds.
