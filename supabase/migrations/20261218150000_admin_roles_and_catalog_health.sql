@@ -11,6 +11,17 @@ alter table system.account_roles enable row level security;
 revoke all on system.account_roles from public, anon, authenticated;
 grant usage on schema system to meu_acervo_api;
 
+alter table catalog.editions
+  add column metadata_sources text[] not null default '{}',
+  add column metadata_origin text not null default 'unknown',
+  add constraint editions_metadata_origin_check
+    check (metadata_origin in ('unknown', 'manual', 'external')),
+  add constraint editions_metadata_sources_check
+    check (metadata_sources <@ array['open_library', 'brasil_api', 'google_books']::text[]),
+  add constraint editions_metadata_origin_sources_check
+    check ((metadata_origin = 'external' and cardinality(metadata_sources) > 0)
+      or (metadata_origin in ('unknown', 'manual') and cardinality(metadata_sources) = 0));
+
 create function system.is_admin() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
@@ -146,6 +157,9 @@ begin
     'works', (select count(*)::int from catalog.works where publication = 'published'),
     'editions', (select count(*)::int from catalog.editions e join catalog.works w on w.id=e.work_id where w.publication = 'published'),
     'completeMetadata', (select count(*)::int from catalog.editions e join catalog.works w on w.id=e.work_id where w.publication = 'published' and nullif(btrim(e.isbn), '') is not null and nullif(btrim(e.author), '') is not null and nullif(btrim(e.publisher), '') is not null and e.editorial_format is not null),
+    'externalMetadata', (select count(*)::int from catalog.editions e join catalog.works w on w.id=e.work_id where w.publication = 'published' and e.metadata_origin = 'external'),
+    'manualMetadata', (select count(*)::int from catalog.editions e join catalog.works w on w.id=e.work_id where w.publication = 'published' and e.metadata_origin = 'manual'),
+    'unknownMetadataOrigin', (select count(*)::int from catalog.editions e join catalog.works w on w.id=e.work_id where w.publication = 'published' and e.metadata_origin = 'unknown'),
     'missingIsbn', (select count(*)::int from catalog.editions e join catalog.works w on w.id=e.work_id where w.publication = 'published' and nullif(btrim(e.isbn), '') is null),
     'missingAuthor', (select count(*)::int from catalog.editions e join catalog.works w on w.id=e.work_id where w.publication = 'published' and nullif(btrim(e.author), '') is null),
     'missingPublisher', (select count(*)::int from catalog.editions e join catalog.works w on w.id=e.work_id where w.publication = 'published' and nullif(btrim(e.publisher), '') is null),

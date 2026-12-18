@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { IsbnLookupService } from '../catalog/isbn-lookup.service.js';
+import { normalizeIsbn } from '../catalog/isbn.js';
 import { Correction } from './dto/correction.dto.js';
 import { CorrectionInput } from './dto/correction-input.dto.js';
 import { Database } from '../database/database.module.js';
@@ -14,14 +16,30 @@ const correctionFields = 'id,edition_id "editionId",previous,proposed,status';
 const editionsView = `e.id,w.id "workId",w.title,w.subtitle,w.category,e.label,e.publisher,e.isbn,e.author,
   e.external_cover "externalCover",e.editorial_format "editorialFormat",
   e.editorial_format_label "editorialFormatLabel",e.volume_number "volumeNumber",
-  e.original_volume_start "originalVolumeStart",e.original_volume_end "originalVolumeEnd",
-  w.publication='private' "isPrivate"`;
+  e.original_volume_start "originalVolumeStart",e.original_volume_end "originalVolumeEnd", e.metadata_sources "metadataSources",
+  e.metadata_origin "metadataOrigin", w.publication='private' "isPrivate"`;
 
 @Injectable()
 export class Contributions {
-  constructor(private readonly database: Database) {}
+  constructor(
+    private readonly database: Database,
+    private readonly isbnLookup: IsbnLookupService,
+  ) {}
 
-  create(owner: string, work: string, input: ManualEdition): Promise<Edition> {
+  async create(owner: string, work: string, input: ManualEdition): Promise<Edition> {
+    const normalizedIsbn = normalizeIsbn(input.isbn ?? '');
+    let metadataSources: string[] = [];
+    if (normalizedIsbn) {
+      try {
+        metadataSources = (await this.isbnLookup.lookup(normalizedIsbn)).metadataSources ?? [];
+      } catch (error) {
+        if (!(error instanceof NotFoundException) && !(error instanceof ServiceUnavailableException)) {
+          throw error;
+        }
+      }
+    }
+    metadataSources = [...new Set(metadataSources)].sort();
+    const metadataOrigin = metadataSources.length > 0 ? 'external' : 'manual';
     return this.database.asUser(owner, async (db) => {
       if ((input.originalVolumeStart == null) !== (input.originalVolumeEnd == null) ||
           (input.originalVolumeStart != null && input.originalVolumeEnd! < input.originalVolumeStart)) {
@@ -47,11 +65,13 @@ export class Contributions {
       if (!edition) {
         await db.query(`insert into catalog.editions(
           id,work_id,label,publisher,isbn,author,external_cover,editorial_format,
-          editorial_format_label,volume_number,original_volume_start,original_volume_end
-        ) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) on conflict do nothing`, [
+          editorial_format_label,volume_number,original_volume_start,original_volume_end,
+          metadata_sources,metadata_origin
+        ) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) on conflict do nothing`, [
           id,work,input.label,publisher,isbn,input.author?.trim()||null,input.externalCover??false,
           input.editorialFormat ?? null,input.editorialFormatLabel?.trim() || null,
           input.volumeNumber?.trim() || null,input.originalVolumeStart ?? null,input.originalVolumeEnd ?? null,
+          metadataSources,metadataOrigin,
         ]);
         ({ rows: [edition] } = await db.query<Edition>(select,[id,work]));
       }
@@ -65,7 +85,9 @@ export class Contributions {
           edition.editorialFormatLabel !== (input.editorialFormatLabel?.trim() || null) ||
           edition.volumeNumber !== (input.volumeNumber?.trim() || null) ||
           edition.originalVolumeStart !== (input.originalVolumeStart ?? null) ||
-          edition.originalVolumeEnd !== (input.originalVolumeEnd ?? null)) {
+          edition.originalVolumeEnd !== (input.originalVolumeEnd ?? null) ||
+          edition.metadataOrigin !== metadataOrigin ||
+          JSON.stringify([...(edition.metadataSources ?? [])].sort()) !== JSON.stringify(metadataSources)) {
         throw new ConflictException('Já existe outra edição com este identificador.');
       }
       return edition;
