@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
@@ -42,7 +44,7 @@ class EpubReaderPreferencesCoordinator {
     previewDisplay(next);
     syncClock(showClock: next.showClock);
     if (speechRateChanged && isSpeaking()) {
-      updateSpeechRate(next.speechRate);
+      unawaited(updateSpeechRate(next.speechRate));
     }
   }
 
