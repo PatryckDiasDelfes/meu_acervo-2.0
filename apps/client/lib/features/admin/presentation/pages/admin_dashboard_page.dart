@@ -153,6 +153,9 @@ class _HealthSummary extends StatelessWidget {
       _MetricCard(label: 'Obras publicadas', value: health.works),
       _MetricCard(label: 'Edições', value: health.editions),
       _MetricCard(label: 'Edições completas', value: health.completeMetadata),
+      _MetricCard(label: 'Metadados externos', value: health.externalMetadata),
+      _MetricCard(label: 'Cadastros manuais', value: health.manualMetadata),
+      _MetricCard(label: 'Origem desconhecida', value: health.unknownMetadataOrigin),
       _MetricCard(
         label: 'Pendências',
         value: health.pendingCorrections + health.pendingPublications,

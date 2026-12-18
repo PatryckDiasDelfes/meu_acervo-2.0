@@ -3,6 +3,9 @@ class CatalogHealth {
     required this.works,
     required this.editions,
     required this.completeMetadata,
+    required this.externalMetadata,
+    required this.manualMetadata,
+    required this.unknownMetadataOrigin,
     required this.missingIsbn,
     required this.missingAuthor,
     required this.missingPublisher,
@@ -14,6 +17,9 @@ class CatalogHealth {
   final int works;
   final int editions;
   final int completeMetadata;
+  final int externalMetadata;
+  final int manualMetadata;
+  final int unknownMetadataOrigin;
   final int missingIsbn;
   final int missingAuthor;
   final int missingPublisher;
@@ -25,6 +31,9 @@ class CatalogHealth {
     works: (json['works'] as num?)?.toInt() ?? 0,
     editions: (json['editions'] as num?)?.toInt() ?? 0,
     completeMetadata: (json['completeMetadata'] as num?)?.toInt() ?? 0,
+    externalMetadata: (json['externalMetadata'] as num?)?.toInt() ?? 0,
+    manualMetadata: (json['manualMetadata'] as num?)?.toInt() ?? 0,
+    unknownMetadataOrigin: (json['unknownMetadataOrigin'] as num?)?.toInt() ?? 0,
     missingIsbn: (json['missingIsbn'] as num?)?.toInt() ?? 0,
     missingAuthor: (json['missingAuthor'] as num?)?.toInt() ?? 0,
     missingPublisher: (json['missingPublisher'] as num?)?.toInt() ?? 0,

@@ -29,6 +29,8 @@ class Edition {
     this.originalVolumeStart,
     this.originalVolumeEnd,
     this.editorialFormatLabel,
+    this.metadataSources = const [],
+    this.metadataOrigin = 'unknown',
   });
 
   final String id;
@@ -46,4 +48,6 @@ class Edition {
   final String? volumeNumber;
   final int? originalVolumeStart, originalVolumeEnd;
   final String? editorialFormatLabel;
+  final List<String> metadataSources;
+  final String metadataOrigin;
 }
