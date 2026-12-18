@@ -4,21 +4,12 @@ import '../controllers/registration_controller.dart';
 import '../widgets/library_account_menu.dart';
 
 import 'package:meu_acervo/shared/widgets/library_screen.dart';
-import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 
-import '../../../loans/data/datasources/organization_remote_datasource.dart';
-import '../../../loans/data/repositories/rest_organization_repository.dart';
 import '../../data/offline_library.dart';
 import '../../data/datasources/workspace_catalog_data_source.dart';
 import '../../../contributions/data/datasources/contributions_remote_datasource.dart';
 import '../../../contributions/data/repositories/rest_contributions_repository.dart';
 import '../../../contributions/domain/repositories/contributions_repository.dart';
-import '../controllers/account_inventory.dart';
-import 'inventory_record_page.dart';
-import '../../../guest_library/presentation/pages/organize_page.dart';
-import '../../../loans/domain/repositories/organization_repository.dart';
-import '../../../catalog/presentation/pages/scan_page.dart';
-import 'edition_details_page.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:meu_acervo/shared/widgets/library_view.dart';
@@ -27,7 +18,6 @@ import 'package:provider/provider.dart';
 
 import '../controllers/library_display_controller.dart';
 
-import 'package:uuid/uuid.dart';
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
@@ -37,17 +27,17 @@ import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_dialog.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
-import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
 import 'package:meu_acervo/features/collection/domain/registration_policy.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
-import 'package:meu_acervo/features/collection/presentation/widgets/copy_actions_dialog.dart';
 import 'package:meu_acervo/features/collection/presentation/widgets/transfer_dialog.dart';
 import 'package:meu_acervo/features/contributions/presentation/pages/contribution_page.dart';
 
 import '../widgets/workspace_library_view.dart';
 import '../widgets/workspace_catalog_dialog.dart';
 import '../widgets/workspace_sync_action.dart';
-import '../widgets/library_edit_dialog.dart';
+import '../widgets/workspace_edition_flow.dart';
+import '../widgets/workspace_inventory_flow.dart';
+import '../widgets/workspace_registration_dialogs.dart';
 
 
 class WorkspacePage extends StatefulWidget {
@@ -167,23 +157,10 @@ class _WorkspacePageState extends State<WorkspacePage>
     super.dispose();
   }
 
-  Future<void> _createAcervo() async {
-    final library = context.read<LibraryController>();
-    final id = const Uuid().v4();
-    await showDialog<bool>(
-      context: context,
-      builder: (_) => LibraryEditDialog(
-        title: 'Novo acervo',
-        label: 'Nome do acervo',
-        maximumLength: 120,
-        button: 'Criar acervo',
-        validate: (value) => value.isEmpty ? 'Informe um nome.' : null,
-        submit: (name) => library.createAcervo(id, name),
-      ),
-    );
-  }
+  Future<void> _createAcervo() =>
+      WorkspaceRegistrationDialogs.createCollection(context);
 
-  Future<void> _addManual({
+    Future<void> _addManual({
     ExternalEdition? suggestion,
     String? initialIsbn,
   }) async {
@@ -314,68 +291,18 @@ class _WorkspacePageState extends State<WorkspacePage>
     }
   }
 
-  Future<void> _register(Edition edition) async {
-    final library = context.read<LibraryController>();
-    final acervo = library.selected;
-    if (acervo == null) return;
-    final registration = RegistrationController(library, acervo, store);
-    final ({bool duplicate, Map<String, String> options, String id}) draft;
-    try {
-      draft = await registration.prepare(edition);
-    } on LibraryFailure catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
-      }
-      return;
-    }
-    if (!mounted || library.selected?.id != acervo.id) return;
-    final db = store;
-    var shelf = '';
-    final (:duplicate, :options, :id) = draft;
-    final added = await showDialog<bool>(
-      context: context,
-      builder: (_) => LibraryEditDialog(
-        title: duplicate ? 'Edição já cadastrada' : 'Adicionar ao acervo',
-        subtitle: '${edition.title} · ${edition.label} · ${acervo.name}',
-        extra: db == null
-            ? null
-            : ShelfSelector(
-                value: '',
-                options: options,
-                onChanged: (v) => shelf = v,
-              ),
-        label: 'Quantidade',
-        initialValue: '1',
-        maximumLength: 4,
-        keyboard: TextInputType.number,
-        button: duplicate ? 'Adicionar exemplar' : 'Salvar no acervo',
-        validate: RegistrationPolicy.validateQuantity,
-        submit: (value) => registration.submit(
-          id,
-          edition,
-          RegistrationPolicy.parseQuantity(value),
-          shelf,
-        ),
-      ),
-    );
-    if (mounted && added == true) {
-      if (_catalogDialogOpen) Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${edition.title} salvo em ${acervo.name}.'),
-          action: SnackBarAction(
-            label: 'Adicionar outro',
-            onPressed: () {
-              if (mounted) _openCatalog(library);
-            },
-          ),
-        ),
+  Future<void> _register(Edition edition) =>
+      WorkspaceRegistrationDialogs.registerEdition(
+        context: context,
+        edition: edition,
+        store: store,
+        catalogDialogOpen: _catalogDialogOpen,
+        openCatalog: () {
+          if (mounted) _openCatalog(context.read<LibraryController>());
+        },
       );
-    }
-  }
 
-  Future<void> _transfer(Acervo acervo) async {
+    Future<void> _transfer(Acervo acervo) async {
     final library = context.read<LibraryController>();
     final changed = await showDialog<bool>(
       context: context,
@@ -488,69 +415,30 @@ class _WorkspacePageState extends State<WorkspacePage>
       store?.browse.shelf == null;
 
   bool _working = false;
-  Future<void> _inventory(LibraryController library, bool organize) async {
-    if (_working || library.selected == null) return;
-    setState(() => _working = true);
-    final account = AccountInventory(
-      store ?? context.read<AcervoApi>(),
-      store == null
-          ? context.read<OrganizationRepository>()
-          : RestOrganizationRepository(OrganizationRemoteDataSource(store!)),
-      library,
-    );
-    try {
-      await account.load(organize);
-      if (!mounted || account.selected.id != library.selected?.id) return;
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) =>
-              organize ? OrganizePage(account) : SummaryPage(account.copies),
-        ),
+  Future<void> _inventory(LibraryController library, bool organize) =>
+      WorkspaceInventoryFlow.openInventory(
+        context: context,
+        library: library,
+        store: store,
+        organize: organize,
+        onBusyChanged: (value) {
+          if (mounted) setState(() => _working = value);
+        },
       );
-      if (mounted && organize) store?.sync();
-      if (mounted) await library.loadCopies();
-    } on LibraryFailure catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
-  }
 
-  Future<void> _scanBatch(LibraryController library) async {
-    final target = library.selected;
-    if (target == null || _working) return;
-    final api = context.read<AcervoApi>();
-    final codes = await scanBooks(context, batch: true);
-    if (!mounted || codes == null) return;
-    setState(() => _working = true);
-    try {
-      final registration = RegistrationController(library, target, store);
-      await for (final (:isbn, :edition, :suggestion) in registration.batch(
-        api,
-        codes,
-      )) {
-        if (!mounted || !registration.active) return;
-        if (edition != null) {
-          await _register(edition);
-        } else {
-          await _addManual(suggestion: suggestion, initialIsbn: isbn);
-        }
-      }
-    } on LibraryFailure catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
-  }
+    Future<void> _scanBatch(LibraryController library) =>
+      WorkspaceInventoryFlow.scanBatch(
+        context: context,
+        library: library,
+        store: store,
+        onBusyChanged: (value) {
+          if (mounted) setState(() => _working = value);
+        },
+        register: _register,
+        addManual: _addManual,
+      );
 
-  Widget _acervoPanel(LibraryController library) => WorkspaceLibraryView(
+    Widget _acervoPanel(LibraryController library) => WorkspaceLibraryView(
     library: library,
     store: store,
     display: _display,
@@ -576,133 +464,25 @@ class _WorkspacePageState extends State<WorkspacePage>
     }),
   );
 
-    Future<void> _details(LibraryController library, Edition edition) async {
-    final acervo = library.selected;
-    if (acervo == null) return;
-    try {
-      final copies = await library.editionCopies(acervo, edition);
-      if (!mounted || acervo != library.selected) return;
-      if (copies.isEmpty) {
-        await store?.sync();
-        if (mounted) await library.loadCopies();
-        return;
-      }
-      final previews = context.read<CoverPreviewsController>();
-      final choice = await Navigator.push<EditionChoice>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ChangeNotifierProvider.value(
-            value: previews,
-            child: EditionDetailsPage(copies),
-          ),
-        ),
+    Future<void> _details(LibraryController library, Edition edition) =>
+      WorkspaceEditionFlow.openDetails(
+        context: context,
+        library: library,
+        edition: edition,
+        store: store,
+        register: _register,
+        cover: _cover,
       );
-      if (!mounted || choice == null) return;
-      switch (choice.action) {
-        case EditionAction.archive:
-          if (store == null) return;
-          final confirmed = await showDialog<bool>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('Mover exemplar para a lixeira?'),
-              content: Text(edition.title),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Voltar'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Mover'),
-                ),
-              ],
-            ),
-          );
-          if (!mounted || confirmed != true) return;
-          await store!.archive(choice.copy.id, true);
-          await library.loadCopies();
-        case EditionAction.add:
-          await _register(edition);
-        case EditionAction.cover:
-          await _cover(edition);
-        case EditionAction.history:
-          final record = InventoryRecord(
-            store ?? context.read<AcervoApi>(),
-            acervo.id,
-            choice.copy.id,
-          );
-          final data = await record.load();
-          if (mounted) {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => InventoryRecordPage(record, data),
-              ),
-            );
-          }
-        case EditionAction.edit:
-          await _openCopy(library, choice.copy);
-        case EditionAction.reading:
-          final uri = Uri(
-            path: '/leitura/capitulos',
-            queryParameters: {'obra': edition.workId, 'titulo': edition.title},
-          );
-          if (mounted) context.push(uri.toString());
-      }
-    } on LibraryFailure catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    }
-  }
 
-  Future<void> _openCopy(LibraryController library, Copy copy) async {
-    final acervo = library.selected;
-    if (acervo == null) return;
-    final previews = context.read<CoverPreviewsController>();
-    final destination = await showDialog<Acervo>(
-      context: context,
-      builder: (_) => ChangeNotifierProvider.value(
-        value: previews,
-        child: Provider<OrganizationRepository>.value(
-          value: store == null
-              ? context.read<OrganizationRepository>()
-              : RestOrganizationRepository(
-                  OrganizationRemoteDataSource(store!),
-                ),
-          child: CopyActionsDialog(
-            acervo: acervo,
-            copy: copy,
-            destinations: library.acervos
-                .where((a) => a.id != acervo.id)
-                .toList(),
-          ),
-        ),
-      ),
-    );
-    if (!mounted) return;
-    if (destination != null) {
-      try {
-        await library.move(acervo, copy, destination);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Exemplar movido para ${destination.name}.'),
-            ),
-          );
-        }
-      } on LibraryFailure catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(error.message)));
-        }
-      }
-    }
-    if (mounted) await library.loadCopies();
-  }
+  Future<void> _openCopy(LibraryController library, Copy copy) =>
+      WorkspaceEditionFlow.openCopy(
+        context: context,
+        library: library,
+        store: store,
+        copy: copy,
+      );
 
-  Future<void> _openCatalog(LibraryController library) async {
+    Future<void> _openCatalog(LibraryController library) async {
     if (_catalogDialogOpen) return;
     _catalogDialogOpen = true;
     _ensureCatalog(library);
