@@ -71,9 +71,10 @@ class WorkspaceLibraryView {
           height: width * 1.4,
           child: CoverThumbnail(
             editionId: edition.id,
-            coverIsbn: edition.isPrivate && edition.externalCover
-                ? edition.isbn
-                : null,
+            allowExternal: edition.allowsExternalCover,
+            coverIsbn: edition.isbn,
+            coverAuthor: edition.author,
+            coverPublisher: edition.publisher,
             title: edition.title,
           ),
         );

@@ -74,6 +74,14 @@ A ordem pode ser ajustada se uma dependência técnica exigir, mas não se deve 
 
 ## Registro de execução
 
+### Rodada 01 — estabilização do catálogo
+
+- A busca compartilhada por ISBN ou metadados remove a operação concluída sem devolver a própria Future na limpeza. Isso resolve seis timeouts da base `ff20052`.
+- A opção de fontes externas da edição privada controla a pesquisa automática, o seletor de alternativas e o acesso ao cache público. Sem permissão, o controller consulta somente a capa pessoal. A ausência de ISBN não autoriza consultas por título.
+- A fila de três vagas inclui as alternativas manuais. A resposta simulada do teste editorial declara UTF-8 para reproduzir o contrato da API.
+- Validação local da rodada concluída com 330 testes Flutter, três benchmarks, teste do Foliate em Chromium, 29 testes da API com autenticação local, análise estática e comparação do OpenAPI. Não houve homologação em Android físico.
+- Ainda pendentes a fiscalização do teto de 500 linhas e a refatoração das Pages. Os inventários anteriores representam os respectivos commits de referência.
+
 ### EPUB — em andamento
 
 - A Page ainda coordena abertura da biblioteca, retomada/importação da fila, migração de metadados legados, exportação/restauração, remoção, ajuste de capas e navegação do leitor.

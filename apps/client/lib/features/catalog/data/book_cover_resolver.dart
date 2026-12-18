@@ -75,23 +75,28 @@ class BookCoverResolver {
     }
     final cached = await _cached(key);
     if (cached != null) return cached;
-    return _pending[key] ??= _limited(() async {
-      final options = await _sources.byMetadata(
-        title: title,
-        author: author,
-        publisher: publisher,
-      );
-      if (options.isEmpty) {
-        _metadataMisses[key] = DateTime.now().add(const Duration(minutes: 30));
-        return null;
-      }
-      _metadataMisses.remove(key);
-      final bytes = options.first.bytes;
-      try {
-        await (await _disk()).put(key, bytes);
-      } catch (_) {}
-      return bytes;
-    }).whenComplete(() => _pending.remove(key));
+    return _pending[key] ??=
+        _limited(() async {
+          final options = await _sources.byMetadata(
+            title: title,
+            author: author,
+            publisher: publisher,
+          );
+          if (options.isEmpty) {
+            _metadataMisses[key] = DateTime.now().add(
+              const Duration(minutes: 30),
+            );
+            return null;
+          }
+          _metadataMisses.remove(key);
+          final bytes = options.first.bytes;
+          try {
+            await (await _disk()).put(key, bytes);
+          } catch (_) {}
+          return bytes;
+        }).whenComplete(() {
+          _pending.remove(key);
+        });
   }
 
   Future<Uint8List?> resolve(
@@ -106,7 +111,7 @@ class BookCoverResolver {
     if (chosen != null) return chosen;
     final code = isbn13(raw);
     if (code == null) {
-      final local = await catalog?.call();
+      final local = catalog == null ? null : await _limited(catalog);
       if (local != null) return local;
       return _metadata(title: title, author: author, publisher: publisher);
     }
@@ -116,21 +121,24 @@ class BookCoverResolver {
       final local = await _limited(catalog);
       if (local != null) return local;
     }
-    final found = await (_pending[code] ??= _limited(() async {
-      if (catalog == null) {
-        final cached = await _cached(code);
-        if (cached != null) return cached;
-      }
-      for (final source in CoverSource.values) {
-        final bytes = await _sources.fetch(source, code);
-        if (bytes == null) continue;
-        try {
-          await (await _disk()).put(code, bytes);
-        } catch (_) {}
-        return bytes;
-      }
-      return null;
-    }).whenComplete(() => _pending.remove(code)));
+    final found = await (_pending[code] ??=
+        _limited(() async {
+          if (catalog == null) {
+            final cached = await _cached(code);
+            if (cached != null) return cached;
+          }
+          for (final source in CoverSource.values) {
+            final bytes = await _sources.fetch(source, code);
+            if (bytes == null) continue;
+            try {
+              await (await _disk()).put(code, bytes);
+            } catch (_) {}
+            return bytes;
+          }
+          return null;
+        }).whenComplete(() {
+          _pending.remove(code);
+        }));
     if (found != null) return found;
     return _metadata(title: title, author: author, publisher: publisher);
   }
@@ -140,7 +148,7 @@ class BookCoverResolver {
     String title = '',
     String author = '',
     String publisher = '',
-  }) async {
+  }) => _limited(() async {
     final code = isbn13(raw);
     final result = <CoverOption>[];
     if (code != null) {
@@ -166,5 +174,5 @@ class BookCoverResolver {
       }
     }
     return result;
-  }
+  });
 }

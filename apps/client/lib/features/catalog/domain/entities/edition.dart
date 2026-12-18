@@ -40,6 +40,8 @@ class Edition {
   final bool externalCover;
   final String? isbn;
   final bool isPrivate;
+
+  bool get allowsExternalCover => isPrivate && externalCover;
   final EditorialFormat? editorialFormat;
   final String? volumeNumber;
   final int? originalVolumeStart, originalVolumeEnd;

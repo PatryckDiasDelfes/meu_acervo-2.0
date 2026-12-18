@@ -14,10 +14,12 @@ class CoverThumbnail extends StatelessWidget {
     required this.editionId,
     required this.title,
     this.coverIsbn,
+    this.allowExternal = false,
     this.coverAuthor,
     this.coverPublisher,
   });
 
+  final bool allowExternal;
   final String editionId;
   final String title;
   final String? coverIsbn;
@@ -42,10 +44,18 @@ class CoverThumbnail extends StatelessWidget {
         return ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: FutureBuilder<Uint8List?>(
-            key: ValueKey((editionId, coverIsbn)),
+            key: ValueKey((
+              editionId,
+              coverIsbn,
+              allowExternal,
+              title,
+              coverAuthor,
+              coverPublisher,
+            )),
             future: controller.thumbnail(
               editionId,
               coverIsbn,
+              allowExternal: allowExternal,
               title: title,
               author: coverAuthor ?? '',
               publisher: coverPublisher ?? '',

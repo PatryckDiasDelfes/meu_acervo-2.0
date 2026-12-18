@@ -324,9 +324,9 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
                     'A numeração da edição comercial é independente da abrangência dos volumes originais. Deixe a abrangência vazia quando não se aplicar.',
                   ),
                   SwitchListTile(
-                    title: const Text('Buscar capa pelo ISBN'),
+                    title: const Text('Buscar capas em fontes externas'),
                     subtitle: const Text(
-                      'Consulta Google Books, Open Library e BrasilAPI quando a edição não tem capa própria.',
+                      'Permite consultar Google Books, Open Library e BrasilAPI por ISBN ou por título, autor e editora.',
                     ),
                     value: _automaticCover,
                     onChanged: _attempted

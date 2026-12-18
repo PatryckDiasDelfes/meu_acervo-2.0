@@ -19,6 +19,7 @@ void main() {
       return http.Response(
         '{"title":"One Piece","subtitle":"Coleção","isbn":"9788595084742","publisher":"Panini","editorialFormat":"three_in_one","volumeNumber":"01","originalVolumeStart":1,"originalVolumeEnd":3}',
         200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
       );
     });
     addTearDown(client.close);

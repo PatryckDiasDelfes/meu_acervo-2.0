@@ -7,7 +7,9 @@ import 'package:flutter/foundation.dart';
 import 'package:meu_acervo/features/catalog/domain/repositories/cover_repository.dart';
 
 class CoverPreviewsController extends ChangeNotifier {
-  CoverPreviewsController(this._repository);
+  CoverPreviewsController(this._repository, {BookCoverResolver? resolver})
+    : _resolver = resolver ?? BookCoverResolver.shared;
+  final BookCoverResolver _resolver;
 
   final CoverRepository _repository;
   final _covers = CoverCache();
@@ -40,46 +42,26 @@ class CoverPreviewsController extends ChangeNotifier {
 
   Future<Uint8List?> load(String editionId) => _covers.load(
     editionId,
-    () => BookCoverResolver.shared.privateCover(
-      () => _repository.load(editionId),
-    ),
+    () => _resolver.privateCover(() => _repository.load(editionId)),
   );
 
   final _external = CoverCache(cacheMisses: false);
   Future<Uint8List?> thumbnail(
     String id,
     String? isbn, {
+    bool allowExternal = false,
     String title = '',
     String author = '',
     String publisher = '',
   }) {
-    final code = isbn13(isbn ?? "");
-    if (code == null) {
-      return _external.load(
-        '$id:meta:${title.toLowerCase()}:${author.toLowerCase()}:${publisher.toLowerCase()}',
-        () => BookCoverResolver.shared.resolve(
-          '',
-          custom: () async {
-            try {
-              return await load(id);
-            } on LibraryFailure catch (e) {
-              if (e.kind == LibraryFailureKind.network || e.statusCode == 503) {
-                return null;
-              }
-              rethrow;
-            }
-          },
-          title: title,
-          author: author,
-          publisher: publisher,
-        ),
-      );
-    }
+    // Never consult a public cache or provider without consent, even by title.
+    if (!allowExternal) return load(id);
+    final code = isbn13(isbn ?? '');
     final repository = _repository;
     return _external.load(
-      '$id:$code',
-      () => BookCoverResolver.shared.resolve(
-        code,
+      '$id:${code ?? "meta"}:$title:$author:$publisher',
+      () => _resolver.resolve(
+        code ?? '',
         title: title,
         author: author,
         publisher: publisher,
@@ -93,7 +75,7 @@ class CoverPreviewsController extends ChangeNotifier {
             rethrow;
           }
         },
-        catalog: repository is CatalogCoverRepository
+        catalog: code != null && repository is CatalogCoverRepository
             ? () =>
                   (repository as CatalogCoverRepository).matchingCover(code, id)
             : null,

@@ -1,3 +1,7 @@
+import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
+import 'package:meu_acervo/features/catalog/domain/repositories/cover_repository.dart';
+import 'package:meu_acervo/core/errors/library_failure.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -28,6 +32,17 @@ Future<Uint8List> picture({bool blank = false}) async {
   image.dispose();
   drawing.dispose();
   return data!.buffer.asUint8List();
+}
+
+class _PrivateCovers implements CoverRepository {
+  @override
+  Future<Uint8List?> load(String editionId) async {
+    if (editionId == 'denied') {
+      throw const LibraryFailure('Acesso negado', statusCode: 403);
+    }
+    if (editionId == 'own') return Uint8List.fromList([1]);
+    return null;
+  }
 }
 
 void main() {
@@ -302,4 +317,87 @@ void main() {
     expect(values.every((v) => v != null), isTrue);
     expect(peak, 3);
   });
+
+  test('sem permissão não envia ISBN nem título e ignora o cache público após revogação', () async {
+    final calls = <Uri>[];
+    final bytes = await picture();
+    final resolver = BookCoverResolver(
+      MockClient((req) async {
+        calls.add(req.url);
+        if (req.url.host == 'covers.openlibrary.org') {
+          return http.Response.bytes(bytes, 200);
+        }
+        return http.Response('', 404);
+      }),
+    );
+    final previews = CoverPreviewsController(
+      _PrivateCovers(),
+      resolver: resolver,
+    );
+    addTearDown(previews.dispose);
+    expect(await previews.thumbnail('a', null, title: 'Livro privado'), isNull);
+    expect(await previews.thumbnail('a', code, title: 'Livro privado'), isNull);
+    expect(await previews.thumbnail('own', code, allowExternal: true), [1]);
+    await expectLater(
+      previews.thumbnail('denied', code, allowExternal: true),
+      throwsA(isA<LibraryFailure>()),
+    );
+    expect(calls, isEmpty);
+    expect(
+      await previews.thumbnail(
+        'a',
+        code,
+        allowExternal: true,
+        title: 'Livro privado',
+      ),
+      bytes,
+    );
+    expect(calls, isNotEmpty);
+    calls.clear();
+    expect(await previews.thumbnail('a', code, title: 'Livro privado'), isNull);
+    expect(calls, isEmpty);
+    await previews.thumbnail(
+      'b',
+      null,
+      title: 'Livro autorizado',
+      allowExternal: true,
+    );
+    expect(
+      calls.any(
+        (uri) =>
+            uri.queryParameters['q']?.contains('Livro autorizado') ?? false,
+      ),
+      isTrue,
+    );
+  });
+  test(
+    'buscas manuais, automáticas e privadas usam a mesma fila e liberam vagas',
+    () async {
+      int active = 0, peak = 0;
+      Future<void> work() async {
+        active++;
+        if (active > peak) peak = active;
+        await Future<void>.delayed(const Duration(milliseconds: 3));
+        active--;
+      }
+
+      final resolver = BookCoverResolver(
+        MockClient((req) async {
+          await work();
+          return http.Response('', 429);
+        }),
+      );
+      await Future.wait<Object?>([
+        resolver.privateCover(() async {
+          await work();
+          return null;
+        }),
+        resolver.resolve(code),
+        for (var i = 0; i < 5; i++) resolver.options(code, title: 'Teste $i'),
+      ]).timeout(const Duration(seconds: 5));
+      expect(peak, 3);
+      expect(active, 0);
+      expect(await resolver.resolve(code), isNull);
+    },
+  );
 }
