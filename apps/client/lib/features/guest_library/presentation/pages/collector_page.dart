@@ -10,7 +10,7 @@ import '../../../catalog/presentation/pages/scan_page.dart';
 import '../../data/guest_library.dart';
 import '../../data/inventory.dart';
 import '../../data/sheet.dart';
-import '../controllers/collector.dart';
+import '../../application/controllers/collector_controller.dart';
 
 class CollectorPage extends StatefulWidget {
   const CollectorPage(
@@ -20,7 +20,7 @@ class CollectorPage extends StatefulWidget {
     this.collection = '',
     super.key,
   });
-  final Collector c;
+  final CollectorController c;
   final Future<String?> Function() read;
   final GuestLibrary? guest;
   final String collection;
@@ -29,7 +29,7 @@ class CollectorPage extends StatefulWidget {
 }
 
 class _CollectorPageState extends State<CollectorPage> {
-  Collector get c => widget.c;
+  CollectorController get c => widget.c;
   final query = TextEditingController();
   String mode = 'Todos';
   bool busy = false;
