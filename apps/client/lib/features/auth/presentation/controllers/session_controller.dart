@@ -44,6 +44,7 @@ class SessionController extends ChangeNotifier {
     await _auth.refreshSession();
     notifyListeners();
   }
+
   String? get account => session?.user.email;
 
   Future<void> signIn(String email, String password) async {

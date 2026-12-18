@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/shared/widgets/page_intro.dart';
+
 import '../../data/admin_repository.dart';
 import '../../domain/entities/admin_account.dart';
 import '../../domain/entities/catalog_health.dart';
@@ -66,12 +67,31 @@ class _AdminDashboardContent extends StatelessWidget {
               if (controller.health case final health?) ...[
                 _HealthSummary(health: health),
                 const SizedBox(height: 20),
-                Text('Completude dos metadados', style: theme.textTheme.titleLarge),
+                Text(
+                  'Completude dos metadados',
+                  style: theme.textTheme.titleLarge,
+                ),
                 const SizedBox(height: 8),
-                _MetricRow(label: 'ISBN ausente', value: health.missingIsbn, total: health.editions),
-                _MetricRow(label: 'Autor ausente', value: health.missingAuthor, total: health.editions),
-                _MetricRow(label: 'Editora ausente', value: health.missingPublisher, total: health.editions),
-                _MetricRow(label: 'Formato não identificado', value: health.missingFormat, total: health.editions),
+                _MetricRow(
+                  label: 'ISBN ausente',
+                  value: health.missingIsbn,
+                  total: health.editions,
+                ),
+                _MetricRow(
+                  label: 'Autor ausente',
+                  value: health.missingAuthor,
+                  total: health.editions,
+                ),
+                _MetricRow(
+                  label: 'Editora ausente',
+                  value: health.missingPublisher,
+                  total: health.editions,
+                ),
+                _MetricRow(
+                  label: 'Formato não identificado',
+                  value: health.missingFormat,
+                  total: health.editions,
+                ),
                 const SizedBox(height: 20),
                 Text('Fila de revisão', style: theme.textTheme.titleLarge),
                 Card(
@@ -93,13 +113,20 @@ class _AdminDashboardContent extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 24),
-              Text('Administradores e usuários', style: theme.textTheme.titleLarge),
+              Text(
+                'Administradores e usuários',
+                style: theme.textTheme.titleLarge,
+              ),
               const SizedBox(height: 8),
-              Text(controller.isOwner
-                  ? 'Novas contas recebem acesso comum. Somente esta conta proprietária pode conceder ou revogar o papel administrativo.'
-                  : 'Você pode consultar os papéis, mas somente delfesne@gmail.com pode conceder ou revogar o papel administrativo.'),
+              Text(
+                controller.isOwner
+                    ? 'Novas contas recebem acesso comum. Somente esta conta proprietária pode conceder ou revogar o papel administrativo.'
+                    : 'Você pode consultar os papéis, mas somente delfesne@gmail.com pode conceder ou revogar o papel administrativo.',
+              ),
               if (controller.accounts.isEmpty && !controller.loading)
-                const Card(child: ListTile(title: Text('Nenhuma conta encontrada.'))),
+                const Card(
+                  child: ListTile(title: Text('Nenhuma conta encontrada.')),
+                ),
               for (final account in controller.accounts)
                 _AccountTile(account: account, canManage: controller.isOwner),
             ],
@@ -126,7 +153,10 @@ class _HealthSummary extends StatelessWidget {
       _MetricCard(label: 'Obras publicadas', value: health.works),
       _MetricCard(label: 'Edições', value: health.editions),
       _MetricCard(label: 'Edições completas', value: health.completeMetadata),
-      _MetricCard(label: 'Pendências', value: health.pendingCorrections + health.pendingPublications),
+      _MetricCard(
+        label: 'Pendências',
+        value: health.pendingCorrections + health.pendingPublications,
+      ),
     ],
   );
 }
@@ -154,7 +184,11 @@ class _MetricCard extends StatelessWidget {
 }
 
 class _MetricRow extends StatelessWidget {
-  const _MetricRow({required this.label, required this.value, required this.total});
+  const _MetricRow({
+    required this.label,
+    required this.value,
+    required this.total,
+  });
   final String label;
   final int value;
   final int total;
@@ -191,46 +225,63 @@ class _AccountTile extends StatelessWidget {
     final controller = context.read<AdminController>();
     return Card(
       child: ListTile(
-        leading: Icon(account.isAdmin ? Icons.admin_panel_settings : Icons.person_outline),
+        leading: Icon(
+          account.isAdmin ? Icons.admin_panel_settings : Icons.person_outline,
+        ),
         title: Text(account.email),
         subtitle: Text(account.isAdmin ? 'Administrador' : 'Usuário comum'),
-        trailing: canManage ? PopupMenuButton<String>(
-          enabled: !controller.saving,
-          tooltip: 'Alterar permissões',
-          onSelected: (role) async {
-            final makeAdmin = role == 'admin';
-            final confirmed = await showDialog<bool>(
-              context: context,
-              builder: (dialogContext) => AlertDialog(
-                title: Text(makeAdmin ? 'Conceder administração?' : 'Revogar administração?'),
-                content: Text(
-                  makeAdmin
-                      ? 'A conta ${account.email} poderá acessar o painel global e administrar permissões.'
-                      : 'A conta ${account.email} perderá o acesso administrativo.',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialogContext, false),
-                    child: const Text('Cancelar'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(dialogContext, true),
-                    child: const Text('Confirmar'),
-                  ),
+        trailing: canManage
+            ? PopupMenuButton<String>(
+                enabled: !controller.saving,
+                tooltip: 'Alterar permissões',
+                onSelected: (role) async {
+                  final makeAdmin = role == 'admin';
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: Text(
+                        makeAdmin
+                            ? 'Conceder administração?'
+                            : 'Revogar administração?',
+                      ),
+                      content: Text(
+                        makeAdmin
+                            ? 'A conta ${account.email} poderá acessar o painel global e administrar permissões.'
+                            : 'A conta ${account.email} perderá o acesso administrativo.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext, false),
+                          child: const Text('Cancelar'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(dialogContext, true),
+                          child: const Text('Confirmar'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed == true && context.mounted) {
+                    await controller.setRole(
+                      email: account.email,
+                      admin: makeAdmin,
+                    );
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (!account.isAdmin)
+                    const PopupMenuItem(
+                      value: 'admin',
+                      child: Text('Conceder administrador'),
+                    )
+                  else
+                    const PopupMenuItem(
+                      value: 'user',
+                      child: Text('Revogar administrador'),
+                    ),
                 ],
-              ),
-            );
-            if (confirmed == true && context.mounted) {
-              await controller.setRole(email: account.email, admin: makeAdmin);
-            }
-          },
-          itemBuilder: (_) => [
-            if (!account.isAdmin)
-              const PopupMenuItem(value: 'admin', child: Text('Conceder administrador'))
-            else
-              const PopupMenuItem(value: 'user', child: Text('Revogar administrador')),
-          ],
-        ) : null,
+              )
+            : null,
       ),
     );
   }
