@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/core/theme/theme_controller.dart';
-import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
+import 'package:meu_acervo/features/epub/pages/epub_library_page.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
 import 'package:meu_acervo/features/home/presentation/pages/guest_access_page.dart';
 import 'package:meu_acervo/features/home/presentation/pages/guest_home_page.dart';
