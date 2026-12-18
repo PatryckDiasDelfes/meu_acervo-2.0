@@ -22,6 +22,7 @@ export class AdminController {
   @Get('catalog/health')
   @UseGuards(AdminGuard)
   @Header('Cache-Control', 'private, no-store')
+  @ApiOkResponse({ schema: { type: 'object', additionalProperties: { type: 'number' } } })
   catalogHealth(@Req() request: AccountRequest) {
     return this.admin.catalogHealth(request);
   }
@@ -29,12 +30,14 @@ export class AdminController {
   @Get('accounts')
   @UseGuards(AdminGuard)
   @Header('Cache-Control', 'private, no-store')
+  @ApiOkResponse({ schema: { type: 'array', items: { type: 'object' } } })
   accounts(@Req() request: AccountRequest) {
     return this.admin.accounts(request);
   }
 
   @Put('accounts/role')
   @UseGuards(AdminGuard)
+  @ApiOkResponse({ schema: { type: 'object', properties: { id: { type: 'string', format: 'uuid' }, email: { type: 'string', format: 'email' }, role: { type: 'string', enum: ['user', 'admin'] } } } })
   setAccountRole(@Req() request: AccountRequest, @Body() input: AdminRoleDto) {
     return this.admin.setAccountRole(request, input.email.trim(), input.role);
   }
