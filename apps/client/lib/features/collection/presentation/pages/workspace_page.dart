@@ -165,7 +165,7 @@ class _WorkspacePageState extends State<WorkspacePage>
       builder: (_) {
         final dialog = ManualEditionDialog(
           suggestion: suggestion,
-          initialIsbn: initialIsbn,
+          initialIsbn: initialIsbn ?? isbnCandidate(_query.text),
           initialCategory: suggestion == null ? null : library.searchCategory,
         );
         if (store == null) return dialog;
