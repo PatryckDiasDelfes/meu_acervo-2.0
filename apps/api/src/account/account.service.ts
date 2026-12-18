@@ -36,7 +36,7 @@ export class AccountService {
       }
       await db.query('select system.erase_current_account()');
       await db.query('insert into system.account_cover_cleanup(owner_id) values ($1)', [req.accountId]);
-    });
+    }, { serialize: true });
     await this.cleanCovers(req.accountId);
     return { deleted: true };
   }
