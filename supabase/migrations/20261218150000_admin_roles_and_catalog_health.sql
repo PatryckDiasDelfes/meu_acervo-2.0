@@ -8,7 +8,7 @@ create table system.account_roles (
   constraint account_role_owner_must_be_admin check (not is_owner or role = 'admin')
 );
 alter table system.account_roles enable row level security;
-revoke all on system.account_roles from public, anon, authenticated;
+revoke all on system.account_roles from public;
 grant usage on schema system to meu_acervo_api;
 
 alter table catalog.editions
@@ -30,7 +30,7 @@ language sql stable security definer set search_path = '' as $$
       and r.role = 'admin'
   );
 $$;
-revoke all on function system.is_admin() from public, anon, authenticated;
+revoke all on function system.is_admin() from public;
 grant execute on function system.is_admin() to meu_acervo_api;
 
 create function system.is_admin_owner() returns boolean
@@ -41,7 +41,7 @@ language sql stable security definer set search_path = '' as $$
       and r.role = 'admin' and r.is_owner
   );
 $$;
-revoke all on function system.is_admin_owner() from public, anon, authenticated;
+revoke all on function system.is_admin_owner() from public;
 grant execute on function system.is_admin_owner() to meu_acervo_api;
 
 create function system.assign_default_account_role() returns trigger
@@ -56,7 +56,7 @@ begin
   return new;
 end;
 $$;
-revoke all on function system.assign_default_account_role() from public, anon, authenticated;
+revoke all on function system.assign_default_account_role() from public;
 create trigger meu_acervo_assign_default_account_role
 after insert on auth.users for each row
 execute function system.assign_default_account_role();
@@ -90,7 +90,7 @@ begin
   ), '[]'::jsonb);
 end;
 $$;
-revoke all on function system.admin_list_accounts() from public, anon, authenticated;
+revoke all on function system.admin_list_accounts() from public;
 grant execute on function system.admin_list_accounts() to meu_acervo_api;
 
 create function system.admin_set_account_role(p_email text, p_role text) returns jsonb
@@ -144,7 +144,7 @@ begin
     'role', p_role, 'createdAt', v_target.created_at);
 end;
 $$;
-revoke all on function system.admin_set_account_role(text, text) from public, anon, authenticated;
+revoke all on function system.admin_set_account_role(text, text) from public;
 grant execute on function system.admin_set_account_role(text, text) to meu_acervo_api;
 
 create function system.admin_catalog_overview() returns jsonb
@@ -169,7 +169,7 @@ begin
   );
 end;
 $$;
-revoke all on function system.admin_catalog_overview() from public, anon, authenticated;
+revoke all on function system.admin_catalog_overview() from public;
 grant execute on function system.admin_catalog_overview() to meu_acervo_api;
 
 
@@ -184,7 +184,7 @@ create table system.catalog_source_metrics (
   last_success_at timestamptz
 );
 alter table system.catalog_source_metrics enable row level security;
-revoke all on system.catalog_source_metrics from public, anon, authenticated;
+revoke all on system.catalog_source_metrics from public;
 
 create function system.record_catalog_source_result(
   p_provider text,
@@ -224,7 +224,7 @@ begin
     last_success_at = coalesce(excluded.last_success_at, system.catalog_source_metrics.last_success_at);
 end;
 $$;
-revoke all on function system.record_catalog_source_result(text, text, integer) from public, anon, authenticated;
+revoke all on function system.record_catalog_source_result(text, text, integer) from public;
 grant execute on function system.record_catalog_source_result(text, text, integer) to meu_acervo_api;
 
 create function system.admin_catalog_source_metrics() returns jsonb
@@ -249,5 +249,5 @@ begin
   ), '[]'::jsonb);
 end;
 $$;
-revoke all on function system.admin_catalog_source_metrics() from public, anon, authenticated;
+revoke all on function system.admin_catalog_source_metrics() from public;
 grant execute on function system.admin_catalog_source_metrics() to meu_acervo_api;
