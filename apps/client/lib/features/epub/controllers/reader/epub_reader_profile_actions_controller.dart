@@ -81,3 +81,4 @@ class EpubReaderProfileActionsController {
     await updatePreferences(preferences().withReadingAppearance(defaults));
   }
 }
+

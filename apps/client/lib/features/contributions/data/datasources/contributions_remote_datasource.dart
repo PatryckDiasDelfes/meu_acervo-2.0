@@ -34,10 +34,13 @@ class ContributionsRemoteDataSource {
         'label': label,
         'publisher': publisher,
         'isbn': isbn,
-        if (editorialFormat != null) 'editorialFormat': _formatName(editorialFormat),
-        if (editorialFormatLabel.trim().isNotEmpty) 'editorialFormatLabel': editorialFormatLabel.trim(),
+        if (editorialFormat != null)
+          'editorialFormat': _formatName(editorialFormat),
+        if (editorialFormatLabel.trim().isNotEmpty)
+          'editorialFormatLabel': editorialFormatLabel.trim(),
         if (volumeNumber.trim().isNotEmpty) 'volumeNumber': volumeNumber.trim(),
-        if (originalVolumeStart != null) 'originalVolumeStart': originalVolumeStart,
+        if (originalVolumeStart != null)
+          'originalVolumeStart': originalVolumeStart,
         if (originalVolumeEnd != null) 'originalVolumeEnd': originalVolumeEnd,
       },
     ) as Map<String, dynamic>;
@@ -76,3 +79,4 @@ class ContributionsRemoteDataSource {
     );
   }
 }
+Formatted 1 file (1 changed) in 0.01 seconds.

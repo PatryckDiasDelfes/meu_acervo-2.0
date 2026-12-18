@@ -220,17 +220,18 @@ class _Panel extends StatelessWidget {
   );
 }
 
-String? _editorialFormatName(Edition edition) => switch (edition.editorialFormat) {
-  EditorialFormat.standard => 'Volume convencional',
-  EditorialFormat.twoInOne => '2 em 1',
-  EditorialFormat.threeInOne => '3 em 1',
-  EditorialFormat.omnibus => 'Omnibus',
-  EditorialFormat.remix => 'Remix',
-  EditorialFormat.special => 'Edição especial',
-  EditorialFormat.box => 'Box',
-  EditorialFormat.other => edition.editorialFormatLabel ?? 'Outro formato',
-  null => null,
-};
+String? _editorialFormatName(Edition edition) =>
+    switch (edition.editorialFormat) {
+      EditorialFormat.standard => 'Volume convencional',
+      EditorialFormat.twoInOne => '2 em 1',
+      EditorialFormat.threeInOne => '3 em 1',
+      EditorialFormat.omnibus => 'Omnibus',
+      EditorialFormat.remix => 'Remix',
+      EditorialFormat.special => 'Edição especial',
+      EditorialFormat.box => 'Box',
+      EditorialFormat.other => edition.editorialFormatLabel ?? 'Outro formato',
+      null => null,
+    };
 
 class _EditionTile extends StatelessWidget {
   const _EditionTile({
@@ -260,7 +261,8 @@ class _EditionTile extends StatelessWidget {
       edition.label,
       if (edition.volumeNumber != null) 'Volume ${edition.volumeNumber}',
       if (_editorialFormatName(edition) case final format?) format,
-      if (edition.originalVolumeStart != null && edition.originalVolumeEnd != null)
+      if (edition.originalVolumeStart != null &&
+          edition.originalVolumeEnd != null)
         'Originais ${edition.originalVolumeStart}–${edition.originalVolumeEnd}',
       ?edition.publisher,
       ?edition.isbn,
@@ -275,10 +277,14 @@ class _EditionTile extends StatelessWidget {
         child: ListTile(
           onTap: add ?? open,
           title: Text(edition.title),
-          subtitle: Text([
-            if (edition.category != Category.manga && edition.subtitle?.isNotEmpty == true) edition.subtitle!,
-            metadata,
-          ].join(' · ')),
+          subtitle: Text(
+            [
+              if (edition.category != Category.manga &&
+                  edition.subtitle?.isNotEmpty == true)
+                edition.subtitle!,
+              metadata,
+            ].join(' · '),
+          ),
           trailing:
               add == null &&
                   publication == null &&
@@ -329,3 +335,4 @@ class _EditionTile extends StatelessWidget {
     );
   }
 }
+Formatted 1 file (1 changed) in 0.02 seconds.

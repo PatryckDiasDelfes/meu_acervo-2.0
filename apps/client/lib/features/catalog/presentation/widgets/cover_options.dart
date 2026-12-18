@@ -27,7 +27,12 @@ class CoverOptions extends StatelessWidget {
       icon: const Icon(Icons.collections_outlined),
       label: const Text('Buscar capas por ISBN, título e autor'),
       onPressed: () async {
-        final options = BookCoverResolver.shared.options(isbn, title: title, author: author, publisher: publisher);
+        final options = BookCoverResolver.shared.options(
+          isbn,
+          title: title,
+          author: author,
+          publisher: publisher,
+        );
         final result = await showDialog<Uint8List>(
           context: context,
           builder: (dialog) => AlertDialog(
@@ -87,3 +92,4 @@ class CoverOptions extends StatelessWidget {
     );
   }
 }
+Formatted 1 file (1 changed) in 0.01 seconds.

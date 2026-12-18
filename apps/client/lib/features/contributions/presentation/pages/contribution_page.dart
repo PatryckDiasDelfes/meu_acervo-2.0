@@ -57,11 +57,19 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
         widget.initialIsbn,
   );
   late final _author = TextEditingController(text: widget.suggestion?.author);
-  late final _subtitle = TextEditingController(text: widget.suggestion?.subtitle);
-  late final _volumeNumber = TextEditingController(text: widget.suggestion?.volumeNumber);
+  late final _subtitle = TextEditingController(
+    text: widget.suggestion?.subtitle,
+  );
+  late final _volumeNumber = TextEditingController(
+    text: widget.suggestion?.volumeNumber,
+  );
   late final _formatLabel = TextEditingController();
-  late final _originalVolumeStart = TextEditingController(text: widget.suggestion?.originalVolumeStart?.toString());
-  late final _originalVolumeEnd = TextEditingController(text: widget.suggestion?.originalVolumeEnd?.toString());
+  late final _originalVolumeStart = TextEditingController(
+    text: widget.suggestion?.originalVolumeStart?.toString(),
+  );
+  late final _originalVolumeEnd = TextEditingController(
+    text: widget.suggestion?.originalVolumeEnd?.toString(),
+  );
   EditorialFormat? _editorialFormat;
   bool _automaticCover = false;
   final _workId = const Uuid().v4();
@@ -110,9 +118,14 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
     final start = int.tryParse(startText);
     final end = int.tryParse(endText);
     if ((startText.isEmpty != endText.isEmpty) ||
-        (startText.isNotEmpty && (start == null || end == null || start < 1 || end < start))) {
+        (startText.isNotEmpty &&
+            (start == null || end == null || start < 1 || end < start))) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Informe uma abrangência original válida: início e fim.')),
+        const SnackBar(
+          content: Text(
+            'Informe uma abrangência original válida: início e fim.',
+          ),
+        ),
       );
       return;
     }
@@ -245,12 +258,20 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
                 if (widget.correction == null) ...[
                   _field(_author, 'Autor', 200),
                   const SizedBox(height: 4),
-                  Text('Formato editorial', style: Theme.of(context).textTheme.titleSmall),
+                  Text(
+                    'Formato editorial',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                   DropdownButtonFormField<EditorialFormat?>(
                     initialValue: _editorialFormat,
-                    decoration: const InputDecoration(labelText: 'Formato identificado pela API ou preenchido manualmente'),
+                    decoration: const InputDecoration(
+                      labelText: 'Formato identificado pela API ou preenchido manualmente',
+                    ),
                     items: [
-                      const DropdownMenuItem<EditorialFormat?>(value: null, child: Text('Não identificado')),
+                      const DropdownMenuItem<EditorialFormat?>(
+                        value: null,
+                        child: Text('Não identificado'),
+                      ),
                       for (final format in EditorialFormat.values)
                         DropdownMenuItem<EditorialFormat?>(
                           value: format,
@@ -266,17 +287,42 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
                           }),
                         ),
                     ],
-                    onChanged: _attempted ? null : (value) => setState(() => _editorialFormat = value),
+                    onChanged: _attempted
+                        ? null
+                        : (value) => setState(() => _editorialFormat = value),
                   ),
                   if (_editorialFormat == EditorialFormat.other)
-                    _field(_formatLabel, 'Descreva o formato', 80, required: true),
+                    _field(
+                      _formatLabel,
+                      'Descreva o formato',
+                      80,
+                      required: true,
+                    ),
                   _field(_volumeNumber, 'Número da edição comercial', 32),
-                  Row(children: [
-                    Expanded(child: _field(_originalVolumeStart, 'Volume original inicial', 5, keyboard: TextInputType.number)),
-                    const SizedBox(width: 10),
-                    Expanded(child: _field(_originalVolumeEnd, 'Volume original final', 5, keyboard: TextInputType.number)),
-                  ]),
-                  const Text('A numeração da edição comercial é independente da abrangência dos volumes originais. Deixe a abrangência vazia quando não se aplicar.'),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _field(
+                          _originalVolumeStart,
+                          'Volume original inicial',
+                          5,
+                          keyboard: TextInputType.number,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _field(
+                          _originalVolumeEnd,
+                          'Volume original final',
+                          5,
+                          keyboard: TextInputType.number,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Text(
+                    'A numeração da edição comercial é independente da abrangência dos volumes originais. Deixe a abrangência vazia quando não se aplicar.',
+                  ),
                   SwitchListTile(
                     title: const Text('Buscar capa pelo ISBN'),
                     subtitle: const Text(
@@ -552,3 +598,4 @@ class _ContributionsPageState extends State<ContributionsPage> {
     );
   }
 }
+Formatted 1 file (1 changed) in 0.04 seconds.

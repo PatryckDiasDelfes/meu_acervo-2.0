@@ -46,7 +46,13 @@ class CoverPreviewsController extends ChangeNotifier {
   );
 
   final _external = CoverCache(cacheMisses: false);
-  Future<Uint8List?> thumbnail(String id, String? isbn, {String title = '', String author = '', String publisher = ''}) {
+  Future<Uint8List?> thumbnail(
+    String id,
+    String? isbn, {
+    String title = '',
+    String author = '',
+    String publisher = '',
+  }) {
     final code = isbn13(isbn ?? "");
     if (code == null) {
       return _external.load(
@@ -57,7 +63,8 @@ class CoverPreviewsController extends ChangeNotifier {
             try {
               return await load(id);
             } on LibraryFailure catch (e) {
-              if (e.kind == LibraryFailureKind.network || e.statusCode == 503) return null;
+              if (e.kind == LibraryFailureKind.network || e.statusCode == 503)
+                return null;
               rethrow;
             }
           },
@@ -114,3 +121,4 @@ class CoverPreviewsController extends ChangeNotifier {
     super.dispose();
   }
 }
+Formatted 1 file (1 changed) in 0.01 seconds.

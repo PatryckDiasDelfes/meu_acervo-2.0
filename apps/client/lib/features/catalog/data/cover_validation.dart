@@ -13,8 +13,12 @@ Future<bool> validCover(Uint8List bytes) async {
     descriptor = await ui.ImageDescriptor.encoded(buffer);
     final width = descriptor.width;
     final height = descriptor.height;
-    if (width < 72 || height < 90 || width * height > 12000000 ||
-        width / height > 1.6 || height / width > 3.5) return false;
+    if (width < 72 ||
+        height < 90 ||
+        width * height > 12000000 ||
+        width / height > 1.6 ||
+        height / width > 3.5)
+      return false;
     codec = await descriptor.instantiateCodec();
     return codec.frameCount == 1;
   } catch (_) {
@@ -25,3 +29,4 @@ Future<bool> validCover(Uint8List bytes) async {
     buffer?.dispose();
   }
 }
+Formatted 1 file (1 changed) in 0.01 seconds.

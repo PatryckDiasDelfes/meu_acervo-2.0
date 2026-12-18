@@ -280,3 +280,4 @@ class EpubReaderMoreSettingsTab extends StatelessWidget {
     ],
   );
 }
+

@@ -29,15 +29,22 @@ class BookCoverResolver {
       final gate = Completer<void>();
       _waiting.add(gate);
       await gate.future;
-    } else { _active++; }
-    try { return await action(); }
-    finally {
-      if (_waiting.isEmpty) { _active--; }
-      else { _waiting.removeFirst().complete(); }
+    } else {
+      _active++;
+    }
+    try {
+      return await action();
+    } finally {
+      if (_waiting.isEmpty) {
+        _active--;
+      } else {
+        _waiting.removeFirst().complete();
+      }
     }
   }
 
-  Future<LazyBox<Uint8List>> _disk() => Hive.openLazyBox<Uint8List>('public_isbn_covers_v1');
+  Future<LazyBox<Uint8List>> _disk() =>
+      Hive.openLazyBox<Uint8List>('public_isbn_covers_v1');
 
   Future<Uint8List?> _cached(String key) async {
     try {
@@ -55,7 +62,9 @@ class BookCoverResolver {
       'meta:${title.trim().toLowerCase()}|${author.trim().toLowerCase()}|${publisher.trim().toLowerCase()}';
 
   Future<Uint8List?> _metadata({
-    required String title, String author = '', String publisher = '',
+    required String title,
+    String author = '',
+    String publisher = '',
   }) async {
     if (title.trim().length < 3) return null;
     final key = _metadataKey(title, author, publisher);
@@ -67,14 +76,20 @@ class BookCoverResolver {
     final cached = await _cached(key);
     if (cached != null) return cached;
     return _pending[key] ??= _limited(() async {
-      final options = await _sources.byMetadata(title:title, author:author, publisher:publisher);
+      final options = await _sources.byMetadata(
+        title: title,
+        author: author,
+        publisher: publisher,
+      );
       if (options.isEmpty) {
         _metadataMisses[key] = DateTime.now().add(const Duration(minutes: 30));
         return null;
       }
       _metadataMisses.remove(key);
       final bytes = options.first.bytes;
-      try { await (await _disk()).put(key, bytes); } catch (_) {}
+      try {
+        await (await _disk()).put(key, bytes);
+      } catch (_) {}
       return bytes;
     }).whenComplete(() => _pending.remove(key));
   }
@@ -93,7 +108,7 @@ class BookCoverResolver {
     if (code == null) {
       final local = await catalog?.call();
       if (local != null) return local;
-      return _metadata(title:title, author:author, publisher:publisher);
+      return _metadata(title: title, author: author, publisher: publisher);
     }
     if (catalog != null) {
       final cached = await _cached(code);
@@ -109,35 +124,47 @@ class BookCoverResolver {
       for (final source in CoverSource.values) {
         final bytes = await _sources.fetch(source, code);
         if (bytes == null) continue;
-        try { await (await _disk()).put(code, bytes); } catch (_) {}
+        try {
+          await (await _disk()).put(code, bytes);
+        } catch (_) {}
         return bytes;
       }
       return null;
     }).whenComplete(() => _pending.remove(code)));
     if (found != null) return found;
-    return _metadata(title:title, author:author, publisher:publisher);
+    return _metadata(title: title, author: author, publisher: publisher);
   }
 
   Future<List<CoverOption>> options(
-    String raw, {String title = '', String author = '', String publisher = ''}
-  ) async {
+    String raw, {
+    String title = '',
+    String author = '',
+    String publisher = '',
+  }) async {
     final code = isbn13(raw);
     final result = <CoverOption>[];
     if (code != null) {
       for (final source in CoverSource.values) {
         final bytes = await _sources.fetch(source, code);
-        if (bytes != null && !result.any((item) => listEquals(item.bytes, bytes))) {
-          result.add((bytes:bytes, source:source.label));
+        if (bytes != null &&
+            !result.any((item) => listEquals(item.bytes, bytes))) {
+          result.add((bytes: bytes, source: source.label));
         }
       }
     }
     if (result.length < 4 && title.trim().length >= 3) {
-      final extra = await _sources.byMetadata(title:title, author:author, publisher:publisher);
+      final extra = await _sources.byMetadata(
+        title: title,
+        author: author,
+        publisher: publisher,
+      );
       for (final item in extra) {
-        if (!result.any((existing) => listEquals(existing.bytes,item.bytes))) result.add(item);
+        if (!result.any((existing) => listEquals(existing.bytes, item.bytes)))
+          result.add(item);
         if (result.length >= 6) break;
       }
     }
     return result;
   }
 }
+Formatted 1 file (1 changed) in 0.01 seconds.
