@@ -4,6 +4,8 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:meu_acervo/features/collection/data/background.dart';
+import 'package:meu_acervo/features/collection/data/datasources/workspace_catalog_data_source.dart';
+import 'package:meu_acervo/features/collection/domain/workspace_catalog.dart';
 import 'package:meu_acervo/core/router/app_router.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
@@ -196,6 +198,9 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
     child: MultiProvider(
       providers: [
         Provider<AcervoApi>.value(value: _api),
+        Provider<WorkspaceCatalog>(
+          create: (_) => WorkspaceCatalogDataSource(_api),
+        ),
         ChangeNotifierProvider<ThemeController>.value(value: widget.appearance),
         Provider<ReadingRepository>.value(value: _readingRepository),
         Provider<OrganizationRepository>.value(value: _orgRepository),
