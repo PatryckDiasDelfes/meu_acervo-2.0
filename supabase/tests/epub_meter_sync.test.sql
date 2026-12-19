@@ -50,11 +50,25 @@ select ok(
 select ok(
   not has_table_privilege('service_role', 'public.epub_meter_events', 'SELECT')
   and not has_table_privilege('service_role', 'public.epub_meter_events', 'INSERT')
+  and not has_table_privilege('service_role', 'public.epub_meter_events', 'UPDATE')
+  and not has_table_privilege('service_role', 'public.epub_meter_events', 'DELETE')
+  and not has_table_privilege('meu_acervo_api', 'public.epub_meter_events', 'SELECT')
+  and not has_table_privilege('meu_acervo_api', 'public.epub_meter_events', 'INSERT')
+  and not has_table_privilege('meu_acervo_api', 'public.epub_meter_events', 'UPDATE')
+  and not has_table_privilege('meu_acervo_api', 'public.epub_meter_events', 'DELETE')
   and not has_sequence_privilege('anon', 'public.epub_meter_events_seq_seq', 'USAGE')
+  and not has_sequence_privilege('anon', 'public.epub_meter_events_seq_seq', 'SELECT')
+  and not has_sequence_privilege('anon', 'public.epub_meter_events_seq_seq', 'UPDATE')
   and not has_sequence_privilege('authenticated', 'public.epub_meter_events_seq_seq', 'USAGE')
+  and not has_sequence_privilege('authenticated', 'public.epub_meter_events_seq_seq', 'SELECT')
+  and not has_sequence_privilege('authenticated', 'public.epub_meter_events_seq_seq', 'UPDATE')
   and not has_sequence_privilege('service_role', 'public.epub_meter_events_seq_seq', 'USAGE')
-  and not has_sequence_privilege('meu_acervo_api', 'public.epub_meter_events_seq_seq', 'USAGE'),
-  'client and privileged API roles cannot access the event table or identity sequence directly'
+  and not has_sequence_privilege('service_role', 'public.epub_meter_events_seq_seq', 'SELECT')
+  and not has_sequence_privilege('service_role', 'public.epub_meter_events_seq_seq', 'UPDATE')
+  and not has_sequence_privilege('meu_acervo_api', 'public.epub_meter_events_seq_seq', 'USAGE')
+  and not has_sequence_privilege('meu_acervo_api', 'public.epub_meter_events_seq_seq', 'SELECT')
+  and not has_sequence_privilege('meu_acervo_api', 'public.epub_meter_events_seq_seq', 'UPDATE'),
+  'privileged API roles cannot access the event table or identity sequence directly'
 );
 select ok(
   has_function_privilege('authenticated', 'app_private.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE')
