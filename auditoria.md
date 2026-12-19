@@ -800,7 +800,7 @@ A decisão sobre AUD-025 não encerra a Rodada 6 nem libera merge. Permanecem, e
 
 ### Migrations aplicadas ao banco hospedado
 
-As quatro migrations abaixo foram aplicadas com sucesso, em sequência:
+As cinco migrations abaixo foram aplicadas com sucesso, em sequência: 
 
 | Versão registrada no Supabase | Migration | Resultado |
 |---|---|---|
@@ -808,6 +808,7 @@ As quatro migrations abaixo foram aplicadas com sucesso, em sequência:
 | `20261219133430` | `epub_meter_sync` | Aplicada |
 | `20261219133432` | `verified_owner_bootstrap` | Aplicada |
 | `20261219133438` | `revoked_accounts_rls` | Aplicada |
+| `20261219142210` | `epub_meter_rpc_privileges` | Aplicada |
 
 Os arquivos da branch foram renomeados para usar exatamente as versões registradas no histórico hospedado, evitando que o próximo `db push` tente reaplicar os mesmos DDLs por divergência de timestamp:
 
@@ -815,28 +816,32 @@ Os arquivos da branch foram renomeados para usar exatamente as versões registra
 - `supabase/migrations/20261219133430_epub_meter_sync.sql`
 - `supabase/migrations/20261219133432_verified_owner_bootstrap.sql`
 - `supabase/migrations/20261219133438_revoked_accounts_rls.sql`
+- `supabase/migrations/20261219142210_epub_meter_rpc_privileges.sql`
 
 ### Alterações e verificações de banco
 
 1. **EPUB meter:** criada `public.epub_meter_events`, com chave de sequência, validações de intervalo/hash, índice incremental e RLS.
-2. **RPC de sincronização:** `public.sync_epub_meter` atualizada para `SECURITY INVOKER`, validação de identidade/payload, limite de 100 eventos, políticas por `auth.uid()` e advisory transaction lock por conta/livro.
+2. **RPC de sincronização:** `public.sync_epub_meter` opera como `SECURITY DEFINER`, owner `postgres`, `search_path` vazio e validação obrigatória de `auth.uid()`/`p_owner`, hash, cursor e payload. A função é a única via de cliente; `EXECUTE` é concedido somente a `authenticated`. O advisory transaction lock por conta/livro serializa a alocação de sequência.
 3. **Bootstrap do proprietário:** trigger atualizado para promover `delfesne@gmail.com` somente com e-mail confirmado; a conta hospedada permaneceu confirmada como `admin`, `is_owner=true` e claim `meu_acervo_admin=true`.
 4. **Worker de empréstimos:** removido `EXECUTE` de `notifications.enqueue_overdue_loan_events(integer)` do papel compartilhado `meu_acervo_api`; o papel `postgres`, dono do cron, manteve execução.
 5. **Marcadores de revogação:** RLS habilitado em `system.revoked_accounts`, sem policies e sem grants diretos para `PUBLIC`, `anon`, `authenticated` ou `meu_acervo_api`.
 6. **Funções de revogação:** `system.current_account_revoked()` e `system.erase_current_account()` continuam `SECURITY DEFINER`, com owner `postgres`, `search_path` vazio e execução concedida ao papel interno da API. O owner `postgres` tem `BYPASSRLS`, permitindo que essas funções internas mantenham o caminho de acesso sem policy de cliente.
+7. **Privilégios do EPUB meter:** removidos grants diretos da tabela e da sequência de identidade para `PUBLIC`, `anon`, `authenticated`, `service_role` e `meu_acervo_api`; RLS permanece ligado e sem policies. A RPC validada é o único caminho de acesso para o cliente autenticado.
 
 ### Validação executada no projeto hospedado
 
 | Verificação | Resultado observado |
 |---|---|
-| Histórico de migrations | As quatro novas entradas aparecem no histórico |
+| Histórico de migrations | As cinco novas entradas aparecem no histórico; a última é `20261219142210` |
 | `system.revoked_accounts` | RLS ligado; zero policies |
 | Grants diretos na tabela de revogação | Nenhum para cliente/API |
 | Owner das funções de revogação | `postgres` |
 | `SECURITY DEFINER` e `search_path` | Confirmados nas duas funções |
 | Execução de `current_account_revoked()` após RLS | Executou e retornou `false` para a conta proprietária não revogada |
-| `public.epub_meter_events` | Existe e tem RLS |
-| RPC `sync_epub_meter` | `SECURITY INVOKER`; anon sem EXECUTE; authenticated com EXECUTE |
+| `public.epub_meter_events` | Existe, RLS ligado e zero policies |
+| Grants diretos na tabela EPUB meter | Nenhum para `anon`, `authenticated`, `service_role` ou `meu_acervo_api` |
+| Grants diretos na sequência EPUB meter | Nenhum para `anon`, `authenticated`, `service_role` ou `meu_acervo_api` |
+| RPC `sync_epub_meter` | `SECURITY DEFINER`, owner `postgres`, `search_path` vazio; somente `authenticated` tem EXECUTE |
 | Teste funcional da RPC | Lote vazio executado como `authenticated`; retornou zero eventos e transação foi revertida |
 | Worker global | `meu_acervo_api` sem EXECUTE; `postgres` com EXECUTE |
 | Conta proprietária | Continua confirmada, admin e owner |
@@ -846,20 +851,23 @@ Os arquivos da branch foram renomeados para usar exatamente as versões registra
 
 ### Testes versionados no repositório
 
-O arquivo `supabase/tests/security_inventory.test.sql` foi atualizado para exigir RLS em todas as tabelas de aplicação, incluindo `system.revoked_accounts`, e verificar ausência de policies/client grants e o caminho interno da função de revogação.
+Os testes `supabase/tests/security_inventory.test.sql`, `epub_meter.test.sql` e `epub_meter_sync.test.sql` verificam RLS, ausência de grants diretos na tabela e sequência, grants da RPC, `SECURITY DEFINER`/`search_path`, isolamento por `auth.uid()` e serialização/idempotência do cursor.
+
+Na execução CI do SHA `a61fc716`, os jobs `supabase db lint --local` e `supabase test db` passaram. A execução global ainda não está verde porque o job Flutter continua bloqueado pelo `dart format`; a falha está sendo isolada sem declarar os testes Flutter aprovados.
 
 **Ainda não declarado como aprovado:** a suíte pgTAP completa, `supabase db lint`, execução de migrations em banco descartável e CI. A ferramenta de conexão executou verificações SQL pontuais, mas não executou a suíte pgTAP do repositório. A validação integral permanece com o agente responsável pelo restante da auditoria.
 
 ### Achados e estado atualizado
 
 - **AUD-001:** conflito de tabela duplicada corrigido na migration versionada e a cadeia foi aplicada no banco hospedado.
-- **AUD-002:** serialização por advisory lock preservada na RPC aplicada; falta teste concorrente com duas transações reais para fechar a prova de ausência de cursor perdido.
+- **AUD-002:** serialização por advisory lock e reconhecimento de retries após o cursor aplicadas; ainda falta teste concorrente com duas transações reais para fechar a prova de ausência de cursor perdido.
 - **AUD-022:** bootstrap condicionado a e-mail confirmado aplicado; conta proprietária real conferida.
 - **AUD-023:** grant excessivo do worker removido do papel compartilhado da API e conferido no banco.
 - **AUD-024:** inventário SQL ampliado; execução completa da suíte ainda pendente.
 - **AUD-025:** RLS habilitado sem policies/grants de cliente e verificado no banco hospedado.
-- **AUD-026:** as três migrations anteriormente ausentes foram aplicadas; tabela EPUB meter existe. O histórico agora contém as quatro novas entradas, incluindo a migration de RLS.
+- **AUD-026:** cinco migrations foram aplicadas e versionadas; tabela EPUB meter e bootstrap estão presentes no histórico live.
 - **AUD-027:** permanece pendente. Leaked Password Protection é uma configuração de Supabase Auth/Dashboard e não foi alterada por esta implementação SQL.
+- **AUD-028 (P1):** grants padrão/directos de `service_role` na tabela EPUB meter e privilégios de sequência para `anon`, `authenticated` e `service_role` foram identificados no banco hospedado e revogados pela migration `20261219142210`; testes SQL passaram.
 
 ### Limites respeitados
 
@@ -867,6 +875,6 @@ O arquivo `supabase/tests/security_inventory.test.sql` foi atualizado para exigi
 - Nenhuma conta foi promovida/rebaixada manualmente; a conta proprietária já estava confirmada e manteve seus privilégios.
 - Nenhuma função de exclusão de conta foi executada.
 - Nenhuma alteração Flutter/API, merge, deploy de aplicação ou publicação foi realizada.
-- O banco hospedado recebeu somente as quatro migrations explicitadas acima.
+- O banco hospedado recebeu somente as cinco migrations explicitadas acima.
 
 **Conclusão desta etapa:** as correções de banco autorizadas foram aplicadas e verificadas pontualmente no Supabase hospedado. Isso não encerra a auditoria geral nem substitui a CI, a suíte pgTAP, o teste concorrente e as tarefas que cabem ao outro agente.
