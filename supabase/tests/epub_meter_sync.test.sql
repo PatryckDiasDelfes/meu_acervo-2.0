@@ -6,9 +6,15 @@ select has_function('public', 'sync_epub_meter',
   array['uuid', 'text', 'bigint', 'jsonb'], 'EPUB meter sync RPC exists');
 select ok((select relrowsecurity from pg_class
   where oid = 'public.epub_meter_events'::regclass), 'RLS is enabled');
-select ok(not has_function_privilege('anon',
-  'public.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE'),
-  'anon cannot execute meter sync');
+select ok(
+  not has_function_privilege('anon',
+    'public.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE')
+  and not has_function_privilege('service_role',
+    'public.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE')
+  and not has_function_privilege('meu_acervo_api',
+    'public.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE'),
+  'anonymous and privileged service roles cannot execute the public meter RPC'
+);
 select ok(has_function_privilege('authenticated',
   'public.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE'),
   'authenticated can execute meter sync');
