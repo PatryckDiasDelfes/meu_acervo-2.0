@@ -95,7 +95,9 @@ void main() {
           MultiProvider(
             providers: [
               Provider<AcervoApi>.value(value: _NoApi()),
-              ChangeNotifierProvider<SessionController>.value(value: _NoSession()),
+              ChangeNotifierProvider<SessionController>.value(
+                value: _NoSession(),
+              ),
               Provider<WorkspaceCatalog>.value(value: _NoWorkspaceCatalog()),
               ChangeNotifierProvider(
                 create: (_) => CoverPreviewsController(_NoCover()),
