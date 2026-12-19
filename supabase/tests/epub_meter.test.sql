@@ -27,12 +27,13 @@ select is(
   'one confirmed range'
 );
 select is(
-  (select count(*) from public.sync_epub_meter(
-    auth.uid(), repeat('a', 64), 0,
+  (select read_day::text from public.sync_epub_meter(
+    auth.uid(), repeat('a', 64),
+    (select max(seq) from public.epub_meter_events where owner_id = auth.uid()),
     '[{"section":0,"lo":5,"hi":50,"read_day":"2026-12-17"}]'
   )),
-  1::bigint,
-  'retry preserves original record'
+  '2026-12-16',
+  'retry acknowledges the original interval without changing its first-read day'
 );
 select is(
   (select count(*) from public.sync_epub_meter(
