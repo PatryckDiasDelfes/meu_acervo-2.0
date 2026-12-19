@@ -1,5 +1,5 @@
 begin;
-select plan(9);
+select plan(10);
 
 select has_table('public', 'epub_meter_events', 'EPUB meter events table exists');
 select has_function('public', 'sync_epub_meter',
@@ -62,6 +62,15 @@ select ok(
   and not has_function_privilege('service_role', 'app_private.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE')
   and not has_function_privilege('meu_acervo_api', 'app_private.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE'),
   'only authenticated can execute the non-exposed private implementation'
+);
+
+select ok(
+  has_schema_privilege('authenticated', 'app_private', 'USAGE')
+  and not has_schema_privilege('authenticated', 'app_private', 'CREATE')
+  and not has_schema_privilege('anon', 'app_private', 'USAGE')
+  and not has_schema_privilege('service_role', 'app_private', 'USAGE')
+  and not has_schema_privilege('meu_acervo_api', 'app_private', 'USAGE'),
+  'private schema grants usage only to authenticated and does not allow object creation'
 );
 
 select * from finish();
