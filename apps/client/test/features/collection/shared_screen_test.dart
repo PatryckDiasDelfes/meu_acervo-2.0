@@ -31,7 +31,13 @@ import '../../presentation/controllers/library_controller_test.mocks.dart';
 
 class _NoApi extends Fake implements AcervoApi {}
 
-class _NoSession extends Fake implements SessionController {}
+class _NoSession extends Fake implements SessionController {
+  @override
+  void addListener(void Function() listener) {}
+
+  @override
+  void removeListener(void Function() listener) {}
+}
 
 class _NoWorkspaceCatalog implements WorkspaceCatalog {
   @override
@@ -89,7 +95,7 @@ void main() {
           MultiProvider(
             providers: [
               Provider<AcervoApi>.value(value: _NoApi()),
-              Provider<SessionController>.value(value: _NoSession()),
+              ChangeNotifierProvider<SessionController>.value(value: _NoSession()),
               Provider<WorkspaceCatalog>.value(value: _NoWorkspaceCatalog()),
               ChangeNotifierProvider(
                 create: (_) => CoverPreviewsController(_NoCover()),
