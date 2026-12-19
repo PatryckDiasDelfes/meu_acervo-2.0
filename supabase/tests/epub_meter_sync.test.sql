@@ -42,8 +42,12 @@ select ok(
 select ok(
   not has_table_privilege('authenticated', 'public.epub_meter_events', 'SELECT')
   and not has_table_privilege('authenticated', 'public.epub_meter_events', 'INSERT')
+  and not has_table_privilege('authenticated', 'public.epub_meter_events', 'UPDATE')
+  and not has_table_privilege('authenticated', 'public.epub_meter_events', 'DELETE')
   and not has_table_privilege('anon', 'public.epub_meter_events', 'SELECT')
-  and not has_table_privilege('anon', 'public.epub_meter_events', 'INSERT'),
+  and not has_table_privilege('anon', 'public.epub_meter_events', 'INSERT')
+  and not has_table_privilege('anon', 'public.epub_meter_events', 'UPDATE')
+  and not has_table_privilege('anon', 'public.epub_meter_events', 'DELETE'),
   'client roles cannot access meter rows directly'
 );
 
