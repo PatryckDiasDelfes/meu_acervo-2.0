@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
+import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/external_edition.dart';
 import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
@@ -16,6 +17,9 @@ import 'package:meu_acervo/shared/domain/library_page.dart';
 class _FakeLibrary extends Fake implements LibraryController {
   @override
   String query = '9780306406157';
+
+  @override
+  Category? searchCategory;
 
   @override
   LibraryPage<Edition>? catalog = LibraryPage(
