@@ -1,5 +1,5 @@
 begin;
-select plan(10);
+select plan(11);
 
 select has_table('public', 'epub_meter_events', 'EPUB meter events table exists');
 select has_function('public', 'sync_epub_meter',
