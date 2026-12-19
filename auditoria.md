@@ -217,7 +217,7 @@ Adicionar abaixo novos achados, sem apagar ou reescrever o histórico anterior.
 | ID | Prioridade | Área | Status |
 |---|---|---|---|
 | AUD-001 | P0 | Migration Supabase | Confirmado — bloqueador |
-| AUD-002 | P0 | Cursor de sincronização EPUB | Risco — teste concorrente necessário |
+| AUD-002 | P0 | Cursor de sincronização EPUB | Corrigido; smoke concorrente real e retry após cursor passaram |
 | AUD-003 | P1 | Contagem do paginômetro | Comportamento identificado |
 | AUD-004 | P1 | CI Flutter | Confirmado — validação incompleta |
 | AUD-005 | P1 | Testes SQL | Confirmado — cobertura insuficiente |
@@ -289,7 +289,7 @@ Adicionar abaixo novos achados, sem apagar ou reescrever o histórico anterior.
 | ID | Prioridade | Área | Status |
 |---|---|---|---|
 | AUD-001 | P0 | Migration Supabase | Confirmado — bloqueador |
-| AUD-002 | P0 | Cursor de sincronização EPUB | Risco — teste concorrente necessário |
+| AUD-002 | P0 | Cursor de sincronização EPUB | Corrigido; smoke concorrente real e retry após cursor passaram |
 | AUD-003 | P1 | Contagem do paginômetro | Comportamento identificado |
 | AUD-004 | P1 | CI Flutter | Confirmado — validação incompleta |
 | AUD-005 | P1 | Testes SQL | Confirmado — cobertura insuficiente |
@@ -400,7 +400,7 @@ A falha de formatação e a inicialização do Supabase mantêm os bloqueios já
 | ID | Prioridade | Área | Status |
 |---|---|---|---|
 | AUD-001 | P0 | Migration Supabase | Confirmado — bloqueador |
-| AUD-002 | P0 | Cursor de sincronização EPUB | Risco — teste concorrente necessário |
+| AUD-002 | P0 | Cursor de sincronização EPUB | Corrigido; smoke concorrente real e retry após cursor passaram |
 | AUD-003 | P1 | Contagem do paginômetro | Comportamento identificado |
 | AUD-004 | P1 | CI Flutter | Confirmado — validação incompleta |
 | AUD-005 | P1 | Testes SQL | Confirmado — cobertura insuficiente |
@@ -503,7 +503,7 @@ O job de arquitetura verde não invalida os achados desta rodada: a implementaç
 | ID | Prioridade | Área | Status |
 |---|---|---|---|
 | AUD-001 | P0 | Migration Supabase | Confirmado — bloqueador |
-| AUD-002 | P0 | Cursor de sincronização EPUB | Risco — teste concorrente necessário |
+| AUD-002 | P0 | Cursor de sincronização EPUB | Corrigido; smoke concorrente real e retry após cursor passaram |
 | AUD-003 | P1 | Contagem do paginômetro | Comportamento identificado |
 | AUD-004 | P1 | CI Flutter | Confirmado — validação incompleta |
 | AUD-005 | P1 | Testes SQL | Confirmado — cobertura insuficiente |
@@ -634,7 +634,7 @@ A falha de inicialização do Supabase impediu validar a cadeia completa de migr
 | ID | Prioridade | Área | Status |
 |---|---|---|---|
 | AUD-001 | P0 | Migration Supabase | Confirmado — bloqueador |
-| AUD-002 | P0 | Cursor de sincronização EPUB | Risco — teste concorrente necessário |
+| AUD-002 | P0 | Cursor de sincronização EPUB | Corrigido; smoke concorrente real e retry após cursor passaram |
 | AUD-003 | P1 | Contagem do paginômetro | Comportamento identificado |
 | AUD-004 | P1 | CI Flutter | Confirmado — validação incompleta |
 | AUD-005 | P1 | Testes SQL | Confirmado — cobertura insuficiente |
@@ -712,10 +712,10 @@ A falha de inicialização do Supabase impediu validar a cadeia completa de migr
 | Achado | Alteração preparada | Validação adicionada | Estado |
 |---|---|---|---|
 | AUD-001 | Migration de sync não recria tabela existente; usa índice/policies e RPC `CREATE OR REPLACE` | Teste de schema/RPC existente | Preparado, CI pendente |
-| AUD-002 | RPC recupera `pg_advisory_xact_lock` por conta/livro | Teste verifica invoker + lock | Preparado, CI pendente |
+| AUD-002 | RPC recupera `pg_advisory_xact_lock` por conta/livro | SQL e smoke concorrente de duas transações | Aplicado e validado; stress test prolongado recomendável |
 | AUD-022 | Bootstrap inicial exige e-mail confirmado; migration posterior reconcilia/demove grant antigo não confirmado e promove após confirmação | Teste verifica guarda de confirmação | Preparado, CI pendente |
 | AUD-023 | Revoga `EXECUTE` da função global de worker do papel compartilhado `meu_acervo_api`; mantém executor `postgres` do cron | Teste confirma API sem EXECUTE e owner do cron com EXECUTE | Preparado, CI pendente |
-| AUD-024 | Novo inventário automatizado para RLS, grants, search_path, funções privilegiadas e registros internos | `supabase/tests/security_inventory.test.sql` | Preparado, CI pendente |
+| AUD-024 | Novo inventário automatizado para RLS, grants, search_path, funções privilegiadas e registros internos | `supabase/tests/security_inventory.test.sql` | Aplicado; `db lint` e pgTAP passaram no run 1261 |
 | AUD-025 | Sem alteração automática: Supabase alerta explicitamente para não habilitar RLS sem decidir políticas | Teste garante ausência de grants diretos no marcador | Pendente de decisão de política |
 
 **Limite importante sobre AUD-025:** o advisor recomenda explicitamente não executar automaticamente `ALTER TABLE system.revoked_accounts ENABLE ROW LEVEL SECURITY` sem decidir se funções internas devem ser o único caminho de acesso. O inventário real não encontrou grants diretos para `anon`, `authenticated` ou `meu_acervo_api`, e o schema `system` não é exposto pela Data API configurada. Ainda assim, RLS desabilitado permanece alerta crítico e precisa de uma decisão de política antes da correção.
@@ -732,7 +732,7 @@ A falha de inicialização do Supabase impediu validar a cadeia completa de migr
 - AUD-025 (RLS em `system.revoked_accounts`) e AUD-027 (proteção de senha vazada) continuam pendentes de decisão/configuração.
 
 
-**Contagem acumulada após as verificações em produção:** 27 achados — 3 P0, 14 P1 e 10 P2. AUD-026 e AUD-027 são os dois novos registros desta etapa. Os achados com correções preparadas continuam abertos até a CI, revisão, merge autorizado e validação da migration no ambiente de destino.
+**Contagem acumulada após as verificações em produção:** 29 achados — 3 P0, 16 P1 e 10 P2. AUD-026 a AUD-029 registram o estado de produção e as novas correções de banco. As seis migrations autorizadas foram aplicadas e verificadas; a auditoria global permanece aberta até a CI final dos builds, revisão do PR #43, merge autorizado e validação integrada do aplicativo.
 
 
 ## Decisão registrada — AUD-025: RLS em `system.revoked_accounts`
@@ -781,14 +781,14 @@ A proteção contra senhas comprometidas via HaveIBeenPwned permanece desabilita
 
 A decisão sobre AUD-025 não encerra a Rodada 6 nem libera merge. Permanecem, entre outros:
 
-- **AUD-026 (P1):** as cinco migrations de segurança/EPUB foram aplicadas ao banco hospedado e aparecem no histórico live; `public.epub_meter_events` existe com RLS ligado.
-- **AUD-001/AUD-002 (P0):** conflito de criação da tabela foi corrigido na cadeia versionada; RPC serializa a sequência e reconhece retries mesmo após o cursor. A suíte SQL passou; teste concorrente real ainda está pendente.
-- **AUD-004/AUD-005/AUD-024 (P1):** suíte SQL, `db lint` e inventário de segurança passaram no CI; CI Flutter ainda está bloqueada por formatação e precisa ser repetida no SHA final.
+- **AUD-026 (P1):** seis migrations de segurança/EPUB foram aplicadas ao banco hospedado e aparecem no histórico live; `public.epub_meter_events` existe com RLS ligado e a RPC privada está versionada.
+- **AUD-001/AUD-002 (P0):** conflito de criação da tabela corrigido; RPC serializa a sequência e reconhece retries mesmo após o cursor. SQL/pgTAP e smoke concorrente de duas transações passaram; stress test prolongado continua recomendável.
+- **AUD-004/AUD-005/AUD-024 (P1):** `db lint`, pgTAP, formatação, análise estática, testes Flutter e regressão de navegação passaram no run 1261; builds Android debug, App Bundle e Web ainda estão em execução.
 - **AUD-006/AUD-007/AUD-022 (P1/P0):** bootstrap do proprietário foi aplicado e a conta confirmada como admin/owner no banco; a autorização integrada da API ainda precisa de homologação.
 - **AUD-027 (P2):** leaked password protection precisa de configuração no Dashboard.
 - Os demais achados AUD-003 e AUD-008 a AUD-021 permanecem sujeitos aos status e testes descritos nas respectivas entradas.
 
-**Conclusão:** a política de AUD-025 foi implementada no banco: RLS ligado, sem policies de cliente, sem grants diretos na tabela/sequência e acesso funcional somente pela RPC autenticada. A auditoria geral permanece aberta até a CI Flutter/Web, os testes concorrentes e a validação integrada no SHA final.
+**Conclusão:** a política de AUD-025 foi implementada no banco: RLS ligado, sem policies de cliente, sem grants diretos na tabela/sequência e acesso funcional somente pela RPC autenticada. O smoke concorrente passou; a auditoria geral permanece aberta até os builds Flutter/Web e a validação integrada do aplicativo/API no SHA final.
 
 
 ## Execução autorizada — implementação restrita ao banco de dados
@@ -881,4 +881,4 @@ Na execução CI do run `1261`, `supabase db lint --local --level error` e `supa
 - Nenhuma alteração Flutter/API, merge, deploy de aplicação ou publicação foi realizada.
 - O banco hospedado recebeu somente as seis migrations explicitadas acima.
 
-**Conclusão desta etapa:** as correções de banco autorizadas foram aplicadas e verificadas pontualmente no Supabase hospedado. Isso não encerra a auditoria geral nem substitui a CI, a suíte pgTAP, o teste concorrente e as tarefas que cabem ao outro agente.
+**Conclusão desta etapa:** as seis migrations autorizadas foram aplicadas e verificadas no Supabase hospedado; `db lint`, pgTAP e smoke concorrente passaram. A auditoria geral continua aberta até os builds Android/Web, a integração do aplicativo e a revisão/merge autorizado do PR #43.
