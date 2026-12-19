@@ -781,14 +781,14 @@ A proteção contra senhas comprometidas via HaveIBeenPwned permanece desabilita
 
 A decisão sobre AUD-025 não encerra a Rodada 6 nem libera merge. Permanecem, entre outros:
 
-- **AUD-026 (P1):** banco hospedado está atrás da cadeia de migrations do repositório; três migrations relacionadas ao EPUB meter/bootstrap não constam no histórico live e `public.epub_meter_events` não existe no banco conectado.
-- **AUD-001/AUD-002 (P0):** conflito de criação da tabela EPUB meter e risco de cursor de sincronização perder eventos em concorrência; correções estão preparadas na branch, mas aguardam CI/testes.
-- **AUD-004/AUD-005/AUD-024 (P1):** CI Flutter incompleta e cobertura SQL ainda precisa demonstrar a cadeia completa, inventário de RLS/grants/funções e isolamento entre contas em execução.
-- **AUD-006/AUD-007/AUD-022 (P1/P0):** bootstrap e autorização administrativa ainda exigem homologação integrada, mesmo com correções preparadas.
+- **AUD-026 (P1):** as cinco migrations de segurança/EPUB foram aplicadas ao banco hospedado e aparecem no histórico live; `public.epub_meter_events` existe com RLS ligado.
+- **AUD-001/AUD-002 (P0):** conflito de criação da tabela foi corrigido na cadeia versionada; RPC serializa a sequência e reconhece retries mesmo após o cursor. A suíte SQL passou; teste concorrente real ainda está pendente.
+- **AUD-004/AUD-005/AUD-024 (P1):** suíte SQL, `db lint` e inventário de segurança passaram no CI; CI Flutter ainda está bloqueada por formatação e precisa ser repetida no SHA final.
+- **AUD-006/AUD-007/AUD-022 (P1/P0):** bootstrap do proprietário foi aplicado e a conta confirmada como admin/owner no banco; a autorização integrada da API ainda precisa de homologação.
 - **AUD-027 (P2):** leaked password protection precisa de configuração no Dashboard.
 - Os demais achados AUD-003 e AUD-008 a AUD-021 permanecem sujeitos aos status e testes descritos nas respectivas entradas.
 
-**Conclusão:** a política recomendada para AUD-025 está definida: RLS ligado, sem policies de cliente, acesso funcional somente pelo caminho interno explicitamente autorizado. A auditoria de segurança só poderá ser encerrada depois da implementação versionada, testes positivos/negativos, CI verde no SHA final e verificação do estado resultante; a aplicação ao banco hospedado exige autorização operacional separada.
+**Conclusão:** a política de AUD-025 foi implementada no banco: RLS ligado, sem policies de cliente, sem grants diretos na tabela/sequência e acesso funcional somente pela RPC autenticada. A auditoria geral permanece aberta até a CI Flutter/Web, os testes concorrentes e a validação integrada no SHA final.
 
 
 ## Execução autorizada — implementação restrita ao banco de dados
