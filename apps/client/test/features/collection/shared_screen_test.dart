@@ -3,10 +3,14 @@ import 'package:mockito/mockito.dart' show when;
 import 'dart:typed_data';
 
 import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
+import 'package:meu_acervo/core/network/acervo_api.dart';
+import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
+import 'package:meu_acervo/features/catalog/domain/entities/external_edition.dart';
 import 'package:meu_acervo/features/catalog/domain/repositories/cover_repository.dart';
 import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
 import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
+import 'package:meu_acervo/features/collection/domain/workspace_catalog.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -24,6 +28,18 @@ import 'package:meu_acervo/shared/widgets/library_screen.dart';
 import 'package:meu_acervo/shared/domain/library_page.dart';
 
 import '../../presentation/controllers/library_controller_test.mocks.dart';
+
+class _NoApi extends Fake implements AcervoApi {}
+
+class _NoSession extends Fake implements SessionController {}
+
+class _NoWorkspaceCatalog implements WorkspaceCatalog {
+  @override
+  Future<ExternalEdition?> lookup(String isbn) async => null;
+
+  @override
+  Future<void> requestPublication(Edition edition) async {}
+}
 
 class _NoCover implements CoverRepository {
   @override
@@ -70,16 +86,21 @@ void main() {
         final positions = <String, Offset>{};
         for (final screen in <Widget>[
           GuestLibraryPage(library: guest),
-          ChangeNotifierProvider(
-            create: (_) => CoverPreviewsController(_NoCover()),
-            child: Provider<LibraryDisplayController>(
-              create: (_) =>
-                  LibraryDisplayController(DisplayPreferences('test')),
-              child: ChangeNotifierProvider.value(
-                value: c,
-                child: const WorkspacePage(),
+          MultiProvider(
+            providers: [
+              Provider<AcervoApi>.value(value: _NoApi()),
+              Provider<SessionController>.value(value: _NoSession()),
+              Provider<WorkspaceCatalog>.value(value: _NoWorkspaceCatalog()),
+              ChangeNotifierProvider(
+                create: (_) => CoverPreviewsController(_NoCover()),
               ),
-            ),
+              Provider<LibraryDisplayController>(
+                create: (_) =>
+                    LibraryDisplayController(DisplayPreferences('test')),
+              ),
+              ChangeNotifierProvider.value(value: c),
+            ],
+            child: const WorkspacePage(),
           ),
         ]) {
           await tester.pumpWidget(MaterialApp(home: screen));
