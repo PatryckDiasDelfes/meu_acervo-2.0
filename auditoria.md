@@ -233,3 +233,78 @@ Adicionar abaixo novos achados, sem apagar ou reescrever o histórico anterior.
 | ID | Correção | Commit | Teste de regressão | Estado |
 |---|---|---|---|---|
 | — | Nenhuma correção aplicada nas Rodadas 1 e 2 | — | — | Aberto |
+
+
+## Rodada 3 — API, autenticação, catálogo, capas e exportação de dados
+
+**Data:** 2026-12-19  
+**Branch:** `V3.2`  
+**SHA de entrada da rodada:** `e6a60a5233949ff19aa0c8b210715279f54009b7`
+
+### AUD-012 — Indisponibilidade temporária do JWKS pode ser interpretada como sessão inválida
+
+- **Prioridade:** P1
+- **Status:** Risco tecnicamente fundamentado
+- **Área:** API / autenticação Supabase
+- **Evidência:** `apps/api/src/auth/auth.module.ts`, `SupabaseAuthGuard.canActivate`, envolve a chamada `jwtVerify` com JWKS remoto em um `catch` genérico que sempre lança `UnauthorizedException`.
+- **Cenário de falha:** token válido chega enquanto o endpoint JWKS do Supabase está indisponível, lento ou sofre timeout; a resolução da chave falha antes da validação criptográfica.
+- **Impacto:** usuário válido recebe HTTP 401 em vez de erro temporário de infraestrutura (503); clientes podem tratar o problema como sessão expirada e iniciar logout/renovação desnecessária.
+- **Correção proposta:** distinguir token inválido/expirado de falha de rede, timeout ou indisponibilidade do provedor JWKS. Manter 401 para falha de autenticação comprovada e retornar 503 para indisponibilidade de chave.
+- **Teste exigido:** token válido + JWKS indisponível; token inválido + JWKS disponível; assinatura inválida; token expirado; timeout e recuperação após retorno do JWKS.
+
+### AUD-013 — Exportação ZIP mantém transação e conexão PostgreSQL abertas durante leitura de capas externas
+
+- **Prioridade:** P2
+- **Status:** Confirmado no fluxo; impacto depende do volume de capas e concorrência
+- **Área:** API / privacidade / desempenho
+- **Evidência:** `apps/api/src/account/account.service.ts`, `exportArchive` executa `exportData` e percorre `this.covers.accountImages()` dentro do callback de `database.asUser`. O callback só termina depois de listar e baixar as capas do Storage.
+- **Cenário de falha:** conta com muitas capas ou Storage lento; a exportação mantém uma transação PostgreSQL e o lock compartilhado da conta enquanto aguarda múltiplas requisições externas, cada uma com timeout.
+- **Impacto:** conexões do pool ficam ocupadas por tempo elevado; em pico de exportações, pode reduzir capacidade da API. A exclusão da mesma conta também aguarda a conclusão do lock compartilhado.
+- **Correção proposta:** capturar os dados e autorizações necessárias em uma transação curta; encerrar a transação antes da coleta de arquivos externos, com estratégia explícita para consistência temporal e exclusão concorrente. Considerar limite de tamanho/quantidade, timeout global, cancelamento e limpeza de temporários.
+- **Teste exigido:** exportação com muitas capas; Storage lento/interrompido; cliente desconecta; exclusão concorrente; pool com concorrência limitada; garantir arquivo temporário removido em todos os caminhos.
+
+### AUD-014 — Limite e comportamento de exportação de capas ainda precisam de proteção operacional global
+
+- **Prioridade:** P2
+- **Status:** Risco; não foi identificado limite global no fluxo examinado
+- **Área:** API / exportação de dados
+- **Evidência:** `Covers.accountImages` pagina arquivos em lotes de 100 e `AccountService.exportArchive` adiciona cada capa ao ZIP sem limite explícito de quantidade total, tamanho agregado ou duração total da operação.
+- **Cenário de falha:** conta com grande quantidade de capas ou objetos inesperadamente grandes no Storage; exportação cresce em duração e tamanho até consumir espaço temporário, conexões e banda.
+- **Impacto:** degradação do serviço, falha de exportação por falta de espaço ou saturação por múltiplas exportações simultâneas.
+- **Correção proposta:** definir cotas de exportação e limites operacionais explícitos (bytes agregados, número de capas, tempo total, concorrência e espaço temporário); retornar erro recuperável e auditável quando excedidos.
+- **Teste exigido:** limite exato, limite excedido, Storage com resposta lenta, diretório temporário sem espaço e várias exportações simultâneas.
+
+## Observações técnicas da Rodada 3
+
+- A API valida JWT com issuer, audience, claims obrigatórias e lista explícita de algoritmos. Quando usa segredo legado, restringe a HS256; quando usa JWKS, aceita ES256, RS256 e EdDSA.
+- A API obtém o identificador de conta do claim `sub` validado e usa contexto transacional por requisição. A autorização administrativa efetiva consulta o banco, não depende apenas do estado visual do cliente.
+- Os DTOs de sincronização limitam `known` a 500 hashes de 32 caracteres; o cadastro de exemplares limita quantidade a 1000. O parser JSON da API está configurado para 8 MB, e o limite padrão de capa fica abaixo desse teto.
+- A resolução de ISBN consulta três provedores em paralelo, valida o ISBN retornado pelo BrasilAPI e confirma identificadores no Google Books. A telemetria é tratada como não crítica e não deve interromper a busca.
+- As capas privadas são armazenadas sob prefixo por usuário e edição, com transformação para WebP, limite de pixels e acesso autenticado na API. Ainda é necessária homologação de isolamento real no Storage e falhas parciais de exclusão.
+- A análise de RLS completa de todas as tabelas e funções administrativas permanece pendente; esta rodada não substitui auditoria SQL de privilégios.
+- Nenhuma correção foi aplicada nesta rodada.
+
+## Situação acumulada após a Rodada 3
+
+| ID | Prioridade | Área | Status |
+|---|---|---|---|
+| AUD-001 | P0 | Migration Supabase | Confirmado — bloqueador |
+| AUD-002 | P0 | Cursor de sincronização EPUB | Risco — teste concorrente necessário |
+| AUD-003 | P1 | Contagem do paginômetro | Comportamento identificado |
+| AUD-004 | P1 | CI Flutter | Confirmado — validação incompleta |
+| AUD-005 | P1 | Testes SQL | Confirmado — cobertura insuficiente |
+| AUD-006 | P1 | Bootstrap proprietário | Pendente de execução integrada |
+| AUD-007 | P1 | Segurança administrativa | Parcialmente verificado |
+| AUD-008 | P1 | Recuperação Hive/cofre | Fluxo incompleto identificado |
+| AUD-009 | P1 | Snapshot remoto vazio | Risco condicionado à regra da API |
+| AUD-010 | P2 | Download paginado temporário | Re-download possível |
+| AUD-011 | P2 | Diagnóstico de falha local | Falha de observabilidade |
+| AUD-012 | P1 | JWKS / autenticação | Risco de falso 401 em indisponibilidade |
+| AUD-013 | P2 | Exportação ZIP | Transação longa confirmada |
+| AUD-014 | P2 | Exportação de capas | Limites globais não identificados |
+
+### Registro de correções
+
+| ID | Correção | Commit | Teste de regressão | Estado |
+|---|---|---|---|---|
+| — | Nenhuma correção aplicada nas Rodadas 1, 2 e 3 | — | — | Aberto |
