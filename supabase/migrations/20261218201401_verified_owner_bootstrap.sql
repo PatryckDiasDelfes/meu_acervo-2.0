@@ -20,8 +20,7 @@ begin
     set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
       || jsonb_build_object('meu_acervo_admin', false)
     where id = new.id;
-  elsif lower(coalesce(old.email, '')) = lower('delfesne@gmail.com')
-     or lower(coalesce(new.email, '')) = lower('delfesne@gmail.com') then
+  elsif lower(coalesce(new.email, '')) = lower('delfesne@gmail.com') then
     update system.account_roles
     set role = 'user', is_owner = false, granted_by = null, updated_at = now()
     where user_id = new.id;
@@ -50,10 +49,8 @@ set role = 'user', is_owner = false, granted_by = null, updated_at = now()
 from auth.users u
 where u.id = r.user_id
   and r.is_owner
-  and not (
-    lower(coalesce(u.email, '')) = lower('delfesne@gmail.com')
-    and u.email_confirmed_at is not null
-  );
+  and lower(coalesce(u.email, '')) = lower('delfesne@gmail.com')
+  and u.email_confirmed_at is null;
 update system.account_roles r
 set role = 'user', is_owner = false, granted_by = null, updated_at = now()
 from auth.users u
