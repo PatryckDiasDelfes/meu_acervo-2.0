@@ -28,12 +28,63 @@ class _Vault extends Fake implements LibraryVault {
   }
 
   @override
-  Future<void> checkpoint() async {}
+  Future<void> checkpoint({
+    bool discardDownloadPages = false,
+    bool preserveRecovery = false,
+  }) async {}
   @override
   Future<void> close() async {}
 }
 
 void main() {
+  test(
+    'manifesto vazio remove o estado ativo e guarda a cópia anterior',
+    () async {
+      final tmp = await Directory.systemTemp.createTemp('empty-pull');
+      addTearDown(() => tmp.delete(recursive: true));
+      final file = File('${tmp.path}/vault.db');
+      final key = await AesGcm.with256bits().newSecretKey();
+      LibraryVault vault() => LibraryVault(NativeDatabase(file), key);
+      final seed = vault();
+      await seed.write({
+        'collections': [
+          {'id': 'a', 'name': 'A'},
+        ],
+        'copies': [
+          {
+            'id': 'copy',
+            'collection': 'a',
+            'edition': {'id': 'ed', 'title': 'Livro'},
+          },
+        ],
+        'shelves': [],
+        'editions': [],
+        'queue': [],
+      });
+      await seed.close();
+      final api = AcervoApi(
+        'https://test.invalid',
+        MockClient((request) async {
+          expect(request.method, 'GET');
+          return http.Response('[]', 200);
+        }),
+        () => 'test',
+      );
+      OfflineLibrary create() =>
+          OfflineLibrary(api, 'empty-pull', vaultFactory: () async => vault());
+      final store = create();
+      await store.sync();
+      expect(store.books, isEmpty);
+      expect((await store.backupBooks()).single['id'], 'copy');
+      await store.shutdown();
+      final reopened = create();
+      addTearDown(reopened.shutdown);
+      await reopened.open();
+      expect(await reopened.request(OfflineLibrary.root), isEmpty);
+      expect(reopened.pending, 0);
+    },
+  );
+
   test(
     'retoma o segundo acervo sem perder páginas ao processar o primeiro',
     () async {

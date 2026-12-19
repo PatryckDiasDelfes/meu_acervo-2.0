@@ -2,6 +2,8 @@ import 'dart:async';
 
 import '../../features/collection/data/background.dart';
 import '../../features/collection/data/offline_library.dart';
+import '../../features/collection/data/datasources/workspace_catalog_data_source.dart';
+import '../../features/collection/domain/workspace_catalog.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -29,6 +31,9 @@ class AccountLibraryScope extends StatelessWidget {
     key: ValueKey(id),
     providers: [
       Provider<AcervoApi>.value(value: api),
+      Provider<WorkspaceCatalog>(
+        create: (_) => WorkspaceCatalogDataSource(api),
+      ),
       ChangeNotifierProvider(
         create: (context) {
           return OfflineLibrary(

@@ -6,17 +6,39 @@ import 'package:hive_ce/hive.dart';
 
 typedef ReadingSpan = ({int section, int start, int end});
 
-/// One atomic Hive record per book and spine entry. End offsets are exclusive.
+/// Counts stable logical content pages, not viewport pages.
+///
+/// Foliate uses 1,500 text units per logical location. The same fixed unit is
+/// used here so changing font size, margins, orientation or device does not
+/// turn a revisited passage into a new page.
 class EpubMeter {
   EpubMeter(this.box);
   final Box<dynamic> box;
+
+  static const int logicalPageCharacters = 1500;
+
+  static int _uniquePageCount(List? ranges) {
+    final pages = <int>{};
+    for (var i = 0; ranges != null && i + 1 < ranges.length; i += 2) {
+      final start = ranges[i] as int;
+      final end = ranges[i + 1] as int;
+      if (start < 0 || end <= start) continue;
+      for (var page = start ~/ logicalPageCharacters;
+          page <= (end - 1) ~/ logicalPageCharacters;
+          page++) {
+        pages.add(page);
+      }
+    }
+    return pages.length;
+  }
+
   static Future<EpubMeter> open(String owner) async => EpubMeter(
     await Hive.openBox<dynamic>(
       'meter_v1_${sha256.convert(utf8.encode(owner))}',
     ),
   );
 
-  Future<bool> record(
+  Future<int> record(
     String hash,
     ReadingSpan span,
     DateTime at, {
@@ -26,9 +48,10 @@ class EpubMeter {
     final previous = box.get(key) as Map?;
     final day = at.toLocal().toIso8601String().substring(0, 10);
     final result = _merge(previous, span, day);
-    if (result == null) return false;
-    final (state, count) = result;
-    if (enqueue || previous?['pending'] != null) {
+    if (result == null) return 0;
+
+    final (state, newPages, rangeChanged) = result;
+    if ((enqueue && rangeChanged) || previous?['pending'] != null) {
       state['base'] = previous?['base'] ?? previous ?? {};
       state['pending'] = [
         ...?previous?['pending'],
@@ -41,51 +64,122 @@ class EpubMeter {
       ];
     }
     await box.put(key, state);
-    return count;
+    return newPages;
   }
 
-  static (Map<String, dynamic>, bool)? _merge(
+  static (Map<String, dynamic>, int, bool)? _merge(
     Map? previous,
     ReadingSpan span,
     String day,
   ) {
-    final saved = previous?['ranges'] as List? ?? const <int>[];
-    int start = span.start, end = span.end;
-    if (start < 0 || end <= start || span.section < 0) return null;
-    var fresh = end - start;
-    // Find the first touching interval before allocating a writable copy.
-    var low = 0, high = saved.length ~/ 2;
-    while (low < high) {
-      final mid = (low + high) ~/ 2;
-      if (saved[2 * mid + 1] < start) {
-        low = mid + 1;
-      } else {
-        high = mid;
-      }
-    }
-    final i = low * 2;
-    if (i < saved.length && saved[i] <= start && saved[i + 1] >= end) {
+    final saved = List<int>.from(
+      previous?['ranges'] as List? ?? const <int>[],
+    );
+    if (span.start < 0 || span.end <= span.start || span.section < 0) {
       return null;
     }
-    final ranges = List<int>.from(saved);
-    var j = i;
-    while (j < ranges.length && ranges[j] <= end) {
-      final a = ranges[j], b = ranges[j + 1];
-      fresh -= (b < end ? b : end) - (a > start ? a : start);
-      if (a < start) start = a;
-      if (b > end) end = b;
-      j += 2;
-    }
-    if (fresh == 0) return null;
-    final count = fresh * 2 > span.end - span.start;
-    ranges.replaceRange(i, j, [start, end]);
-    final days = Map<String, int>.from(previous?['days'] ?? {});
 
-    if (count) days[day] = (days[day] ?? 0) + 1;
-    return (<String, dynamic>{'ranges': ranges, 'days': days}, count);
+    final pageDays = Map<String, String>.from(
+      (previous?['pageDays'] as Map?)?.map(
+            (key, value) => MapEntry(key.toString(), value.toString()),
+          ) ??
+          const <String, String>{},
+    );
+
+    // Upgrade older interval-only records without discarding their history.
+    // Legacy pages are already read, even if the old daily counter undercounted
+    // them; keep their aggregate separately from newly attributed pages.
+    var legacyPages = previous?['legacyPages'] as int?;
+    if (legacyPages == null) {
+      final legacyIds = <String>{};
+      for (var i = 0; i + 1 < saved.length; i += 2) {
+        final first = saved[i] ~/ logicalPageCharacters;
+        final last = (saved[i + 1] - 1) ~/ logicalPageCharacters;
+        for (var page = first; page <= last; page++) {
+          legacyIds.add(page.toString());
+        }
+      }
+      legacyPages = legacyIds.length;
+      for (final id in legacyIds) {
+        pageDays.putIfAbsent(id, () => 'legacy');
+      }
+    }
+
+    var newPages = 0;
+    final firstPage = span.start ~/ logicalPageCharacters;
+    final lastPage = (span.end - 1) ~/ logicalPageCharacters;
+    for (var page = firstPage; page <= lastPage; page++) {
+      final id = page.toString();
+      if (!pageDays.containsKey(id)) {
+        pageDays[id] = day;
+        newPages++;
+      }
+    }
+
+    // Merge the half-open interval with every overlapping or adjacent range.
+    // This computes the union, rather than subtracting against a moving start
+    // and end (which used to miscount partially overlapping intervals).
+    var start = span.start;
+    var end = span.end;
+    final merged = <int>[];
+    var inserted = false;
+    for (var i = 0; i + 1 < saved.length; i += 2) {
+      final currentStart = saved[i];
+      final currentEnd = saved[i + 1];
+      if (currentEnd < start) {
+        merged
+          ..add(currentStart)
+          ..add(currentEnd);
+      } else if (end < currentStart) {
+        if (!inserted) {
+          merged
+            ..add(start)
+            ..add(end);
+          inserted = true;
+        }
+        merged
+          ..add(currentStart)
+          ..add(currentEnd);
+      } else {
+        if (currentStart < start) start = currentStart;
+        if (currentEnd > end) end = currentEnd;
+      }
+    }
+    if (!inserted) {
+      merged
+        ..add(start)
+        ..add(end);
+    }
+
+    final rangeChanged = merged.length != saved.length ||
+        List<int>.generate(merged.length, (i) => merged[i])
+            .asMap()
+            .entries
+            .any((entry) => saved[entry.key] != entry.value);
+    final days = Map<String, int>.from(previous?['days'] ?? {});
+    if (newPages > 0) {
+      days[day] = (days[day] ?? 0) + newPages;
+    }
+
+    final wasLegacyInitialized = previous?['legacyPages'] is int;
+    if (newPages == 0 && !rangeChanged && wasLegacyInitialized) {
+      return null;
+    }
+
+    return (
+      <String, dynamic>{
+        'ranges': merged,
+        'days': days,
+        'pageDays': pageDays,
+        'legacyPages': legacyPages,
+      },
+      newPages,
+      rangeChanged,
+    );
   }
 
   static final _busy = <String>{};
+
   Future<void> reconcile(
     String hash,
     Future<List> Function(int, List<Map>) exchange,
@@ -132,8 +226,7 @@ class EpubMeter {
             queue.removeWhere(
               (e) =>
                   e['lo'] == event['lo'] &&
-                  e['hi'] == event['hi'] &&
-                  e['read_day'] == event['read_day'],
+                  e['hi'] == event['hi'],
             );
           }
           final visible = queue.fold<Map>(base, apply);
@@ -156,9 +249,10 @@ class EpubMeter {
     for (final value in box.values) {
       final days = value['days'] as Map;
       daily += days[day] as int? ?? 0;
-      for (final count in days.values) {
-        accumulated += count as int;
-      }
+      accumulated += value['legacyPages'] as int? ??
+          _uniquePageCount(value['ranges'] as List?);
+      final pageDays = value['pageDays'] as Map? ?? const {};
+      accumulated += pageDays.values.where((readDay) => readDay != 'legacy').length;
     }
     return (daily: daily, accumulated: accumulated);
   }
@@ -167,13 +261,16 @@ class EpubMeter {
     var sum = 0;
     for (final key in box.keys) {
       if (hash != null && !key.toString().startsWith('$hash/')) continue;
-      final days = box.get(key)['days'] as Map;
+      final value = box.get(key) as Map?;
+      if (value == null) continue;
       if (day != null) {
+        final days = value['days'] as Map? ?? const {};
         sum += days[day] as int? ?? 0;
       } else {
-        for (final n in days.values) {
-          sum += n as int;
-        }
+        sum += value['legacyPages'] as int? ??
+            _uniquePageCount(value['ranges'] as List?);
+        final pageDays = value['pageDays'] as Map? ?? const {};
+        sum += pageDays.values.where((readDay) => readDay != 'legacy').length;
       }
     }
     return sum;
@@ -186,6 +283,7 @@ class ReadingDwell {
   Timer? _timer;
   ReadingSpan? _span;
   bool _active = true;
+
   void show(ReadingSpan? next) {
     if (next == _span) return;
     _span = next;

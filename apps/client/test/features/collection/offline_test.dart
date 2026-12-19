@@ -247,7 +247,18 @@ void main() {
       final library = LibraryController(repo, accountId: 'register')
         ..selected = target;
       addTearDown(library.dispose);
-      final registration = RegistrationController(library, target, db);
+      final registration = RegistrationController(
+        library,
+        target,
+        loadShelves: () async {
+          final rows = await db.request(
+            'collection/acervos/$collection/shelves',
+          ) as List;
+          return {
+            for (final row in rows) row['id'] as String: row['name'] as String,
+          };
+        },
+      );
       expect((await registration.prepare(book)).options, isEmpty);
       await db.request(
         'collection/acervos/$collection/shelves/s',

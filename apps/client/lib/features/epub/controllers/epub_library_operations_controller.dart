@@ -77,24 +77,25 @@ class EpubLibraryOperationsController {
   }
 
   Future<EpubImportResult> importBatch(
-    Box<dynamic> library,
     List<XFile> files, {
     required bool Function() cancelled,
     required void Function(int, int, String) preparing,
     required Future<EpubImportResult> Function(Object) process,
   }) async {
+    if (files.length > EpubImportQueue.maxBatchSize) {
+      return (
+        imported: 0,
+        duplicates: 0,
+        failures: [
+          'Selecione até ${EpubImportQueue.maxBatchSize} EPUBs por importação.',
+        ],
+      );
+    }
     final failures = <String>[];
     var imported = 0;
     var duplicates = 0;
 
     for (var index = 0; index < files.length; index++) {
-      if (library.values.whereType<Map>().where(isEpubRecord).length >=
-          EpubImportQueue.maxBooks) {
-        failures.add(
-          'Limite de $EpubImportQueue.maxBooks EPUBs atingido; os arquivos restantes não foram importados.',
-        );
-        break;
-      }
       if (cancelled()) break;
       preparing(index, files.length, files[index].name);
 

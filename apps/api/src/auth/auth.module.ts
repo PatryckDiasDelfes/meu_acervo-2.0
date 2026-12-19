@@ -2,7 +2,9 @@ import {
   CanActivate, ExecutionContext, Injectable, Module,
   ServiceUnavailableException, UnauthorizedException,
 } from '@nestjs/common';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createRemoteJWKSet, customFetch, errors, jwtVerify } from 'jose';
+
+class JwksUnavailableError extends Error {}
 
 export type AccountRequest = { headers: { authorization?: string }; accountId: string; catalogModerator: boolean; socialModerator: boolean; premium: boolean; premiumAdmin: boolean; email?: string };
 
@@ -33,6 +35,20 @@ export class SupabaseAuthGuard implements CanActivate {
           })
         : await jwtVerify(token, this.jwks ??= createRemoteJWKSet(
             new URL(supabaseUrl.replace(/\/$/, '') + '/auth/v1/.well-known/jwks.json'),
+            {
+              [customFetch]: async (url, init) => {
+                try {
+                  const response = await fetch(url, init);
+                  if (response.status !== 200) {
+                    await response.body?.cancel();
+                    throw new JwksUnavailableError();
+                  }
+                  return response;
+                } catch (cause) {
+                  throw new JwksUnavailableError('Falha ao obter JWKS.', { cause });
+                }
+              },
+            },
           ), { ...options, algorithms: ['ES256', 'RS256', 'EdDSA'] });
 
       const { payload } = result;
@@ -52,7 +68,13 @@ export class SupabaseAuthGuard implements CanActivate {
       request.premium = typeof metadata === 'object' && metadata !== null &&
         'meu_acervo_premium' in metadata && metadata.meu_acervo_premium === true;
       return true;
-    } catch {
+    } catch (error) {
+      if (error instanceof JwksUnavailableError ||
+          error instanceof errors.JWKSTimeout ||
+          error instanceof errors.JWKSInvalid ||
+          (error instanceof errors.JOSEError && error.cause instanceof SyntaxError)) {
+        throw new ServiceUnavailableException('Autenticação temporariamente indisponível.');
+      }
       throw new UnauthorizedException('Sessão inválida ou expirada.');
     }
   }

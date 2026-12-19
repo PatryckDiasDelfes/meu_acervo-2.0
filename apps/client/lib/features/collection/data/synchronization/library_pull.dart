@@ -95,7 +95,7 @@ class LibraryPull {
       }
     }
     if (cancelled()) return null;
-    if (list.any((a) => a['revision'] != null) &&
+    if ((list.isEmpty || list.any((a) => a['revision'] != null)) &&
         jsonEncode(list) != jsonEncode(await manifest())) {
       throw const LibraryFailure('Acervo mudou durante a sincronização.');
     }

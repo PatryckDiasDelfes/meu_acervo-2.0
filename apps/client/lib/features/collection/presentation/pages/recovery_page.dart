@@ -66,7 +66,9 @@ class RecoveryPage extends StatelessWidget {
         children: [
           ListTile(
             title: Text('${rows.length} exemplares'),
-            subtitle: const Text('Última cópia sincronizada neste Android.'),
+            subtitle: const Text(
+              'Cópia salva neste dispositivo. Ela pode conter dados anteriores à última sincronização.',
+            ),
           ),
           Expanded(
             child: ListView.builder(

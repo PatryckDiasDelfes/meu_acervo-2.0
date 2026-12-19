@@ -1,6 +1,7 @@
+import type { Response } from 'express';
 import { AccountService } from './account.service.js';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import { Body, Controller, Get, Header, Put, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Put, Req, Res, UseGuards } from '@nestjs/common';
 import { DeletionConfirmation } from './dto/deletion-confirmation.dto.js';
 import { SupabaseAuthGuard, type AccountRequest } from '../auth/auth.module.js';
 
@@ -25,7 +26,20 @@ export class AccountController {
   @Get('export/archive')
   @Header('Cache-Control', 'private, no-store')
   @ApiOkResponse({ schema: { type:'string', format:'binary' } })
-  async exportArchive(@Req() req: AccountRequest) {
-    return this.account.exportArchive(req);
+  async exportArchive(
+    @Req() req: AccountRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const controller = new AbortController();
+    const close = () => controller.abort();
+    response.once('close', close);
+    try {
+      const archive = await this.account.exportArchive(req, controller.signal);
+      archive.getStream().once('close', () => response.off('close', close));
+      return archive;
+    } catch (error) {
+      response.off('close', close);
+      throw error;
+    }
   }
 }

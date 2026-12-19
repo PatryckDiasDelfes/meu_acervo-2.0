@@ -1,39 +1,27 @@
-import '../widgets/library_account_menu.dart';
-
-import 'package:meu_acervo/shared/widgets/library_screen.dart';
-import 'package:meu_acervo/shared/widgets/library_view.dart';
-
-import '../../data/offline_library.dart';
-import '../../data/datasources/workspace_catalog_data_source.dart';
-import '../../../contributions/domain/repositories/contributions_repository.dart';
-
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../controllers/library_display_controller.dart';
-import '../controllers/workspace_revision_controller.dart';
-import '../controllers/workspace_lifecycle_controller.dart';
-import '../controllers/workspace_sync_controller.dart';
-
 import 'package:meu_acervo/core/errors/library_failure.dart';
-import 'package:meu_acervo/core/network/acervo_api.dart';
-import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
-import 'package:meu_acervo/features/catalog/data/external_edition.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
-import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
+import 'package:meu_acervo/features/catalog/domain/entities/external_edition.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_dialog.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/workspace_page_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/widgets/transfer_dialog.dart';
-import 'package:meu_acervo/features/contributions/presentation/pages/contribution_page.dart';
+import 'package:meu_acervo/features/contributions/domain/repositories/contributions_repository.dart';
+import 'package:meu_acervo/features/contributions/presentation/widgets/manual_edition_dialog.dart';
+import 'package:meu_acervo/shared/widgets/library_screen.dart';
+import 'package:meu_acervo/shared/widgets/library_view.dart';
 
-import '../widgets/workspace_library_view.dart';
+import '../widgets/library_account_menu.dart';
 import '../widgets/workspace_catalog_dialog.dart';
-import '../widgets/workspace_sync_action.dart';
 import '../widgets/workspace_edition_flow.dart';
 import '../widgets/workspace_inventory_flow.dart';
+import '../widgets/workspace_library_view.dart';
 import '../widgets/workspace_registration_dialogs.dart';
+import '../widgets/workspace_sync_action.dart';
 
 class WorkspacePage extends StatefulWidget {
   const WorkspacePage({super.key});
@@ -44,108 +32,32 @@ class WorkspacePage extends StatefulWidget {
 
 class _WorkspacePageState extends State<WorkspacePage>
     with WidgetsBindingObserver {
-  OfflineLibrary? store;
-  late final WorkspaceRevisionController _revisionController;
-  late final WorkspaceLifecycleController _lifecycleController;
+  late final WorkspacePageController _controller;
 
-  void changed() {
-    if (!mounted || store == null) return;
-    _revisionController.handle(store!.revision);
+  void _controllerChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _lifecycleController.handle(state);
-  }
-
-  final _query = TextEditingController();
-  bool _catalogStarted = false;
-  bool _catalogDialogOpen = false;
-  void _ensureCatalog(LibraryController library) {
-    if (_catalogStarted) return;
-    _catalogStarted = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !library.isLoadingCatalog && library.catalog == null) {
-        library.search();
-      }
-    });
-  }
-
-  final _externalBusy = ValueNotifier(false);
-  static const _shortcuts = {
-    '/paginometro': 'Paginômetro',
-    '/mascote': 'Mascote',
-    '/conta': 'Conta',
-    '/emprestimos': 'Empréstimos',
-  };
-  late final _display = context.read<LibraryDisplayController>();
-  Future<void> _restoreDisplay() async {
-    if (await _display.restore(_shortcuts.keys.toSet()) && mounted) {
-      setState(() {});
-    }
-  }
-
-  Future<void> _editShortcut() async {
-    final route = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Atalho da barra'),
-        children: [
-          for (final item in _shortcuts.entries)
-            SimpleDialogOption(
-              onPressed: () => context.pop(item.key),
-              child: Text(item.value),
-            ),
-          SimpleDialogOption(
-            onPressed: () => context.pop(''),
-            child: const Text('Remover atalho'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || route == null) return;
-    final pending = _display.changeShortcut(route);
-    setState(() {});
-    try {
-      await pending;
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Não foi possível salvar o atalho neste dispositivo.',
-            ),
-          ),
-        );
-      }
-    }
+    _controller.handleLifecycle(state);
   }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    store = context.read<OfflineLibrary?>();
-    _revisionController = WorkspaceRevisionController(
-      initialRevision: store?.revision ?? 0,
-      onRevisionChanged: () async {
-        final library = context.read<LibraryController>();
-        await library.loadAcervos();
-        if (mounted) await library.loadCopies();
-      },
-    );
-    _lifecycleController = WorkspaceLifecycleController(store);
-    store?.addListener(changed);
-    _restoreDisplay();
+    _controller = WorkspacePageController.fromContext(context)
+      ..addListener(_controllerChanged)
+      ..start();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    store?.removeListener(changed);
-
-    _externalBusy.dispose();
-    _query.dispose();
+    _controller
+      ..removeListener(_controllerChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -156,19 +68,17 @@ class _WorkspacePageState extends State<WorkspacePage>
     ExternalEdition? suggestion,
     String? initialIsbn,
   }) async {
-    final library = context.read<LibraryController>();
-    final contributions = store == null
-        ? null
-        : context.read<ContributionsRepository>();
+    final library = _controller.library;
+    final contributions = _controller.contributions;
     final saved = await showDialog<Edition>(
       context: context,
       builder: (_) {
         final dialog = ManualEditionDialog(
           suggestion: suggestion,
-          initialIsbn: initialIsbn ?? isbnCandidate(_query.text),
+          initialIsbn: initialIsbn ?? _controller.isbnFromQuery,
           initialCategory: suggestion == null ? null : library.searchCategory,
         );
-        if (store == null) return dialog;
+        if (_controller.store == null) return dialog;
         return Provider<ContributionsRepository>.value(
           value: contributions!,
           child: dialog,
@@ -176,32 +86,23 @@ class _WorkspacePageState extends State<WorkspacePage>
       },
     );
     if (!mounted || saved == null) return;
-    _query.text = saved.title;
+    _controller.query.text = saved.title;
     library.query = saved.title;
     library.searchCategory = null;
     await library.search();
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Título privado salvo.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Título privado salvo.')),
+    );
     if (library.selected != null) await _register(saved);
   }
 
   Future<void> _lookupExternal(LibraryController library, String isbn) async {
-    if (_externalBusy.value) return;
-    final query = library.query;
-    final category = library.searchCategory;
-    final api = context.read<AcervoApi>();
-    _externalBusy.value = true;
+    if (!identical(library, _controller.library)) return;
     try {
-      final edition = await WorkspaceCatalogDataSource(api).lookup(isbn);
-      if (!mounted ||
-          library.query != query ||
-          library.searchCategory != category ||
-          isbnCandidate(_query.text) != isbn ||
-          library.catalog?.items.isEmpty != true) {
-        return;
-      }
-      if (edition == null) {
+      final result = await _controller.lookupExternal(isbn);
+      if (!mounted || !result.current) return;
+      if (result.edition == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -210,7 +111,7 @@ class _WorkspacePageState extends State<WorkspacePage>
           ),
         );
       } else {
-        await _addManual(suggestion: edition);
+        await _addManual(suggestion: result.edition);
       }
     } on LibraryFailure catch (error) {
       if (mounted) {
@@ -228,19 +129,15 @@ class _WorkspacePageState extends State<WorkspacePage>
           ),
         );
       }
-    } finally {
-      if (mounted) _externalBusy.value = false;
     }
   }
 
   Future<void> _cover(Edition edition) async {
-    final api = context.read<AcervoApi>();
-    final previews = context.read<CoverPreviewsController>();
     await showDialog<void>(
       context: context,
-      builder: (_) => CoverDialog(edition: edition, api: api),
+      builder: (_) => CoverDialog(edition: edition, api: _controller.api),
     );
-    if (mounted) previews.invalidate(edition.id);
+    if (mounted) _controller.coverPreviews.invalidate(edition.id);
   }
 
   Future<void> _correct(Edition edition) async {
@@ -252,7 +149,6 @@ class _WorkspacePageState extends State<WorkspacePage>
   }
 
   Future<void> _requestPublication(Edition edition) async {
-    final api = context.read<AcervoApi>();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -274,7 +170,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     );
     if (!mounted || confirmed != true) return;
     try {
-      await WorkspaceCatalogDataSource(api).requestPublication(edition);
+      await _controller.requestPublication(edition);
       if (mounted) context.push('/solicitacoes');
     } on LibraryFailure catch (failure) {
       if (mounted) {
@@ -288,27 +184,24 @@ class _WorkspacePageState extends State<WorkspacePage>
       WorkspaceRegistrationDialogs.registerEdition(
         context: context,
         edition: edition,
-        store: store,
-        catalogDialogOpen: _catalogDialogOpen,
+        store: _controller.store,
+        catalogDialogOpen: _controller.catalogDialogOpen,
         openCatalog: () {
-          if (mounted) _openCatalog(context.read<LibraryController>());
+          if (mounted) _openCatalog(_controller.library);
         },
       );
 
   Future<void> _transfer(Acervo acervo) async {
-    final library = context.read<LibraryController>();
     final changed = await showDialog<bool>(
       context: context,
-      builder: (_) =>
-          TransferDialog(api: context.read<AcervoApi>(), acervo: acervo),
+      builder: (_) => TransferDialog(api: _controller.api, acervo: acervo),
     );
-    if (mounted && changed == true) await store?.sync();
-    if (mounted) await library.loadCopies();
+    if (mounted) await _controller.refreshAfterTransfer(changed == true);
   }
 
   Future<void> _signOut() async {
     try {
-      await context.read<SessionController>().signOut();
+      await _controller.signOut();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -322,7 +215,7 @@ class _WorkspacePageState extends State<WorkspacePage>
 
   Future<void> _sync() async {
     try {
-      await WorkspaceSyncController(store!).synchronize(
+      await _controller.synchronize(
         confirmCancellation: (conflict) => showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -353,29 +246,31 @@ class _WorkspacePageState extends State<WorkspacePage>
 
   @override
   Widget build(BuildContext context) {
-    // Catalog searches notify the same controller but only affect the dialog.
+    final library = _controller.library;
+    final store = _controller.store;
     context.select<LibraryController, Object>(
-      (l) => (
-        l,
-        l.selected,
-        l.acervos,
-        l.collection,
-        l.filter,
-        l.collectionCategory,
-        l.isLoadingAcervos,
-        l.isLoadingCollection,
-        l.acervoError,
-        l.collectionError,
+      (value) => (
+        value,
+        value.selected,
+        value.acervos,
+        value.collection,
+        value.filter,
+        value.collectionCategory,
+        value.isLoadingAcervos,
+        value.isLoadingCollection,
+        value.acervoError,
+        value.collectionError,
       ),
     );
-    final library = context.read<LibraryController>();
+
     return LibraryScreen(
       name: library.selected?.name ?? 'Meu Acervo',
       actions: [
-        if (store != null) WorkspaceSyncAction(store: store!, onPressed: _sync),
-        if (_display.shortcut case final route?)
+        if (store != null)
+          WorkspaceSyncAction(store: store, onPressed: _sync),
+        if (_controller.display.shortcut case final route?)
           IconButton(
-            tooltip: _shortcuts[route]!,
+            tooltip: WorkspacePageController.shortcuts[route]!,
             onPressed: () => context.push(route),
             icon: const Icon(Icons.bolt),
           ),
@@ -388,87 +283,107 @@ class _WorkspacePageState extends State<WorkspacePage>
         ),
       ],
       view: _acervoPanel(library),
-      empty: _empty(library),
+      empty: _controller.isEmpty,
       add: library.selected == null ? null : () => _openCatalog(library),
     );
   }
 
-  bool _empty(LibraryController library) =>
-      library.collection?.items.isEmpty == true &&
-      library.filter.isEmpty &&
-      library.collectionCategory == null &&
-      store?.browse.shelf == null;
+  Future<void> _editShortcut() async {
+    final route = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Atalho da barra'),
+        children: [
+          for (final item in WorkspacePageController.shortcuts.entries)
+            SimpleDialogOption(
+              onPressed: () => context.pop(item.key),
+              child: Text(item.value),
+            ),
+          SimpleDialogOption(
+            onPressed: () => context.pop(''),
+            child: const Text('Remover atalho'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || route == null) return;
+    try {
+      await _controller.changeShortcut(route);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Não foi possível salvar o atalho neste dispositivo.',
+            ),
+          ),
+        );
+      }
+    }
+  }
 
-  bool _working = false;
   Future<void> _inventory(LibraryController library, bool organize) =>
       WorkspaceInventoryFlow.openInventory(
         context: context,
         library: library,
-        store: store,
+        store: _controller.store,
         organize: organize,
-        onBusyChanged: (value) {
-          if (mounted) setState(() => _working = value);
-        },
+        onBusyChanged: _controller.setWorking,
       );
 
   Future<void> _scanBatch(LibraryController library) =>
       WorkspaceInventoryFlow.scanBatch(
         context: context,
         library: library,
-        store: store,
-        onBusyChanged: (value) {
-          if (mounted) setState(() => _working = value);
-        },
+        store: _controller.store,
+        onBusyChanged: _controller.setWorking,
         register: _register,
         addManual: _addManual,
       );
 
-  LibraryView _acervoPanel(LibraryController library) => WorkspaceLibraryView(
-    library: library,
-    store: store,
-    display: _display,
-    working: _working,
-    empty: _empty(library),
-    createAcervo: _createAcervo,
-    scanBatch: library.selected == null || _working
-        ? null
-        : () => _scanBatch(library),
-    organize: library.selected == null || _working
-        ? null
-        : () => _inventory(library, true),
-    summary: library.selected == null || _working
-        ? null
-        : () => _inventory(library, false),
-    openDetails: (edition) => _details(library, edition),
-    openLocal: () => context.push('/acervo-local'),
-    toggleGrid: () => setState(() {
-      _display.changeGrid(!_display.grid);
-    }),
-    resizeColumns: (columns) => setState(() {
-      _display.changeColumns(columns);
-    }),
-  ).build();
+  LibraryView _acervoPanel(LibraryController library) =>
+      WorkspaceLibraryView(
+        library: library,
+        store: _controller.store,
+        display: _controller.display,
+        working: _controller.working,
+        empty: _controller.isEmpty,
+        createAcervo: _createAcervo,
+        scanBatch: library.selected == null || _controller.working
+            ? null
+            : () => _scanBatch(library),
+        organize: library.selected == null || _controller.working
+            ? null
+            : () => _inventory(library, true),
+        summary: library.selected == null || _controller.working
+            ? null
+            : () => _inventory(library, false),
+        openDetails: (edition) => _details(library, edition),
+        openLocal: () => context.push('/acervo-local'),
+        toggleGrid: () => _controller.changeGrid(!_controller.display.grid),
+        resizeColumns: _controller.changeColumns,
+      ).build();
 
   Future<void> _details(LibraryController library, Edition edition) =>
       WorkspaceEditionFlow.openDetails(
         context: context,
         library: library,
         edition: edition,
-        store: store,
+        store: _controller.store,
         register: _register,
         cover: _cover,
       );
 
   Future<void> _openCatalog(LibraryController library) async {
-    if (_catalogDialogOpen) return;
-    _catalogDialogOpen = true;
-    _ensureCatalog(library);
+    if (_controller.catalogDialogOpen) return;
+    _controller.setCatalogDialogOpen(true);
+    _controller.ensureCatalog();
     try {
       await showWorkspaceCatalogDialog(
         context: context,
         library: library,
-        query: _query,
-        busy: _externalBusy,
+        query: _controller.query,
+        busy: _controller.externalBusy,
         manual: _addManual,
         lookup: _lookupExternal,
         cover: _cover,
@@ -477,7 +392,7 @@ class _WorkspacePageState extends State<WorkspacePage>
         publish: _requestPublication,
       );
     } finally {
-      _catalogDialogOpen = false;
+      _controller.setCatalogDialogOpen(false);
     }
   }
 }
