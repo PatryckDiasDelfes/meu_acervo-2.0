@@ -110,6 +110,10 @@ jobs:
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
           done
+          echo "Arquivos que o formatador realmente alteraria:"
+          dart format --output=write lib test
+          git diff --name-only
+          git diff --stat
       - run: flutter analyze
       - name: Bateria completa de testes Flutter
         run: flutter test --concurrency=1 --reporter expanded --timeout 2m test
