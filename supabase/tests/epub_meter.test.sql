@@ -5,7 +5,12 @@ select plan(6);
 
 select ok(
   not has_table_privilege('authenticated', 'public.epub_meter_events', 'INSERT')
-  and not has_table_privilege('authenticated', 'public.epub_meter_events', 'SELECT'),
+  and not has_table_privilege('authenticated', 'public.epub_meter_events', 'SELECT')
+  and not has_table_privilege('service_role', 'public.epub_meter_events', 'INSERT')
+  and not has_table_privilege('service_role', 'public.epub_meter_events', 'SELECT')
+  and not has_sequence_privilege('anon', 'public.epub_meter_events_seq_seq', 'USAGE')
+  and not has_sequence_privilege('authenticated', 'public.epub_meter_events_seq_seq', 'USAGE')
+  and not has_sequence_privilege('service_role', 'public.epub_meter_events_seq_seq', 'USAGE'),
   'direct table reads and writes are denied'
 );
 select ok(
