@@ -733,3 +733,59 @@ A falha de inicialização do Supabase impediu validar a cadeia completa de migr
 
 
 **Contagem acumulada após as verificações em produção:** 27 achados — 3 P0, 14 P1 e 10 P2. AUD-026 e AUD-027 são os dois novos registros desta etapa. Os achados com correções preparadas continuam abertos até a CI, revisão, merge autorizado e validação da migration no ambiente de destino.
+
+
+## Decisão registrada — AUD-025: RLS em `system.revoked_accounts`
+
+**Data:** 2026-12-19  
+**Branch:** `fix/security-integrity-v3.2`  
+**Decisão recomendada:** habilitar RLS na tabela sem criar policies para `anon`, `authenticated` ou para o papel compartilhado da API. A tabela contém marcadores internos de revogação de contas e não deve ser consultável diretamente por clientes.
+
+### Fundamentação
+
+- O inventário do banco hospedado confirmou RLS desabilitado em `system.revoked_accounts`; o Supabase Security Advisor classificou isso como alerta crítico.
+- A tabela está em schema privado (`system`), não exposto pela Data API configurada.
+- Não foram encontrados grants diretos para `anon`, `authenticated` ou `meu_acervo_api`. O acesso funcional esperado ocorre por funções internas privilegiadas, especialmente `system.current_account_revoked()` e `system.erase_current_account()`.
+- As tabelas internas `system.account_roles`, `system.audit_logs` e `system.catalog_source_metrics` já seguem o padrão de RLS habilitado sem policies gerais de usuário.
+- Habilitar RLS sem policies mantém o bloqueio por padrão para papéis sujeitos a RLS. Funções `SECURITY DEFINER` podem continuar operando conforme os privilégios do owner da função; isso não deve ser presumido sem verificar owner, atributos do papel e execução real.
+
+### Condições obrigatórias antes de considerar a correção concluída
+
+1. Adicionar migration versionada com `ALTER TABLE system.revoked_accounts ENABLE ROW LEVEL SECURITY;`.
+2. Não criar policy permissiva para cliente e não conceder grants diretos à tabela.
+3. Inventariar todas as funções, triggers e rotinas que leem ou escrevem `system.revoked_accounts`.
+4. Verificar owner e atributos dos papéis executores das funções; confirmar que nenhuma função depende de acesso direto pelo papel `meu_acervo_api`.
+5. Executar testes SQL em banco descartável após aplicar a cadeia completa de migrations:
+   - RLS habilitado e nenhuma policy de cliente na tabela;
+   - `anon` e `authenticated` não conseguem ler nem alterar a tabela;
+   - `meu_acervo_api` não acessa a tabela diretamente;
+   - `system.current_account_revoked()` continua detectando o marcador correto;
+   - `system.erase_current_account()` continua registrando o marcador atomicamente;
+   - isolamento entre duas contas permanece íntegro.
+6. Executar Security Advisor e confirmar que o alerta de RLS desapareceu, sem introduzir grants ou policies excessivos.
+
+### Estado e limites da decisão
+
+- **Decisão de política documentada:** sim — RLS deve ser habilitado sem policies para clientes.
+- **Implementação nesta atualização documental:** não.
+- **Migration preparada/aplicada:** não. Nenhuma migration nova foi criada nesta atualização.
+- **Banco hospedado:** sem alterações.
+- **Produção/merge/deploy:** não autorizados por este registro.
+- **Status de AUD-025:** aberto até migration, testes e verificação de runtime aprovados. A decisão elimina a dúvida de política, mas não equivale a correção aplicada.
+
+### Pendência independente — AUD-027: proteção contra senhas vazadas
+
+A proteção contra senhas comprometidas via HaveIBeenPwned permanece desabilitada no Auth hospedado, conforme Security Advisor. A recomendação é habilitá-la no Dashboard do Supabase em **Authentication → Security and Protection** e validar cadastro e troca de senha. Esta configuração não foi alterada e não é resolvida pela migration de RLS.
+
+### Outros bloqueios e problemas ainda registrados
+
+A decisão sobre AUD-025 não encerra a Rodada 6 nem libera merge. Permanecem, entre outros:
+
+- **AUD-026 (P1):** banco hospedado está atrás da cadeia de migrations do repositório; três migrations relacionadas ao EPUB meter/bootstrap não constam no histórico live e `public.epub_meter_events` não existe no banco conectado.
+- **AUD-001/AUD-002 (P0):** conflito de criação da tabela EPUB meter e risco de cursor de sincronização perder eventos em concorrência; correções estão preparadas na branch, mas aguardam CI/testes.
+- **AUD-004/AUD-005/AUD-024 (P1):** CI Flutter incompleta e cobertura SQL ainda precisa demonstrar a cadeia completa, inventário de RLS/grants/funções e isolamento entre contas em execução.
+- **AUD-006/AUD-007/AUD-022 (P1/P0):** bootstrap e autorização administrativa ainda exigem homologação integrada, mesmo com correções preparadas.
+- **AUD-027 (P2):** leaked password protection precisa de configuração no Dashboard.
+- Os demais achados AUD-003 e AUD-008 a AUD-021 permanecem sujeitos aos status e testes descritos nas respectivas entradas.
+
+**Conclusão:** a política recomendada para AUD-025 está definida: RLS ligado, sem policies de cliente, acesso funcional somente pelo caminho interno explicitamente autorizado. A auditoria de segurança só poderá ser encerrada depois da implementação versionada, testes positivos/negativos, CI verde no SHA final e verificação do estado resultante; a aplicação ao banco hospedado exige autorização operacional separada.
