@@ -32,7 +32,10 @@ begin
     raise exception 'Cursor de sincronização inválido.' using errcode = '22023';
   end if;
   if p_events is null then p_events := '[]'::jsonb; end if;
-  if jsonb_typeof(p_events) <> 'array' or jsonb_array_length(p_events) > 100 then
+  if jsonb_typeof(p_events) <> 'array' then
+    raise exception 'Lote de leitura inválido.' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_events) > 100 then
     raise exception 'Lote de leitura inválido.' using errcode = '22023';
   end if;
 
