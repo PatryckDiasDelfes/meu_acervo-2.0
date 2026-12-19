@@ -1,9 +1,6 @@
 -- This migration follows 20261218000000_epub_meter_events.sql.
--- The event table already exists; only add its account-scoped access policy,
--- supporting index and the hardened RPC implementation.
-create index if not exists epub_meter_events_cursor_idx
-  on public.epub_meter_events (owner_id, book_hash, seq);
-
+-- The event table and cursor index already exist; add account-scoped access
+-- policies and replace the RPC with a hardened implementation.
 alter table public.epub_meter_events enable row level security;
 revoke all on public.epub_meter_events from public, anon, authenticated;
 grant select, insert on public.epub_meter_events to authenticated;
