@@ -730,3 +730,6 @@ A falha de inicialização do Supabase impediu validar a cadeia completa de migr
 - Nenhum merge ou deploy foi realizado.
 - As correções estão em branch isolada e devem passar pela CI antes de qualquer aplicação.
 - AUD-025 (RLS em `system.revoked_accounts`) e AUD-027 (proteção de senha vazada) continuam pendentes de decisão/configuração.
+
+
+**Contagem acumulada após as verificações em produção:** 27 achados — 3 P0, 14 P1 e 10 P2. AUD-026 e AUD-027 são os dois novos registros desta etapa. Os achados com correções preparadas continuam abertos até a CI, revisão, merge autorizado e validação da migration no ambiente de destino.
