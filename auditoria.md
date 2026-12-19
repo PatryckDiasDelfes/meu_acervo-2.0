@@ -69,12 +69,11 @@
 ### AUD-004 — CI não valida Flutter após falha de formatação
 
 - **Prioridade:** P1
-- **Status:** Parcialmente corrigido; formatação, análise e testes passaram, builds ainda em validação.
+- **Status:** Correção de formatação aplicada aos seis arquivos identificados no PR #43; validação combinada no novo SHA pendente.
 - **Área:** CI / Flutter
-- **Evidência atual:** no run `1261`, `dart format`, `flutter analyze`, a suíte Flutter e a regressão de navegação/consultas passaram. O build Android debug ainda estava em execução; App Bundle e Web aguardavam.
-- **Correção aplicada:** arquivo de teste formatado e import `mockito` redundante removido.
-- **Impacto:** a falha inicial de formatação não bloqueia mais analyze/testes; falta concluir os builds no SHA combinado do PR #43.
-- **Teste exigido:** CI final com builds Android debug, App Bundle e Web no head empilhado.
+- **Evidência:** o run `1269` identificou diferenças em `offline_library.dart`, `workspace_page_controller.dart`, `workspace_page.dart`, `epub_meter.dart` e nos dois testes correspondentes. O conteúdo formatado pelo próprio Dart SDK do CI foi aplicado no commit `07a1b65`; o workflow temporário de diagnóstico foi restaurado ao conteúdo do PR #42.
+- **Impacto:** a falha inicial de formatação foi corrigida; falta confirmar format/analyze/testes/builds no SHA final empilhado.
+- **Teste exigido:** run CI subsequente ao commit `07a1b65`, incluindo Android debug, App Bundle e Web.
 
 ### AUD-005 — Cobertura dos testes SQL de sincronização é insuficiente
 
