@@ -139,16 +139,12 @@ void main() {
       var m = await EpubMeter.open('ana');
       final today = DateTime(2026, 12, 17, 12),
           tomorrow = DateTime(2026, 12, 18, 12);
-      Future<int> read(
-        int start,
-        int end, {
-        int chapter = 0,
-        DateTime? date,
-      }) => m.record('hash', (
-        section: chapter,
-        start: start,
-        end: end,
-      ), date ?? today);
+      Future<int> read(int start, int end, {int chapter = 0, DateTime? date}) =>
+          m.record('hash', (
+            section: chapter,
+            start: start,
+            end: end,
+          ), date ?? today);
       expect(await read(0, 100), 1);
       expect(await read(100, 200), 0);
       expect(await read(0, 60), 0);
