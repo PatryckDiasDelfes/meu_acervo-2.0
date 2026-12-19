@@ -1,5 +1,5 @@
 begin;
-select plan(7);
+select plan(8);
 
 select has_table('public', 'epub_meter_events', 'EPUB meter events table exists');
 select has_function('public', 'sync_epub_meter',
@@ -33,6 +33,16 @@ select ok(
   and not has_table_privilege('anon', 'public.epub_meter_events', 'SELECT')
   and not has_table_privilege('anon', 'public.epub_meter_events', 'INSERT'),
   'client roles cannot access meter rows directly'
+);
+
+select ok(
+  not has_table_privilege('service_role', 'public.epub_meter_events', 'SELECT')
+  and not has_table_privilege('service_role', 'public.epub_meter_events', 'INSERT')
+  and not has_sequence_privilege('anon', 'public.epub_meter_events_seq_seq', 'USAGE')
+  and not has_sequence_privilege('authenticated', 'public.epub_meter_events_seq_seq', 'USAGE')
+  and not has_sequence_privilege('service_role', 'public.epub_meter_events_seq_seq', 'USAGE')
+  and not has_sequence_privilege('meu_acervo_api', 'public.epub_meter_events_seq_seq', 'USAGE'),
+  'client and privileged API roles cannot access the event table or identity sequence directly'
 );
 
 select * from finish();
