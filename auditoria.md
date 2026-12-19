@@ -529,3 +529,140 @@ O job de arquitetura verde não invalida os achados desta rodada: a implementaç
 | ID | Correção | Commit | Teste de regressão | Estado |
 |---|---|---|---|---|
 | — | Nenhuma correção funcional aplicada nas Rodadas 1, 2, 3, 4 e 5 | — | — | Aberto |
+
+
+## Rodada 6 — Segurança e integridade do banco Supabase
+
+**Data:** 2026-12-19  
+**Branch:** `V3.2`  
+**SHA de entrada da rodada:** `368dc34ed878ecc04a15258bc4185a5fbd4a6cae`  
+**Escopo:** inspeção estática das 36 migrations SQL, configuração Supabase, políticas RLS, grants/revokes, funções e triggers `SECURITY DEFINER`, bootstrap e funções administrativas, isolamento entre contas, testes SQL e execução CI. Nenhuma migration foi aplicada; nenhum dado ou privilégio de produção foi consultado ou alterado.
+
+### AUD-022 — Bootstrap inicial pode promover proprietário sem confirmação de e-mail
+
+- **Prioridade:** P0
+- **Status:** Risco crítico confirmado no SQL; impacto condicionado ao estado da conta na aplicação da migration.
+- **Área:** Supabase Auth / RBAC / bootstrap do proprietário
+- **Evidência:**
+  - Em `supabase/migrations/20261218172908_admin_roles_and_catalog_health.sql`, a promoção inicial faz `UPDATE system.account_roles ... is_owner = true` para qualquer linha de `auth.users` cujo e-mail corresponda a `delfesne@gmail.com`. A condição não verifica `email_confirmed_at IS NOT NULL`.
+  - A mesma migration grava `meu_acervo_admin = true` no `raw_app_meta_data` para o mesmo e-mail, também sem condicionar à confirmação.
+  - A migration posterior `20261218201401_verified_owner_bootstrap.sql` altera o gatilho e o backfill para exigir `email_confirmed_at IS NOT NULL`, mas não contém uma reversão explícita de `is_owner=true`/papel admin previamente concedido a uma conta não confirmada.
+  - `supabase/tests/admin_roles.test.sql` cria uma conta de teste e promove-a diretamente por SQL (`UPDATE system.account_roles`); não testa o fluxo real de bootstrap com e-mail não confirmado, confirmação posterior ou tentativa de registrar o e-mail proprietário.
+- **Cenário de risco:** se a conta com esse endereço estiver não confirmada quando a migration inicial for aplicada, ela pode receber o papel de proprietário antes da verificação. A migration corretiva posterior não remove automaticamente essa promoção.
+- **Impacto:** possível concessão indevida do privilégio máximo, inclusive capacidade de conceder e revogar outros administradores. A inspeção do repositório não revela o valor real de `email_confirmed_at` da conta hospedada; portanto, não é possível afirmar que a condição ocorreu.
+- **Correção proposta:** condicionar toda promoção inicial à confirmação do e-mail; adicionar uma reconciliação explícita e segura para estado não confirmado; impedir que metadata isolada seja fonte de autorização; preservar o proprietário somente após confirmação comprovada. Verificar o estado atual da conta com consulta somente leitura e revisar o histórico de aplicação das migrations antes de qualquer alteração.
+- **Testes exigidos:** usuário proprietário não confirmado não recebe admin/owner; após confirmação recebe exatamente uma promoção; e-mail não correspondente nunca recebe owner; execução repetida é idempotente; owner confirmado não pode ser rebaixado; conta anteriormente promovida sem confirmação é detectada e reconciliada sem remover um owner legítimo.
+- **Ação imediata recomendada:** não considerar o RBAC aprovado até confirmar, no banco hospedado, que a conta proprietária está confirmada e que o papel/metadata correspondem ao estado esperado. Nenhuma consulta ao banco hospedado foi feita nesta auditoria.
+
+### AUD-023 — Função de geração de notificações de atraso está liberada ao papel compartilhado da API
+
+- **Prioridade:** P2
+- **Status:** Confirmado no SQL; não foi identificado endpoint HTTP público que invoque diretamente a função.
+- **Área:** Least privilege / funções `SECURITY DEFINER` / notificações
+- **Evidência:**
+  - `supabase/migrations/20261127001200_loan_deadlines_and_mascot_rewards.sql` define `notifications.enqueue_overdue_loan_events(integer)` como `SECURITY DEFINER`, com `search_path = ''`.
+  - A função percorre empréstimos vencidos de todas as contas, bloqueia linhas e cria eventos de notificação para os mutuários. O parâmetro `delay_hours` aceita valores de 1 a 8760.
+  - A migration revoga execução de `PUBLIC`, mas concede `EXECUTE` a `meu_acervo_api`, papel compartilhado por operações comuns da API.
+  - O agendamento em `20261213003200_loan_reminders_cron.sql` chama a função pelo job do pg_cron com 24 horas.
+  - O teste `supabase/tests/loan_reminders_cron.test.sql` verifica o job e executa a função no contexto de migração, mas não verifica que o papel da API não pode executá-la.
+- **Impacto:** o privilégio concedido é mais amplo que a necessidade aparente do worker. Uma chamada executada sob o papel compartilhado pode disparar o processamento global com um intervalo diferente do padrão. Não foi encontrada rota HTTP genérica de SQL nem evidência de exploração direta por usuário comum.
+- **Correção proposta:** remover `EXECUTE` do papel geral da API e conceder somente ao papel/identidade de execução do cron ou a um worker dedicado. Se a arquitetura do Supabase exigir outro executor, documentar e restringir essa identidade.
+- **Teste exigido:** `meu_acervo_api` não executa a função; o executor do cron executa; a execução continua idempotente e mantém o intervalo de 24 horas previsto.
+
+### AUD-024 — Testes SQL não verificam sistematicamente RLS e privilégios de todas as tabelas
+
+- **Prioridade:** P1
+- **Status:** Lacuna de cobertura confirmada
+- **Área:** CI / RLS / isolamento entre contas
+- **Evidência:**
+  - A suíte contém testes para RBAC, schemas, EPUB meter, lembretes, destaques/importação e funções transacionais.
+  - Há verificações de RLS e isolamento de duas contas em tabelas específicas, como `social.featured_works`, `collection.imported_copy_payloads` e alguns dados privados usados no teste transacional.
+  - Não há teste de inventário que percorra todas as tabelas de aplicação e valide sistematicamente `relrowsecurity`, políticas aplicáveis, grants/revokes e permissões efetivas para `anon`, `authenticated`, `meu_acervo_api` e `service_role`.
+  - Também não há matriz completa de privilégios de execução para todas as funções `SECURITY DEFINER`, nem testes negativos de leitura/escrita cruzada para cada domínio.
+- **Impacto:** uma tabela ou função nova pode ser introduzida sem política ou privilégio correto e a CI continuar sem detectar a regressão, desde que os poucos testes específicos permaneçam verdes.
+- **Correção proposta:** adicionar testes de inventário baseados em catálogos PostgreSQL (`pg_class`, `pg_policies`, `information_schema.role_table_grants`, `information_schema.routine_privileges` e `pg_proc.prosecdef`). Manter allowlist explícita para tabelas internas sem política de usuário, sempre acompanhada de ausência de grants diretos.
+- **Testes exigidos:** falhar quando tabela de aplicação exposta não tiver RLS; falhar quando papel não autorizado tiver grant; verificar políticas e operações CRUD por duas contas; verificar que funções privilegiadas só podem ser executadas pelos papéis previstos; executar tudo em banco descartável após migrations completas.
+
+### AUD-025 — Tabela de marcadores de revogação não possui RLS
+
+- **Prioridade:** P2
+- **Status:** Confirmado no SQL; sem evidência de acesso direto por papéis da aplicação.
+- **Área:** RLS / dados internos de segurança
+- **Evidência:**
+  - `supabase/migrations/20261127001400_privacy_reading_premium.sql` cria `system.revoked_accounts`.
+  - Não há `ALTER TABLE system.revoked_accounts ENABLE ROW LEVEL SECURITY` nem política RLS para essa tabela nas migrations inspecionadas.
+  - A tabela não recebe grants diretos para `meu_acervo_api`, `anon` ou `authenticated`; o acesso esperado ocorre pelas funções `SECURITY DEFINER` `system.current_account_revoked()` e `system.erase_current_account()`.
+- **Impacto:** atualmente a ausência de RLS é mitigada pela ausência de grants diretos e pelo schema interno não exposto no `supabase/config.toml`. Ainda assim, falta uma camada de defesa em profundidade para um registro que participa da revogação de sessões após exclusão de conta.
+- **Correção proposta:** habilitar RLS sem criar políticas para usuários comuns, mantendo o acesso somente pelas funções privilegiadas necessárias. Confirmar o owner das funções e testar a execução após a alteração.
+- **Teste exigido:** nenhum papel de cliente/API lê ou altera a tabela diretamente; a função de verificação continua consultando o marcador; a exclusão continua registrando o marcador na mesma transação.
+
+## Observações técnicas da Rodada 6
+
+- **Padrão positivo de isolamento:** o papel `meu_acervo_api` é criado como `NOLOGIN NOBYPASSRLS`. A API executa `SET LOCAL ROLE meu_acervo_api`, define `meu_acervo.account_id` com `set_config(..., true)` dentro da transação e obtém o identificador da conta do `sub` do JWT validado. O contexto é transacional, reduzindo risco de vazamento entre conexões reutilizadas.
+- **RLS por conta:** as migrations inspecionadas habilitam RLS nas tabelas de acervo, leitura, empréstimos, social, notificações, dados pessoais e premium. A maioria das políticas compara `owner_id` com o contexto da transação; relações compostas também protegem a associação entre acervo, registro e exemplar.
+- **Schemas expostos:** `supabase/config.toml` expõe `public` e `graphql_public`; os schemas `catalog`, `collection`, `reading`, `social`, `loans`, `gamification`, `notifications` e `system` não estão listados como schemas da API Supabase. Isso reduz a superfície PostgREST direta, mas não substitui grants/RLS no banco.
+- **RBAC:** `system.account_roles` tem RLS habilitado e não concede acesso direto ao papel de API. As funções administrativas consultam o papel no banco; `admin_set_account_role` exige `system.is_admin_owner()`, protege o owner contra rebaixamento e registra a operação. O backend também verifica a condição de owner antes de conceder/revogar. O risco AUD-022, entretanto, afeta a segurança do bootstrap inicial.
+- **Funções privilegiadas:** as funções `SECURITY DEFINER` inspecionadas usam `SET search_path = ''` e, em geral, revogam execução de `PUBLIC`. Foram encontrados grants explícitos para o papel de API em funções de uso da aplicação; AUD-023 destaca uma função de worker cujo grant aparenta ser excessivo.
+- **RLS não é FORCE RLS:** as migrations inspecionadas habilitam RLS, mas não estabelecem `FORCE ROW LEVEL SECURITY` nas tabelas. O papel da aplicação tem `NOBYPASSRLS` e não deve ser owner das tabelas; ainda assim, owners de tabela e papéis com bypass mantêm comportamento privilegiado. A configuração real de owners e memberships do banco hospedado não foi consultada.
+- **Tabelas internas sem política:** `system.account_roles`, `system.audit_logs` e `system.catalog_source_metrics` têm RLS habilitado sem política geral de usuário, com acesso pretendido por funções privilegiadas ou papéis internos. `system.revoked_accounts` é a exceção sem RLS registrada em AUD-025; não foram identificados grants diretos para os papéis da aplicação.
+- **EPUB:** `public.epub_reading_positions` e `public.epub_meter_events` usam políticas vinculadas a `auth.uid()` para o papel `authenticated`. A primeira migration do meter define RPC `SECURITY DEFINER` com validação de proprietário; a migration seguinte tenta recriar a tabela já existente, bloqueando a cadeia antes da substituição da função. Não se deve considerar a versão final da RPC implantada sem execução completa e verificação do banco.
+- **Configuração local:** `supabase/config.toml` declara signup habilitado e confirmação de e-mail desabilitada no ambiente configurado. Isso é configuração versionada do ambiente local; não prova as configurações do projeto hospedado. Reforça a necessidade de não depender de confirmação implícita no bootstrap de privilégios.
+- **Limite desta auditoria:** não houve conexão ao banco hospedado, leitura de dados de usuários, inspeção de grants efetivos em runtime, verificação de owner real das tabelas/funções, execução de SQL tests, db lint ou aplicação de migrations. As conclusões são de inspeção estática e CI.
+
+## CI observada na entrada da Rodada 6
+
+**Run:** [CI 50468628062](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/50468628062) — commit `368dc34ed878ecc04a15258bc4185a5fbd4a6cae`.
+
+| Job/etapa | Resultado |
+|---|---|
+| API lint, typecheck, testes, OpenAPI e npm audit | Passou |
+| Fluxo catálogo/acervo | Passou |
+| Verificação arquitetural | Passou |
+| Verificação de segredos | Passou |
+| Supabase start | Falhou |
+| Supabase db lint | Não executado |
+| Preparação de troca de papel e testes SQL | Não executados |
+| Flutter format | Falhou |
+| Flutter analyze, testes e builds Android/Web | Não executados |
+
+A falha de inicialização do Supabase impediu validar a cadeia completa de migrations e executar os testes SQL. A confirmação estática do conflito AUD-001 permanece válida; a CI desta rodada não produziu uma nova execução SQL que permita medir outros erros de runtime.
+
+## Situação acumulada após a Rodada 6
+
+**Correção da contagem anterior:** a tabela da Rodada 5 continha 21 achados, mas a contagem textual estava incorreta. A contagem correta antes desta rodada era 2 P0, 12 P1 e 7 P2.
+
+| ID | Prioridade | Área | Status |
+|---|---|---|---|
+| AUD-001 | P0 | Migration Supabase | Confirmado — bloqueador |
+| AUD-002 | P0 | Cursor de sincronização EPUB | Risco — teste concorrente necessário |
+| AUD-003 | P1 | Contagem do paginômetro | Comportamento identificado |
+| AUD-004 | P1 | CI Flutter | Confirmado — validação incompleta |
+| AUD-005 | P1 | Testes SQL | Confirmado — cobertura insuficiente |
+| AUD-006 | P1 | Bootstrap proprietário | Pendente de execução integrada |
+| AUD-007 | P1 | Segurança administrativa | Parcialmente verificado |
+| AUD-008 | P1 | Recuperação Hive/cofre | Fluxo incompleto identificado |
+| AUD-009 | P1 | Snapshot remoto vazio | Risco condicionado à regra da API |
+| AUD-010 | P2 | Download paginado temporário | Re-download possível |
+| AUD-011 | P2 | Diagnóstico de falha local | Falha de observabilidade |
+| AUD-012 | P1 | JWKS / autenticação | Risco de falso 401 em indisponibilidade |
+| AUD-013 | P2 | Exportação ZIP | Transação longa confirmada |
+| AUD-014 | P2 | Exportação de capas | Limites globais não identificados |
+| AUD-015 | P1 | Quota de importação EPUB | Limite de lote aplicado como teto da biblioteca |
+| AUD-016 | P2 | Paginômetro no leitor clássico | Não contabiliza leitura nesse motor |
+| AUD-017 | P2 | Aplicação de preferências EPUB | Falha da engine não chega à interface |
+| AUD-018 | P2 | Documentação da auditoria EPUB | Retrato arquitetural desatualizado |
+| AUD-019 | P1 | WorkspacePage / Data | Acoplamento direto Presentation → Data e API |
+| AUD-020 | P1 | RegistrationController | Controller acoplado a Data e transporte |
+| AUD-021 | P1 | Guardrail arquitetural | Violações não bloqueiam a CI |
+| AUD-022 | P0 | Bootstrap do proprietário | Promoção inicial não exige e-mail confirmado |
+| AUD-023 | P2 | Função de notificações de atraso | EXECUTE excessivo para papel compartilhado da API |
+| AUD-024 | P1 | Testes de segurança SQL | Ausência de matriz sistemática RLS/grants/funções |
+| AUD-025 | P2 | Marcadores de revogação | Tabela interna sem RLS, embora sem grants diretos |
+
+**Total após a Rodada 6: 25 achados — 3 P0, 13 P1 e 9 P2.**
+
+### Registro de correções
+
+| ID | Correção | Commit | Teste de regressão | Estado |
+|---|---|---|---|---|
+| — | Nenhuma correção funcional aplicada nas Rodadas 1 a 6 | — | — | Aberto |
