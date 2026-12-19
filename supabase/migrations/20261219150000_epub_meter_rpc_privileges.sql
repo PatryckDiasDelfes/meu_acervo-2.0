@@ -1,7 +1,10 @@
 -- Revoke direct table access while preserving the authenticated RPC.
 -- The function is intentionally the only client entry point for meter writes.
 alter table public.epub_meter_events enable row level security;
-revoke all on table public.epub_meter_events from public, anon, authenticated;
+revoke all on table public.epub_meter_events
+  from public, anon, authenticated, service_role, meu_acervo_api;
+revoke all on sequence public.epub_meter_events_seq_seq
+  from public, anon, authenticated, service_role, meu_acervo_api;
 
 drop policy if exists own_epub_meter_events_select on public.epub_meter_events;
 drop policy if exists own_epub_meter_events_insert on public.epub_meter_events;
@@ -89,6 +92,6 @@ end;
 $$;
 
 revoke all on function public.sync_epub_meter(uuid, text, bigint, jsonb)
-  from public, anon, authenticated;
+  from public, anon, authenticated, service_role, meu_acervo_api;
 grant execute on function public.sync_epub_meter(uuid, text, bigint, jsonb)
   to authenticated;
