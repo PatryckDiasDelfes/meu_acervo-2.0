@@ -91,9 +91,8 @@ class _WorkspacePageState extends State<WorkspacePage>
     library.searchCategory = null;
     await library.search();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Título privado salvo.')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Título privado salvo.')));
     if (library.selected != null) await _register(saved);
   }
 
@@ -266,8 +265,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     return LibraryScreen(
       name: library.selected?.name ?? 'Meu Acervo',
       actions: [
-        if (store != null)
-          WorkspaceSyncAction(store: store, onPressed: _sync),
+        if (store != null) WorkspaceSyncAction(store: store, onPressed: _sync),
         if (_controller.display.shortcut case final route?)
           IconButton(
             tooltip: WorkspacePageController.shortcuts[route]!,
@@ -341,28 +339,27 @@ class _WorkspacePageState extends State<WorkspacePage>
         addManual: _addManual,
       );
 
-  LibraryView _acervoPanel(LibraryController library) =>
-      WorkspaceLibraryView(
-        library: library,
-        store: _controller.store,
-        display: _controller.display,
-        working: _controller.working,
-        empty: _controller.isEmpty,
-        createAcervo: _createAcervo,
-        scanBatch: library.selected == null || _controller.working
-            ? null
-            : () => _scanBatch(library),
-        organize: library.selected == null || _controller.working
-            ? null
-            : () => _inventory(library, true),
-        summary: library.selected == null || _controller.working
-            ? null
-            : () => _inventory(library, false),
-        openDetails: (edition) => _details(library, edition),
-        openLocal: () => context.push('/acervo-local'),
-        toggleGrid: () => _controller.changeGrid(!_controller.display.grid),
-        resizeColumns: _controller.changeColumns,
-      ).build();
+  LibraryView _acervoPanel(LibraryController library) => WorkspaceLibraryView(
+    library: library,
+    store: _controller.store,
+    display: _controller.display,
+    working: _controller.working,
+    empty: _controller.isEmpty,
+    createAcervo: _createAcervo,
+    scanBatch: library.selected == null || _controller.working
+        ? null
+        : () => _scanBatch(library),
+    organize: library.selected == null || _controller.working
+        ? null
+        : () => _inventory(library, true),
+    summary: library.selected == null || _controller.working
+        ? null
+        : () => _inventory(library, false),
+    openDetails: (edition) => _details(library, edition),
+    openLocal: () => context.push('/acervo-local'),
+    toggleGrid: () => _controller.changeGrid(!_controller.display.grid),
+    resizeColumns: _controller.changeColumns,
+  ).build();
 
   Future<void> _details(LibraryController library, Edition edition) =>
       WorkspaceEditionFlow.openDetails(

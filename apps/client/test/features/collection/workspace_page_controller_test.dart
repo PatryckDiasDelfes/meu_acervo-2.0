@@ -87,22 +87,23 @@ void main() {
   test(
     'returns a result only while the originating query remains current',
     () async {
-    const edition = ExternalEdition(
-      isbn: '9780306406157',
-      title: 'Current result',
-    );
-    final library = _FakeLibrary();
-    final controller = _controller(
-      library: library,
-      catalog: _FakeCatalog(Future.value(edition)),
-    );
-    controller.query.text = '9780306406157';
+      const edition = ExternalEdition(
+        isbn: '9780306406157',
+        title: 'Current result',
+      );
+      final library = _FakeLibrary();
+      final controller = _controller(
+        library: library,
+        catalog: _FakeCatalog(Future.value(edition)),
+      );
+      controller.query.text = '9780306406157';
 
-    final result = await controller.lookupExternal('9780306406157');
+      final result = await controller.lookupExternal('9780306406157');
 
-    expect(result.current, isTrue);
-    expect(result.edition, same(edition));
-    expect(controller.externalBusy.value, isFalse);
-    controller.dispose();
-  });
+      expect(result.current, isTrue);
+      expect(result.edition, same(edition));
+      expect(controller.externalBusy.value, isFalse);
+      controller.dispose();
+    },
+  );
 }

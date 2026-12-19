@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'package:cryptography/cryptography.dart'
     show SecretBoxAuthenticationError;
 import 'package:flutter/foundation.dart';
+
 import 'local/sqlite_error_stub.dart'
     if (dart.library.io) 'local/sqlite_error_native.dart';
 
@@ -316,7 +317,8 @@ class OfflineLibrary extends ChangeNotifier
           // Keep unreadable data on disk for recovery outside this session.
         }
       }
-      final detail = sqliteOpenFailureMessage(error) ??
+      final detail =
+          sqliteOpenFailureMessage(error) ??
           switch (error) {
             SecretBoxAuthenticationError() =>
               'O cofre local não pôde ser descriptografado.',

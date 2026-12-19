@@ -116,15 +116,6 @@ jobs:
           git diff --stat
           echo "Teste do paginômetro após o formatador:"
           cat test/features/reading/epub_meter_test.dart
-          for file in \
-            lib/features/collection/data/offline_library.dart \
-            lib/features/collection/presentation/controllers/workspace_page_controller.dart \
-            lib/features/collection/presentation/pages/workspace_page.dart \
-            lib/features/reading/data/epub_meter.dart \
-            test/features/collection/workspace_page_controller_test.dart; do
-            echo "Arquivo formatado: $file"
-            cat "$file"
-          done
       - run: flutter analyze
       - name: Bateria completa de testes Flutter
         run: flutter test --concurrency=1 --reporter expanded --timeout 2m test

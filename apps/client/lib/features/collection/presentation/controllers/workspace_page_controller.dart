@@ -151,9 +151,7 @@ class WorkspacePageController extends ChangeNotifier {
     if (_catalogStarted || _disposed) return;
     _catalogStarted = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_disposed &&
-          !library.isLoadingCatalog &&
-          library.catalog == null) {
+      if (!_disposed && !library.isLoadingCatalog && library.catalog == null) {
         unawaited(library.search());
       }
     });
@@ -170,7 +168,8 @@ class WorkspacePageController extends ChangeNotifier {
     externalBusy.value = true;
     try {
       final edition = await catalog.lookup(isbn);
-      final current = !_disposed &&
+      final current =
+          !_disposed &&
           library.query == searchQuery &&
           library.searchCategory == category &&
           isbnCandidate(query.text) == isbn &&
@@ -195,9 +194,8 @@ class WorkspacePageController extends ChangeNotifier {
   }) async {
     final currentStore = store;
     if (currentStore == null) return;
-    await WorkspaceSyncController(currentStore).synchronize(
-      confirmCancellation: confirmCancellation,
-    );
+    await WorkspaceSyncController(currentStore)
+        .synchronize(confirmCancellation: confirmCancellation);
   }
 
   Future<void> refreshAfterTransfer(bool changed) async {

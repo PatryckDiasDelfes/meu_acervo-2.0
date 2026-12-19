@@ -23,9 +23,11 @@ class EpubMeter {
       final start = ranges[i] as int;
       final end = ranges[i + 1] as int;
       if (start < 0 || end <= start) continue;
-      for (var page = start ~/ logicalPageCharacters;
-          page <= (end - 1) ~/ logicalPageCharacters;
-          page++) {
+      for (
+        var page = start ~/ logicalPageCharacters;
+        page <= (end - 1) ~/ logicalPageCharacters;
+        page++
+      ) {
         pages.add(page);
       }
     }
@@ -72,9 +74,7 @@ class EpubMeter {
     ReadingSpan span,
     String day,
   ) {
-    final saved = List<int>.from(
-      previous?['ranges'] as List? ?? const <int>[],
-    );
+    final saved = List<int>.from(previous?['ranges'] as List? ?? const <int>[]);
     if (span.start < 0 || span.end <= span.start || span.section < 0) {
       return null;
     }
@@ -151,11 +151,12 @@ class EpubMeter {
         ..add(end);
     }
 
-    final rangeChanged = merged.length != saved.length ||
-        List<int>.generate(merged.length, (i) => merged[i])
-            .asMap()
-            .entries
-            .any((entry) => saved[entry.key] != entry.value);
+    final rangeChanged =
+        merged.length != saved.length ||
+        List<int>.generate(
+          merged.length,
+          (i) => merged[i],
+        ).asMap().entries.any((entry) => saved[entry.key] != entry.value);
     final days = Map<String, int>.from(previous?['days'] ?? {});
     if (newPages > 0) {
       days[day] = (days[day] ?? 0) + newPages;
@@ -224,9 +225,7 @@ class EpubMeter {
           for (final event in entry.value) {
             base = apply(base, event);
             queue.removeWhere(
-              (e) =>
-                  e['lo'] == event['lo'] &&
-                  e['hi'] == event['hi'],
+              (e) => e['lo'] == event['lo'] && e['hi'] == event['hi'],
             );
           }
           final visible = queue.fold<Map>(base, apply);
@@ -249,10 +248,13 @@ class EpubMeter {
     for (final value in box.values) {
       final days = value['days'] as Map;
       daily += days[day] as int? ?? 0;
-      accumulated += value['legacyPages'] as int? ??
+      accumulated +=
+          value['legacyPages'] as int? ??
           _uniquePageCount(value['ranges'] as List?);
       final pageDays = value['pageDays'] as Map? ?? const {};
-      accumulated += pageDays.values.where((readDay) => readDay != 'legacy').length;
+      accumulated += pageDays.values
+          .where((readDay) => readDay != 'legacy')
+          .length;
     }
     return (daily: daily, accumulated: accumulated);
   }
@@ -267,7 +269,8 @@ class EpubMeter {
         final days = value['days'] as Map? ?? const {};
         sum += days[day] as int? ?? 0;
       } else {
-        sum += value['legacyPages'] as int? ??
+        sum +=
+            value['legacyPages'] as int? ??
             _uniquePageCount(value['ranges'] as List?);
         final pageDays = value['pageDays'] as Map? ?? const {};
         sum += pageDays.values.where((readDay) => readDay != 'legacy').length;
