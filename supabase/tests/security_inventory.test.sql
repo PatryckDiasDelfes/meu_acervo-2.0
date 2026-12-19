@@ -37,8 +37,8 @@ select ok(
       and n.nspname in ('catalog','collection','reading','social','loans',
                         'gamification','notifications','system','public')
       and not exists (
-        select 1 from unnest(coalesce(p.proconfig, array[]::text[])) setting
-        where setting like 'search_path=%'
+        select 1 from unnest(coalesce(p.proconfig, array[]::text[])) as cfg(setting)
+        where cfg.setting like 'search_path=%'
       )
   ),
   'application SECURITY DEFINER functions pin search_path'
