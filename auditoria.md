@@ -789,3 +789,84 @@ A decisão sobre AUD-025 não encerra a Rodada 6 nem libera merge. Permanecem, e
 - Os demais achados AUD-003 e AUD-008 a AUD-021 permanecem sujeitos aos status e testes descritos nas respectivas entradas.
 
 **Conclusão:** a política recomendada para AUD-025 está definida: RLS ligado, sem policies de cliente, acesso funcional somente pelo caminho interno explicitamente autorizado. A auditoria de segurança só poderá ser encerrada depois da implementação versionada, testes positivos/negativos, CI verde no SHA final e verificação do estado resultante; a aplicação ao banco hospedado exige autorização operacional separada.
+
+
+## Execução autorizada — implementação restrita ao banco de dados
+
+**Data:** 2026-12-19  
+**Projeto:** Supabase `meu_acervo` (`yfvpcknmggpryiqryqlj`)  
+**Branch de código:** `fix/security-integrity-v3.2`  
+**Escopo:** migrations, funções, grants, RLS e testes SQL. Nenhuma alteração Flutter, API NestJS, interface, workflows ou configuração de produto fora do banco foi realizada.
+
+### Migrations aplicadas ao banco hospedado
+
+As quatro migrations abaixo foram aplicadas com sucesso, em sequência:
+
+| Versão registrada no Supabase | Migration | Resultado |
+|---|---|---|
+| `20261219133428` | `epub_meter_events` | Aplicada |
+| `20261219133430` | `epub_meter_sync` | Aplicada |
+| `20261219133432` | `verified_owner_bootstrap` | Aplicada |
+| `20261219133438` | `revoked_accounts_rls` | Aplicada |
+
+Os arquivos da branch foram renomeados para usar exatamente as versões registradas no histórico hospedado, evitando que o próximo `db push` tente reaplicar os mesmos DDLs por divergência de timestamp:
+
+- `supabase/migrations/20261219133428_epub_meter_events.sql`
+- `supabase/migrations/20261219133430_epub_meter_sync.sql`
+- `supabase/migrations/20261219133432_verified_owner_bootstrap.sql`
+- `supabase/migrations/20261219133438_revoked_accounts_rls.sql`
+
+### Alterações e verificações de banco
+
+1. **EPUB meter:** criada `public.epub_meter_events`, com chave de sequência, validações de intervalo/hash, índice incremental e RLS.
+2. **RPC de sincronização:** `public.sync_epub_meter` atualizada para `SECURITY INVOKER`, validação de identidade/payload, limite de 100 eventos, políticas por `auth.uid()` e advisory transaction lock por conta/livro.
+3. **Bootstrap do proprietário:** trigger atualizado para promover `delfesne@gmail.com` somente com e-mail confirmado; a conta hospedada permaneceu confirmada como `admin`, `is_owner=true` e claim `meu_acervo_admin=true`.
+4. **Worker de empréstimos:** removido `EXECUTE` de `notifications.enqueue_overdue_loan_events(integer)` do papel compartilhado `meu_acervo_api`; o papel `postgres`, dono do cron, manteve execução.
+5. **Marcadores de revogação:** RLS habilitado em `system.revoked_accounts`, sem policies e sem grants diretos para `PUBLIC`, `anon`, `authenticated` ou `meu_acervo_api`.
+6. **Funções de revogação:** `system.current_account_revoked()` e `system.erase_current_account()` continuam `SECURITY DEFINER`, com owner `postgres`, `search_path` vazio e execução concedida ao papel interno da API. O owner `postgres` tem `BYPASSRLS`, permitindo que essas funções internas mantenham o caminho de acesso sem policy de cliente.
+
+### Validação executada no projeto hospedado
+
+| Verificação | Resultado observado |
+|---|---|
+| Histórico de migrations | As quatro novas entradas aparecem no histórico |
+| `system.revoked_accounts` | RLS ligado; zero policies |
+| Grants diretos na tabela de revogação | Nenhum para cliente/API |
+| Owner das funções de revogação | `postgres` |
+| `SECURITY DEFINER` e `search_path` | Confirmados nas duas funções |
+| Execução de `current_account_revoked()` após RLS | Executou e retornou `false` para a conta proprietária não revogada |
+| `public.epub_meter_events` | Existe e tem RLS |
+| RPC `sync_epub_meter` | `SECURITY INVOKER`; anon sem EXECUTE; authenticated com EXECUTE |
+| Teste funcional da RPC | Lote vazio executado como `authenticated`; retornou zero eventos e transação foi revertida |
+| Worker global | `meu_acervo_api` sem EXECUTE; `postgres` com EXECUTE |
+| Conta proprietária | Continua confirmada, admin e owner |
+| Security Advisor | Alerta de RLS em `revoked_accounts` não aparece mais; permanece somente leaked password protection |
+
+**Nota de validação:** a chamada de `current_account_revoked()` foi executada em transação reversível no contexto SQL administrativo, não por uma sessão real da API. A tentativa de assumir `meu_acervo_api` diretamente pela ferramenta SQL foi recusada pelo próprio executor por falta de membership para `SET ROLE`; isso não alterou grants nem dados. O teste da RPC EPUB foi executado como `authenticated` e passou.
+
+### Testes versionados no repositório
+
+O arquivo `supabase/tests/security_inventory.test.sql` foi atualizado para exigir RLS em todas as tabelas de aplicação, incluindo `system.revoked_accounts`, e verificar ausência de policies/client grants e o caminho interno da função de revogação.
+
+**Ainda não declarado como aprovado:** a suíte pgTAP completa, `supabase db lint`, execução de migrations em banco descartável e CI. A ferramenta de conexão executou verificações SQL pontuais, mas não executou a suíte pgTAP do repositório. A validação integral permanece com o agente responsável pelo restante da auditoria.
+
+### Achados e estado atualizado
+
+- **AUD-001:** conflito de tabela duplicada corrigido na migration versionada e a cadeia foi aplicada no banco hospedado.
+- **AUD-002:** serialização por advisory lock preservada na RPC aplicada; falta teste concorrente com duas transações reais para fechar a prova de ausência de cursor perdido.
+- **AUD-022:** bootstrap condicionado a e-mail confirmado aplicado; conta proprietária real conferida.
+- **AUD-023:** grant excessivo do worker removido do papel compartilhado da API e conferido no banco.
+- **AUD-024:** inventário SQL ampliado; execução completa da suíte ainda pendente.
+- **AUD-025:** RLS habilitado sem policies/grants de cliente e verificado no banco hospedado.
+- **AUD-026:** as três migrations anteriormente ausentes foram aplicadas; tabela EPUB meter existe. O histórico agora contém as quatro novas entradas, incluindo a migration de RLS.
+- **AUD-027:** permanece pendente. Leaked Password Protection é uma configuração de Supabase Auth/Dashboard e não foi alterada por esta implementação SQL.
+
+### Limites respeitados
+
+- Nenhuma tabela ou registro de usuário foi apagado ou reescrito como parte de teste.
+- Nenhuma conta foi promovida/rebaixada manualmente; a conta proprietária já estava confirmada e manteve seus privilégios.
+- Nenhuma função de exclusão de conta foi executada.
+- Nenhuma alteração Flutter/API, merge, deploy de aplicação ou publicação foi realizada.
+- O banco hospedado recebeu somente as quatro migrations explicitadas acima.
+
+**Conclusão desta etapa:** as correções de banco autorizadas foram aplicadas e verificadas pontualmente no Supabase hospedado. Isso não encerra a auditoria geral nem substitui a CI, a suíte pgTAP, o teste concorrente e as tarefas que cabem ao outro agente.
