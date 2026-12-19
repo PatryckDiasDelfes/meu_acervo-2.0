@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(7);
+select plan(9);
 
 -- Application schemas are private to the API role; every table must retain RLS.
 select ok(
@@ -13,9 +13,8 @@ select ok(
       and n.nspname in ('catalog','collection','reading','social','loans',
                         'gamification','notifications','system')
       and not c.relrowsecurity
-      and not (n.nspname = 'system' and c.relname = 'revoked_accounts')
   ),
-  'all application tables except the explicitly reviewed revocation marker enable RLS'
+  'all application tables enable RLS'
 );
 
 -- Private application schemas must not be directly reachable by client roles.
@@ -59,6 +58,23 @@ select ok(
   not has_function_privilege('meu_acervo_api',
     'notifications.enqueue_overdue_loan_events(integer)', 'EXECUTE'),
   'global overdue worker is not executable by the shared API role'
+);
+
+select ok(
+  (select relrowsecurity from pg_class where oid = 'system.revoked_accounts'::regclass)
+  and not exists (
+    select 1 from pg_policies
+    where schemaname = 'system' and tablename = 'revoked_accounts'
+  ),
+  'revocation marker has RLS enabled and no client policies'
+);
+
+select ok(
+  (select prosecdef and pg_get_userbyid(proowner) = 'postgres'
+   from pg_proc where oid = 'system.current_account_revoked()'::regprocedure)
+  and has_function_privilege('meu_acervo_api',
+    'system.current_account_revoked()', 'EXECUTE'),
+  'revocation lookup remains available only through the trusted definer function'
 );
 
 select ok(
