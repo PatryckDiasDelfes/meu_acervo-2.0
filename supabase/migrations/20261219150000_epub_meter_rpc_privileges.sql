@@ -81,7 +81,6 @@ begin
         where pending.section = e.section
           and pending.lo = e.lo
           and pending.hi = e.hi
-          and pending.read_day = e.read_day
       )
     )
   order by e.seq
