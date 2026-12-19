@@ -151,3 +151,85 @@ Adicionar abaixo novos achados, sem apagar ou reescrever o histórico anterior.
 |---|---|---|---|---|
 | — | Nenhuma correção aplicada nesta rodada | — | — | Aberto |
 
+
+
+## Rodada 2 — Persistência local, recuperação, fila offline e sincronização do acervo
+
+**Data:** 2026-12-19  
+**Branch:** `V3.2`  
+**SHA de entrada da rodada:** `3f486037aea05f4ae254365d04703d6b8ec68ddf` (inclui o registro da Rodada 1)
+
+### AUD-008 — Falha ao abrir o cofre impede tentativa de recuperação pela cópia Hive ainda preservada
+
+- **Prioridade:** P1
+- **Status:** Confirmado no fluxo de controle; cenário de falha ainda precisa de teste de integração
+- **Área:** Persistência local / migração Hive → SQLite criptografado
+- **Evidência:** `apps/client/lib/features/collection/data/local/library_storage.dart`, método `load`: `await vault?.read()` é executado antes de abrir/ler a caixa Hive. Se a leitura do cofre lançar erro (por exemplo, payload corrompido ou falha de autenticação AES-GCM), o método não tenta ler a cópia Hive. O comentário de migração informa que a cópia Hive só é excluída após a gravação e verificação do cofre.
+- **Cenário de falha:** migração não concluída ou cópia Hive ainda existente; o cofre falha ao descriptografar/ler; a abertura aborta antes de tentar a fonte legada que poderia permitir recuperação.
+- **Impacto:** dados legados preservados podem ficar inacessíveis pelo fluxo normal, embora ainda existam no dispositivo. O usuário recebe mensagem genérica de falha e não tem recuperação automática.
+- **Correção proposta:** desenhar recuperação explícita e segura: detectar erro do cofre, verificar se a cópia Hive existe, validar o documento legado integralmente, oferecer/restaurar por caminho transacional sem sobrescrever silenciosamente dados mais recentes. Registrar telemetria local sem expor títulos/conteúdo.
+- **Teste exigido:** Hive válido + cofre corrompido; Hive válido + chave ausente; migração interrompida antes de apagar Hive; cofre válido + Hive antigo; comprovar que nenhuma fonte válida é descartada.
+
+### AUD-009 — Snapshot remoto vazio não é aplicado ao estado local
+
+- **Prioridade:** P1
+- **Status:** Risco confirmado no código; depende de o servidor permitir manifesto vazio
+- **Área:** Sincronização / remoção de acervos
+- **Evidência:** `apps/client/lib/features/collection/data/offline_sync.dart` retorna sem persistir quando `list.isEmpty`. `LibraryPull.fetch` pode produzir um snapshot vazio quando o manifesto remoto está vazio e o estado local ainda contém acervos.
+- **Cenário de falha:** todos os acervos remotos são removidos ou uma conta passa a retornar manifesto vazio; o cliente recebe a lista vazia, mas mantém as coleções, exemplares e estantes antigas localmente.
+- **Impacto:** dados excluídos remotamente continuam aparecendo no dispositivo e podem parecer sincronizados; estado entre dispositivos diverge.
+- **Correção proposta:** definir a regra de negócio para conta sem acervos. Se permitido, aplicar snapshot vazio atomicamente e preservar previamente backup/recovery. Se proibido, API deve rejeitar explicitamente o estado e o cliente deve apresentar erro de integridade, nunca tratar como sucesso.
+- **Teste exigido:** manifesto vazio com estado local não vazio; manifesto vazio em conta nova; remoção do último acervo em um dispositivo e propagação aos demais.
+
+### AUD-010 — Gravação local invalida páginas temporárias de download do pull
+
+- **Prioridade:** P2
+- **Status:** Confirmado no código; impacto principal é perda de progresso temporário e re-download
+- **Área:** Persistência SQLite / sincronização paginada
+- **Evidência:** `apps/client/lib/features/collection/data/local/vault.dart`, método `_commit`, executa `DROP TABLE IF EXISTS download_pages` em toda gravação do cofre. O método `stagePage` usa essa tabela para permitir retomar downloads paginados após reinício.
+- **Cenário de falha:** durante um pull paginado, uma ação local grava uma alteração no cofre; as páginas temporárias já baixadas são descartadas. Se o processo for encerrado antes de concluir o pull, o próximo início precisa baixar novamente o prefixo perdido.
+- **Impacto:** consumo desnecessário de rede, maior tempo de sincronização e risco de nunca concluir em conexão instável. Não foi identificada perda de alterações já confirmadas no acervo por esse comportamento.
+- **Correção proposta:** não apagar `download_pages` em toda gravação de registros. Invalidar somente quando escopo/revisão do download mudar, quando o snapshot for confirmado ou quando a sessão for explicitamente descartada.
+- **Teste exigido:** gravar uma operação local entre páginas; encerrar/reabrir; comprovar retomada do primeiro bloco ainda válido sem novo download e sem aplicar páginas de revisão antiga.
+
+### AUD-011 — Falha de leitura do cofre é apresentada como falha genérica sem caminho de diagnóstico/recuperação
+
+- **Prioridade:** P2
+- **Status:** Confirmado no código
+- **Área:** Experiência de recuperação / observabilidade local
+- **Evidência:** `apps/client/lib/features/collection/data/offline_library.dart`, `_load` captura qualquer erro, fecha o cofre, limpa o estado em memória e lança somente `Não foi possível abrir o acervo salvo. Os dados foram preservados.`. A causa original não é classificada nem encaminhada para um fluxo de recuperação.
+- **Cenário de falha:** chave ausente, falha de descriptografia, schema incompatível, JSON inválido, banco bloqueado ou armazenamento cheio.
+- **Impacto:** suporte e usuário não conseguem distinguir falha temporária de corrupção/chave perdida; tentativas repetidas podem não resolver o problema.
+- **Correção proposta:** classificar falhas por categoria sem expor dados sensíveis, manter fonte original intacta e disponibilizar fluxo de exportação/recuperação quando tecnicamente possível.
+- **Teste exigido:** simular chave ausente, erro de autenticação, banco ocupado, schema inesperado e falta de espaço; verificar mensagens específicas e preservação de dados.
+
+## Observações técnicas da Rodada 2
+
+- O cofre Android usa arquivo SQLite por identificador de conta derivado por SHA-256 e chave AES-GCM armazenada em armazenamento seguro. A separação por conta está presente no caminho do arquivo e no nome da chave; ainda falta homologação real de troca de conta e concorrência entre processo principal e worker.
+- A migração Hive → cofre valida o documento lido antes de excluir a chave `state` da caixa Hive. Esse mecanismo é positivo, mas não cobre a falha de leitura do cofre antes da consulta Hive descrita em AUD-008.
+- O registro de recuperação é atualizado por `checkpoint()`; o código mantém deliberadamente uma cópia anterior até novo checkpoint. A política de frequência e a experiência de restauração precisam ser homologadas, mas os testes atuais verificam a semântica de snapshot anterior.
+- A fila offline tem testes para retomada, resposta perdida, conflitos de revisão, cadastro com estante, troca de conta e persistência. Ainda faltam testes integrados com SQLite real para corrida entre edição local durante pull, encerramento abrupto e retomada do download.
+- A rotina Android de background lê a sessão persistida e cria uma instância `OfflineLibrary` em modo background. A contenção com o processo principal depende do arquivo `.guard`; falta teste em dispositivo com worker e app simultaneamente ativos.
+- Nenhuma correção foi aplicada nesta rodada; os achados foram apenas registrados.
+
+## Situação acumulada após a Rodada 2
+
+| ID | Prioridade | Área | Status |
+|---|---|---|---|
+| AUD-001 | P0 | Migration Supabase | Confirmado — bloqueador |
+| AUD-002 | P0 | Cursor de sincronização EPUB | Risco — teste concorrente necessário |
+| AUD-003 | P1 | Contagem do paginômetro | Comportamento identificado |
+| AUD-004 | P1 | CI Flutter | Confirmado — validação incompleta |
+| AUD-005 | P1 | Testes SQL | Confirmado — cobertura insuficiente |
+| AUD-006 | P1 | Bootstrap proprietário | Pendente de execução integrada |
+| AUD-007 | P1 | Segurança administrativa | Parcialmente verificado |
+| AUD-008 | P1 | Recuperação Hive/cofre | Fluxo incompleto identificado |
+| AUD-009 | P1 | Snapshot remoto vazio | Risco condicionado à regra da API |
+| AUD-010 | P2 | Download paginado temporário | Re-download possível |
+| AUD-011 | P2 | Diagnóstico de falha local | Falha de observabilidade |
+
+### Registro de correções
+
+| ID | Correção | Commit | Teste de regressão | Estado |
+|---|---|---|---|---|
+| — | Nenhuma correção aplicada nas Rodadas 1 e 2 | — | — | Aberto |
