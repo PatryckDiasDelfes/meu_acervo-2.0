@@ -308,3 +308,118 @@ Adicionar abaixo novos achados, sem apagar ou reescrever o histórico anterior.
 | ID | Correção | Commit | Teste de regressão | Estado |
 |---|---|---|---|---|
 | — | Nenhuma correção aplicada nas Rodadas 1, 2 e 3 | — | — | Aberto |
+
+
+## Rodada 4 — Leitor EPUB, importação, capas, desempenho e arquitetura Flutter
+
+**Data:** 2026-12-19  
+**Branch:** `V3.2`  
+**SHA de entrada da rodada:** `99f1ccf097930c4f11147fd19004337fb21db09c`  
+**Tipo de auditoria:** inspeção estática do código, testes versionados, documentação técnica e estado da CI. Não foram executados testes Flutter localmente, builds locais, profiling em aparelho físico ou homologação manual Android/Web. Nenhum código funcional foi alterado.
+
+### AUD-015 — Limite de 10 EPUBs aplicado à biblioteca inteira, não ao lote de importação
+
+- **Prioridade:** P1
+- **Status:** Confirmado no código
+- **Área:** EPUB / importação e regra de produto
+- **Evidência:**
+  - `apps/client/lib/features/epub/data/epub_import_queue.dart` declara `maxBooks = 10`.
+  - `apps/client/lib/features/epub/controllers/epub_library_operations_controller.dart`, em `importBatch`, compara a quantidade total de EPUBs já existentes na biblioteca com `maxBooks` antes de cada arquivo.
+  - `apps/client/lib/features/epub/data/epub_import_queue.dart`, em `importQueuedFile`, repete a mesma verificação contra a quantidade total de registros.
+  - `stageFile` valida tamanho e bytes pendentes, mas não valida o número de arquivos do lote.
+- **Cenário de falha:** uma biblioteca que já contém 8 EPUBs só aceita mais 2, mesmo que o usuário selecione um lote de 10 ou queira importar os restantes em operações posteriores. Ao chegar a 10 livros, novas importações ficam permanentemente bloqueadas até remover um livro.
+- **Impacto:** a implementação transforma um limite de lote/importação em limite permanente de capacidade da biblioteca. O comportamento contraria o requisito registrado de limitar cada importação a 10 EPUBs, sem impor teto de 10 livros armazenados.
+- **Correção proposta:** separar explicitamente `maxBatchSize = 10` de qualquer eventual quota de armazenamento. Validar a quantidade selecionada antes de preparar os arquivos; permitir biblioteca com mais de 10 livros ao longo de múltiplos lotes. Se houver uma quota total por produto/plano, defini-la separadamente e documentá-la.
+- **Teste exigido:** biblioteca com 0, 8, 10 e mais de 10 EPUBs; lotes de 1, 10 e 11 arquivos; múltiplos lotes sequenciais; duplicatas; retomada de fila; garantir que 11º arquivo do mesmo lote seja recusado claramente, mas um novo lote posterior possa aumentar a biblioteca acima de 10.
+
+### AUD-016 — Leitor clássico não alimenta o paginômetro
+
+- **Prioridade:** P2
+- **Status:** Confirmado no código e na documentação técnica
+- **Área:** EPUB / consistência entre engines e métricas de leitura
+- **Evidência:**
+  - `apps/client/lib/features/epub/pages/epub_reader_page.dart` cria `EpubReaderReadingActivityCoordinator` com progresso da engine, atualização da sessão e `savePosition`; não conecta `EpubMeter` nem registra intervalos lidos.
+  - O registro de intervalos está no caminho Foliate: `apps/client/lib/features/epub/engine/foliate_page.dart` recebe eventos de visibilidade e encaminha para `FoliateMeterSession`.
+  - `docs/performance/CLIENT_PERFORMANCE_AUDIT.md` declara que a contagem não é realizada no leitor clássico.
+- **Cenário de falha:** o usuário abre um livro no leitor clássico — por escolha, fallback ou indisponibilidade do Foliate — e continua lendo normalmente. A posição pode ser salva, mas as páginas/intervalos efetivamente lidos não entram no paginômetro.
+- **Impacto:** o histórico de leitura depende da engine utilizada. Uma mesma pessoa pode avançar no livro sem que o paginômetro contabilize a leitura, produzindo totais incompletos e experiência inconsistente.
+- **Correção proposta:** decidir se o paginômetro é requisito de domínio para qualquer engine. Se sim, extrair um contrato de registro de leitura independente da engine e adaptar os eventos disponíveis no leitor clássico, preservando a distinção entre posição/página EPUB e conteúdo efetivamente lido. Se a limitação for intencional, apresentar aviso explícito ao entrar no modo clássico.
+- **Teste exigido:** ler no Foliate, alternar para o clássico/fallback, avançar, revisitar e sincronizar; confirmar contagem coerente, sem duplicações, por hash e seção. Não converter páginas de capítulo em páginas físicas sem regra validada.
+
+### AUD-017 — Falha ao aplicar preferências visuais é engolida e pode deixar estado persistido diferente da renderização
+
+- **Prioridade:** P2
+- **Status:** Confirmado no fluxo; impacto visual requer teste de integração
+- **Área:** EPUB / preferências e engine
+- **Evidência:** `apps/client/lib/features/epub/controllers/reader/epub_reader_display_controller.dart` chama `applyDisplaySettings` sem aguardar em `previewPreferences`; `updatePreferences` persiste o valor depois da prévia. A aplicação à engine captura exceções e apenas executa `debugPrint`, sem propagar falha, retornar resultado ou sinalizar erro à interface.
+- **Cenário de falha:** o usuário altera fonte, tamanho ou tema; a engine falha ao aplicar a mudança. A preferência é persistida e a interface pode indicar o novo valor, embora o documento continue com a aparência anterior.
+- **Impacto:** divergência entre configuração salva e renderização efetiva, sem indicação recuperável para o usuário. Uma reabertura pode repetir a falha silenciosamente.
+- **Correção proposta:** expor resultado da aplicação, distinguir falha de persistência de falha de renderização e manter estado pendente/retry quando apropriado. Não bloquear o gesto do slider; preservar a coalescência atual de atualizações e persistir somente o valor final confirmado.
+- **Teste exigido:** engine fake que falha em `setFontSize` e `updateTheme`; verificar feedback, valor salvo, retry, fechamento do painel durante atualização e sequência rápida de previews sem aplicação fora de ordem.
+
+### AUD-018 — Documento de auditoria EPUB está desatualizado em relação à V3.2
+
+- **Prioridade:** P2
+- **Status:** Confirmado por comparação documental
+- **Área:** Documentação / governança arquitetural
+- **Evidência:** `docs/architecture/EPUB_READER_DEEP_AUDIT.md` identifica a branch auditada como `v3` e descreve `EpubReaderPage` com 1.004 linhas. Na V3.2, `apps/client/lib/features/epub/pages/epub_reader_page.dart` possui 489 linhas e delega composição de sessão a `EpubClassicReaderSession`; o controller visual atual também já contém `previewPreferences` e coalescência de chamadas em `applyDisplaySettings`.
+- **Cenário de falha:** uma pessoa usa o documento antigo como retrato da arquitetura atual e prioriza refatorações já realizadas ou considera pendentes comportamentos que mudaram.
+- **Impacto:** decisões de engenharia e critérios de aceite baseados em evidência obsoleta; risco de retrabalho e de auditoria inconsistente.
+- **Correção proposta:** atualizar o documento com branch/SHA, data, caminhos atuais e estado de cada achado; marcar explicitamente itens resolvidos, ainda válidos ou não revalidados. Não apagar o histórico da auditoria antiga.
+- **Teste exigido:** revisar cada achado do documento contra o código da V3.2; anexar evidência atual e executar os testes relevantes antes de marcar qualquer item como corrigido.
+
+## Observações técnicas da Rodada 4
+
+- **Arquitetura positiva:** a Page clássica atual está abaixo do teto de 500 linhas (489), e a composição de controllers foi movida para `EpubClassicReaderSession`. A estrutura de compatibilidade `presentation/pages` e `presentation/controller` contém arquivos exportadores, não cópias integrais das implementações; não deve ser tratada automaticamente como duplicação funcional.
+- **Importação:** a fila processa os arquivos sequencialmente, limita cada EPUB a 25 MiB e a fila temporária a 100 MiB, valida o pacote ZIP/OPF, limita entradas e tamanho descompactado, calcula SHA-256 e evita duplicatas. O defeito registrado em AUD-015 é a semântica da quota de 10 livros, não a ausência de validação do arquivo.
+- **Capas:** as fontes externas verificam ISBN retornado, restringem hosts/redirects, limitam resposta a 2 MiB, validam dimensões/formato e usam cache persistente. A resolução por metadados confere título e, quando fornecido, autor. Ainda não foi possível homologar a taxa real de sucesso das capas em corpus de edições brasileiras nem medir latência por provedor; não afirmar que o problema de capas está definitivamente resolvido.
+- **Engine e memória:** o caminho Foliate Android pode ler o EPUB por intervalos de até 128 KiB após verificar o SHA-256 do arquivo; Web e leitor clássico mantêm o documento em bytes na memória. A inspeção estática não mede pico de RSS, tempo de verificação ou tempo até primeira página.
+- **Segurança do host Foliate:** no Android, o WebView desabilita acesso a arquivos/conteúdo e bloqueia cargas de rede; a ponte aceita apenas operações de leitura por intervalo limitado e eventos tipados. Na Web, o iframe usa sandbox e valida origem/janela das mensagens. Isso é um controle positivo, mas não substitui testes com EPUBs hostis e corpus real.
+- **Cobertura:** existem testes específicos de startup clássico, fila persistente, engine, meter, navegação, controles, lifecycle, temas, importação e cache de capas. O teste de fila que prepara 40 registros é um teste de persistência/deduplicação construído diretamente no Hive; não prova que a interface permita importar 40 em um lote nem valida a quota de produto de 10.
+- **Desempenho:** há instrumentação opcional de frames/RSS e benchmarks locais de lógica, mas não foi apresentada nesta rodada evidência de profiling em aparelho Android físico ou navegador de produção. Os alvos de p50/p95 e tempo de quadro continuam pendentes de homologação real.
+
+## Situação de CI observada na entrada da Rodada 4
+
+**Run:** [CI 50466742761](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/50466742761) — commit `99f1ccf097930c4f11147fd19004337fb21db09c`.
+
+| Job/etapa | Resultado |
+|---|---|
+| API lint, typecheck, testes, OpenAPI e npm audit | Passou |
+| Fluxo catálogo/acervo | Passou |
+| Verificação arquitetural | Passou |
+| Verificação de segredos | Passou |
+| Flutter format | Falhou |
+| Flutter analyze, testes e builds Android/Web | Não executados (etapas posteriores ignoradas) |
+| Supabase start | Falhou |
+| Supabase db lint e testes SQL | Não executados |
+
+A falha de formatação e a inicialização do Supabase mantêm os bloqueios já registrados em AUD-004/AUD-001. O sucesso do deploy/status Vercel não comprova os builds Flutter nem a validação do banco.
+
+## Situação acumulada após a Rodada 4
+
+| ID | Prioridade | Área | Status |
+|---|---|---|---|
+| AUD-001 | P0 | Migration Supabase | Confirmado — bloqueador |
+| AUD-002 | P0 | Cursor de sincronização EPUB | Risco — teste concorrente necessário |
+| AUD-003 | P1 | Contagem do paginômetro | Comportamento identificado |
+| AUD-004 | P1 | CI Flutter | Confirmado — validação incompleta |
+| AUD-005 | P1 | Testes SQL | Confirmado — cobertura insuficiente |
+| AUD-006 | P1 | Bootstrap proprietário | Pendente de execução integrada |
+| AUD-007 | P1 | Segurança administrativa | Parcialmente verificado |
+| AUD-008 | P1 | Recuperação Hive/cofre | Fluxo incompleto identificado |
+| AUD-009 | P1 | Snapshot remoto vazio | Risco condicionado à regra da API |
+| AUD-010 | P2 | Download paginado temporário | Re-download possível |
+| AUD-011 | P2 | Diagnóstico de falha local | Falha de observabilidade |
+| AUD-012 | P1 | JWKS / autenticação | Risco de falso 401 em indisponibilidade |
+| AUD-013 | P2 | Exportação ZIP | Transação longa confirmada |
+| AUD-014 | P2 | Exportação de capas | Limites globais não identificados |
+| AUD-015 | P1 | Quota de importação EPUB | Limite de lote aplicado como teto da biblioteca |
+| AUD-016 | P2 | Paginômetro no leitor clássico | Não contabiliza leitura nesse motor |
+| AUD-017 | P2 | Aplicação de preferências EPUB | Falha da engine não chega à interface |
+| AUD-018 | P2 | Documentação da auditoria EPUB | Retrato arquitetural desatualizado |
+
+### Registro de correções
+
+| ID | Correção | Commit | Teste de regressão | Estado |
+|---|---|---|---|---|
+| — | Nenhuma correção funcional aplicada nas Rodadas 1, 2, 3 e 4 | — | — | Aberto |
