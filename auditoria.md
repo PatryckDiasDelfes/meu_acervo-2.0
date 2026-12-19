@@ -423,3 +423,109 @@ A falha de formatação e a inicialização do Supabase mantêm os bloqueios já
 | ID | Correção | Commit | Teste de regressão | Estado |
 |---|---|---|---|---|
 | — | Nenhuma correção funcional aplicada nas Rodadas 1, 2, 3 e 4 | — | — | Aberto |
+
+
+## Rodada 5 — Arquitetura Flutter, fronteiras de camadas e guardrails
+
+**Data:** 2026-12-19  
+**Branch:** `V3.2`  
+**SHA de entrada da rodada:** `1b38a386cbb34f3b1f27eb17e8f7d95538be1e5c`  
+**Tipo de auditoria:** inspeção estática de imports, responsabilidades, interfaces, testes do verificador arquitetural e CI. Não foram executados testes Flutter locais nem builds nesta rodada. Nenhum código funcional foi alterado.
+
+### AUD-019 — WorkspacePage depende diretamente de Data Sources, armazenamento offline e API
+
+- **Prioridade:** P1
+- **Status:** Confirmado no código
+- **Área:** Flutter / Presentation → Data e infraestrutura
+- **Evidência:**
+  - `apps/client/lib/features/collection/presentation/pages/workspace_page.dart` (484 linhas) importa diretamente `../../data/offline_library.dart`, `../../data/datasources/workspace_catalog_data_source.dart`, `core/network/acervo_api.dart` e `features/catalog/data/external_edition.dart`.
+  - A Page obtém `OfflineLibrary` do Provider, instancia `WorkspaceCatalogDataSource(api)` em `_lookupExternal` e coordena chamadas externas e fluxo de cadastro.
+  - O arquivo também importa diretamente outra Page (`contributions/presentation/pages/contribution_page.dart`), criando acoplamento entre telas.
+- **Cenário de manutenção:** alteração do mecanismo de armazenamento offline, do transporte HTTP ou da origem de catálogo exige modificar ou compreender a Page. Testes da tela precisam conhecer implementações concretas e detalhes de infraestrutura.
+- **Impacto:** a camada Presentation não está isolada. A Page atua parcialmente como composition root/orquestrador de infraestrutura, elevando custo de manutenção e risco de regressões durante refactors de Data.
+- **Correção proposta:** mover a coordenação de casos de uso para controller/application service; injetar interfaces de catálogo e armazenamento; manter a Page limitada a ciclo de vida, estado de apresentação e encaminhamento de ações. Substituir navegação por importação direta de outra Page por rota nomeada ou abstração de navegação.
+- **Teste exigido:** testes de widget com fakes das interfaces, sem instanciar `AcervoApi`, `OfflineLibrary` ou Data Sources concretos; teste de navegação entre Workspace e Contribuições; preservar cenários offline, login/logout e sincronização.
+
+### AUD-020 — RegistrationController mistura Presentation, Data e transporte HTTP
+
+- **Prioridade:** P1
+- **Status:** Confirmado no código
+- **Área:** Flutter / Controllers e aplicação
+- **Evidência:** `apps/client/lib/features/collection/presentation/controllers/registration_controller.dart` importa diretamente `catalog/data/book_lookup.dart`, `catalog/data/external_edition.dart` e `core/network/acervo_api.dart`. O controller chama `ExternalEdition.lookup(api, isbn)` e executa `store.request(.../shelves)` para obter estantes.
+- **Cenário de manutenção:** a troca de provedor ISBN, protocolo da API ou implementação de armazenamento exige alteração no controller de apresentação; testes unitários precisam lidar com classes concretas em vez de contratos.
+- **Impacto:** regras de coordenação e acesso a dados estão acopladas à infraestrutura. A classe não é um controller de apresentação puro nem um caso de uso independente.
+- **Correção proposta:** definir contratos de consulta ISBN e consulta de estantes em Domain/Application; implementar adaptadores em Data; injetar esses contratos no controller. Avaliar mover o fluxo de registro em lote para um caso de uso que emita resultados tipados e trate cancelamento.
+- **Teste exigido:** unit tests com fakes para consulta ISBN, estantes e repositório; testar API indisponível, ISBN duplicado, troca de acervo durante o lote, cancelamento e falha parcial sem depender de HTTP real.
+
+### AUD-021 — Guardrail arquitetural não bloqueia violações de camadas e não verifica imports Data em Pages
+
+- **Prioridade:** P1
+- **Status:** Confirmado no verificador e em seus testes
+- **Área:** CI / governança arquitetural
+- **Evidência:**
+  - `tooling/dev/check_architecture.py` verifica imports de infraestrutura em Pages e dependências indevidas originadas em Domain, mas não verifica a regra geral de que Pages/Presentation não devem importar `features/*/data`.
+  - Os achados de dependência são adicionados a `warnings`; `inspect` retorna erros somente para tamanho de Page acima do baseline e exceções obsoletas; `main` termina com `return bool(errors)`.
+  - `tooling/dev/test_check_architecture.py::test_reports_dependencies_for_review` espera explicitamente que um import Domain → Data produza warning, não erro.
+  - Consequentemente, imports diretos de Data em `WorkspacePage` não são reportados pela regra de Page e, mesmo as violações que geram warning, não fazem o job falhar.
+- **Cenário de falha:** um PR introduz novas dependências Presentation → Data ou Domain → Data; o job de arquitetura permanece verde desde que não ultrapasse o limite de linhas.
+- **Impacto:** a CI oferece visibilidade parcial, mas não protege efetivamente as fronteiras arquiteturais. A organização de pastas pode aparentar conformidade enquanto o grafo de dependências degrada.
+- **Correção proposta:** definir matriz explícita de dependências permitidas entre camadas; validar imports relativos e package imports após normalização de caminhos; transformar violações proibidas em erros; manter exceções temporárias com justificativa, responsável e prazo; adicionar teste de regressão que falhe para Page → Data, Controller → Data não autorizado e Domain → Presentation/Data.
+- **Teste exigido:** fixtures positivas e negativas para imports relativos, absolutos e exports; executar o checker em modo normal e strict; comprovar que o job CI falha diante de cada violação proibida e continua aceitando adaptadores Data → Domain.
+
+## Observações técnicas da Rodada 5
+
+- **Separação Domain/Data positiva:** as interfaces `LibraryRepository`, `CoverRepository`, `CatalogCoverRepository`, `AdminRepository`, `WorkspaceSyncStore` e `WorkspaceLifecycleStore` não importam Flutter, HTTP, Supabase ou implementações de Data nos arquivos inspecionados. São bons contratos para ampliar a inversão de dependência.
+- **Controllers parcialmente bem isolados:** `LibraryController` depende de `LibraryRepository` e entidades Domain, sem importar Data ou rede diretamente. Esse padrão deve ser adotado nos fluxos de registro e Workspace.
+- **Tamanho de Page:** `WorkspacePage` tem 484 linhas e `EpubReaderPage` 489 linhas; ambas estão abaixo do limite rígido de 500, mas próximas o suficiente para exigir cautela. O limite de linhas não mede complexidade, dependências nem quantidade de responsabilidades.
+- **Verificador atual:** a regra de camadas ausentes e o teto de linhas ajudam a detectar sinais estruturais, mas não substituem análise de dependências por camada, composição de dependências, ciclos entre features e testes de arquitetura.
+- **Cobertura de testes:** os testes unitários do checker validam tamanho e geração de avisos, mas não validam enforcement de fronteiras. A CI mais recente não executou a bateria Flutter devido à falha anterior de formatação.
+- **Escopo não validado:** não foi feita análise completa de ciclos de import em todos os 420 arquivos Dart, nem análise dinâmica de DI em runtime. As conclusões acima se limitam às dependências comprovadas nos arquivos citados e ao comportamento do verificador.
+
+## Situação da CI observada na entrada da Rodada 5
+
+**Run:** [CI 50467490570](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/50467490570) — commit `1b38a386cbb34f3b1f27eb17e8f7d95538be1e5c`.
+
+| Job/etapa | Resultado |
+|---|---|
+| API | Passou |
+| Fluxo catálogo/acervo | Passou |
+| Verificação arquitetural atual | Passou, mas não detecta/enforce as violações AUD-019 a AUD-021 |
+| Verificação de segredos | Passou |
+| Flutter format | Falhou |
+| Flutter analyze, testes e builds Android/Web | Não executados (etapas posteriores ignoradas) |
+| Supabase start | Falhou |
+| Supabase db lint e testes SQL | Não executados |
+
+O job de arquitetura verde não invalida os achados desta rodada: a implementação atual do checker não trata os imports Presentation → Data identificados como erro. A CI não fornece aprovação Flutter ou Supabase.
+
+## Situação acumulada após a Rodada 5
+
+| ID | Prioridade | Área | Status |
+|---|---|---|---|
+| AUD-001 | P0 | Migration Supabase | Confirmado — bloqueador |
+| AUD-002 | P0 | Cursor de sincronização EPUB | Risco — teste concorrente necessário |
+| AUD-003 | P1 | Contagem do paginômetro | Comportamento identificado |
+| AUD-004 | P1 | CI Flutter | Confirmado — validação incompleta |
+| AUD-005 | P1 | Testes SQL | Confirmado — cobertura insuficiente |
+| AUD-006 | P1 | Bootstrap proprietário | Pendente de execução integrada |
+| AUD-007 | P1 | Segurança administrativa | Parcialmente verificado |
+| AUD-008 | P1 | Recuperação Hive/cofre | Fluxo incompleto identificado |
+| AUD-009 | P1 | Snapshot remoto vazio | Risco condicionado à regra da API |
+| AUD-010 | P2 | Download paginado temporário | Re-download possível |
+| AUD-011 | P2 | Diagnóstico de falha local | Falha de observabilidade |
+| AUD-012 | P1 | JWKS / autenticação | Risco de falso 401 em indisponibilidade |
+| AUD-013 | P2 | Exportação ZIP | Transação longa confirmada |
+| AUD-014 | P2 | Exportação de capas | Limites globais não identificados |
+| AUD-015 | P1 | Quota de importação EPUB | Limite de lote aplicado como teto da biblioteca |
+| AUD-016 | P2 | Paginômetro no leitor clássico | Não contabiliza leitura nesse motor |
+| AUD-017 | P2 | Aplicação de preferências EPUB | Falha da engine não chega à interface |
+| AUD-018 | P2 | Documentação da auditoria EPUB | Retrato arquitetural desatualizado |
+| AUD-019 | P1 | WorkspacePage / Data | Acoplamento direto Presentation → Data e API |
+| AUD-020 | P1 | RegistrationController | Controller acoplado a Data e transporte |
+| AUD-021 | P1 | Guardrail arquitetural | Violações não bloqueiam a CI |
+
+### Registro de correções
+
+| ID | Correção | Commit | Teste de regressão | Estado |
+|---|---|---|---|---|
+| — | Nenhuma correção funcional aplicada nas Rodadas 1, 2, 3, 4 e 5 | — | — | Aberto |
