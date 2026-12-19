@@ -666,3 +666,67 @@ A falha de inicialização do Supabase impediu validar a cadeia completa de migr
 | ID | Correção | Commit | Teste de regressão | Estado |
 |---|---|---|---|---|
 | — | Nenhuma correção funcional aplicada nas Rodadas 1 a 6 | — | — | Aberto |
+
+
+## Execução de correções e verificação no Supabase — 2026-12-19
+
+**Branch de trabalho:** `fix/security-integrity-v3.2`  
+**Base:** `V3.2` no commit `10fa920ede99978c786fe287c9d3547085c3ed19`  
+**Projeto Supabase conectado:** `meu_acervo` — projeto ativo e saudável, PostgreSQL 17.12.  
+**Modo de execução:** consultas somente leitura no banco hospedado; alterações preparadas exclusivamente na branch GitHub. Nenhuma migration foi aplicada ao projeto hospedado.
+
+### Verificações reais no banco hospedado
+
+1. **Conta proprietária:** consulta somente leitura confirmou que `delfesne@gmail.com` possui e-mail confirmado, `system.account_roles.role = 'admin'`, `is_owner = true` e `raw_app_meta_data.meu_acervo_admin = true`. O privilégio atual está coerente. Nenhuma alteração de usuário ou privilégio foi executada.
+2. **Histórico de migrations:** o banco hospedado registra 37 migrations e termina em `20261218172908`. A branch contém 40 migrations. Não constam no histórico hospedado:
+   - `20261218000000_epub_meter_events`
+   - `20261218201400_epub_meter_sync`
+   - `20261218201401_verified_owner_bootstrap`
+   A tabela `public.epub_meter_events` não aparece no inventário real do banco. Isso confirma que o schema de sincronização do paginômetro ainda não foi aplicado no projeto conectado.
+3. **RLS:** as tabelas dos schemas de aplicação `catalog`, `collection`, `reading`, `social`, `loans`, `gamification`, `notifications` e `system` estão com RLS habilitado, exceto `system.revoked_accounts`. `system.account_roles`, `system.audit_logs` e `system.catalog_source_metrics` estão com RLS habilitado e sem policies; o acesso é pretendido via funções internas. Nenhum grant direto para cliente foi encontrado nessas tabelas.
+4. **Grants de tabelas:** não foram encontrados grants diretos para `anon` ou `authenticated` nos schemas privados da aplicação. A exceção esperada de cliente está em `public.epub_reading_positions`, concedida a `authenticated` com RLS e policy.
+5. **Papel de API:** `meu_acervo_api` é `NOLOGIN`, `NOSUPERUSER`, `NOCREATEROLE`, `NOCREATEDB` e `NOBYPASSRLS`. A associação com `meu_acervo_backend` permite `SET ROLE`, sem herança de privilégios.
+6. **Funções `SECURITY DEFINER`:** as funções de aplicação inventariadas têm `search_path` fixado; as funções administrativas relevantes não são executáveis por `anon` ou `authenticated`, mas são executáveis por `meu_acervo_api` conforme o desenho da API.
+7. **Worker de notificações:** o job `meu-acervo-loans-overdue` está ativo, executa a cada 15 minutos e pertence ao papel `postgres`. A função global `notifications.enqueue_overdue_loan_events(integer)` ainda concede `EXECUTE` ao papel compartilhado `meu_acervo_api`; o grant não é necessário para o job e será revogado na migration pendente.
+8. **Advisors de segurança:** o Supabase reporta `system.revoked_accounts` com RLS desabilitado (crítico) e proteção contra senhas vazadas desabilitada (warning). O verificador também reporta ausência de policies nas três tabelas internas citadas acima; isso é intencionalmente restritivo, não uma autorização para criar policies permissivas.
+
+### AUD-026 — Banco hospedado está atrás da cadeia de migrations do repositório
+
+- **Prioridade:** P1
+- **Status:** Confirmado por inventário real do banco e histórico de migrations.
+- **Evidência:** repositório contém 40 migrations; banco hospedado registra 37, com última versão `20261218172908`. As três migrations do EPUB meter e bootstrap verificado não foram aplicadas; `public.epub_meter_events` não existe no banco conectado.
+- **Impacto:** o código e o schema hospedado não estão sincronizados. Funcionalidades dependentes da sincronização do paginômetro não podem ser consideradas disponíveis no banco atual; além disso, o próximo push da cadeia contém o conflito de tabela duplicada AUD-001.
+- **Correção preparada:** ajustar `20261218201400_epub_meter_sync.sql` para reutilizar a tabela criada em `20261218000000`, em vez de recriá-la. A migration mantém RLS e políticas de proprietário, troca a RPC para `SECURITY INVOKER`, valida payload e restaura lock transacional por conta/livro para impedir cursor fora de ordem.
+- **Validação pendente:** executar a cadeia completa em banco descartável e depois planejar aplicação controlada ao projeto hospedado. Nenhuma migration foi aplicada no projeto conectado.
+
+### AUD-027 — Proteção contra senhas vazadas está desabilitada no Auth hospedado
+
+- **Prioridade:** P2
+- **Status:** Confirmado pelo Supabase Security Advisor.
+- **Evidência:** issue `auth_leaked_password_protection` informa que a verificação contra senhas comprometidas via HaveIBeenPwned está desabilitada.
+- **Impacto:** usuários podem escolher senhas conhecidamente comprometidas, aumentando o risco de credential stuffing e tomada de conta.
+- **Correção proposta:** habilitar Leaked Password Protection nas configurações de Auth do projeto hospedado e validar o comportamento no fluxo de cadastro/troca de senha. Não há ação de configuração de Auth disponível nesta conexão; nenhuma alteração foi feita.
+
+### Correções preparadas na branch `fix/security-integrity-v3.2`
+
+| Achado | Alteração preparada | Validação adicionada | Estado |
+|---|---|---|---|
+| AUD-001 | Migration de sync não recria tabela existente; usa índice/policies e RPC `CREATE OR REPLACE` | Teste de schema/RPC existente | Preparado, CI pendente |
+| AUD-002 | RPC recupera `pg_advisory_xact_lock` por conta/livro | Teste verifica invoker + lock | Preparado, CI pendente |
+| AUD-022 | Bootstrap inicial exige e-mail confirmado; migration posterior reconcilia/demove grant antigo não confirmado e promove após confirmação | Teste verifica guarda de confirmação | Preparado, CI pendente |
+| AUD-023 | Revoga `EXECUTE` da função global de worker do papel compartilhado `meu_acervo_api`; mantém executor `postgres` do cron | Teste confirma API sem EXECUTE e owner do cron com EXECUTE | Preparado, CI pendente |
+| AUD-024 | Novo inventário automatizado para RLS, grants, search_path, funções privilegiadas e registros internos | `supabase/tests/security_inventory.test.sql` | Preparado, CI pendente |
+| AUD-025 | Sem alteração automática: Supabase alerta explicitamente para não habilitar RLS sem decidir políticas | Teste garante ausência de grants diretos no marcador | Pendente de decisão de política |
+
+**Limite importante sobre AUD-025:** o advisor recomenda explicitamente não executar automaticamente `ALTER TABLE system.revoked_accounts ENABLE ROW LEVEL SECURITY` sem decidir se funções internas devem ser o único caminho de acesso. O inventário real não encontrou grants diretos para `anon`, `authenticated` ou `meu_acervo_api`, e o schema `system` não é exposto pela Data API configurada. Ainda assim, RLS desabilitado permanece alerta crítico e precisa de uma decisão de política antes da correção.
+
+**Correção de segurança de conta:** a conta proprietária real já estava confirmada e corretamente marcada. Não foi feita promoção, rebaixamento, troca de metadata, exclusão de usuário ou alteração de sessão.
+
+**Validação de CI disponível antes desta branch:** run `50470167685` falhou em Supabase `start` e Flutter `dart format`; os testes SQL, db lint, Flutter analyze/testes e builds foram ignorados. API, arquitetura, fluxo catálogo/acervo e verificação de segredos passaram. A CI não validou as novas alterações desta branch.
+
+### Situação de entrega
+
+- Nenhuma alteração foi aplicada ao banco hospedado.
+- Nenhum merge ou deploy foi realizado.
+- As correções estão em branch isolada e devem passar pela CI antes de qualquer aplicação.
+- AUD-025 (RLS em `system.revoked_accounts`) e AUD-027 (proteção de senha vazada) continuam pendentes de decisão/configuração.
