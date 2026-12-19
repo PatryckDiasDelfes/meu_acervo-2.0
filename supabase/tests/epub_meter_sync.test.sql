@@ -53,11 +53,15 @@ select ok(
   and not has_sequence_privilege('anon', 'public.epub_meter_events_seq_seq', 'USAGE')
   and not has_sequence_privilege('authenticated', 'public.epub_meter_events_seq_seq', 'USAGE')
   and not has_sequence_privilege('service_role', 'public.epub_meter_events_seq_seq', 'USAGE')
-  and not has_sequence_privilege('meu_acervo_api', 'public.epub_meter_events_seq_seq', 'USAGE')
-  and has_function_privilege('authenticated', 'app_private.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE')
-  and not has_function_privilege('anon', 'app_private.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE')
-  and not has_function_privilege('service_role', 'app_private.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE'),
+  and not has_sequence_privilege('meu_acervo_api', 'public.epub_meter_events_seq_seq', 'USAGE'),
   'client and privileged API roles cannot access the event table or identity sequence directly'
+);
+select ok(
+  has_function_privilege('authenticated', 'app_private.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE')
+  and not has_function_privilege('anon', 'app_private.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE')
+  and not has_function_privilege('service_role', 'app_private.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE')
+  and not has_function_privilege('meu_acervo_api', 'app_private.sync_epub_meter(uuid,text,bigint,jsonb)', 'EXECUTE'),
+  'only authenticated can execute the non-exposed private implementation'
 );
 
 select * from finish();
