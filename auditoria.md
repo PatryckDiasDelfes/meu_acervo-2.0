@@ -47,13 +47,13 @@
 ### AUD-002 — Cursor de sincronização pode ultrapassar transação ainda não confirmada
 
 - **Prioridade:** P0
-- **Status:** Risco tecnicamente fundamentado; requer teste concorrente
+- **Status:** Corrigido e validado por teste concorrente controlado em duas transações no Supabase hospedado; não equivale a um teste de estresse prolongado.
 - **Área:** Supabase / sincronização do paginômetro
-- **Evidência:** a implementação nova de `sync_epub_meter` remove a serialização por advisory lock presente na versão anterior.
-- **Cenário:** transação A obtém sequência menor e demora; transação B obtém sequência maior, confirma primeiro e é retornada ao cliente; cliente avança cursor; transação A confirma depois com sequência inferior ao cursor.
-- **Impacto:** evento de leitura pode ficar permanentemente fora da sincronização incremental.
-- **Correção proposta:** preservar serialização segura por chave usuário/livro ou adotar cursor baseado em mecanismo que não perca transações confirmadas fora de ordem. Definir formalmente semântica de cursor.
-- **Teste exigido:** teste concorrente controlado com duas transações, commits em ordem inversa, dois clientes e reconciliação após retry.
+- **Evidência atual:** `app_private.sync_epub_meter` mantém `pg_advisory_xact_lock(hashtextextended(owner || book_hash, 0))` até o fim da transação. O wrapper público é `SECURITY INVOKER` e delega à implementação privada.
+- **Cenário validado:** a transação A adquiriu o lock e ficou aberta durante 2 segundos; a transação B iniciou depois e aguardou. A confirmou `seq=1`; B recebeu `seq=1` e `seq=2`, sem confirmação fora de ordem.
+- **Retry validado:** com cursor `2`, uma repetição do intervalo de A usando outra `read_day` retornou o evento original (`seq=1`, data original), sem inserir duplicata. Os dois eventos temporários foram removidos após o teste.
+- **Impacto:** o cenário de cursor ultrapassando uma transação anterior foi mitigado pela serialização por conta/livro; a fila cliente também reconhece retry pela identidade do intervalo, não pela data.
+- **Teste exigido:** a suíte SQL verifica presença do lock e idempotência; o smoke concorrente foi executado manualmente com duas sessões reais. Stress test prolongado permanece recomendável.
 
 ### AUD-003 — Paginômetro pode subcontar intervalos parcialmente sobrepostos
 
@@ -852,21 +852,21 @@ Os arquivos da branch foram renomeados para usar exatamente as versões registra
 | Conta proprietária | Continua confirmada, admin e owner |
 | Security Advisor | Alerta da função SECURITY DEFINER em schema exposto foi eliminado; permanece somente leaked password protection |
 
-**Nota de validação:** a chamada de `current_account_revoked()` foi executada em transação reversível no contexto SQL administrativo, não por uma sessão real da API. A tentativa de assumir `meu_acervo_api` diretamente pela ferramenta SQL foi recusada pelo próprio executor por falta de membership para `SET ROLE`; isso não alterou grants nem dados. O teste da RPC EPUB foi executado como `authenticated` e passou.
+**Nota de validação:** `current_account_revoked()` foi executada em transação reversível no contexto SQL administrativo; a ferramenta não permitiu assumir `meu_acervo_api` diretamente, sem alterar grants/dados. O fluxo de EPUB, porém, foi conferido no código Flutter: `main.dart` inicializa `Supabase.instance.client` com `AppConfig.supabasePublishableKey`, e `FoliateMeterSession` só chama a RPC quando `client.auth.currentUser?.id == accountId`. Portanto, a chamada ocorre com o JWT do usuário autenticado, não com `service_role`/`meu_acervo_api`. O wrapper foi executado como `authenticated` no banco hospedado.
 
 ### Testes versionados no repositório
 
 Os testes `supabase/tests/security_inventory.test.sql`, `epub_meter.test.sql` e `epub_meter_sync.test.sql` verificam RLS, ausência de grants diretos na tabela e sequência, grants da RPC pública/privada, `SECURITY DEFINER`/`search_path`, isolamento por `auth.uid()`, privilégio do schema privado e serialização/idempotência do cursor.
 
-Na execução CI do run `1258`, `supabase db lint --local --level error` e `supabase test db` passaram com a cadeia completa de migrations, incluindo a implementação privada. A suíte Flutter e os builds continuam em validação; a aprovação global depende do resultado final desses jobs.
+Na execução CI do run `1261`, `supabase db lint --local --level error` e `supabase test db` passaram com a cadeia completa de migrations, incluindo a implementação privada. No job Flutter, formatação, `flutter analyze`, suíte completa de testes e regressão de navegação/consultas passaram; builds Android debug, App Bundle e Web ainda estão em execução.
 
 ### Achados e estado atualizado
 
 - **AUD-001:** conflito de tabela duplicada corrigido na migration versionada e a cadeia foi aplicada no banco hospedado.
-- **AUD-002:** serialização por advisory lock e reconhecimento de retries após o cursor aplicadas; ainda falta teste concorrente com duas transações reais para fechar a prova de ausência de cursor perdido.
+- **AUD-002:** serialização por advisory lock, retry idempotente e reconhecimento da data original aplicados; smoke concorrente com duas transações reais passou. Stress test prolongado permanece recomendável.
 - **AUD-022:** bootstrap condicionado a e-mail confirmado aplicado; conta proprietária real conferida.
 - **AUD-023:** grant excessivo do worker removido do papel compartilhado da API e conferido no banco.
-- **AUD-024:** inventário SQL ampliado; execução completa da suíte ainda pendente.
+- **AUD-024:** inventário SQL ampliado; `supabase db lint` e `supabase test db` passaram no run CI 1261.
 - **AUD-025:** RLS habilitado sem policies/grants de cliente e verificado no banco hospedado.
 - **AUD-026:** seis migrations foram aplicadas e versionadas; tabela EPUB meter, bootstrap, grants e RPC privada estão presentes no histórico live.
 - **AUD-027:** permanece pendente. Leaked Password Protection é uma configuração de Supabase Auth/Dashboard e não foi alterada por esta implementação SQL.
