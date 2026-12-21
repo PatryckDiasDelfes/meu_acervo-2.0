@@ -43,12 +43,12 @@ void main() {
             expect(store.books, isEmpty);
           } else {
             await sync;
-            expect(store.books.length, greaterThan(500));
+            expect(store.books.length, 5000);
           }
           final visible = clock.elapsedMilliseconds;
           await sync;
           expect(store.syncError, isNull);
-          expect(store.books.length, greaterThan(500));
+          expect(store.books.length, 5000);
           // ignore: avoid_print
           print(
             'preview=$preview first_ms=$visible complete_ms=${clock.elapsedMilliseconds}',
