@@ -262,8 +262,9 @@ class _WorkspacePageState extends State<WorkspacePage>
       ),
     );
 
+    final preview = _controller.preview;
     return LibraryScreen(
-      name: library.selected?.name ?? 'Meu Acervo',
+      name: preview?.collection.name ?? library.selected?.name ?? 'Meu Acervo',
       actions: [
         if (store != null) WorkspaceSyncAction(store: store, onPressed: _sync),
         if (_controller.display.shortcut case final route?)
@@ -280,9 +281,49 @@ class _WorkspacePageState extends State<WorkspacePage>
           editShortcut: _editShortcut,
         ),
       ],
-      view: _acervoPanel(library),
-      empty: _controller.isEmpty,
-      add: library.selected == null ? null : () => _openCatalog(library),
+      view: preview == null
+          ? _acervoPanel(library)
+          : LibraryView(
+              header: [
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'Prévia do acervo. A sincronização habilita a organização dos livros.',
+                  ),
+                ),
+                if (store != null)
+                  ListenableBuilder(
+                    listenable: store,
+                    builder: (context, _) {
+                      if (store.syncing) {
+                        return const LinearProgressIndicator();
+                      }
+                      if (store.syncError case final error?) {
+                        return TextButton(
+                          onPressed: _sync,
+                          child: Text('$error Tentar sincronizar'),
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
+              ],
+              grid: _controller.display.grid,
+              columns: _controller.display.columns,
+              count: preview.items.length,
+              title: (index) => preview.items[index].edition.title,
+              subtitle: (index) => preview.items[index].edition.author ?? '',
+              cover: (_, width) => SizedBox(
+                width: width,
+                height: width * 1.4,
+                child: const Icon(Icons.menu_book_outlined),
+              ),
+              open: (_) => null,
+            ),
+      empty: preview == null && _controller.isEmpty,
+      add: library.selected == null || preview != null
+          ? null
+          : () => _openCatalog(library),
     );
   }
 
