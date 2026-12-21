@@ -57,7 +57,7 @@ extension _OfflineSync on OfflineLibrary {
       if (_closed) return;
       await _locked(() async {
         if (_closed || !_checkpointPending) return;
-        await _vault?.checkpoint();
+        await _vault?.checkpoint(discardDownloadPages: true);
         _checkpointPending = false;
       });
       final elapsed = Stopwatch()..start();
@@ -179,7 +179,7 @@ extension _OfflineSync on OfflineLibrary {
       final fresh = snapshot.copies;
       final shelves = snapshot.shelves;
       await _locked(() async {
-        if (!_canPull || list.isEmpty) return;
+        if (!_canPull) return;
         final collections = {
           for (final a in list) a['id'] as String: a as _Row,
         };
@@ -188,6 +188,7 @@ extension _OfflineSync on OfflineLibrary {
           final edition = row['edition'] as _Row;
           editions[edition['id']] = edition;
         }
+        if (list.isEmpty) await _vault?.checkpoint();
         await _save(null, {
           'collections': collections.values.toList(),
           'copies': fresh.values.toList(),
@@ -203,8 +204,11 @@ extension _OfflineSync on OfflineLibrary {
         _shelves = shelves;
         _editions = editions;
         revision++;
-        _checkpointPending = true;
-        await _vault?.checkpoint();
+        _checkpointPending = list.isNotEmpty;
+        await _vault?.checkpoint(
+          discardDownloadPages: true,
+          preserveRecovery: list.isEmpty,
+        );
         _checkpointPending = false;
       });
       if (!_canPull) return;

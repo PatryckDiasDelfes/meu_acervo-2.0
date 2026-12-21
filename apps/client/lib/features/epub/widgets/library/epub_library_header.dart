@@ -7,7 +7,6 @@ class EpubLibraryHeader extends StatelessWidget {
   const EpubLibraryHeader({
     super.key,
     required this.count,
-    required this.capacity,
     required this.importing,
     required this.opening,
     required this.offlineMode,
@@ -25,7 +24,7 @@ class EpubLibraryHeader extends StatelessWidget {
     required this.changeFilter,
   });
 
-  final int count, capacity;
+  final int count;
   final bool importing, opening, offlineMode, grid;
   final EpubReadingStatus? filter;
   final String? errorMessage, progressLabel;
@@ -45,7 +44,7 @@ class EpubLibraryHeader extends StatelessWidget {
       PageIntro(
         eyebrow: 'Biblioteca digital',
         title: 'Continue de onde parou',
-        description: '$count de $capacity EPUBs',
+        description: '$count EPUBs',
         icon: Icons.auto_stories_outlined,
       ),
 
@@ -54,7 +53,7 @@ class EpubLibraryHeader extends StatelessWidget {
         runSpacing: 4,
         children: [
           FilledButton.icon(
-            onPressed: importing || count >= capacity ? null : importBooks,
+            onPressed: importing ? null : importBooks,
             icon: const Icon(Icons.file_upload_outlined),
             label: const Text('Importar EPUBs'),
           ),

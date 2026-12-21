@@ -3,6 +3,7 @@
 import argparse
 from collections import defaultdict
 import json
+import posixpath
 from pathlib import Path
 import re
 
@@ -20,7 +21,17 @@ INFRASTRUCTURE = re.compile(
 )
 
 
-def inspect(lib, baseline):
+def dependency_target(source, uri):
+    if uri.startswith('package:meu_acervo/'):
+        return uri.removeprefix('package:meu_acervo/')
+    if ':' in uri:
+        return uri
+    return posixpath.normpath(posixpath.join(posixpath.dirname(source), uri))
+
+
+def inspect(lib, baseline, dependency_baseline=()):
+    allowed_dependencies = set(dependency_baseline)
+    seen_dependencies = set()
     errors, warnings = [], []
     features = defaultdict(set)
     exceeded = set()
@@ -46,19 +57,33 @@ def inspect(lib, baseline):
             elif lines >= WARNING:
                 warnings.append(f'{name}: {lines} linhas, planeje a divisão')
         for uri in DIRECTIVE.findall(source):
-            if (page or 'domain' in layers) and INFRASTRUCTURE.match(uri):
-                warnings.append(f'{name}: dependência de infraestrutura {uri}')
-            if 'domain' in layers and (
-                uri.startswith(('package:flutter/', 'package:material_ui/'))
-                or set(uri.split('/')) & {'presentation', 'data', 'widgets', 'pages'}
-            ):
-                warnings.append(f'{name}: dependência do domínio para outra camada {uri}')
+            target = dependency_target(name, uri)
+            target_parts = target.split('/')
+            target_layers = set(target_parts[2:-1]) if target.startswith('features/') else set()
+            is_page = page or 'pages' in layers
+            violates = (
+                ((is_page or 'domain' in layers) and INFRASTRUCTURE.match(target))
+                or (is_page and 'data' in target_layers)
+                or ('domain' in layers and (
+                    target.startswith(('package:flutter/', 'package:material_ui/'))
+                    or target_layers & {'presentation', 'data', 'widgets', 'pages', 'controllers'}
+                ))
+            )
+            if violates:
+                message = f'{name}: dependência proibida {target}'
+                seen_dependencies.add(message)
+                if message in allowed_dependencies:
+                    warnings.append(f'{message}, dívida registrada')
+                else:
+                    errors.append(message)
     for feature, layers in sorted(features.items()):
         missing = {'pages', 'widgets', 'controllers'} - layers
         if missing:
             warnings.append(f'{feature}: revisar camadas ausentes {", ".join(sorted(missing))}')
     for name in sorted(baseline.keys() - exceeded):
         errors.append(f'{name}: remova a exceção obsoleta')
+    for dependency in sorted(allowed_dependencies - seen_dependencies):
+        errors.append(f'{dependency}: remova a exceção obsoleta')
     return errors, warnings
 
 
@@ -69,7 +94,10 @@ def main():
     baseline = {} if args.strict else json.loads(
         Path(__file__).with_name('page_size_baseline.json').read_text()
     )
-    errors, warnings = inspect(ROOT / 'apps/client/lib', baseline)
+    dependency_baseline = [] if args.strict else json.loads(
+        Path(__file__).with_name('dependency_baseline.json').read_text()
+    )
+    errors, warnings = inspect(ROOT / 'apps/client/lib', baseline, dependency_baseline)
     for kind, messages in [('AVISO', warnings), ('ERRO', errors)]:
         for message in messages:
             print(f'{kind}: {message}')

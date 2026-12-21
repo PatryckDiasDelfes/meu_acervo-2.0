@@ -40,7 +40,21 @@ class WorkspaceRegistrationDialogs {
     final library = context.read<LibraryController>();
     final acervo = library.selected;
     if (acervo == null) return;
-    final registration = RegistrationController(library, acervo, store);
+    final registration = RegistrationController(
+      library,
+      acervo,
+      loadShelves: store == null
+          ? null
+          : () async {
+              final rows = await store.request(
+                'collection/acervos/${acervo.id}/shelves',
+              ) as List;
+              return {
+                for (final row in rows)
+                  row['id'] as String: row['name'] as String,
+              };
+            },
+    );
     final ({bool duplicate, Map<String, String> options, String id}) draft;
     try {
       draft = await registration.prepare(edition);

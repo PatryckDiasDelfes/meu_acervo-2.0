@@ -11,7 +11,12 @@ import 'local/vault.dart';
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:cryptography/cryptography.dart'
+    show SecretBoxAuthenticationError;
 import 'package:flutter/foundation.dart';
+
+import 'local/sqlite_error_stub.dart'
+    if (dart.library.io) 'local/sqlite_error_native.dart';
 
 import 'package:uuid/uuid.dart';
 
@@ -228,7 +233,13 @@ class OfflineLibrary extends ChangeNotifier
   }
 
   Future<List<Map<String, dynamic>>> backupBooks() async {
-    final snapshot = await _vault?.read(backup: true);
+    Document? snapshot;
+    try {
+      snapshot = await _vault?.read(backup: true);
+    } catch (_) {
+      // An unreadable recovery snapshot does not rule out the legacy copy.
+    }
+    snapshot ??= await _storage.legacyRecovery();
     return List<Map<String, dynamic>>.from(snapshot?['copies'] ?? [])
         .where((row) => row['archived'] != true)
         .toList();
@@ -267,28 +278,30 @@ class OfflineLibrary extends ChangeNotifier
       for (final item in state['queue'] ?? []) {
         _queue.add(item);
       }
-      if (_collections.isEmpty) {
+      if (state.isEmpty) {
         final id = const Uuid().v5(
           Namespace.url.value,
           'meu-acervo/default/$owner',
         );
         _collections[id] = {'id': id, 'name': 'Meu Acervo'};
-        if (state.isEmpty) {
-          _queue.add({
-            'path': '$root/$id',
-            'body': {'name': 'Meu Acervo'},
-          });
-          await _save();
-        }
+        _queue.add({
+          'path': '$root/$id',
+          'body': {'name': 'Meu Acervo'},
+        });
+        await _save();
       }
       if (!_closed) {
         if (!background && pending > 0) unawaited(schedule?.call(owner));
         if (!syncing) _schedule(0);
       }
-    } catch (_) {
+    } catch (error) {
       final vault = _vault;
       _vault = null;
-      await vault?.close();
+      try {
+        await vault?.close();
+      } catch (_) {
+        // Keep the original failure when releasing an unusable connection.
+      }
       _opening = null;
       _queue.clear();
       _index.invalidate();
@@ -296,8 +309,29 @@ class OfflineLibrary extends ChangeNotifier
       _editions.clear();
       _collections.clear();
       _shelves.clear();
-      throw const LibraryFailure(
-        'Não foi possível abrir o acervo salvo. Os dados foram preservados.',
+      var hasLegacyCopy = false;
+      if (!background) {
+        try {
+          hasLegacyCopy = await _storage.legacyRecovery() != null;
+        } catch (_) {
+          // Keep unreadable data on disk for recovery outside this session.
+        }
+      }
+      final detail =
+          sqliteOpenFailureMessage(error) ??
+          switch (error) {
+            SecretBoxAuthenticationError() =>
+              'O cofre local não pôde ser descriptografado.',
+            StateError(message: 'Chave ausente') =>
+              'A chave do cofre local está indisponível.',
+            FormatException() => 'O acervo salvo contém dados inválidos.',
+            _ => 'Não foi possível abrir o acervo salvo.',
+          };
+      debugPrint('Falha ao abrir acervo local (${error.runtimeType}).');
+      throw LibraryFailure(
+        hasLegacyCopy
+            ? '$detail Há uma cópia legada em Sincronização → Consultar cópia de recuperação.'
+            : '$detail Os dados foram preservados.',
       );
     }
   }

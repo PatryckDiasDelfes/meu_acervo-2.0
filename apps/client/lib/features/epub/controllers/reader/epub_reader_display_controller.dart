@@ -19,6 +19,7 @@ class EpubReaderDisplayController {
     required this.systemBrightness,
     required this.onFlowChanged,
     required this.onChanged,
+    required this.onMessage,
   });
 
   final EpubReaderController reader;
@@ -29,6 +30,7 @@ class EpubReaderDisplayController {
   final Brightness Function() systemBrightness;
   final VoidCallback onFlowChanged;
   final VoidCallback onChanged;
+  final ValueChanged<String> onMessage;
 
   static const fontFamilies = <String, String>{
     'Serif do sistema': 'serif',
@@ -85,7 +87,14 @@ class EpubReaderDisplayController {
     if (!isMounted()) return;
     final previous = reader.preferences;
     previewPreferences(next);
-    await reader.persistPreferences(next);
+    try {
+      await reader.persistPreferences(next);
+    } catch (_) {
+      if (isMounted()) {
+        onMessage('Não foi possível salvar os ajustes de leitura.');
+      }
+      return;
+    }
     if (previous.volumePageTurning != next.volumePageTurning ||
         previous.flow != next.flow) {
       await syncVolumePageTurning();
@@ -189,8 +198,14 @@ class EpubReaderDisplayController {
       }
     } catch (error, stack) {
       debugPrint('Falha ao aplicar ajustes do EPUB: $error\n$stack');
+      if (isMounted() && !_displayPending) {
+        onMessage(
+          'Não foi possível aplicar a aparência. Ajuste a opção novamente para tentar.',
+        );
+      }
     } finally {
       _applyingDisplay = false;
+      if (_displayPending && isMounted()) unawaited(applyDisplaySettings());
     }
   }
 

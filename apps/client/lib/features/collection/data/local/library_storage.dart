@@ -51,9 +51,8 @@ _Row _decode(String data) => jsonDecode(data) as _Row;
 class LibraryStorage {
   LibraryStorage(this.owner);
   final String owner;
-  late final Future<Box<String>> _storage = Hive.openBox<String>(
-    'library_v1_$owner',
-  );
+  String get _boxName => 'library_v1_$owner';
+  late final Future<Box<String>> _storage = Hive.openBox<String>(_boxName);
 
   Future<Document?> load(
     LibraryVault? vault, {
@@ -87,6 +86,32 @@ class LibraryStorage {
       }
     }
 
+    return state;
+  }
+
+  /// Inspect the legacy copy without migrating it or switching the active
+  /// source of truth. It may be older than the encrypted vault.
+  Future<Document?> legacyRecovery() async {
+    if (!await Hive.boxExists(_boxName)) return null;
+    final raw = (await _storage).get('state');
+    if (raw == null) return null;
+    final state = await compute<String, Document>(_decode, raw);
+    for (final group in LibraryVault.groups) {
+      final rows = state[group];
+      if (rows is! List ||
+          rows.any((row) => row is! Map || row['id'] is! String)) {
+        throw const FormatException('Estrutura da cópia legada inválida.');
+      }
+    }
+    if (state['queue'] is! List ||
+        (state['queue'] as List).any(
+          (row) => row is! Map || row['path'] is! String || row['body'] is! Map,
+        ) ||
+        (state['copies'] as List).any(
+          (row) => row['edition'] is! Map || row['edition']['title'] is! String,
+        )) {
+      throw const FormatException('Conteúdo da cópia legada inválido.');
+    }
     return state;
   }
 
