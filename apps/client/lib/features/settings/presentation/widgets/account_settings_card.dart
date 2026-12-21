@@ -50,6 +50,12 @@ class AccountSettingsCard extends StatelessWidget {
               label: 'Meu Acervo Premium',
               path: '/premium',
             ),
+            if (session.isAdmin)
+              (
+                icon: LucideIcons.shieldCheck,
+                label: 'Saúde do Catálogo',
+                path: '/admin/catalog',
+              ),
             if (session.isPremiumAdmin)
               (
                 icon: LucideIcons.settings,
