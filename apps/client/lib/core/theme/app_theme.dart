@@ -12,13 +12,18 @@ abstract final class AppTheme {
   static ThemeData escuro() => _build(Brightness.dark);
   static ThemeData snapchat() => _build(Brightness.dark, snapchat: true);
 
+  static final _appearances = <AppearanceTheme, ThemeData>{};
+
   static ThemeData forAppearance(AppearanceTheme appearance) =>
-      switch (appearance) {
-        AppearanceTheme.snapchat => snapchat(),
-        AppearanceTheme.escuro => escuro(),
-        AppearanceTheme.instagram2016 => instagram2016(),
-        AppearanceTheme.claro => claro(),
-      };
+      _appearances.putIfAbsent(
+        appearance,
+        () => switch (appearance) {
+          AppearanceTheme.snapchat => snapchat(),
+          AppearanceTheme.escuro => escuro(),
+          AppearanceTheme.instagram2016 => instagram2016(),
+          AppearanceTheme.claro => claro(),
+        },
+      );
 
   static ThemeData _build(
     Brightness brightness, {

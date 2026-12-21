@@ -39,11 +39,11 @@ void main() {
   monitorFrames();
   AppHive.start();
   final appearance = ThemeController.start();
-  unawaited(appearance.restore());
   if (!AppConfig.isConfigured) {
     runApp(SetupRequiredApp(appearance: appearance));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       startupTrace.finish();
+      unawaited(appearance.restore());
     });
     return;
   }
@@ -61,6 +61,7 @@ void main() {
   // depois, sem manter o usuário preso à inicialização dos serviços conectados.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     startupTrace.finish();
+    unawaited(appearance.restore());
   });
 }
 
@@ -226,7 +227,6 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
           themeAnimationDuration: const Duration(milliseconds: 240),
           themeAnimationCurve: Curves.easeInOutCubic,
           theme: AppTheme.forAppearance(widget.appearance.selected),
-          darkTheme: AppTheme.forAppearance(widget.appearance.selected),
           routerConfig: _router,
         ),
       ),
@@ -283,7 +283,6 @@ class _SetupRequiredAppState extends State<SetupRequiredApp> {
             themeAnimationDuration: const Duration(milliseconds: 240),
             themeAnimationCurve: Curves.easeInOutCubic,
             theme: AppTheme.forAppearance(widget.appearance.selected),
-            darkTheme: AppTheme.forAppearance(widget.appearance.selected),
             routerConfig: _router,
           ),
         ),

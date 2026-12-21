@@ -7,15 +7,15 @@ class ThemeController extends ChangeNotifier {
   ThemeController(SharedPreferences preferences, this._selected)
     : _preferences = Future.value(preferences);
 
-  ThemeController.start()
-    : _preferences = SharedPreferences.getInstance(),
-      _selected = AppearanceTheme.claro;
+  ThemeController.start() : _selected = AppearanceTheme.claro;
 
   bool _disposed = false;
   int _selectionRevision = 0;
 
   static const preferenceKey = 'appearance_theme';
-  final Future<SharedPreferences> _preferences;
+  Future<SharedPreferences>? _preferences;
+  Future<SharedPreferences> get _store =>
+      _preferences ??= SharedPreferences.getInstance();
   AppearanceTheme _selected;
   AppearanceTheme get selected => _selected;
 
@@ -28,7 +28,7 @@ class ThemeController extends ChangeNotifier {
   Future<void> restore() async {
     final revision = _selectionRevision;
     try {
-      final preferences = await _preferences;
+      final preferences = await _store;
       final selected = switch (preferences.getString(preferenceKey)) {
         'snapchat' => AppearanceTheme.snapchat,
         'escuro' || 'dark' => AppearanceTheme.escuro,
@@ -54,10 +54,7 @@ class ThemeController extends ChangeNotifier {
     _selected = theme;
     notifyListeners();
     try {
-      final saved = await (await _preferences).setString(
-        preferenceKey,
-        theme.name,
-      );
+      final saved = await (await _store).setString(preferenceKey, theme.name);
       if (!saved) throw StateError('Não foi possível salvar o tema.');
     } catch (_) {
       if (!_disposed && _selectionRevision == revision) {
