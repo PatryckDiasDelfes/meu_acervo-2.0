@@ -145,7 +145,16 @@ class EpubReaderController {
   Future<void> deleteProfile(String name) =>
       writeProfiles(_profileStore.delete(readProfiles(), name));
 
-  Future<Map<String, dynamic>?> reconcilePosition() async {
+  /// Resolve the opening CFI before the WebView emits its first relocation.
+  Future<void> prepareInitialPosition() async {
+    try {
+      await reconcilePosition(timeout: const Duration(seconds: 3));
+    } catch (_) {
+      // Opening offline or after a timeout keeps the saved local position.
+    }
+  }
+
+  Future<Map<String, dynamic>?> reconcilePosition({Duration? timeout}) async {
     final sync = positionSync;
     if (sync == null ||
         !library.isOpen ||
@@ -170,7 +179,10 @@ class EpubReaderController {
         ..remove('positionContentHash')
         ..['progress'] = 0.0;
     }
-    final resolved = await sync.reconcile(original);
+    final request = sync.reconcile(original);
+    final resolved = await (timeout == null
+        ? request
+        : request.timeout(timeout));
 
     if (_disposed || !library.isOpen || _pendingPosition != null) return null;
     final latest = library.get(book['id']);

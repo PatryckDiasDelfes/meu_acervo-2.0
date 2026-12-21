@@ -23,6 +23,15 @@ void main() {
     reloaded.dispose();
   });
 
+  test('reabre no tema Escuro salvo pelo seletor', () async {
+    final controller = await ThemeController.load();
+    addTearDown(controller.dispose);
+    await controller.select(AppearanceTheme.escuro);
+    final reopened = await ThemeController.load();
+    addTearDown(reopened.dispose);
+    expect(reopened.selected, AppearanceTheme.escuro);
+  });
+
   test('migra preferências legadas de claro e escuro', () async {
     SharedPreferences.setMockInitialValues({'appearance_theme': 'light'});
     final legacyLight = await ThemeController.load();
