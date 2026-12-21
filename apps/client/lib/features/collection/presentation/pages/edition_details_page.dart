@@ -1,3 +1,5 @@
+import '../../../reading/presentation/widgets/book_review.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_profile.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_thumbnail.dart';
@@ -72,6 +74,8 @@ class EditionDetailsPage extends StatelessWidget {
           const Text('Alterações no catálogo são enviadas para análise.'),
           if (accountId case final owner?)
             BookReadingProfile(storageId: 'account:$owner:${edition.id}'),
+          if (accountId case final owner?)
+            BookReview(storageId: 'account:$owner:${edition.id}'),
           const SizedBox(height: 12),
           Card(
             child: ListTile(

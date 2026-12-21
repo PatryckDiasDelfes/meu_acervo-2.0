@@ -152,6 +152,7 @@ void main() {
       await tester.tap(find.text('Aurora'));
       await tester.pumpAndSettle();
       expect(find.text('Editar informações'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Exemplares (2)'), 120);
       expect(find.text('Exemplares (2)'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Exemplar 2'), 160);
       expect(find.text('Sem estante'), findsNWidgets(2));

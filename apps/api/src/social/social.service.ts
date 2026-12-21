@@ -14,6 +14,21 @@ import { Report } from './dto/report.dto.js';
 import { SocialFeedQuery } from './dto/social-feed-query.dto.js';
 import { Visibility } from './dto/visibility.dto.js';
 
+const featuredWorksSql = `select fw.work_id id,w.title,
+           coalesce((select string_agg(distinct e.author,' · ' order by e.author)
+             from catalog.editions e where e.work_id=w.id and nullif(btrim(e.author),'') is not null),'') author,
+           cover.id "editionId", cover.isbn, cover.external_cover "externalCover",
+           fw.position
+         from social.featured_works fw join catalog.works w on w.id=fw.work_id
+         left join lateral (
+           select e.id,e.isbn,e.external_cover
+           from collection.copies c join collection.registrations r on r.id=c.registration_id
+           join catalog.editions e on e.id=r.edition_id
+           where e.work_id=w.id and not c.archived
+           order by e.id limit 1
+         ) cover on true
+         order by fw.position`;
+
 @Injectable()
 export class Social {
   constructor(private readonly database: Database) {}
@@ -53,12 +68,7 @@ export class Social {
   featuredWorks(owner: string) {
     return this.database.asUser(owner, async (db) => {
       const { rows } = await db.query(
-        `select fw.work_id id,w.title,
-           coalesce((select string_agg(distinct e.author,' · ' order by e.author)
-             from catalog.editions e where e.work_id=w.id and nullif(btrim(e.author),'') is not null),'') author,
-           fw.position
-         from social.featured_works fw join catalog.works w on w.id=fw.work_id
-         order by fw.position`,
+        featuredWorksSql,
       );
       return { items: rows };
     });
@@ -69,7 +79,10 @@ export class Social {
       const { rows } = await db.query(
         `select w.id,w.title,
            coalesce(string_agg(distinct e.author,' · ' order by e.author)
-             filter (where nullif(btrim(e.author),'') is not null),'') author
+             filter (where nullif(btrim(e.author),'') is not null),'') author,
+           (array_agg(e.id order by e.id))[1] "editionId",
+           (array_agg(e.isbn order by e.id))[1] isbn,
+           (array_agg(e.external_cover order by e.id))[1] "externalCover"
          from collection.copies c
          join collection.registrations r on r.id=c.registration_id
          join catalog.editions e on e.id=r.edition_id
@@ -109,14 +122,7 @@ export class Social {
         );
       }
       const { rows } = await db.query(
-        `select fw.work_id id,w.title,
-           coalesce((select string_agg(distinct e.author,' · ' order by e.author)
-             from catalog.editions e where e.work_id=w.id and nullif(btrim(e.author),'') is not null),'') author,
-           (select e.external_cover from catalog.editions e
-             where e.work_id=w.id and e.external_cover is not null order by e.id limit 1) cover,
-           fw.position
-         from social.featured_works fw join catalog.works w on w.id=fw.work_id
-         order by fw.position`,
+        featuredWorksSql,
       );
       return { items: rows };
     });
