@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'local/library_storage.dart';
 export 'local/library_storage.dart' show isEquivalentLibraryDocument;
 import 'local/offline_copy_index.dart';
@@ -255,6 +257,7 @@ class OfflineLibrary extends ChangeNotifier
   static const root = 'collection/acervos';
   Future<void> open() => _opening ??= _load();
   Future<void> _load() async {
+    final trace = developer.TimelineTask()..start('library.restore');
     try {
       _vault =
           await (vaultFactory?.call() ??
@@ -333,6 +336,8 @@ class OfflineLibrary extends ChangeNotifier
             ? '$detail Há uma cópia legada em Sincronização → Consultar cópia de recuperação.'
             : '$detail Os dados foram preservados.',
       );
+    } finally {
+      trace.finish();
     }
   }
 

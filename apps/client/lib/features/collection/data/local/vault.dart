@@ -6,6 +6,8 @@ import 'package:drift/drift.dart';
 
 typedef Document = Map<String, dynamic>;
 
+final _recordDecoder = utf8.decoder.fuse(json.decoder);
+
 class LibraryVault extends GeneratedDatabase {
   LibraryVault(super.executor, this.key, {this.release});
   final void Function()? release;
@@ -196,6 +198,26 @@ class LibraryVault extends GeneratedDatabase {
     return rows.map((r) => r.read<int>('ordinal')).toList(growable: false);
   }
 
+  Future<bool> hasPendingOperations() async {
+    const id = 'queue';
+    final row = await customSelect(
+      'SELECT payload FROM records WHERE id = ?',
+      variables: [Variable.withString(id)],
+    ).getSingleOrNull();
+    if (row == null) return false;
+    final box = SecretBox.fromConcatenation(
+      row.read<Uint8List>('payload'),
+      nonceLength: 12,
+      macLength: 16,
+      copy: false,
+    );
+    final data = _recordDecoder.convert(
+      await cipher.decrypt(box, secretKey: key, aad: utf8.encode(id)),
+    );
+    if (data is! List) throw const FormatException('Fila local inválida');
+    return data.isNotEmpty;
+  }
+
   Future<Document?> read({bool backup = false}) async {
     return transaction(() async {
       final table = backup ? 'recovery' : 'records';
@@ -219,19 +241,20 @@ class LibraryVault extends GeneratedDatabase {
             row.read<Uint8List>('payload'),
             nonceLength: 12,
             macLength: 16,
+            copy: false,
           );
           final bytes = await cipher.decrypt(
             box,
             secretKey: key,
             aad: utf8.encode(id),
           );
-          final value = utf8.decode(bytes);
+          final value = _recordDecoder.convert(bytes);
           cursor = id;
           if (!backup) previous[id] = sha256.convert(bytes).toString();
           if (id == 'queue' || id == 'collector' || id == 'device') {
-            state[id] = jsonDecode(value);
+            state[id] = value;
           } else {
-            state[id.split(':').first].add(jsonDecode(value));
+            state[id.split(':').first].add(value);
           }
         }
       }

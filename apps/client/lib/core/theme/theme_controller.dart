@@ -26,6 +26,7 @@ class ThemeController extends ChangeNotifier {
   }
 
   Future<void> restore() async {
+    if (_disposed) return;
     final revision = _selectionRevision;
     try {
       final preferences = await _store;

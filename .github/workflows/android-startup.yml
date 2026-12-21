@@ -34,7 +34,7 @@ jobs:
       - working-directory: apps/client
         run: |
           flutter pub get --enforce-lockfile
-          flutter build apk --profile --target-platform android-x64
+          flutter build apk --profile --target-platform android-x64 --dart-define=PROFILE_STARTUP=true
       - uses: actions/upload-artifact@v6
         with:
           name: startup-${{ matrix.variant }}
@@ -60,7 +60,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: |
-            set -eu; package=app.meuacervo.meu_acervo; touch baseline.txt candidate.txt; for variant in baseline candidate candidate baseline; do adb uninstall "$package" >/dev/null 2>&1 || true; adb install "startup-$variant/app-profile.apk"; adb shell am start -W -S -n "$package/.MainActivity" >/dev/null; for sample in 1 2 3 4 5; do adb shell am start -W -S -n "$package/.MainActivity" | awk '/^TotalTime:/ {print $2}' >> "$variant.txt"; sleep 1; done; done
+            set -eu; package=app.meuacervo.meu_acervo; touch baseline.txt candidate.txt; for variant in baseline candidate candidate baseline; do adb uninstall "$package" >/dev/null 2>&1 || true; adb install "startup-$variant/app-profile.apk"; adb shell am start -W -S -n "$package/.MainActivity" >/dev/null; for sample in 1 2 3 4 5; do adb shell am start -W -S -n "$package/.MainActivity" | awk '/^TotalTime:/ {print $2}' >> "$variant.txt"; sleep 1; done; done; adb logcat -d -s flutter:I | grep -E "acervo_startup dart_raster_us=[0-9]+" || true
       - name: Report the measured Android launch times
         run: |
           python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"

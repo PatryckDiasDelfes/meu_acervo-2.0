@@ -35,16 +35,16 @@ import 'package:meu_acervo/features/social/domain/repositories/social_repository
 
 void main() {
   final startupTrace = developer.TimelineTask()..start('app.bootstrap');
+  final clock = const bool.fromEnvironment('PROFILE_STARTUP')
+      ? (Stopwatch()..start())
+      : null;
   WidgetsFlutterBinding.ensureInitialized();
   monitorFrames();
-  AppHive.start();
+  AppHive.enable();
   final appearance = ThemeController.start();
   if (!AppConfig.isConfigured) {
     runApp(SetupRequiredApp(appearance: appearance));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      startupTrace.finish();
-      unawaited(appearance.restore());
-    });
+    unawaited(_afterFirstFrame(appearance, startupTrace, clock));
     return;
   }
 
@@ -57,12 +57,21 @@ void main() {
     ),
   );
 
-  // O primeiro frame usa a biblioteca local; Supabase e sincronização iniciam
-  // depois, sem manter o usuário preso à inicialização dos serviços conectados.
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    startupTrace.finish();
-    unawaited(appearance.restore());
-  });
+  unawaited(_afterFirstFrame(appearance, startupTrace, clock));
+}
+
+Future<void> _afterFirstFrame(
+  ThemeController appearance,
+  developer.TimelineTask trace,
+  Stopwatch? clock,
+) async {
+  await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+  trace.finish();
+  if (clock != null) {
+    debugPrint('acervo_startup dart_raster_us=${clock.elapsedMicroseconds}');
+  }
+  AppHive.start();
+  await appearance.restore();
 }
 
 class AppBootstrap extends StatefulWidget {
@@ -92,12 +101,16 @@ class _AppBootstrapState extends State<AppBootstrap> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_initializeConnectedServices());
-    });
+    unawaited(_initializeAfterFirstFrame());
+  }
+
+  Future<void> _initializeAfterFirstFrame() async {
+    await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+    if (mounted) await _initializeConnectedServices();
   }
 
   Future<void> _initializeConnectedServices() async {
+    final trace = developer.TimelineTask()..start('app.connected_bootstrap');
     try {
       await Supabase.initialize(
         url: widget.supabaseUrl,
@@ -116,6 +129,8 @@ class _AppBootstrapState extends State<AppBootstrap> {
       setState(() {
         _notice = 'Os recursos conectados não iniciaram. Seu acervo local continua disponível neste dispositivo.';
       });
+    } finally {
+      trace.finish();
     }
   }
 

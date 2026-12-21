@@ -101,7 +101,9 @@ void main() {
         )
         .getSingle();
     expect(before.data['value'], isNot(contains('5365677265646F')));
+    expect(await vault.hasPendingOperations(), isTrue);
     await vault.write({...state, 'queue': []});
+    expect(await vault.hasPendingOperations(), isFalse);
     expect((await vault.read(backup: true))!['queue'], state['queue']);
     expect(
       (await vault
