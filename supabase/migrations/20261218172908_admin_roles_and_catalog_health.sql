@@ -73,17 +73,20 @@ set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
 update system.account_roles r
 set role = 'admin', is_owner = true, granted_by = r.user_id, updated_at = now()
 from auth.users u
-where u.id = r.user_id and lower(u.email) = lower('delfesne@gmail.com');
+where u.id = r.user_id and lower(u.email) = lower('delfesne@gmail.com')
+  and u.email_confirmed_at is not null;
 update auth.users u
 set raw_app_meta_data = coalesce(u.raw_app_meta_data, '{}'::jsonb)
   || jsonb_build_object('meu_acervo_admin', true)
-where lower(u.email) = lower('delfesne@gmail.com');
+where lower(u.email) = lower('delfesne@gmail.com')
+  and u.email_confirmed_at is not null;
 
 insert into system.audit_logs(account_id, operation, entity, entity_id, details)
 select id, 'admin_role_bootstrapped', 'account_role', id::text,
        jsonb_build_object('email', email, 'role', 'admin')
 from auth.users
-where lower(email) = lower('delfesne@gmail.com');
+where lower(email) = lower('delfesne@gmail.com')
+  and email_confirmed_at is not null;
 
 create function system.admin_list_accounts() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$

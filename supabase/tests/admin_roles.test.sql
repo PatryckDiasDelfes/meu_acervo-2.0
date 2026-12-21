@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(18);
+select plan(19);
 
 insert into auth.users(id, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values
@@ -24,6 +24,12 @@ select is(
   (select raw_app_meta_data ->> 'meu_acervo_admin' from auth.users where id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'),
   'false',
   'new accounts do not receive the admin claim'
+);
+
+select ok(
+  position('new.email_confirmed_at is not null' in
+    pg_get_functiondef('system.assign_default_account_role()'::regprocedure)) > 0,
+  'owner bootstrap requires a confirmed email'
 );
 
 set local "meu_acervo.account_id" = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
