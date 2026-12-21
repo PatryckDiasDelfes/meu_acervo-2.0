@@ -1,4 +1,8 @@
+import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -7,6 +11,88 @@ import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
 
 void main() {
+  testWidgets(
+    'salva a capa manual quando a consulta de capas não encontra a edição',
+    (tester) async {
+      final box = await Hive.openBox<String>(
+        'cover_fallback',
+        bytes: Uint8List(0),
+      );
+      addTearDown(box.close);
+      final library = GuestLibrary(() async => box);
+      final directory = await Directory.systemTemp.createTemp('cover-fallback');
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File('${directory.path}/capa.png');
+      final bytes = await tester.runAsync(() async {
+        final recorder = ui.PictureRecorder();
+        ui.Canvas(recorder)
+            .drawColor(const ui.Color(0xff236756), ui.BlendMode.src);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(96, 144);
+        final data = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+        final bytes = data.buffer.asUint8List(
+          data.offsetInBytes,
+          data.lengthInBytes,
+        );
+        image.dispose();
+        picture.dispose();
+        await file.writeAsBytes(bytes);
+        return bytes;
+      });
+      const channel = MethodChannel('plugins.flutter.io/file_selector');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => [file.path]);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      await tester.pumpWidget(
+        MaterialApp(home: GuestLibraryPage(library: library)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Adicionar primeiro livro'));
+      await tester.pumpAndSettle();
+      final title = find.byType(TextFormField).first;
+      await tester.enterText(title, 'Edição fictícia sem capa');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Buscar capas por ISBN, título e autor'));
+      await tester.pumpAndSettle();
+      // The widget test HTTP client returns failure for every external request.
+      expect(
+        find.text('Nenhuma capa correspondente foi encontrada.'),
+        findsOneWidget,
+      );
+      final importButton = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Importar arquivo'),
+      );
+      await tester.runAsync(() async {
+        await tester.tap(importButton);
+        for (
+          var attempt = 0;
+          attempt < 40 && find.byType(AlertDialog).evaluate().isNotEmpty;
+          attempt++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 15));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      final preview = find.byWidgetPredicate(
+        (widget) => widget is Image && widget.image is MemoryImage,
+      );
+      expect(preview, findsOneWidget);
+
+      final save = find.text('Salvar livro');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      final reopened = GuestLibrary(() async => box);
+      final copy = (await reopened.load()).single;
+      expect(copy.title, 'Edição fictícia sem capa');
+      expect(await reopened.cover(copy.editionKey), bytes);
+    },
+  );
+
   testWidgets('preserva quantidade e conservação ao sair do cadastro', (
     tester,
   ) async {

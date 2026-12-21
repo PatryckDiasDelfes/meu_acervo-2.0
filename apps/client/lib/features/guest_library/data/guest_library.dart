@@ -1,3 +1,5 @@
+import 'package:meu_acervo/core/storage/app_hive.dart';
+
 import '../../catalog/data/isbn.dart';
 
 import 'package:meu_acervo/core/performance/cover_cache.dart';
@@ -84,7 +86,7 @@ class GuestLibrary {
   }
 
   factory GuestLibrary.local() =>
-      GuestLibrary(() => Hive.openBox<String>('guest_library'));
+      GuestLibrary(() => AppHive.openBox<String>('guest_library'));
 
   final Future<Box<String>> Function() _open;
   Future<void> _writes = Future<void>.value();

@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/book_cover_resolver.dart';
 import '../../data/isbn.dart';
+import 'manual_cover_actions.dart';
 
 class CoverOptions extends StatelessWidget {
   const CoverOptions({
     super.key,
     required this.isbn,
     required this.select,
+    this.selectManual,
     this.title = '',
     this.author = '',
     this.publisher = '',
@@ -17,6 +19,7 @@ class CoverOptions extends StatelessWidget {
   });
   final String isbn;
   final ValueChanged<Uint8List> select;
+  final ValueChanged<Uint8List>? selectManual;
   final int maxBytes;
   final String title, author, publisher;
   @override
@@ -33,7 +36,7 @@ class CoverOptions extends StatelessWidget {
           author: author,
           publisher: publisher,
         );
-        final result = await showDialog<Uint8List>(
+        final result = await showDialog<({Uint8List bytes, bool manual})>(
           context: context,
           builder: (dialog) => AlertDialog(
             title: const Text('Escolha uma capa'),
@@ -50,8 +53,16 @@ class CoverOptions extends StatelessWidget {
                         .toList() ??
                     [];
                 if (items.isEmpty) {
-                  return const Text(
-                    'Nenhuma capa correspondente foi encontrada. Confira os dados bibliográficos, a conexão ou escolha uma foto.',
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Nenhuma capa correspondente foi encontrada.'),
+                      ManualCoverActions(
+                        maxBytes: maxBytes,
+                        select: (bytes) =>
+                            Navigator.pop(dialog, (bytes: bytes, manual: true)),
+                      ),
+                    ],
                   );
                 }
                 return Wrap(
@@ -60,7 +71,10 @@ class CoverOptions extends StatelessWidget {
                   children: [
                     for (final item in items)
                       TextButton(
-                        onPressed: () => Navigator.pop(dialog, item.bytes),
+                        onPressed: () => Navigator.pop(dialog, (
+                          bytes: item.bytes,
+                          manual: false,
+                        )),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -87,7 +101,10 @@ class CoverOptions extends StatelessWidget {
             ],
           ),
         );
-        if (context.mounted && result != null) select(result);
+        if (context.mounted && result != null) {
+          final save = result.manual ? selectManual ?? select : select;
+          save(result.bytes);
+        }
       },
     );
   }

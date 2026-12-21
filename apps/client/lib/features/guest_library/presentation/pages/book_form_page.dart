@@ -371,6 +371,7 @@ class _BookFormPageState extends State<BookFormPage> {
                   return CoverOptions(
                     key: ValueKey(_cover.code),
                     isbn: isbn,
+                    selectManual: _choose,
                     title: title,
                     author: author,
                     select: (bytes) {

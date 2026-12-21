@@ -7,7 +7,7 @@ import 'package:meu_acervo/features/collection/data/background.dart';
 import 'package:meu_acervo/features/collection/data/datasources/workspace_catalog_data_source.dart';
 import 'package:meu_acervo/features/collection/domain/workspace_catalog.dart';
 import 'package:meu_acervo/core/router/app_router.dart';
-import 'package:hive_ce_flutter/hive_flutter.dart';
+import 'package:meu_acervo/core/storage/app_hive.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -33,11 +33,11 @@ import 'package:meu_acervo/features/social/data/datasources/social_remote_dataso
 import 'package:meu_acervo/features/social/data/repositories/rest_social_repository.dart';
 import 'package:meu_acervo/features/social/domain/repositories/social_repository.dart';
 
-Future<void> main() async {
+void main() {
   final startupTrace = developer.TimelineTask()..start('app.bootstrap');
   WidgetsFlutterBinding.ensureInitialized();
   monitorFrames();
-  await Hive.initFlutter();
+  AppHive.start();
   final appearance = ThemeController.start();
   unawaited(appearance.restore());
   if (!AppConfig.isConfigured) {

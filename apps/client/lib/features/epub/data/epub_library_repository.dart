@@ -1,3 +1,5 @@
+import 'package:meu_acervo/core/storage/app_hive.dart';
+
 import 'epub_checkpoint.dart';
 
 import 'package:file_selector/file_selector.dart';
@@ -17,10 +19,10 @@ class EpubLibraryRepository {
   final String accountId;
   static const _layoutKey = '__layout';
   static const _imports = EpubImportQueue();
-  late final queue = Hive.openBox<dynamic>('epub_import_queue_$accountId');
+  late final queue = AppHive.openBox<dynamic>('epub_import_queue_$accountId');
   late final library = _open();
   Future<Box<dynamic>> _open() async {
-    final box = await Hive.openBox<dynamic>('epub_library_$accountId');
+    final box = await AppHive.openBox<dynamic>('epub_library_$accountId');
     if (accountId == 'offline-epub-preview') {
       await EpubLegacyLibraryMigration.migrate(box);
     }

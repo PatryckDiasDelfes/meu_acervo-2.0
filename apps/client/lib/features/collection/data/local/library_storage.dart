@@ -1,3 +1,5 @@
+import 'package:meu_acervo/core/storage/app_hive.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -52,7 +54,7 @@ class LibraryStorage {
   LibraryStorage(this.owner);
   final String owner;
   String get _boxName => 'library_v1_$owner';
-  late final Future<Box<String>> _storage = Hive.openBox<String>(_boxName);
+  late final Future<Box<String>> _storage = AppHive.openBox<String>(_boxName);
 
   Future<Document?> load(
     LibraryVault? vault, {
@@ -92,7 +94,7 @@ class LibraryStorage {
   /// Inspect the legacy copy without migrating it or switching the active
   /// source of truth. It may be older than the encrypted vault.
   Future<Document?> legacyRecovery() async {
-    if (!await Hive.boxExists(_boxName)) return null;
+    if (!await AppHive.boxExists(_boxName)) return null;
     final raw = (await _storage).get('state');
     if (raw == null) return null;
     final state = await compute<String, Document>(_decode, raw);
