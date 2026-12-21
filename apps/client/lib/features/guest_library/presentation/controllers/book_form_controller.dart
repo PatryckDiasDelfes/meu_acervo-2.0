@@ -23,7 +23,13 @@ typedef BookDraft = ({
 });
 
 class BookFormController {
-  BookFormController(this.library, this.origin, this.initialShelves);
+  BookFormController(
+    this.library,
+    this.origin,
+    this.initialShelves, {
+    this.shelvesFor,
+  });
+  final Future<List<String>> Function(String)? shelvesFor;
   final GuestLibrary library;
   final String origin;
   final List<String> initialShelves;
@@ -42,7 +48,7 @@ class BookFormController {
   Future<List<String>> shelves(String target) async {
     final names = target == origin
         ? initialShelves
-        : await library.shelves(target);
+        : await (shelvesFor?.call(target) ?? library.shelves(target));
     return names
         .where((name) => name.trim().isNotEmpty)
         .toSet()

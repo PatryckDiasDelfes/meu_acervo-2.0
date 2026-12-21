@@ -4626,6 +4626,19 @@
           "author": {
             "type": "string"
           },
+          "editionId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "externalCover": {
+            "type": "boolean",
+            "nullable": true
+          },
           "position": {
             "type": "number"
           }
@@ -4663,6 +4676,19 @@
           },
           "author": {
             "type": "string"
+          },
+          "editionId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "externalCover": {
+            "type": "boolean",
+            "nullable": true
           }
         },
         "required": [

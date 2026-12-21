@@ -39,9 +39,11 @@ class BookFormPage extends StatefulWidget {
     required this.selected,
     required this.locations,
     required this.collections,
+    this.shelvesFor,
   });
   final GuestCollection selected;
   final List<String> locations;
+  final Future<List<String>> Function(String)? shelvesFor;
   final List<GuestCollection> collections;
 
   final String? scan, position;
@@ -59,6 +61,7 @@ class _BookFormPageState extends State<BookFormPage> {
     widget.library,
     widget.selected.id,
     widget.locations,
+    shelvesFor: widget.shelvesFor,
   );
   late List<String> _names = widget.locations;
   bool _loadingShelves = false;

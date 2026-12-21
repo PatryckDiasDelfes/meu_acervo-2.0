@@ -1,3 +1,5 @@
+import '../widgets/connected_book_form.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -266,6 +268,11 @@ class _WorkspacePageState extends State<WorkspacePage>
     return LibraryScreen(
       name: preview?.collection.name ?? library.selected?.name ?? 'Meu Acervo',
       actions: [
+        IconButton(
+          tooltip: 'Consultar catálogo',
+          onPressed: () => _openCatalog(library),
+          icon: const Icon(Icons.search),
+        ),
         if (store != null) WorkspaceSyncAction(store: store, onPressed: _sync),
         if (_controller.display.shortcut case final route?)
           IconButton(
@@ -323,7 +330,13 @@ class _WorkspacePageState extends State<WorkspacePage>
       empty: preview == null && _controller.isEmpty,
       add: library.selected == null || preview != null
           ? null
-          : () => _openCatalog(library),
+          : () => openConnectedBookForm(
+              context: context,
+              api: context.read(),
+              library: library,
+              locations: store?.shelfNames(library.selected?.id) ?? const [],
+              refresh: () => _controller.refreshAfterTransfer(true),
+            ),
     );
   }
 
