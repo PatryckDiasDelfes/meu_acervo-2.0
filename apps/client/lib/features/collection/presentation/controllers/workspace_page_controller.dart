@@ -106,7 +106,7 @@ class WorkspacePageController extends ChangeNotifier {
 
   Future<void> _reloadAfterRevision() async {
     await library.loadAcervos();
-    if (!_disposed) await library.loadCopies();
+    if (!_disposed) await library.loadCopies(preserveVisible: true);
   }
 
   void handleLifecycle(AppLifecycleState state) {
@@ -199,7 +199,7 @@ class WorkspacePageController extends ChangeNotifier {
 
   Future<void> refreshAfterTransfer(bool changed) async {
     if (changed) await store?.sync();
-    if (!_disposed) await library.loadCopies();
+    if (!_disposed) await library.loadCopies(preserveVisible: true);
   }
 
   @override

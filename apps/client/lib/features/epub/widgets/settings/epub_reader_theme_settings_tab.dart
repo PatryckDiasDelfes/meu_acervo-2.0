@@ -21,7 +21,13 @@ class _ThemeTabState extends State<EpubReaderThemeSettingsTab> {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(16),
     children: [
-      const Text('Temas predefinidos'),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(
+          'Temas predefinidos',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+      ),
       for (final item in [
         (
           EpubReaderPreset.compact,
@@ -41,12 +47,22 @@ class _ThemeTabState extends State<EpubReaderThemeSettingsTab> {
         ),
       ])
         Card(
+          elevation: 0,
+          color: widget.bindings.preferences.preset == item.$1
+              ? Theme.of(context).colorScheme.primaryContainer
+              : Theme.of(context).colorScheme.surfaceContainerLow,
+          clipBehavior: Clip.antiAlias,
           child: ListTile(
-            leading: Icon(
-              widget.bindings.preferences.preset == item.$1
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_off,
-            ),
+            selected: widget.bindings.preferences.preset == item.$1,
+            leading: Icon(switch (item.$1) {
+              EpubReaderPreset.compact => Icons.format_line_spacing,
+              EpubReaderPreset.standard => Icons.auto_stories_outlined,
+              EpubReaderPreset.large => Icons.text_fields,
+              _ => Icons.contrast,
+            }),
+            trailing: widget.bindings.preferences.preset == item.$1
+                ? const Icon(Icons.check_circle_outline)
+                : null,
             title: Text(item.$2),
             subtitle: Text(item.$3),
             onTap: () => widget.update(
@@ -88,7 +104,7 @@ class _ThemeTabState extends State<EpubReaderThemeSettingsTab> {
       ),
       if (widget.bindings.preferences.customThemes.isNotEmpty) ...[
         const SizedBox(height: 16),
-        const Text('Meus temas'),
+        Text('Meus temas', style: Theme.of(context).textTheme.titleMedium),
         for (final theme in widget.bindings.preferences.customThemes)
           Card(
             child: ListTile(
