@@ -83,8 +83,13 @@ class FeaturedWork {
     required this.title,
     required this.author,
     this.position,
+    this.editionId,
+    this.isbn,
+    this.externalCover = false,
   });
 
+  final String? editionId, isbn;
+  final bool externalCover;
   final String id;
   final String title;
   final String author;

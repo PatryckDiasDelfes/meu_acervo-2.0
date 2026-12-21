@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../social/domain/entities/social.dart';
+import 'featured_work_card.dart';
 
 class FeaturedWorksDialog extends StatefulWidget {
   const FeaturedWorksDialog({
@@ -17,7 +18,22 @@ class FeaturedWorksDialog extends StatefulWidget {
 }
 
 class _FeaturedWorksDialogState extends State<FeaturedWorksDialog> {
+  String query = '';
   late final List<String> selectedIds = [...widget.initialIds];
+
+  void _toggle(String id) {
+    if (selectedIds.contains(id)) {
+      setState(() => selectedIds.remove(id));
+    } else if (selectedIds.length < 4) {
+      setState(() => selectedIds.add(id));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Você pode destacar no máximo quatro livros.'),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -25,38 +41,69 @@ class _FeaturedWorksDialogState extends State<FeaturedWorksDialog> {
     content: SizedBox(
       width: 480,
       height: 420,
-      child: widget.candidates.isEmpty
-          ? const Center(child: Text('Nenhum livro encontrado no seu acervo.'))
-          : ListView(
-              children: [
-                for (final work in widget.candidates)
-                  CheckboxListTile(
-                    value: selectedIds.contains(work.id),
-                    title: Text(work.title),
-                    subtitle: work.author.isEmpty ? null : Text(work.author),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    onChanged: (checked) {
-                      if (checked == true && selectedIds.length >= 4) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Você pode destacar no máximo quatro livros.',
-                            ),
-                          ),
-                        );
-                        return;
-                      }
-                      setState(() {
-                        if (checked == true) {
-                          selectedIds.add(work.id);
-                        } else {
-                          selectedIds.remove(work.id);
-                        }
-                      });
-                    },
-                  ),
-              ],
+      child: Column(
+        children: [
+          TextField(
+            decoration: const InputDecoration(
+              labelText: 'Pesquisar por título, autor ou ISBN',
+              prefixIcon: Icon(Icons.search),
             ),
+            onChanged: (value) =>
+                setState(() => query = value.trim().toLowerCase()),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: Builder(
+              builder: (context) {
+                final results = widget.candidates
+                    .where(
+                      (work) =>
+                          '${work.title} ${work.author} ${work.isbn ?? ''}'
+                              .toLowerCase()
+                              .contains(query),
+                    )
+                    .toList();
+                if (results.isEmpty) {
+                  return const Center(child: Text('Nenhum livro encontrado.'));
+                }
+                return GridView.builder(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: .68,
+                  ),
+                  itemCount: results.length,
+                  itemBuilder: (context, index) {
+                    final work = results[index];
+                    final selected = selectedIds.contains(work.id);
+                    return Semantics(
+                      selected: selected,
+                      button: true,
+                      child: InkWell(
+                        onTap: () => _toggle(work.id),
+                        child: Stack(
+                          children: [
+                            FeaturedWorkCard(work),
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: Checkbox(
+                                value: selected,
+                                onChanged: (_) => _toggle(work.id),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     ),
     actions: [
       TextButton(

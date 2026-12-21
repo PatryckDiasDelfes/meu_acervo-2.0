@@ -88,6 +88,9 @@ class GuestLibrary {
   factory GuestLibrary.local() =>
       GuestLibrary(() => AppHive.openBox<String>('guest_library'));
 
+  factory GuestLibrary.accountDrafts(String owner) =>
+      GuestLibrary(() => AppHive.openBox<String>('account_book_drafts_$owner'));
+
   final Future<Box<String>> Function() _open;
   Future<void> _writes = Future<void>.value();
 
