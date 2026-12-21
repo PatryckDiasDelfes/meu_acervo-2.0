@@ -71,6 +71,18 @@ body:has(#appearance[open]) :is(nav,#panel){visibility:hidden}
 #appearance svg{display:block;margin:2px auto 5px;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 @media(max-width:350px){#settingsBody{padding-inline:12px}#settingsBody div{gap:6px}#settingsBody button{font-size:12px}}
 @media(prefers-reduced-motion:no-preference){#appearance[open]{animation:rise .18s ease-out}@keyframes rise{from{transform:translateY(20px);opacity:.4}}}
+/* Reader tools use the same palette as the reader chrome. */
+#tools{box-sizing:border-box;width:min(calc(100% - 24px),480px);padding:0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 16px 50px #0003}
+#tools header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
+#tools #heading{margin:0;min-height:0;font:650 18px system-ui}
+#tools #close{float:none;flex:none;min-width:44px;color:var(--ink);background:var(--wash);font-size:22px}
+#tools #results{padding:14px}
+#tools #results button{color:var(--ink);background:var(--wash);border:1px solid var(--line);line-height:1.35;text-wrap:pretty}
+#tools :is(input,textarea){border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+#tools blockquote{margin:0;padding:8px 12px;border-inline-start:3px solid var(--brand);color:var(--muted)}
+#tools :is(button,input,textarea):focus-visible,#selection button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#selection:not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;gap:6px;background:var(--surface);color:var(--ink);border-top:1px solid var(--line);padding-bottom:max(10px,env(safe-area-inset-bottom))}
+#selection button{background:var(--wash);color:var(--ink);height:auto;min-height:44px;padding:6px 10px}
 </style>
 <script type="application/json" id="state"></script>
 <nav><button id="exit" aria-label="Voltar à biblioteca">←</button><button id="theme" aria-label="Aparência da leitura" aria-haspopup="dialog">Aa</button><button id="toc">Sumário</button><button id="find">Buscar</button><button id="notes">Notas</button><button id="bookmark">Marcar página</button><button id="meter">Paginômetro</button><button id="speak">Ouvir página</button><button id="stop">Parar</button></nav>
@@ -118,7 +130,7 @@ body:has(#appearance[open]) :is(nav,#panel){visibility:hidden}
 <button style="--paper:#19191b;--text:#eeeae3"><span class="sample" aria-hidden="true">Aa</span>Noturno</button>
 </div></section>
 </div></dialog>
-<dialog id="tools"><button id="close" aria-label="Fechar">×</button><h2 id="heading"></h2><div id="results"></div></dialog>
+<dialog id="tools" aria-labelledby="heading"><header><h2 id="heading"></h2><button id="close" aria-label="Fechar">×</button></header><div id="results"></div></dialog>
 <div id="selection" hidden><button id="mark">Destacar</button> <button id="dict">Dicionário</button> <button id="translate">Traduzir</button> <button id="dismiss" aria-label="Cancelar seleção">×</button></div>
 <foliate-view></foliate-view>
 <div id="panel"><div id="chapter"></div><output></output><footer><button id="back" aria-label="Anterior">‹</button><button id="forward" aria-label="Próxima">›</button></footer></div>

@@ -172,8 +172,12 @@ class BookListController implements Organizer {
     final trace = developer.TimelineTask()..start('guest-library.load');
     try {
       collections = await library.collections();
-      await _replace(await library.load(collectionId: selected.id));
-      locations = await library.shelves(selected.id, loaded: copies);
+      final rows = await library.load(collectionId: selected.id);
+      final (_, loadedLocations) = await (
+        _replace(rows),
+        library.shelves(selected.id, loaded: rows),
+      ).wait;
+      locations = loadedLocations;
     } finally {
       trace.finish();
     }
