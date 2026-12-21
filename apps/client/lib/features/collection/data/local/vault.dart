@@ -48,7 +48,7 @@ class LibraryVault extends GeneratedDatabase {
   ) async {
     final encrypted = await _seal(
       'download:${scope.collection}:${scope.revision}:$seq',
-      jsonEncode(page),
+      utf8.encode(jsonEncode(page)),
     );
     await _prepareDownloads();
     await transaction(() async {
@@ -78,17 +78,24 @@ class LibraryVault extends GeneratedDatabase {
       ],
     ).getSingleOrNull();
     if (row == null) return null;
-    final box = SecretBox.fromConcatenation(
-      row.read<Uint8List>('payload'),
-      nonceLength: 12,
-      macLength: 16,
-    );
-    final data = await cipher.decrypt(
-      box,
-      secretKey: key,
-      aad: utf8.encode('download:${scope.collection}:${scope.revision}:$seq'),
-    );
-    return jsonDecode(utf8.decode(data)) as Document;
+    try {
+      final box = SecretBox.fromConcatenation(
+        row.read<Uint8List>('payload'),
+        nonceLength: 12,
+        macLength: 16,
+      );
+      final data = await cipher.decrypt(
+        box,
+        secretKey: key,
+        aad: utf8.encode('download:${scope.collection}:${scope.revision}:$seq'),
+      );
+      return jsonDecode(utf8.decode(data)) as Document;
+    } on SecretBoxAuthenticationError {
+      // Temporary pages from a different revision must be fetched again.
+      return null;
+    } on FormatException {
+      return null;
+    }
   }
 
   Future<void> _ensureCovers() => customStatement(
@@ -154,13 +161,39 @@ class LibraryVault extends GeneratedDatabase {
   }
 
   static const groups = ['collections', 'copies', 'editions', 'shelves'];
-  Future<Uint8List> _seal(String id, String value) async {
+  Future<Uint8List> _seal(String id, List<int> value) async {
     final box = await cipher.encrypt(
-      utf8.encode(value),
+      value,
       secretKey: key,
       aad: utf8.encode(id),
     );
     return box.concatenation();
+  }
+
+  // Connection-local index. Only ordinal positions are sent to SQLite.
+  Future<void> indexCopies(List<int> buckets) async {
+    await transaction(() async {
+      await customStatement(
+        'CREATE TEMP TABLE IF NOT EXISTS copy_order (bucket INTEGER, pos INTEGER, ordinal INTEGER, PRIMARY KEY(bucket,pos)) WITHOUT ROWID',
+      );
+      await customStatement('DELETE FROM copy_order');
+      await customStatement(
+        'INSERT INTO copy_order SELECT value, row_number() OVER (PARTITION BY value ORDER BY key)-1, key FROM json_each(?) WHERE value>=0',
+        [jsonEncode(buckets)],
+      );
+    });
+  }
+
+  Future<List<int>> copyOrdinals(int bucket, int offset, int limit) async {
+    final rows = await customSelect(
+      'SELECT ordinal FROM copy_order WHERE bucket=? AND pos>=? ORDER BY pos LIMIT ?',
+      variables: [
+        Variable.withInt(bucket),
+        Variable.withInt(offset),
+        Variable.withInt(limit),
+      ],
+    ).get();
+    return rows.map((r) => r.read<int>('ordinal')).toList(growable: false);
   }
 
   Future<Document?> read({bool backup = false}) async {
@@ -187,11 +220,14 @@ class LibraryVault extends GeneratedDatabase {
             nonceLength: 12,
             macLength: 16,
           );
-          final value = utf8.decode(
-            await cipher.decrypt(box, secretKey: key, aad: utf8.encode(id)),
+          final bytes = await cipher.decrypt(
+            box,
+            secretKey: key,
+            aad: utf8.encode(id),
           );
+          final value = utf8.decode(bytes);
           cursor = id;
-          if (!backup) previous[id] = _signature(value);
+          if (!backup) previous[id] = sha256.convert(bytes).toString();
           if (id == 'queue' || id == 'collector' || id == 'device') {
             state[id] = jsonDecode(value);
           } else {
@@ -200,7 +236,7 @@ class LibraryVault extends GeneratedDatabase {
         }
       }
       if (cursor.isEmpty) return null;
-      if (state['queue'] == null || state['collections'].isEmpty) {
+      if (state['queue'] is! List) {
         throw const FormatException('Acervo incompleto');
       }
       if (!backup) {
@@ -216,15 +252,21 @@ class LibraryVault extends GeneratedDatabase {
       sha256.convert(utf8.encode(value)).toString();
 
   Future<void> write(Document state) async {
-    final next = {
-      'queue': jsonEncode(state['queue']),
-      if (state['device'] != null) 'device': jsonEncode(state['device']),
-      if (state['collector'] != null)
-        'collector': jsonEncode(state['collector']),
-      for (final g in groups)
-        for (final item in state[g]) '$g:${item['id']}': jsonEncode(item),
-    };
-    await _commit(next, replace: true);
+    // Encode one record at a time, keeping only signatures and encrypted changes.
+    Iterable<MapEntry<String, dynamic>> records() sync* {
+      for (final key in ['queue', 'device', 'collector']) {
+        if (key == 'queue' || state[key] != null) {
+          yield MapEntry(key, state[key]);
+        }
+      }
+      for (final group in groups) {
+        for (final item in state[group]) {
+          yield MapEntry('$group:${item['id']}', item);
+        }
+      }
+    }
+
+    await _commit(records(), replace: true);
   }
 
   // Queue acknowledgement and dependent copy IDs must be durable together.
@@ -232,37 +274,34 @@ class LibraryVault extends GeneratedDatabase {
     if (_previous.isEmpty) {
       throw StateError('Carregue o acervo antes de atualizar.');
     }
-    await _commit(
-      changes.map((id, value) => MapEntry(id, jsonEncode(value))),
-      replace: false,
-    );
+    await _commit(changes.entries, replace: false);
   }
 
   Future<void> _commit(
-    Map<String, String> next, {
+    Iterable<MapEntry<String, dynamic>> next, {
     required bool replace,
   }) async {
     final updates = <String, Uint8List>{};
     final signatures = <String, String>{};
     final slice = Stopwatch()..start();
-    for (final e in next.entries) {
+    for (final e in next) {
       if (slice.elapsedMilliseconds >= 5) {
         await Future<void>.delayed(Duration.zero);
         slice.reset();
       }
-      final signature = _signature(e.value);
+      final bytes = utf8.encode(jsonEncode(e.value));
+      final signature = sha256.convert(bytes).toString();
       signatures[e.key] = signature;
       if (_previous[e.key] != signature) {
-        updates[e.key] = await _seal(e.key, e.value);
+        updates[e.key] = await _seal(e.key, bytes);
       }
     }
     final removed = !replace
         ? <String>[]
-        : _previous.keys.where((id) => !next.containsKey(id)).toList();
+        : _previous.keys.where((id) => !signatures.containsKey(id)).toList();
     if (updates.isEmpty && removed.isEmpty) return;
     await transaction(() async {
       await customStatement('DROP TABLE IF EXISTS downloads');
-      await customStatement('DROP TABLE IF EXISTS download_pages');
       await batch((b) {
         for (final id in removed) {
           b.customStatement('DELETE FROM records WHERE id=?', [id]);
@@ -297,10 +336,18 @@ class LibraryVault extends GeneratedDatabase {
     _previous.clear();
   }
 
-  Future<void> checkpoint() async {
+  Future<void> checkpoint({
+    bool discardDownloadPages = false,
+    bool preserveRecovery = false,
+  }) async {
     await transaction(() async {
-      await customStatement('DELETE FROM recovery');
-      await customStatement('INSERT INTO recovery SELECT * FROM records');
+      if (!preserveRecovery) {
+        await customStatement('DELETE FROM recovery');
+        await customStatement('INSERT INTO recovery SELECT * FROM records');
+      }
+      if (discardDownloadPages) {
+        await customStatement('DROP TABLE IF EXISTS download_pages');
+      }
     });
   }
 }

@@ -1,3 +1,6 @@
+import '../../catalog/data/isbn.dart';
+
+import 'package:meu_acervo/core/performance/cover_cache.dart';
 import 'package:flutter/foundation.dart' show compute;
 
 import 'inventory.dart';
@@ -59,30 +62,25 @@ typedef GuestCollection = ({String id, String name});
 
 class GuestLibrary {
   GuestLibrary(this._open);
-  final _cache = <String, Uint8List>{};
+  final _cache = CoverCache();
   int coverRevision = 0;
   String _coverId(String key) => 'cover-${sha256.convert(utf8.encode(key))}';
   Future<Uint8List?> cover(String key) async {
+    final exact = await _readCover(key);
+    if (exact != null || !key.startsWith('isbn:')) return exact;
+    final isbn = key.substring(5);
+    final alternate = isbn.length == 10 ? isbn13(isbn) : isbn10(isbn);
+    return alternate == null ? null : _readCover('isbn:$alternate');
+  }
+
+  Future<Uint8List?> _readCover(String key) {
     final id = _coverId(key);
-    final cached = _cache.remove(id);
-    if (cached != null) {
-      _cache[id] = cached;
-      return cached;
-    }
-    final generation = coverRevision;
-    final encoded = (await _open()).get(id);
-    if (encoded == null) return null;
-    final bytes = encoded.length > 128000
-        ? await compute(base64Decode, encoded)
-        : base64Decode(encoded);
-    if (generation == coverRevision && bytes.length <= 2000000) {
-      _cache[id] = bytes;
-      while (_cache.values.fold<int>(0, (v, b) => v + b.length) >
-          8 * 1024 * 1024) {
-        _cache.remove(_cache.keys.first);
-      }
-    }
-    return bytes;
+    return _cache.load(id, () async {
+      final encoded = (await _open()).get(id);
+      if (encoded == null) return null;
+      if (encoded.length > 128000) return compute(base64Decode, encoded);
+      return base64Decode(encoded);
+    });
   }
 
   factory GuestLibrary.local() =>
@@ -91,12 +89,28 @@ class GuestLibrary {
   final Future<Box<String>> Function() _open;
   Future<void> _writes = Future<void>.value();
 
+  String? _lastSnapshot;
+  Future<List<GuestCopy>>? _lastDecodedSnapshot;
+
   Future<List<GuestCopy>> load({String collectionId = 'snapshot'}) async {
     final stored = (await _open()).get(collectionId);
     if (stored == null) return [];
-    return stored.length > 250000
-        ? await compute(_decode, stored)
-        : _decode(stored);
+    if (stored.length <= 250000) return _decode(stored);
+    if (identical(stored, _lastSnapshot) && _lastDecodedSnapshot != null) {
+      return List.of(await _lastDecodedSnapshot!);
+    }
+    _lastSnapshot = stored;
+    final decoded = compute(_decode, stored);
+    _lastDecodedSnapshot = decoded;
+    try {
+      return List.of(await decoded);
+    } catch (_) {
+      if (identical(decoded, _lastDecodedSnapshot)) {
+        _lastSnapshot = null;
+        _lastDecodedSnapshot = null;
+      }
+      rethrow;
+    }
   }
 
   Future<List<GuestCollection>> collections() async =>

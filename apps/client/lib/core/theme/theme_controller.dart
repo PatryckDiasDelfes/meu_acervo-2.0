@@ -1,46 +1,76 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum AppearanceTheme { snapchat, instagram2016, claro }
+enum AppearanceTheme { snapchat, escuro, instagram2016, claro }
 
 class ThemeController extends ChangeNotifier {
-  ThemeController(this._preferences, this._selected);
+  ThemeController(SharedPreferences preferences, this._selected)
+    : _preferences = Future.value(preferences);
+
+  ThemeController.start()
+    : _preferences = SharedPreferences.getInstance(),
+      _selected = AppearanceTheme.claro;
+
+  bool _disposed = false;
+  int _selectionRevision = 0;
 
   static const preferenceKey = 'appearance_theme';
-  final SharedPreferences _preferences;
+  final Future<SharedPreferences> _preferences;
   AppearanceTheme _selected;
   AppearanceTheme get selected => _selected;
 
   static Future<ThemeController> load() async {
-    final preferences = await SharedPreferences.getInstance();
-    var selected = AppearanceTheme.snapchat;
+    final controller = ThemeController.start();
+    await controller.restore();
+    return controller;
+  }
+
+  Future<void> restore() async {
+    final revision = _selectionRevision;
     try {
-      selected = switch (preferences.getString(preferenceKey)) {
-        'snapchat' || 'dark' => AppearanceTheme.snapchat,
+      final preferences = await _preferences;
+      final selected = switch (preferences.getString(preferenceKey)) {
+        'snapchat' => AppearanceTheme.snapchat,
+        'escuro' || 'dark' => AppearanceTheme.escuro,
         'instagram2016' || 'light' => AppearanceTheme.instagram2016,
-        'claro' => AppearanceTheme.claro,
-        // A configuração automática antiga não deve trocar a identidade visual
-        // escolhida pelo produto: ela migra para o tema padrão escuro.
-        _ => AppearanceTheme.snapchat,
+        _ => AppearanceTheme.claro,
       };
+      if (_disposed ||
+          revision != _selectionRevision ||
+          selected == _selected) {
+        return;
+      }
+      _selected = selected;
+      notifyListeners();
     } catch (_) {
-      // O tema padrão continua disponível sem armazenamento local.
+      // The white theme remains available when local preferences fail.
     }
-    return ThemeController(preferences, selected);
   }
 
   Future<void> select(AppearanceTheme theme) async {
     if (_selected == theme) return;
+    final revision = ++_selectionRevision;
     final previous = _selected;
     _selected = theme;
     notifyListeners();
     try {
-      final saved = await _preferences.setString(preferenceKey, theme.name);
+      final saved = await (await _preferences).setString(
+        preferenceKey,
+        theme.name,
+      );
       if (!saved) throw StateError('Não foi possível salvar o tema.');
     } catch (_) {
-      _selected = previous;
-      notifyListeners();
+      if (!_disposed && _selectionRevision == revision) {
+        _selected = previous;
+        notifyListeners();
+      }
       rethrow;
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

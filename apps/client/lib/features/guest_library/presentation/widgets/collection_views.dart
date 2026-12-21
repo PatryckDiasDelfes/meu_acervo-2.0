@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/guest_library.dart';
 import '../../data/inventory.dart';
-import '../controllers/collector.dart';
+import '../../application/controllers/collector_controller.dart';
 
 class VirtualShelf extends StatelessWidget {
   const VirtualShelf(this.books, this.controller, {super.key});
   final List<GuestCopy> books;
-  final Collector controller;
+  final CollectorController controller;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;

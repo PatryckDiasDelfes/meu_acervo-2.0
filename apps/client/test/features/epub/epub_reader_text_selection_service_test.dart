@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:meu_acervo/features/epub/presentation/services/epub_reader_text_selection_service.dart';
+import 'package:meu_acervo/features/epub/services/platform/epub_reader_text_selection_service.dart';
 
 void main() {
   group('EpubReaderTextSelectionService', () {

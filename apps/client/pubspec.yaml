@@ -1,12 +1,14 @@
 name: meu_acervo
 description: Catálogo pessoal de livros, mangás e quadrinhos.
 publish_to: none
-version: 1.0.1+11
+version: 1.0.2+12
 
 environment:
   sdk: ^3.14.0
 
 dependencies:
+  flutter_inappwebview: 6.2.0-beta.3
+  web: ^1.1.2
   flutter:
     sdk: flutter
   material_ui: ^1.1.0
@@ -48,6 +50,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/foliate/
   fonts:
     - family: Space Grotesk
       fonts:

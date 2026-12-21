@@ -3,25 +3,10 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-import 'external_edition.dart';
+import 'isbn.dart';
+export 'isbn.dart';
 
-String? validIsbn(String raw) {
-  final code = isbnCandidate(raw);
-  if (code == null) return null;
-  var sum = 0;
-  for (final (i, digit) in code.split('').indexed) {
-    sum +=
-        (digit == 'X' ? 10 : int.parse(digit)) *
-        (code.length == 10
-            ? 10 - i
-            : i.isEven
-            ? 1
-            : 3);
-  }
-  return sum % (code.length == 10 ? 11 : 10) == 0 ? code : null;
-}
-
-typedef BookSuggestion = ({String title, String author, Uint8List? cover});
+typedef BookSuggestion = ({String title, String author});
 
 class BookLookup {
   BookLookup(this.client);
@@ -44,7 +29,7 @@ class BookLookup {
     utf8.decode(await _read(uri, 512000).timeout(const Duration(seconds: 4))),
   ) as Map<String, dynamic>;
   Future<BookSuggestion?> lookup(String raw) async {
-    final isbn = validIsbn(raw);
+    final isbn = isbn13(raw);
     if (isbn == null) throw const FormatException();
     String title = '', author = '';
     final key = 'ISBN:$isbn';
@@ -64,13 +49,13 @@ class BookLookup {
         final Map? book = switch (url.host) {
           'openlibrary.org' => json[key],
           'brasilapi.com.br' =>
-            validIsbn(json['isbn'] ?? '') == isbn ? json : null,
+            isbn13(json['isbn'] ?? '') == isbn ? json : null,
           _ =>
             (json['items'] as List? ?? [])
                 .map((e) => e['volumeInfo'])
                 .where(
                   (info) => (info?['industryIdentifiers'] as List? ?? []).any(
-                    (id) => validIsbn(id['identifier'] ?? '') == isbn,
+                    (id) => isbn13(id['identifier'] ?? '') == isbn,
                   ),
                 )
                 .firstOrNull,
@@ -89,19 +74,9 @@ class BookLookup {
       }
     }
     if (title.isEmpty) return null;
-    Uint8List? cover;
-    try {
-      cover = await _read(
-        Uri.https('covers.openlibrary.org', '/b/isbn/$isbn-M.jpg', {
-          'default': 'false',
-        }),
-        500000,
-      ).timeout(const Duration(seconds: 3));
-    } catch (_) {}
     return (
       title: title.substring(0, title.length.clamp(0, 200)),
       author: author.substring(0, author.length.clamp(0, 200)),
-      cover: cover,
     );
   }
 }

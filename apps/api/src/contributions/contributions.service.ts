@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { IsbnLookupService } from '../catalog/isbn-lookup.service.js';
+import { normalizeIsbn } from '../catalog/isbn.js';
 import { Correction } from './dto/correction.dto.js';
 import { CorrectionInput } from './dto/correction-input.dto.js';
 import { Database } from '../database/database.module.js';
@@ -10,35 +12,82 @@ import { Submission } from './dto/submission.dto.js';
 import { type PoolClient } from 'pg';
 
 const editorialFields = "jsonb_build_object('title',w.title,'category',w.category,'label',e.label,'publisher',e.publisher,'isbn',e.isbn)";
-
 const correctionFields = 'id,edition_id "editionId",previous,proposed,status';
-
-const editionsView = `e.id,w.id "workId",w.title,w.category,e.label,e.publisher,e.isbn,e.author,e.external_cover "externalCover",w.publication='private' "isPrivate"`;
+const editionsView = `e.id,w.id "workId",w.title,w.subtitle,w.category,e.label,e.publisher,e.isbn,e.author,
+  e.external_cover "externalCover",e.editorial_format "editorialFormat",
+  e.editorial_format_label "editorialFormatLabel",e.volume_number "volumeNumber",
+  e.original_volume_start "originalVolumeStart",e.original_volume_end "originalVolumeEnd", e.metadata_sources "metadataSources",
+  e.metadata_origin "metadataOrigin", w.publication='private' "isPrivate"`;
 
 @Injectable()
 export class Contributions {
-  constructor(private readonly database: Database) {}
+  constructor(
+    private readonly database: Database,
+    private readonly isbnLookup: IsbnLookupService,
+  ) {}
 
-  create(owner: string, work: string, input: ManualEdition): Promise<Edition> {
+  async create(owner: string, work: string, input: ManualEdition): Promise<Edition> {
+    const normalizedIsbn = normalizeIsbn(input.isbn ?? '');
+    let metadataSources: string[] = [];
+    if (normalizedIsbn) {
+      try {
+        metadataSources = (await this.isbnLookup.lookup(normalizedIsbn, owner)).metadataSources ?? [];
+      } catch (error) {
+        if (!(error instanceof NotFoundException) && !(error instanceof ServiceUnavailableException)) {
+          throw error;
+        }
+      }
+    }
+    metadataSources = [...new Set(metadataSources)].sort();
+    const metadataOrigin = metadataSources.length > 0 ? 'external' : 'manual';
     return this.database.asUser(owner, async (db) => {
+      if ((input.originalVolumeStart == null) !== (input.originalVolumeEnd == null) ||
+          (input.originalVolumeStart != null && input.originalVolumeEnd! < input.originalVolumeStart)) {
+        throw new BadRequestException('A abrangência original precisa informar início e fim em ordem válida.');
+      }
+      if (input.editorialFormat === 'other' && !input.editorialFormatLabel?.trim()) {
+        throw new BadRequestException('Descreva o formato editorial personalizado.');
+      }
       const id = input.editionId.toLowerCase();
       const publisher = input.publisher || null;
       const isbn = input.isbn || null;
-      await db.query(`insert into catalog.works(id,title,category,owner_id,publication)
-         values($1,$2,$3,$4,'private') on conflict do nothing`, [work, input.title, input.category, owner]);
+      const subtitle = input.subtitle || null;
+      await db.query(`insert into catalog.works(id,title,subtitle,category,owner_id,publication)
+         values($1,$2,$3,$4,$5,'private') on conflict do nothing`,
+        [work,input.title,subtitle,input.category,owner]);
       const found = await db.query(
-        'select 1 from catalog.works where id=$1 and owner_id=$2 and title=$3 and category=$4',
-        [work, owner, input.title, input.category]);
+        'select 1 from catalog.works where id=$1 and owner_id=$2 and title=$3 and subtitle is not distinct from $4 and category=$5',
+        [work,owner,input.title,subtitle,input.category]);
       if (!found.rowCount) throw new ConflictException('Já existe outro cadastro com este identificador.');
       const select = `select ${editionsView} from catalog.editions e
         join catalog.works w on w.id=e.work_id where e.id=$1 and w.id=$2`;
-      let { rows: [edition] } = await db.query<Edition>(select,[id, work]);
+      let { rows: [edition] } = await db.query<Edition>(select,[id,work]);
       if (!edition) {
-        await db.query(`insert into catalog.editions(id,work_id,label,publisher,isbn,author,external_cover)
-          values($1,$2,$3,$4,$5,$6,$7) on conflict do nothing`, [id, work, input.label, publisher, isbn,input.author?.trim()||null,input.externalCover??false]);
-        ({ rows: [edition] } = await db.query<Edition>(select,[id, work]));
+        await db.query(`insert into catalog.editions(
+          id,work_id,label,publisher,isbn,author,external_cover,editorial_format,
+          editorial_format_label,volume_number,original_volume_start,original_volume_end,
+          metadata_sources,metadata_origin
+        ) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) on conflict do nothing`, [
+          id,work,input.label,publisher,isbn,input.author?.trim()||null,input.externalCover??false,
+          input.editorialFormat ?? null,input.editorialFormatLabel?.trim() || null,
+          input.volumeNumber?.trim() || null,input.originalVolumeStart ?? null,input.originalVolumeEnd ?? null,
+          metadataSources,metadataOrigin,
+        ]);
+        ({ rows: [edition] } = await db.query<Edition>(select,[id,work]));
       }
-      if (!edition || edition.label !== input.label || edition.publisher !== publisher || edition.isbn !== isbn || edition.author!==(input.author?.trim()||null) || edition.externalCover!==(input.externalCover??false)) {
+      if (!edition ||
+          edition.label !== input.label ||
+          edition.publisher !== publisher ||
+          edition.isbn !== isbn ||
+          edition.author !== (input.author?.trim() || null) ||
+          edition.externalCover !== (input.externalCover ?? false) ||
+          (edition.editorialFormat ?? undefined) !== (input.editorialFormat ?? undefined) ||
+          edition.editorialFormatLabel !== (input.editorialFormatLabel?.trim() || null) ||
+          edition.volumeNumber !== (input.volumeNumber?.trim() || null) ||
+          edition.originalVolumeStart !== (input.originalVolumeStart ?? null) ||
+          edition.originalVolumeEnd !== (input.originalVolumeEnd ?? null) ||
+          edition.metadataOrigin !== metadataOrigin ||
+          JSON.stringify([...(edition.metadataSources ?? [])].sort()) !== JSON.stringify(metadataSources)) {
         throw new ConflictException('Já existe outra edição com este identificador.');
       }
       return edition;
@@ -48,8 +97,11 @@ export class Contributions {
   private async list(db: PoolClient, queue: boolean): Promise<Submission[]> {
     const { rows } = await db.query<Submission>(
       `select r.work_id "workId",w.title,w.category,r.status,
-              json_agg(json_build_object('id',e.id,'workId',w.id,'title',w.title,'category',w.category,
-                'label',e.label,'publisher',e.publisher,'isbn',e.isbn,'isPrivate',w.publication='private') order by e.label,e.id) editions
+              json_agg(json_build_object('id',e.id,'workId',w.id,'title',w.title,'subtitle',w.subtitle,
+                'category',w.category,'label',e.label,'publisher',e.publisher,'isbn',e.isbn,
+                'editorialFormat',e.editorial_format,'volumeNumber',e.volume_number,
+                'originalVolumeStart',e.original_volume_start,'originalVolumeEnd',e.original_volume_end,
+                'isPrivate',w.publication='private') order by e.label,e.id) editions
          from catalog.publication_requests r join catalog.works w on w.id=r.work_id
          join catalog.editions e on e.work_id=w.id
         where ($1::boolean and r.status='pending') or

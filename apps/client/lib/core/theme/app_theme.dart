@@ -5,15 +5,17 @@ import 'theme_controller.dart';
 
 abstract final class AppTheme {
   static ThemeData light() => instagram2016();
-  static ThemeData dark() => snapchat();
+  static ThemeData dark() => escuro();
 
   static ThemeData instagram2016() => _build(Brightness.light);
   static ThemeData claro() => _build(Brightness.light, pureWhite: true);
+  static ThemeData escuro() => _build(Brightness.dark);
   static ThemeData snapchat() => _build(Brightness.dark, snapchat: true);
 
   static ThemeData forAppearance(AppearanceTheme appearance) =>
       switch (appearance) {
         AppearanceTheme.snapchat => snapchat(),
+        AppearanceTheme.escuro => escuro(),
         AppearanceTheme.instagram2016 => instagram2016(),
         AppearanceTheme.claro => claro(),
       };
@@ -23,65 +25,71 @@ abstract final class AppTheme {
     bool pureWhite = false,
     bool snapchat = false,
   }) {
-    final dark = snapchat;
+    final dark = brightness == Brightness.dark;
     final canvas = dark
-        ? const Color(0xFF000000)
+        ? (snapchat ? const Color(0xFF101810) : const Color(0xFF101418))
         : pureWhite
         ? const Color(0xFFFFFFFF)
         : AppColors.canvas;
     final panel = dark
-        ? const Color(0xFF101010)
+        ? (snapchat ? const Color(0xFF172219) : const Color(0xFF171C22))
         : pureWhite
         ? const Color(0xFFF7F7F7)
         : AppColors.surfaceLow;
     final control = dark
-        ? const Color(0xFF1D1D1D)
+        ? (snapchat ? const Color(0xFF223126) : const Color(0xFF242B33))
         : pureWhite
         ? const Color(0xFFF0F0F0)
         : AppColors.surfaceHigh;
-    final ink = dark ? const Color(0xFFFFFFFF) : AppColors.onCanvas;
+    final ink = dark ? const Color(0xFFF2F5F0) : AppColors.onCanvas;
+    final accent = dark
+        ? (snapchat ? const Color(0xFF8FAD15) : const Color(0xFF9DB7FF))
+        : AppColors.primary;
+    final accentOn = dark
+        ? (snapchat ? const Color(0xFF101810) : const Color(0xFF101418))
+        : AppColors.onPrimary;
 
     final colors =
         ColorScheme.fromSeed(
-          seedColor: dark ? const Color(0xFFFFFC00) : AppColors.primary,
+          seedColor: accent,
           brightness: brightness,
         ).copyWith(
-          primary: dark ? const Color(0xFFFFFC00) : AppColors.primary,
-          onPrimary: dark ? const Color(0xFF000000) : AppColors.onPrimary,
+          primary: accent,
+          onPrimary: accentOn,
           primaryContainer: dark
-              ? const Color(0xFFFFFC00)
+              ? (snapchat ? const Color(0xFF344B16) : const Color(0xFF293C66))
               : AppColors.primaryContainer,
           onPrimaryContainer: dark
-              ? const Color(0xFF000000)
+              ? const Color(0xFFEAF2E4)
               : AppColors.onPrimaryContainer,
-          secondary: dark ? const Color(0xFFE5E5E5) : AppColors.secondary,
-          onSecondary: dark ? const Color(0xFF000000) : AppColors.onSecondary,
+          secondary: dark ? const Color(0xFFB7C8B5) : AppColors.secondary,
+          onSecondary: dark ? const Color(0xFF172019) : AppColors.onSecondary,
           secondaryContainer: dark
-              ? const Color(0xFF292929)
+              ? const Color(0xFF29372B)
               : AppColors.secondaryContainer,
           onSecondaryContainer: dark
-              ? const Color(0xFFFFFFFF)
+              ? const Color(0xFFE8F0E5)
               : AppColors.onSecondaryContainer,
           error: dark ? const Color(0xFFFFB4AB) : AppColors.error,
           surface: canvas,
           onSurface: ink,
           surfaceContainerLowest: dark
-              ? const Color(0xFF0A0A0A)
+              ? (snapchat ? const Color(0xFF0B120C) : const Color(0xFF0B0F13))
               : AppColors.surfaceLowest,
           surfaceContainerLow: panel,
           surfaceContainer: dark
-              ? const Color(0xFF181818)
+              ? (snapchat ? const Color(0xFF1D2A1F) : const Color(0xFF1D242B))
               : AppColors.surfaceContainer,
           surfaceContainerHigh: control,
           surfaceContainerHighest: dark
-              ? const Color(0xFF2A2A2A)
+              ? (snapchat ? const Color(0xFF2B3A2D) : const Color(0xFF303943))
               : AppColors.surfaceHighest,
           onSurfaceVariant: dark
-              ? const Color(0xFFBDBDBD)
+              ? const Color(0xFFB9C4B7)
               : AppColors.onSurfaceVariant,
-          outline: dark ? const Color(0xFF777777) : AppColors.outline,
+          outline: dark ? const Color(0xFF879487) : AppColors.outline,
           outlineVariant: dark
-              ? const Color(0xFF424242)
+              ? const Color(0xFF465347)
               : AppColors.outlineVariant,
         );
 
@@ -273,7 +281,7 @@ abstract final class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: dark ? const Color(0xFF242424) : AppColors.onCanvas,
+        backgroundColor: dark ? const Color(0xFF263329) : AppColors.onCanvas,
         contentTextStyle: const TextStyle(color: Colors.white),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),

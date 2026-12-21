@@ -1,3 +1,4 @@
+import 'package:meu_acervo/shared/widgets/library_book_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Storage, authentication and editing stay in the caller. Only the visible
@@ -24,6 +25,14 @@ class LibraryView extends StatelessWidget {
   final Widget Function(int, double) cover;
   final VoidCallback? Function(int) open;
   final Widget Function(int)? menu;
+  Widget _card(int i) => LibraryBookCard(
+    title: title(i),
+    subtitle: subtitle(i),
+    cover: cover(i, grid ? 92 : 40),
+    open: open(i),
+    menu: menu?.call(i),
+    grid: grid,
+  );
   @override
   Widget build(BuildContext context) => CustomScrollView(
     slivers: [
@@ -49,48 +58,14 @@ class LibraryView extends StatelessWidget {
                       mainAxisSpacing: 12,
                     ),
                     itemCount: count,
-                    itemBuilder: (_, i) => InkWell(
-                      onTap: open(i),
-                      child: Column(
-                        children: [
-                          Expanded(child: Center(child: cover(i, 92))),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  title(i),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (menu != null) menu!(i),
-                            ],
-                          ),
-                          Text(
-                            subtitle(i),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
+                    itemBuilder: (_, i) => _card(i),
                   );
                 },
               )
             : SliverList.separated(
                 itemCount: count,
                 separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (ctx, i) => ListTile(
-                  contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                  leading: cover(i, 40),
-                  title: Text(
-                    title(i),
-                    style: Theme.of(ctx).textTheme.titleMedium,
-                  ),
-                  subtitle: Text(subtitle(i)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: open(i),
-                ),
+                itemBuilder: (_, i) => _card(i),
               ),
       ),
       SliverPadding(

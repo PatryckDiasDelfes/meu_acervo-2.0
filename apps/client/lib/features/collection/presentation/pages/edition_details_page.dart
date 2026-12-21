@@ -1,14 +1,23 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_profile.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_thumbnail.dart';
 
 import '../../domain/entities/copy.dart';
 
-enum EditionAction { add, cover, edit, history, archive, reading }
+String _metadataSourceLabel(String source) => switch (source) {
+  'open_library' => 'Open Library',
+  'brasil_api' => 'Brasil API',
+  'google_books' => 'Google Books',
+  _ => source,
+};
+
+enum EditionAction { add, cover, edit, history, archive, reading, metadata }
 
 typedef EditionChoice = ({EditionAction action, Copy copy});
 
 class EditionDetailsPage extends StatelessWidget {
-  const EditionDetailsPage(this.copies, {super.key});
+  const EditionDetailsPage(this.copies, {super.key, this.accountId});
+  final String? accountId;
   final List<Copy> copies;
   @override
   Widget build(BuildContext context) {
@@ -28,9 +37,10 @@ class EditionDetailsPage extends StatelessWidget {
                 height: 140,
                 child: CoverThumbnail(
                   editionId: edition.id,
-                  coverIsbn: edition.isPrivate && edition.externalCover
-                      ? edition.isbn
-                      : null,
+                  allowExternal: edition.allowsExternalCover,
+                  coverIsbn: edition.isbn,
+                  coverAuthor: edition.author,
+                  coverPublisher: edition.publisher,
                   title: edition.title,
                 ),
               ),
@@ -52,6 +62,28 @@ class EditionDetailsPage extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 16),
+          FilledButton.tonalIcon(
+            onPressed: () => choose(EditionAction.metadata),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Editar informações'),
+          ),
+          const Text('Alterações no catálogo são enviadas para análise.'),
+          if (accountId case final owner?)
+            BookReadingProfile(storageId: 'account:$owner:${edition.id}'),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: const Text('Origem dos metadados'),
+              subtitle: Text(switch (edition.metadataOrigin) {
+                'external' when edition.metadataSources.isNotEmpty =>
+                  'Fontes que retornaram dados: ${edition.metadataSources.map(_metadataSourceLabel).join(', ')}',
+                'manual' => 'Cadastro preenchido manualmente.',
+                _ => 'Origem não registrada para esta edição.',
+              }),
+            ),
           ),
           const SizedBox(height: 18),
           Text('Exemplares (${copies.length})', style: text.titleLarge),

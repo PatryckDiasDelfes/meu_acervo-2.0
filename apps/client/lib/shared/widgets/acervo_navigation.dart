@@ -26,14 +26,15 @@ class AcervoNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final branches = const [0, 1, 2, 3, 4];
-    final destinations = branches.map((index) => _destinations[index]).toList();
-    final current = destinations.indexWhere(
-      (item) =>
-          location == item.path ||
-          (item.path != '/' && location.startsWith('${item.path}/')),
-    );
-    final selectedIndex = current < 0 ? branches.indexOf(2) : current;
+    const destinations = _destinations;
+    final selectedIndex = child.currentIndex;
+    void select(int index) {
+      if (index == selectedIndex && location == destinations[index].path) {
+        return;
+      }
+      child.goBranch(index);
+    }
+
     final colors = Theme.of(context).colorScheme;
 
     return LayoutBuilder(
@@ -113,8 +114,7 @@ class AcervoNavigation extends StatelessWidget {
                             extended: true,
                             minExtendedWidth: 248,
                             selectedIndex: selectedIndex,
-                            onDestinationSelected: (index) =>
-                                child.goBranch(branches[index]),
+                            onDestinationSelected: select,
                             labelType: NavigationRailLabelType.none,
                             useIndicator: true,
                             indicatorColor: colors.primaryContainer,
@@ -171,8 +171,7 @@ class AcervoNavigation extends StatelessWidget {
                               ? Duration.zero
                               : const Duration(milliseconds: 160),
                           selectedIndex: selectedIndex,
-                          onDestinationSelected: (index) =>
-                              child.goBranch(branches[index]),
+                          onDestinationSelected: select,
                           destinations: [
                             for (final item in destinations)
                               NavigationDestination(

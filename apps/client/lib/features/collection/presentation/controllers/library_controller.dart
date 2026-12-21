@@ -34,6 +34,7 @@ class LibraryController extends ChangeNotifier {
   int _catalogVersion = 0;
   int _collectionVersion = 0;
   bool _disposed = false;
+  bool get isDisposed => _disposed;
 
   Future<void> initialize() async {
     await loadAcervos();
@@ -78,6 +79,7 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> search({bool append = false}) async {
+    if (_disposed || (append && isLoadingCatalog)) return;
     final offset = append ? catalog?.nextOffset : 0;
     if (offset == null) return;
     final version = ++_catalogVersion;
@@ -107,7 +109,11 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
-  Future<void> loadCopies({bool append = false}) async {
+  Future<void> loadCopies({
+    bool append = false,
+    bool preserveVisible = false,
+  }) async {
+    if (_disposed || (append && isLoadingCollection)) return;
     final acervo = selected;
     final offset = append ? collection?.nextOffset : 0;
     if (acervo == null || offset == null) return;
@@ -115,7 +121,7 @@ class LibraryController extends ChangeNotifier {
     final previous = append ? collection?.items : null;
     isLoadingCollection = true;
     collectionError = null;
-    if (!append) collection = null;
+    if (!append && !preserveVisible) collection = null;
     _notify();
     try {
       final page = await repository.copies(

@@ -1,3 +1,9 @@
+import 'dart:async';
+
+import 'package:meu_acervo/core/errors/library_failure.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/registration_controller.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -107,6 +113,167 @@ void main() {
     await repo.registerCopies(collection, 'reg', 'ed', 1);
   }
 
+  test('pausa mantém a fila gravada e retoma pelo mesmo worker', () async {
+    final db = OfflineLibrary(api, 'paused')..pause();
+    addTearDown(db.dispose);
+    await fill(db);
+    online = true;
+    final queued = db.pending;
+    expect(queued, greaterThan(0));
+    await db.sync();
+    expect(db.pending, queued);
+    expect(sent, isEmpty);
+    db.resume();
+    await db.sync();
+    expect(db.pending, 0);
+    expect(sent, hasLength(queued));
+    final firstClose = db.shutdown();
+    expect(db.shutdown(), same(firstClose));
+    await firstClose;
+  });
+
+  test(
+    'resposta tardia do upload de A não altera B ou apaga a fila de A',
+    () async {
+      final started = Completer<void>();
+      final finish = Completer<void>();
+      final delayed = AcervoApi(
+        'https://test.invalid',
+        MockClient((r) async {
+          started.complete();
+          await finish.future;
+          return http.Response('{}', 200);
+        }),
+        () => 'mock',
+      );
+      final a = OfflineLibrary(delayed, 'a')..pause();
+      await fill(a);
+      final pending = a.pending;
+      a.resume();
+      final upload = a.sync();
+      await started.future.timeout(const Duration(seconds: 3));
+      await a.shutdown();
+      final b = OfflineLibrary(api, 'b')..pause();
+      addTearDown(b.dispose);
+      final repo = RestLibraryRepository(b);
+      final other = (await repo.acervos()).single.id;
+      finish.complete();
+      await upload;
+      expect((await repo.copies(other, null, 0)).items, isEmpty);
+      await expectLater(
+        a.request('collection/acervos'),
+        throwsA(isA<LibraryFailure>()),
+      );
+      a.dispose();
+      final reopened = OfflineLibrary(api, 'a')..pause();
+      addTearDown(reopened.dispose);
+      await reopened.open();
+      expect(reopened.pending, pending);
+    },
+  );
+  test(
+    'consulta inválida e inventário de outro acervo não expõem exemplares',
+    () async {
+      final db = OfflineLibrary(api, 'queries');
+      addTearDown(db.dispose);
+      await fill(db);
+      final before = db.pending;
+      for (final path in [
+        'location',
+        'inventory',
+        'collection/acervos/x/copies/local-reg-1/inventory',
+        'collection/acervos/x/copies/local-reg-1/location',
+      ]) {
+        await expectLater(db.request(path), throwsA(isA<LibraryFailure>()));
+      }
+      await expectLater(
+        db.request(
+          'collection/acervos/$collection/copies',
+          query: {'offset': '-1'},
+        ),
+        throwsA(isA<LibraryFailure>()),
+      );
+      expect(db.pending, before);
+    },
+  );
+  test(
+    'lote com estante inválida e quantidade excessiva não alteram a fila',
+    () async {
+      final db = OfflineLibrary(api, 'commands');
+      addTearDown(db.dispose);
+      await fill(db);
+      final before = db.pending;
+      final base = 'collection/acervos/$collection';
+      await expectLater(
+        db.request(
+          '$base/batch',
+          body: {
+            'destination': collection,
+            'shelf': 'x',
+            'ids': ['local-reg-1'],
+          },
+        ),
+        throwsA(isA<LibraryFailure>()),
+      );
+      await expectLater(
+        db.request(
+          '$base/registrations/bad',
+          body: {'quantity': 1001, 'editionId': 'ed'},
+        ),
+        throwsA(isA<LibraryFailure>()),
+      );
+      expect(db.pending, before);
+      expect(
+        (await RestLibraryRepository(
+          db,
+        ).copies(collection, null, 0)).items.single.id,
+        'local-reg-1',
+      );
+    },
+  );
+  test(
+    'cadastro reconhece duplicata, carrega estantes e bloqueia troca de acervo',
+    () async {
+      final db = OfflineLibrary(api, 'register');
+      addTearDown(db.dispose);
+      await fill(db);
+      final repo = RestLibraryRepository(db);
+      final target = (await repo.acervos()).single;
+      final book = (await repo.copies(
+        collection,
+        null,
+        0,
+      )).items.single.edition;
+      final library = LibraryController(repo, accountId: 'register')
+        ..selected = target;
+      addTearDown(library.dispose);
+      final registration = RegistrationController(
+        library,
+        target,
+        loadShelves: () async {
+          final rows = await db.request(
+            'collection/acervos/$collection/shelves',
+          ) as List;
+          return {
+            for (final row in rows) row['id'] as String: row['name'] as String,
+          };
+        },
+      );
+      expect((await registration.prepare(book)).options, isEmpty);
+      await db.request(
+        'collection/acervos/$collection/shelves/s',
+        body: {'name': 'Sala'},
+      );
+      final draft = await registration.prepare(book);
+      expect(draft.duplicate, isTrue);
+      expect(draft.options, {'s': 'Sala'});
+      library.selected = null;
+      expect(
+        () => registration.submit(draft.id, book, 1, 's'),
+        throwsA(isA<LibraryFailure>()),
+      );
+    },
+  );
   test(
     'estante inicial persiste e sincroniza somente após receber os IDs',
     () async {

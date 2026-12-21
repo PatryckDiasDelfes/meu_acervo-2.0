@@ -1,6 +1,12 @@
 import { Injectable, Logger, Module, OnModuleDestroy, UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
 import { Pool, PoolClient, type PoolConfig } from 'pg';
 
+export function accountAdvisoryLockSql(serialize = false): string {
+  return serialize
+    ? 'select pg_advisory_xact_lock(hashtextextended(lower($1), 8021))'
+    : 'select pg_advisory_xact_lock_shared(hashtextextended(lower($1), 8021))';
+}
+
 export function databasePoolConfig(connectionString: string, certificate?: string): PoolConfig {
   const ca = certificate?.replace(/\\n/g, '\n').trim();
   if (!ca) return { connectionString, connectionTimeoutMillis: 5000 };
@@ -48,6 +54,20 @@ export class Database implements OnModuleDestroy {
             has_column_privilege('collection.copies','destination_id','UPDATE') and
             has_column_privilege('collection.shelves','name','UPDATE') and
             has_column_privilege('catalog.editions','author','SELECT') and
+            has_column_privilege('catalog.editions','editorial_format','SELECT') and
+            has_column_privilege('catalog.editions','volume_number','SELECT') and
+            has_column_privilege('catalog.editions','metadata_sources','SELECT') and
+            has_column_privilege('catalog.editions','metadata_sources','INSERT') and
+            has_column_privilege('catalog.editions','metadata_origin','SELECT') and
+            has_column_privilege('catalog.editions','metadata_origin','INSERT') and
+            has_function_privilege('system.is_admin()','EXECUTE') and
+            has_function_privilege('system.is_admin_owner()','EXECUTE') and
+            has_function_privilege('system.admin_catalog_overview()','EXECUTE') and
+            has_function_privilege('system.admin_catalog_source_metrics()','EXECUTE') and
+            has_function_privilege('system.record_catalog_source_result(text,text,integer)','EXECUTE') and
+            has_function_privilege('system.admin_list_accounts()','EXECUTE') and
+            has_function_privilege('system.admin_set_account_role(text,text)','EXECUTE') and
+            has_column_privilege('catalog.works','subtitle','SELECT') and
             has_column_privilege('collection.acquisition_history','series','SELECT') and
             has_table_privilege('collection.copy_revisions','INSERT') and
             has_table_privilege('collection.batch_receipts','INSERT') and
@@ -67,7 +87,7 @@ export class Database implements OnModuleDestroy {
     }
   }
 
-  async asUser<T>(accountId: string, operation: (client: PoolClient) => Promise<T>, options?: { catalogModerator?: true; socialModerator?: true; billingWebhook?: true; premiumAdmin?: true; coverCleanup?: true }): Promise<T> {
+  async asUser<T>(accountId: string, operation: (client: PoolClient) => Promise<T>, options?: { serialize?: true; catalogModerator?: true; socialModerator?: true; billingWebhook?: true; premiumAdmin?: true; coverCleanup?: true }): Promise<T> {
     let client: PoolClient;
     let phase = 'connect';
     try {
@@ -91,7 +111,7 @@ export class Database implements OnModuleDestroy {
       await client.query('set local role meu_acervo_api');
       phase = 'account';
       await client.query("select set_config('meu_acervo.account_id', $1, true)", [accountId]);
-      await client.query('select pg_advisory_xact_lock(hashtextextended(lower($1), 8021))', [accountId]);
+      await client.query(accountAdvisoryLockSql(options?.serialize === true), [accountId]);
       if ((await client.query('select system.current_account_revoked() revoked')).rows[0].revoked) {
         throw new UnauthorizedException('Esta conta foi excluída.');
       }

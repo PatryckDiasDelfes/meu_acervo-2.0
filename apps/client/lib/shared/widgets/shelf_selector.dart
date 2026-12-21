@@ -7,36 +7,40 @@ class ShelfSelector extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.loading = false,
+    this.label = 'Estante',
   });
   final Map<String, String> options;
-  final String value;
+  final String value, label;
   final ValueChanged<String>? onChanged;
   final bool loading;
   @override
   Widget build(BuildContext context) {
-    final selected = options.containsKey(value) ? value : '';
+    final selected = options[value]?.trim().isNotEmpty == true ? value : '';
+    final empty = !options.entries.any(
+      (e) => e.key.isNotEmpty && e.value.trim().isNotEmpty,
+    );
     return DropdownButtonFormField<String>(
       key: ValueKey(selected),
       initialValue: selected,
       isExpanded: true,
       decoration: InputDecoration(
-        labelText: 'Estante',
+        labelText: label,
         helperText: loading
             ? 'Carregando estantes…'
-            : options.isEmpty
+            : empty
             ? 'Crie estantes em Organizar.'
             : null,
       ),
       items: [
         const DropdownMenuItem(value: '', child: Text('Sem estante')),
         for (final entry in options.entries)
-          if (entry.key.isNotEmpty)
+          if (entry.key.isNotEmpty && entry.value.trim().isNotEmpty)
             DropdownMenuItem(
               value: entry.key,
               child: Text(entry.value, overflow: TextOverflow.ellipsis),
             ),
       ],
-      onChanged: loading || options.isEmpty || onChanged == null
+      onChanged: loading || empty || onChanged == null
           ? null
           : (v) => onChanged!(v ?? ''),
     );

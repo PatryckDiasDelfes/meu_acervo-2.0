@@ -6,6 +6,48 @@ import 'package:meu_acervo/features/collection/data/local/vault.dart';
 import 'dart:typed_data';
 
 void main() {
+  test(
+    'mantém páginas de download numa gravação local e limpa ao confirmar',
+    () async {
+      final vault = LibraryVault(
+        NativeDatabase.memory(),
+        await AesGcm.with256bits().newSecretKey(),
+      );
+      addTearDown(vault.close);
+      const scope = (collection: 'a', revision: 'r1');
+      final state = <String, dynamic>{
+        for (final group in LibraryVault.groups) group: <Document>[],
+        'queue': <Document>[],
+      };
+      await vault.stagePage(scope, 0, {'items': []});
+      await vault.write(state);
+      expect(await vault.read(), state);
+      expect(await vault.stagedPage(scope, 0), {'items': []});
+      expect(
+        await vault.stagedPage((collection: 'a', revision: 'r2'), 0),
+        isNull,
+      );
+      await vault.checkpoint(discardDownloadPages: true);
+      expect(await vault.stagedPage(scope, 0), isNull);
+    },
+  );
+
+  test(
+    'índice temporário separa acervos, ignora arquivados e troca de geração',
+    () async {
+      final vault = LibraryVault(
+        NativeDatabase.memory(),
+        await AesGcm.with256bits().newSecretKey(),
+      );
+      addTearDown(vault.close);
+      await vault.indexCopies(List.generate(20000, (i) => i % 3 - 1));
+      expect(await vault.copyOrdinals(0, 6000, 3), [18001, 18004, 18007]);
+      expect(await vault.copyOrdinals(1, 0, 2), [2, 5]);
+      await vault.indexCopies([1, -1, 0]);
+      expect(await vault.copyOrdinals(0, 0, 50), [2]);
+      expect(await vault.copyOrdinals(1, 1, 50), isEmpty);
+    },
+  );
   test('capas limitadas e isoladas dos backups', () async {
     final vault = LibraryVault(
       NativeDatabase.memory(),

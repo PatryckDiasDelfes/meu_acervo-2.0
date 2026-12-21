@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/catalog/data/book_cover_resolver.dart';
+
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -26,8 +28,12 @@ class _BookCoverState extends State<BookCover> {
   late int _generation;
   void _load() {
     _generation = widget.library.coverRevision;
+    final library = widget.library, book = widget.book;
     _cover = widget.preview == null
-        ? widget.library.cover(widget.book.editionKey)
+        ? BookCoverResolver.shared.resolve(
+            book.isbn,
+            custom: () => library.cover(book.editionKey),
+          )
         : Future.value(widget.preview);
   }
 

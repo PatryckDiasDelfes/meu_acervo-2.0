@@ -16,11 +16,17 @@ export class CatalogService {
       (/^[0-9Xx -]+$/.test(term) ? term.replace(/[^0-9Xx]/g, '').toUpperCase() : '');
     return this.database.asUser(accountId, async (client) => {
       const { rows } = await client.query<Edition>(
-        `select e.id, w.id as "workId", w.title, w.category, e.label, e.publisher, e.isbn,e.author,e.external_cover "externalCover", w.publication='private' as "isPrivate"
+        `select e.id, w.id as "workId", w.title, w.subtitle, w.category, e.label, e.publisher, e.isbn, e.author,
+                e.editorial_format as "editorialFormat", e.editorial_format_label as "editorialFormatLabel",
+                e.volume_number as "volumeNumber", e.original_volume_start as "originalVolumeStart",
+                e.original_volume_end as "originalVolumeEnd", e.metadata_sources as "metadataSources",
+                e.metadata_origin as "metadataOrigin",
+                e.external_cover "externalCover", w.publication='private' as "isPrivate"
            from catalog.editions e join catalog.works w on w.id = e.work_id
           where ($1::text is null or w.category = $1)
             and (
               $2 = '' or lower(e.author) like lower($2) escape '!' or lower(w.title) like lower($2) escape '!'
+              or lower(coalesce(w.subtitle, '')) like lower($2) escape '!'
               or lower(e.label) like lower($2) escape '!'
               or lower(e.publisher) like lower($2) escape '!'
               or ($3 <> '' and upper(regexp_replace(coalesce(e.isbn, ''), '[^0-9Xx]', '', 'g')) like $3)

@@ -18,8 +18,11 @@ export class CatalogController {
   @ApiOkResponse({ type: ExternalEdition })
   @ApiNotFoundResponse({ description: 'ISBN ausente da fonte externa.' })
   @ApiServiceUnavailableResponse({ description: 'Fonte externa temporariamente indisponível.' })
-  lookup(@Query('isbn') isbn: unknown) {
-    return this.isbnLookup.lookup(typeof isbn === 'string' && isbn.length <= 80 ? isbn : '');
+  lookup(@Req() request: AccountRequest, @Query('isbn') isbn: unknown) {
+    return this.isbnLookup.lookup(
+      typeof isbn === 'string' && isbn.length <= 80 ? isbn : '',
+      request.accountId,
+    );
   }
 
   @Get()
