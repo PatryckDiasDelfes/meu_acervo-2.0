@@ -19,4 +19,6 @@ export class Edition {
   @ApiProperty({ type: Number, required: false }) declare originalVolumeStart?: number;
   @ApiProperty({ type: Number, required: false }) declare originalVolumeEnd?: number;
   @ApiProperty({ type: String, required: false }) declare editorialFormatLabel?: string;
+  @ApiProperty({ type: [String], required: false }) declare metadataSources?: string[];
+  @ApiProperty({ enum: ['unknown', 'manual', 'external'], required: false }) declare metadataOrigin?: 'unknown' | 'manual' | 'external';
 }

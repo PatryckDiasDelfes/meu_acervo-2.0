@@ -12,6 +12,7 @@ class ExternalEdition {
     this.volumeNumber,
     this.originalVolumeStart,
     this.originalVolumeEnd,
+    this.metadataSources = const [],
   });
 
   final String isbn;
@@ -19,6 +20,7 @@ class ExternalEdition {
   final String? subtitle, publisher, author, volumeNumber;
   final EditorialFormat? editorialFormat;
   final int? originalVolumeStart, originalVolumeEnd;
+  final List<String> metadataSources;
 
   static Future<ExternalEdition?> lookup(AcervoApi api, String isbn) async {
     final result = await api.request(
@@ -38,6 +40,9 @@ class ExternalEdition {
       volumeNumber: data['volumeNumber'] as String?,
       originalVolumeStart: data['originalVolumeStart'] as int?,
       originalVolumeEnd: data['originalVolumeEnd'] as int?,
+      metadataSources: (data['metadataSources'] as List<dynamic>? ?? const [])
+          .whereType<String>()
+          .toList(growable: false),
     );
   }
 

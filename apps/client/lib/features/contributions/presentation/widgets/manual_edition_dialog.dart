@@ -13,6 +13,13 @@ import 'package:meu_acervo/features/contributions/presentation/controllers/contr
 
 import '../../domain/editorial_input.dart';
 
+String _metadataSourceLabel(String source) => switch (source) {
+  'open_library' => 'Open Library',
+  'brasil_api' => 'Brasil API',
+  'google_books' => 'Google Books',
+  _ => source,
+};
+
 class ManualEditionDialog extends StatefulWidget {
   const ManualEditionDialog({
     super.key,
@@ -220,10 +227,15 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
                       ? 'O título fica disponível apenas na sua conta.'
                       : 'O catálogo é atualizado após aprovação. Alterações no título ou na categoria afetam todas as edições desta obra.',
                 ),
-                if (widget.suggestion != null)
+                if (widget.suggestion != null) ...[
                   const Text(
                     'Sugestão externa. Confira os dados da edição antes de salvar.',
                   ),
+                  if (widget.suggestion!.metadataSources.isNotEmpty)
+                    Text(
+                      'Fontes que retornaram dados: ${widget.suggestion!.metadataSources.map(_metadataSourceLabel).join(', ')}',
+                    ),
+                ],
                 const SizedBox(height: 14),
                 _field(_title, 'Título', 250, required: true),
                 if (widget.correction == null)

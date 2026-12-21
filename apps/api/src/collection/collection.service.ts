@@ -52,7 +52,8 @@ export class CollectionService {
                   'isbn', e.isbn, 'author',e.author,'externalCover',e.external_cover,'isPrivate', w.publication='private',
                   'subtitle', w.subtitle, 'editorialFormat', e.editorial_format,
                   'editorialFormatLabel', e.editorial_format_label, 'volumeNumber', e.volume_number,
-                  'originalVolumeStart', e.original_volume_start, 'originalVolumeEnd', e.original_volume_end) as edition,
+                  'originalVolumeStart', e.original_volume_start, 'originalVolumeEnd', e.original_volume_end, 'metadataSources', e.metadata_sources,
+                  'metadataOrigin', e.metadata_origin) as edition,
                 (select row_to_json(i) from (select c.id,w.title,e.author,s.name as location,
           coalesce(a.series,'') series,coalesce(a.volume,0) volume,coalesce(a.total,0) total,
           coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
@@ -368,7 +369,8 @@ export class CollectionService {
                   'isbn', e.isbn, 'author',e.author,'externalCover',e.external_cover,'isPrivate', w.publication='private',
                   'subtitle', w.subtitle, 'editorialFormat', e.editorial_format,
                   'editorialFormatLabel', e.editorial_format_label, 'volumeNumber', e.volume_number,
-                  'originalVolumeStart', e.original_volume_start, 'originalVolumeEnd', e.original_volume_end) as edition
+                  'originalVolumeStart', e.original_volume_start, 'originalVolumeEnd', e.original_volume_end, 'metadataSources', e.metadata_sources,
+                  'metadataOrigin', e.metadata_origin) as edition
            from collection.copies c
            join collection.registrations r on r.id = c.registration_id
            join catalog.editions e on e.id = r.edition_id
