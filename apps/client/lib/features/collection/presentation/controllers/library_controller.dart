@@ -109,7 +109,10 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
-  Future<void> loadCopies({bool append = false}) async {
+  Future<void> loadCopies({
+    bool append = false,
+    bool preserveVisible = false,
+  }) async {
     if (_disposed || (append && isLoadingCollection)) return;
     final acervo = selected;
     final offset = append ? collection?.nextOffset : 0;
@@ -118,7 +121,7 @@ class LibraryController extends ChangeNotifier {
     final previous = append ? collection?.items : null;
     isLoadingCollection = true;
     collectionError = null;
-    if (!append) collection = null;
+    if (!append && !preserveVisible) collection = null;
     _notify();
     try {
       final page = await repository.copies(

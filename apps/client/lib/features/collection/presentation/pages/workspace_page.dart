@@ -369,6 +369,7 @@ class _WorkspacePageState extends State<WorkspacePage>
         store: _controller.store,
         register: _register,
         cover: _cover,
+        editMetadata: _correct,
       );
 
   Future<void> _openCatalog(LibraryController library) async {

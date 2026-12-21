@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_profile.dart';
 
 import '../../data/guest_library.dart';
 import '../widgets/book_cover.dart';
@@ -38,6 +39,14 @@ class BookDetailsPage extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 24),
+          FilledButton.tonalIcon(
+            onPressed: () => choose(CopyAction.edit, book),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Editar informações'),
+          ),
+          const SizedBox(height: 12),
+          BookReadingProfile(storageId: 'guest:${book.id}'),
           const SizedBox(height: 24),
           Text('Exemplares (${group.length})', style: styles.titleLarge),
           for (final (i, copy) in group.indexed)
