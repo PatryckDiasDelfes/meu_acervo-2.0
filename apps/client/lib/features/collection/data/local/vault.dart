@@ -3,10 +3,52 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show compute, kIsWeb;
 
 typedef Document = Map<String, dynamic>;
 
 final _recordDecoder = utf8.decoder.fuse(json.decoder);
+
+typedef _EncryptedRecord = (String, Uint8List);
+typedef _DecodedRecord = (String, Object?, String?);
+
+Future<List<_DecodedRecord>> _decodeRecords(
+  (List<int>, List<_EncryptedRecord>, bool) work,
+) async {
+  final (keyBytes, records, sign) = work;
+  final cipher = AesGcm.with256bits();
+  final key = SecretKey(keyBytes);
+  try {
+    final output = <_DecodedRecord>[];
+    for (final (id, payload) in records) {
+      output.add(await _decodeRecord(id, payload, key, cipher, sign));
+    }
+    return output;
+  } finally {
+    key.destroy();
+  }
+}
+
+Future<_DecodedRecord> _decodeRecord(
+  String id,
+  Uint8List payload,
+  SecretKey key,
+  AesGcm cipher,
+  bool sign,
+) async {
+  final box = SecretBox.fromConcatenation(
+    payload,
+    nonceLength: 12,
+    macLength: 16,
+    copy: false,
+  );
+  final bytes = await cipher.decrypt(box, secretKey: key, aad: utf8.encode(id));
+  return (
+    id,
+    _recordDecoder.convert(bytes),
+    sign ? sha256.convert(bytes).toString() : null,
+  );
+}
 
 class LibraryVault extends GeneratedDatabase {
   LibraryVault(super.executor, this.key, {this.release});
@@ -225,37 +267,58 @@ class LibraryVault extends GeneratedDatabase {
       final state = <String, dynamic>{for (final g in groups) g: <Document>[]};
       final previous = <String, String>{};
       final slice = Stopwatch()..start();
+      void add(_DecodedRecord row) {
+        final (id, value, signature) = row;
+        cursor = id;
+        if (signature != null) previous[id] = signature;
+        if (id == 'queue' || id == 'collector' || id == 'device') {
+          state[id] = value;
+        } else {
+          state[id.split(':').first].add(value);
+        }
+      }
+
+      List<int>? keyBytes;
       while (true) {
         final rows = await customSelect(
-          'SELECT id, payload FROM $table WHERE id > ? ORDER BY id LIMIT 512',
+          'SELECT id, payload FROM $table WHERE id > ? ORDER BY id LIMIT 2048',
           variables: [Variable.withString(cursor)],
         ).get();
         if (rows.isEmpty) break;
+        if (!kIsWeb && rows.length >= 1024) {
+          // Decode bounded batches off the UI isolate. Keep SQL ordering and
+          // merge results only after both halves authenticate successfully.
+          final records = [
+            for (final row in rows)
+              (row.read<String>('id'), row.read<Uint8List>('payload')),
+          ];
+          final secret = keyBytes ??= await key.extractBytes();
+          final mid = records.length ~/ 2;
+          final batches = await Future.wait([
+            compute(_decodeRecords, (secret, records.sublist(0, mid), !backup)),
+            compute(_decodeRecords, (secret, records.sublist(mid), !backup)),
+          ]);
+          for (final batch in batches) {
+            for (final row in batch) {
+              add(row);
+            }
+          }
+          continue;
+        }
         for (final row in rows) {
           if (slice.elapsedMilliseconds >= 5) {
             await Future<void>.delayed(Duration.zero);
             slice.reset();
           }
-          final id = row.read<String>('id');
-          final box = SecretBox.fromConcatenation(
-            row.read<Uint8List>('payload'),
-            nonceLength: 12,
-            macLength: 16,
-            copy: false,
+          add(
+            await _decodeRecord(
+              row.read<String>('id'),
+              row.read<Uint8List>('payload'),
+              key,
+              cipher,
+              !backup,
+            ),
           );
-          final bytes = await cipher.decrypt(
-            box,
-            secretKey: key,
-            aad: utf8.encode(id),
-          );
-          final value = _recordDecoder.convert(bytes);
-          cursor = id;
-          if (!backup) previous[id] = sha256.convert(bytes).toString();
-          if (id == 'queue' || id == 'collector' || id == 'device') {
-            state[id] = value;
-          } else {
-            state[id.split(':').first].add(value);
-          }
         }
       }
       if (cursor.isEmpty) return null;
