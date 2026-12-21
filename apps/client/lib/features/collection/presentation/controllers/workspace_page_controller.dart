@@ -11,6 +11,10 @@ import 'package:meu_acervo/features/catalog/domain/entities/external_edition.dar
 import 'package:meu_acervo/features/catalog/domain/isbn.dart';
 import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
 import 'package:meu_acervo/features/collection/data/offline_library.dart';
+
+import '../../domain/entities/acervo.dart';
+import '../../domain/entities/copy.dart';
+
 import 'package:meu_acervo/features/collection/domain/workspace_catalog.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_display_controller.dart';
@@ -81,6 +85,11 @@ class WorkspacePageController extends ChangeNotifier {
   bool _catalogDialogOpen = false;
   bool _working = false;
 
+  ({Acervo collection, List<Copy> items})? _preview;
+  String? _selectionBeforePreview;
+  ({Acervo collection, List<Copy> items})? get preview =>
+      library.collection?.items.isNotEmpty == true ? null : _preview;
+
   bool get working => _working;
   bool get catalogDialogOpen => _catalogDialogOpen;
 
@@ -97,6 +106,19 @@ class WorkspacePageController extends ChangeNotifier {
     _started = true;
     store?.addListener(_onStoreChanged);
     unawaited(restoreDisplay());
+    unawaited(_loadPreview());
+  }
+
+  Future<void> _loadPreview() async {
+    try {
+      final page = await store?.firstRemotePage();
+      if (_disposed || page == null || store?.revision != 0) return;
+      _selectionBeforePreview = library.selected?.id;
+      _preview = page;
+      notifyListeners();
+    } catch (_) {
+      // A preview is optional. The normal sync flow owns retry and errors.
+    }
   }
 
   void _onStoreChanged() {
@@ -106,7 +128,23 @@ class WorkspacePageController extends ChangeNotifier {
 
   Future<void> _reloadAfterRevision() async {
     await library.loadAcervos();
-    if (!_disposed) await library.loadCopies(preserveVisible: true);
+    if (_disposed) return;
+    final previewCollection = _preview?.collection.id;
+    final match = library.acervos
+        .where((item) => item.id == previewCollection)
+        .firstOrNull;
+    if (match != null &&
+        library.selected?.id == _selectionBeforePreview &&
+        library.collection?.items.isEmpty != false &&
+        library.selected?.id != match.id) {
+      await library.select(match);
+    } else {
+      await library.loadCopies(preserveVisible: true);
+    }
+    if (!_disposed && _preview != null) {
+      _preview = null;
+      notifyListeners();
+    }
   }
 
   void handleLifecycle(AppLifecycleState state) {

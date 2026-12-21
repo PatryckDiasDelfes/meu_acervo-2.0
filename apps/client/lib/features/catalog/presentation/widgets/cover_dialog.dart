@@ -1,3 +1,5 @@
+import 'manual_cover_actions.dart';
+
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
 
 import 'dart:convert';
@@ -137,6 +139,19 @@ class _CoverDialogState extends State<CoverDialog> {
                   maxBytes: _maxBytes ?? 2000000,
                   select: (bytes) => setState(() => _candidate = bytes),
                 ),
+              ManualCoverActions(
+                enabled: !_busy,
+                maxBytes: _maxBytes ?? 2000000,
+                select: (bytes) => setState(() => _candidate = bytes),
+                identity: widget.edition.allowsExternalCover
+                    ? () => (
+                        isbn: widget.edition.isbn ?? '',
+                        title: widget.edition.title,
+                        author: widget.edition.author ?? '',
+                        publisher: widget.edition.publisher ?? '',
+                      )
+                    : null,
+              ),
               Wrap(
                 spacing: 8,
                 children: [

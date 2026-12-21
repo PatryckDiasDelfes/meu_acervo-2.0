@@ -1,4 +1,9 @@
+import 'dart:developer' as developer;
+
 import 'local/library_storage.dart';
+import 'repositories/rest_library_repository.dart';
+import '../domain/entities/acervo.dart';
+import '../domain/entities/copy.dart';
 export 'local/library_storage.dart' show isEquivalentLibraryDocument;
 import 'local/offline_copy_index.dart';
 import 'synchronization/library_pull.dart';
@@ -220,6 +225,31 @@ class OfflineLibrary extends ChangeNotifier
     }
   });
   int revision = 0;
+  bool _openedEmpty = false;
+
+  /// Returns a read-only remote page while the initial durable pull runs.
+  Future<({Acervo collection, List<Copy> items})?> firstRemotePage() async {
+    await open();
+    if (!_canPreview) return null;
+    final repository = RestLibraryRepository(remote);
+    final collections = await repository.acervos();
+    if (!_canPreview || collections.isEmpty) return null;
+    final collection = collections.firstWhere(
+      (candidate) => candidate.name == 'Meu Acervo',
+      orElse: () => collections.first,
+    );
+    final page = await repository.copies(collection.id, null, 0);
+    if (!_canPreview || page.items.isEmpty) return null;
+    return (collection: collection, items: page.items);
+  }
+
+  bool get _canPreview =>
+      _openedEmpty &&
+      !background &&
+      !_closed &&
+      !_paused &&
+      revision == 0 &&
+      _copies.isEmpty;
   DateTime? get lastRefresh => _lastRefresh;
   List<String> get actions => [for (final op in _queue) _action(op['path'])];
   String _action(String path) {
@@ -255,6 +285,7 @@ class OfflineLibrary extends ChangeNotifier
   static const root = 'collection/acervos';
   Future<void> open() => _opening ??= _load();
   Future<void> _load() async {
+    final trace = developer.TimelineTask()..start('library.restore');
     try {
       _vault =
           await (vaultFactory?.call() ??
@@ -278,7 +309,8 @@ class OfflineLibrary extends ChangeNotifier
       for (final item in state['queue'] ?? []) {
         _queue.add(item);
       }
-      if (state.isEmpty) {
+      _openedEmpty = state.isEmpty;
+      if (_openedEmpty) {
         final id = const Uuid().v5(
           Namespace.url.value,
           'meu-acervo/default/$owner',
@@ -333,6 +365,8 @@ class OfflineLibrary extends ChangeNotifier
             ? '$detail Há uma cópia legada em Sincronização → Consultar cópia de recuperação.'
             : '$detail Os dados foram preservados.',
       );
+    } finally {
+      trace.finish();
     }
   }
 

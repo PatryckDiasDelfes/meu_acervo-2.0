@@ -7,7 +7,7 @@ import 'package:meu_acervo/features/collection/data/background.dart';
 import 'package:meu_acervo/features/collection/data/datasources/workspace_catalog_data_source.dart';
 import 'package:meu_acervo/features/collection/domain/workspace_catalog.dart';
 import 'package:meu_acervo/core/router/app_router.dart';
-import 'package:hive_ce_flutter/hive_flutter.dart';
+import 'package:meu_acervo/core/storage/app_hive.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -33,18 +33,18 @@ import 'package:meu_acervo/features/social/data/datasources/social_remote_dataso
 import 'package:meu_acervo/features/social/data/repositories/rest_social_repository.dart';
 import 'package:meu_acervo/features/social/domain/repositories/social_repository.dart';
 
-Future<void> main() async {
+void main() {
   final startupTrace = developer.TimelineTask()..start('app.bootstrap');
+  final clock = const bool.fromEnvironment('PROFILE_STARTUP')
+      ? (Stopwatch()..start())
+      : null;
   WidgetsFlutterBinding.ensureInitialized();
   monitorFrames();
-  await Hive.initFlutter();
+  AppHive.enable();
   final appearance = ThemeController.start();
-  unawaited(appearance.restore());
   if (!AppConfig.isConfigured) {
     runApp(SetupRequiredApp(appearance: appearance));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      startupTrace.finish();
-    });
+    unawaited(_afterFirstFrame(appearance, startupTrace, clock));
     return;
   }
 
@@ -57,11 +57,21 @@ Future<void> main() async {
     ),
   );
 
-  // O primeiro frame usa a biblioteca local; Supabase e sincronização iniciam
-  // depois, sem manter o usuário preso à inicialização dos serviços conectados.
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    startupTrace.finish();
-  });
+  unawaited(_afterFirstFrame(appearance, startupTrace, clock));
+}
+
+Future<void> _afterFirstFrame(
+  ThemeController appearance,
+  developer.TimelineTask trace,
+  Stopwatch? clock,
+) async {
+  await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+  trace.finish();
+  if (clock != null) {
+    debugPrint('acervo_startup dart_raster_us=${clock.elapsedMicroseconds}');
+  }
+  AppHive.start();
+  await appearance.restore();
 }
 
 class AppBootstrap extends StatefulWidget {
@@ -91,12 +101,16 @@ class _AppBootstrapState extends State<AppBootstrap> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_initializeConnectedServices());
-    });
+    unawaited(_initializeAfterFirstFrame());
+  }
+
+  Future<void> _initializeAfterFirstFrame() async {
+    await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+    if (mounted) await _initializeConnectedServices();
   }
 
   Future<void> _initializeConnectedServices() async {
+    final trace = developer.TimelineTask()..start('app.connected_bootstrap');
     try {
       await Supabase.initialize(
         url: widget.supabaseUrl,
@@ -115,6 +129,8 @@ class _AppBootstrapState extends State<AppBootstrap> {
       setState(() {
         _notice = 'Os recursos conectados não iniciaram. Seu acervo local continua disponível neste dispositivo.';
       });
+    } finally {
+      trace.finish();
     }
   }
 
@@ -226,7 +242,6 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
           themeAnimationDuration: const Duration(milliseconds: 240),
           themeAnimationCurve: Curves.easeInOutCubic,
           theme: AppTheme.forAppearance(widget.appearance.selected),
-          darkTheme: AppTheme.forAppearance(widget.appearance.selected),
           routerConfig: _router,
         ),
       ),
@@ -283,7 +298,6 @@ class _SetupRequiredAppState extends State<SetupRequiredApp> {
             themeAnimationDuration: const Duration(milliseconds: 240),
             themeAnimationCurve: Curves.easeInOutCubic,
             theme: AppTheme.forAppearance(widget.appearance.selected),
-            darkTheme: AppTheme.forAppearance(widget.appearance.selected),
             routerConfig: _router,
           ),
         ),

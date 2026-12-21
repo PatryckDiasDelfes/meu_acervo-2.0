@@ -7,6 +7,43 @@ import 'dart:typed_data';
 
 void main() {
   test(
+    'restaura lotes grandes e rejeita corrupção em qualquer metade',
+    () async {
+      final vault = LibraryVault(
+        NativeDatabase.memory(),
+        await AesGcm.with256bits().newSecretKey(),
+      );
+      addTearDown(vault.close);
+      final copies = List.generate(
+        1100,
+        (i) => {'id': 'c$i', 'title': 'Livro $i'},
+      );
+      await vault.write({
+        'collections': [
+          {'id': 'a'},
+        ],
+        'copies': copies,
+        'editions': [],
+        'shelves': [],
+        'queue': [],
+      });
+      final restored = await vault.read();
+      expect(restored!['copies'], unorderedEquals(copies));
+      await vault.customStatement(
+        "UPDATE records SET payload=zeroblob(48) WHERE id='copies:c700'",
+      );
+      await expectLater(
+        vault.read(),
+        throwsA(isA<SecretBoxAuthenticationError>()),
+      );
+      expect(
+        (await vault.read(backup: true))!['copies'],
+        unorderedEquals(copies),
+      );
+    },
+  );
+
+  test(
     'mantém páginas de download numa gravação local e limpa ao confirmar',
     () async {
       final vault = LibraryVault(
@@ -101,7 +138,9 @@ void main() {
         )
         .getSingle();
     expect(before.data['value'], isNot(contains('5365677265646F')));
+    expect(await vault.hasPendingOperations(), isTrue);
     await vault.write({...state, 'queue': []});
+    expect(await vault.hasPendingOperations(), isFalse);
     expect((await vault.read(backup: true))!['queue'], state['queue']);
     expect(
       (await vault

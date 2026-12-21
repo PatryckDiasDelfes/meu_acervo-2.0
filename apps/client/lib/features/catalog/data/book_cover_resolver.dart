@@ -1,3 +1,5 @@
+import 'package:meu_acervo/core/storage/app_hive.dart';
+
 import 'dart:async';
 import 'dart:collection';
 import 'dart:typed_data';
@@ -44,7 +46,7 @@ class BookCoverResolver {
   }
 
   Future<LazyBox<Uint8List>> _disk() =>
-      Hive.openLazyBox<Uint8List>('public_isbn_covers_v1');
+      AppHive.openLazyBox<Uint8List>('public_isbn_covers_v1');
 
   Future<Uint8List?> _cached(String key) async {
     try {

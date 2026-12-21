@@ -92,12 +92,62 @@ class LibraryBrowse {
     return [for (final i in order) rows[i]];
   }
 
+  // A cold first page needs only the smallest (or largest) matching prefix.
+  // Keep the full sortable index for subsequent pages and reusable searches.
+  List<Row> _firstPage(
+    Iterable<Row> source,
+    String collection,
+    int limit,
+    String term,
+    String? category,
+  ) {
+    final prefix = <(String, String, Row)>[];
+    var total = 0;
+    final selected = shelf;
+    for (final row in source) {
+      if (row['collection'] != collection || row['archived'] == true) continue;
+      total++;
+      if (selected != null && (row['shelf'] ?? '') != selected) continue;
+      final edition = row['edition'] as Row;
+      if (category != null && edition['category'] != category) continue;
+      if (term.isNotEmpty &&
+          !CopyPages.matchesText(edition, row['shelf'], term)) {
+        continue;
+      }
+      final title = (edition['title'] as String).toLowerCase();
+      final id = row['id'] as String;
+      int compare((String, String, Row) other) {
+        final byTitle = title.compareTo(other.$1);
+        final order = byTitle == 0 ? id.compareTo(other.$2) : byTitle;
+        return descending ? -order : order;
+      }
+
+      if (prefix.length == limit && compare(prefix.last) >= 0) continue;
+      var low = 0;
+      var high = prefix.length;
+      while (low < high) {
+        final middle = (low + high) ~/ 2;
+        if (compare(prefix[middle]) > 0) {
+          low = middle + 1;
+        } else {
+          high = middle;
+        }
+      }
+      if (prefix.length == limit) prefix.removeLast();
+      prefix.insert(low, (title, id, row));
+    }
+    _firstTotal = total;
+    return [for (final entry in prefix) entry.$3];
+  }
+
   Future<List<Row>>? _preparing;
   List<Row>? _sorted;
-  int get count => _sorted?.length ?? 0;
+  int _firstTotal = 0;
+  int get count => _sorted?.length ?? _firstTotal;
   void invalidate() {
     _preparing = null;
     _sorted = null;
+    _firstTotal = 0;
     _pages.clear();
   }
 
@@ -123,6 +173,9 @@ class LibraryBrowse {
       invalidate();
       _collection = collection;
       shelf = null;
+    }
+    if (_sorted == null && _preparing == null && offset == 0 && limit > 0) {
+      return _firstPage(source, collection, limit, term, category);
     }
     if (_sorted == null) {
       final task = _preparing ??= _prepare(source, collection);

@@ -1,3 +1,5 @@
+import 'package:meu_acervo/core/storage/app_hive.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -35,7 +37,7 @@ class EpubMeter {
   }
 
   static Future<EpubMeter> open(String owner) async => EpubMeter(
-    await Hive.openBox<dynamic>(
+    await AppHive.openBox<dynamic>(
       'meter_v1_${sha256.convert(utf8.encode(owner))}',
     ),
   );

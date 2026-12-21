@@ -8,6 +8,8 @@ import 'package:workmanager/workmanager.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/acervo_api.dart';
+import 'local/stub.dart' if (dart.library.io) 'local/native.dart';
+import 'local/vault.dart';
 import 'offline_library.dart';
 
 bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -54,6 +56,7 @@ void dispatchSync() {
     }
     final client = http.Client();
     OfflineLibrary? db;
+    LibraryVault? preflightVault;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.reload();
@@ -70,7 +73,17 @@ void dispatchSync() {
         client,
         () => session.accessToken,
       );
-      db = OfflineLibrary(api, owner, background: true);
+      final vault = await openNativeVault(owner, background: true);
+      if (vault == null) return true;
+      preflightVault = vault;
+      if (!await vault.hasPendingOperations()) return true;
+      db = OfflineLibrary(
+        api,
+        owner,
+        background: true,
+        vaultFactory: () async => vault,
+      );
+      preflightVault = null;
       await db.open();
       if (db.pending == 0) return true;
       await db.sync();
@@ -80,6 +93,7 @@ void dispatchSync() {
     } finally {
       client.close();
       await db?.shutdown();
+      await preflightVault?.close();
     }
   });
 }

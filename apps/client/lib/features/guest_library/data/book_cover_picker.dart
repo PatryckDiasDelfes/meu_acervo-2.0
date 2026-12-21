@@ -25,9 +25,9 @@ class BookCoverPicker {
     return (lines: lines, bytes: bytes);
   }
 
-  Future<Uint8List?> gallery() async {
+  Future<Uint8List?> image({bool camera = false}) async {
     final image = await _picker.pickImage(
-      source: ImageSource.gallery,
+      source: camera ? ImageSource.camera : ImageSource.gallery,
       maxWidth: 600,
       maxHeight: 900,
       imageQuality: 85,
