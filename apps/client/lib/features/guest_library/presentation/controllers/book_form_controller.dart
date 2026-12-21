@@ -29,7 +29,8 @@ class BookFormController {
   final List<String> initialShelves;
   late final _picker = BookCoverPicker();
   Future<BookCoverPhoto?> photograph() => _picker.photograph();
-  Future<Uint8List?> pickCover() => _picker.gallery();
+  Future<Uint8List?> pickCover({bool camera = false}) =>
+      _picker.image(camera: camera);
 
   Future<Uint8List?> resolveCover(String isbn) => BookCoverResolver.shared
       .resolve(isbn, custom: () => library.cover('isbn:$isbn'));

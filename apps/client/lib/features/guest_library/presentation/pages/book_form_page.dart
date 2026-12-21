@@ -1,3 +1,4 @@
+import '../../../catalog/presentation/widgets/manual_cover_actions.dart';
 import '../controllers/form_cover.dart';
 
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
@@ -289,9 +290,9 @@ class _BookFormPageState extends State<BookFormPage> {
     }
   }
 
-  Future<void> _pick() async {
+  Future<void> _pick({bool camera = false}) async {
     try {
-      final bytes = await controller.pickCover();
+      final bytes = await controller.pickCover(camera: camera);
       if (mounted && bytes != null) _choose(bytes);
     } catch (_) {
       if (mounted) {
@@ -338,10 +339,48 @@ class _BookFormPageState extends State<BookFormPage> {
                 ),
               ),
               TextButton(onPressed: _pick, child: const Text('Alterar capa')),
-              CoverOptions(
-                key: ValueKey(_cover.code),
-                isbn: code.text,
-                select: (bytes) => _choose(bytes, photo: false),
+              ManualCoverActions(
+                maxBytes: 2000000,
+                enabled: !loading,
+                select: _choose,
+                identity: () => (
+                  isbn: code.text,
+                  title: _title.text,
+                  author: _author.text,
+                  publisher: '',
+                ),
+              ),
+              if (!kIsWeb &&
+                  [
+                    TargetPlatform.android,
+                    TargetPlatform.iOS,
+                  ].contains(defaultTargetPlatform))
+                TextButton.icon(
+                  onPressed: loading ? null : () => _pick(camera: true),
+                  icon: const Icon(Icons.camera_alt_outlined),
+                  label: const Text('Fotografar capa'),
+                ),
+              ListenableBuilder(
+                listenable: Listenable.merge([_title, _author]),
+                builder: (context, _) {
+                  final (isbn, title, author) = (
+                    code.text,
+                    _title.text,
+                    _author.text,
+                  );
+                  return CoverOptions(
+                    key: ValueKey(_cover.code),
+                    isbn: isbn,
+                    title: title,
+                    author: author,
+                    select: (bytes) {
+                      if ((code.text, _title.text, _author.text) ==
+                          (isbn, title, author)) {
+                        _choose(bytes, photo: false);
+                      }
+                    },
+                  );
+                },
               ),
               if (!kIsWeb &&
                   widget.original == null &&
