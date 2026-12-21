@@ -4,6 +4,15 @@
 **Escopo:** `apps/client/lib/features/epub` — composição do leitor, controllers, serviços, widgets, persistência local/remota e testes existentes.  
 **Tipo de auditoria:** inspeção estática do código e dos testes versionados. Não foram executados Flutter tests, analyze, builds, emulador ou aparelho físico nesta auditoria. Nenhum código funcional foi alterado.
 
+## Atualização para a V3.2
+
+A análise abaixo descreve a branch original `v3`. Na V3.2, a página clássica
+já delega a composição da sessão a `EpubClassicReaderSession`.
+`EpubReaderDisplayController` agrupa atualizações de renderização e separa
+a prévia dos sliders da persistência da preferência. O Foliate registra
+intervalos de conteúdo para o paginômetro. O modo clássico salva a posição
+e exibe um aviso de que sua leitura fica fora da contagem.
+
 ## 1. Resumo executivo
 
 O leitor já possui extrações úteis: controller de leitura/persistência, controller de apresentação, controller de sessão, controller e coordinator de anotações, controller de áudio, adaptador de plataforma, serviços, diálogos e widgets. Portanto, a correção arquitetural não deve ser uma extração mecânica.

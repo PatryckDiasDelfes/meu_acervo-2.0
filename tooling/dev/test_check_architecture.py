@@ -36,10 +36,19 @@ class ArchitectureTest(unittest.TestCase):
         self.write('test/fixture_page.dart', 'class FixturePage extends StatefulWidget {}', 600)
         self.assertFalse(inspect(self.lib, {})[0])
 
-    def test_reports_dependencies_for_review(self):
+    def test_blocks_new_dependencies_and_tracks_existing_debt(self):
         self.write('features/demo/domain/model.dart', "import '../data/store.dart';", 1)
         self.write('features/demo/wrong.dart', "import 'package:hive_ce/hive.dart';\nclass DemoPage extends StatelessWidget {}", 2)
         errors, warnings = inspect(self.lib, {})
-        self.assertFalse(errors)
-        for evidence in ('store.dart', 'hive.dart', 'sufixo', 'camadas ausentes'):
+        self.write('features/demo/pages/demo_page.dart',
+                   "import 'package:meu_acervo/features/demo/data/store.dart';", 1)
+        errors, warnings = inspect(self.lib, {})
+        self.assertEqual(len(errors), 3)
+        self.assertEqual(sum('store.dart' in error for error in errors), 2)
+        self.assertTrue(any('hive.dart' in error for error in errors))
+        self.assertFalse(inspect(self.lib, {}, errors)[0])
+        self.write('features/demo/pages/demo_page.dart',
+                   "import '../data/store.dart';", 1)
+        self.assertFalse(inspect(self.lib, {}, errors)[0])
+        for evidence in ('sufixo', 'camadas ausentes'):
             self.assertTrue(any(evidence in warning for warning in warnings))

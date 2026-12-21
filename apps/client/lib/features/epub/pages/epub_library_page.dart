@@ -4,7 +4,6 @@ import '../domain/epub_library_catalog.dart';
 import '../widgets/library/epub_book_tile.dart';
 import '../widgets/library/cover_adjustment.dart';
 import '../data/epub_open.dart';
-import '../data/epub_import_queue.dart';
 import '../engine/reading_engine.dart';
 
 import 'dart:async';
@@ -58,7 +57,6 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   late final _controller = EpubLibraryOperationsController(_repository);
   late final Future<Box<dynamic>> _boxFuture = _openLibrary();
 
-  static const _maxEpubBooks = EpubImportQueue.maxBooks;
   EpubReadingStatus? _filter;
   bool? _pendingGrid;
   int _layoutRevision = 0;
@@ -194,10 +192,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
               ))();
       if (!mounted) return;
 
-      final library = await _boxFuture;
+      await _boxFuture;
       if (!mounted) return;
       final (:imported, :duplicates, :failures) = await _controller.importBatch(
-        library,
         files,
         cancelled: () => !mounted || _cancelImportRequested,
         preparing: (index, total, name) => setState(() {
@@ -445,7 +442,6 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                 sliver: SliverToBoxAdapter(
                   child: EpubLibraryHeader(
                     count: allBooks.length,
-                    capacity: _maxEpubBooks,
                     importing: _importing,
                     opening: _openingBook,
                     offlineMode: widget.offlineMode,

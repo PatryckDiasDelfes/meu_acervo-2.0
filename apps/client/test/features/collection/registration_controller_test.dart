@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart' show when, verifyNever;
-import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
@@ -9,8 +8,6 @@ import 'package:meu_acervo/features/collection/presentation/controllers/registra
 import 'package:meu_acervo/shared/domain/library_page.dart';
 
 import '../../presentation/controllers/library_controller_test.mocks.dart';
-
-class _NoNetwork extends Fake implements AcervoApi {}
 
 void main() {
   test('lote encontra ISBN local e interrompe antes da próxima busca ao trocar de acervo', () async {
@@ -29,12 +26,12 @@ void main() {
         .thenAnswer((_) async => const LibraryPage(items: [book]));
     final library = LibraryController(repo, accountId: 'x')..selected = target;
     addTearDown(library.dispose);
-    final controller = RegistrationController(library, target, null);
+    final controller = RegistrationController(library, target);
     final results = <Edition?>[];
-    await for (final result in controller.batch(_NoNetwork(), [
+    await for (final result in controller.batch([
       isbn,
       '9780140328721',
-    ])) {
+    ], lookup: (_) async => fail('O ISBN local dispensa busca externa.'))) {
       results.add(result.edition);
       library.selected = const Acervo(id: 'b', name: 'B');
     }

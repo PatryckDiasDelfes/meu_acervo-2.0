@@ -27,6 +27,7 @@ class WorkspaceEditionFlow {
     required OfflineLibrary? store,
     required Future<void> Function(Edition) register,
     required Future<void> Function(Edition) cover,
+    required Future<void> Function(Edition) editMetadata,
   }) async {
     final acervo = library.selected;
     if (acervo == null) return;
@@ -44,7 +45,7 @@ class WorkspaceEditionFlow {
         MaterialPageRoute(
           builder: (_) => ChangeNotifierProvider.value(
             value: previews,
-            child: EditionDetailsPage(copies),
+            child: EditionDetailsPage(copies, accountId: library.accountId),
           ),
         ),
       );
@@ -74,6 +75,8 @@ class WorkspaceEditionFlow {
           await library.loadCopies();
         case EditionAction.add:
           await register(edition);
+        case EditionAction.metadata:
+          await editMetadata(edition);
         case EditionAction.cover:
           await cover(edition);
         case EditionAction.history:

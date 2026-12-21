@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger, StreamableFile } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, PayloadTooLargeException, ServiceUnavailableException, StreamableFile } from '@nestjs/common';
 import { Covers } from '../covers/covers.service.js';
 import { Database } from '../database/database.module.js';
 import { DeletionConfirmation } from './dto/deletion-confirmation.dto.js';
@@ -12,10 +12,16 @@ import { tmpdir } from 'node:os';
 import { type AccountRequest } from '../auth/auth.module.js';
 import { type PoolClient } from 'pg';
 
+const maxActiveArchives = 2;
+const maxArchiveCovers = 500;
+const maxArchiveBytes = 128 * 1024 * 1024;
+const archivePreparationMs = 45_000;
+
 const cleanupActor = '00000000-0000-0000-0000-000000000000';
 
 @Injectable()
 export class AccountService {
+  private activeArchives = 0;
   private readonly logger = new Logger(AccountService.name);
 
   constructor(private readonly database: Database, private readonly covers: Covers) {}
@@ -36,7 +42,7 @@ export class AccountService {
       }
       await db.query('select system.erase_current_account()');
       await db.query('insert into system.account_cover_cleanup(owner_id) values ($1)', [req.accountId]);
-    });
+    }, { serialize: true });
     await this.cleanCovers(req.accountId);
     return { deleted: true };
   }
@@ -74,41 +80,67 @@ export class AccountService {
     return this.database.asUser(req.accountId, db => this.exportData(db, req));
   }
 
-  async exportArchive(req: AccountRequest) {
-    const directory = await mkdtemp(join(tmpdir(),'meu-acervo-export-'));
-    const file = join(directory,'export.zip');
-    const cleanup = () => rm(directory,{recursive:true,force:true});
+  async exportArchive(req: AccountRequest, clientSignal?: AbortSignal) {
+    if (this.activeArchives >= maxActiveArchives) {
+      throw new ServiceUnavailableException('Há exportações em andamento. Tente novamente em instantes.');
+    }
+    this.activeArchives++;
+    let directory: string | undefined;
+    const cleanup = async () => {
+      try {
+        if (directory) await rm(directory, { recursive: true, force: true });
+      } finally {
+        this.activeArchives--;
+      }
+    };
+
+    const timeout = AbortSignal.timeout(archivePreparationMs);
+    const signal = clientSignal ? AbortSignal.any([clientSignal, timeout]) : timeout;
     try {
-      await this.database.asUser(req.accountId, async db => {
-        const data = await this.exportData(db,req);
-        const archive = new ZipFile();
-        const destination = createWriteStream(file,{mode:0o600});
-        const completion = pipeline(archive.outputStream,destination);
-        void completion.catch(() => undefined);
-        try {
-          archive.addBuffer(Buffer.from(JSON.stringify({...data,email:req.email},null,2)),
-            'dados-da-conta.json');
-          for await (const {name,bytes} of this.covers.accountImages(req.accountId)) {
-            const cover = Readable.from([bytes]);
-            archive.addReadStream(cover,`capas/${name}`,{compress:false});
-            await Promise.race([finished(cover,{cleanup:true}),completion]);
-          }
-          archive.end();
-          await completion;
-        } catch (error) {
-          destination.destroy();
-          await completion.catch(() => undefined);
-          throw error;
+      const data = await this.export(req);
+      const json = Buffer.from(JSON.stringify({ ...data, email: req.email }, null, 2));
+      let bytesUsed = json.length;
+      const tooLarge = () => new PayloadTooLargeException('A exportação ZIP excedeu o limite. Os dados da conta continuam disponíveis no formato JSON.');
+      if (bytesUsed > maxArchiveBytes) throw tooLarge();
+      signal.throwIfAborted();
+      directory = await mkdtemp(join(tmpdir(), 'meu-acervo-export-'));
+      const file = join(directory, 'export.zip');
+      const archive = new ZipFile();
+      const destination = createWriteStream(file, { mode: 0o600 });
+      const completion = pipeline(archive.outputStream, destination, { signal });
+      void completion.catch(() => undefined);
+      try {
+        archive.addBuffer(json, 'dados-da-conta.json');
+        let count = 0;
+        for await (const { name, bytes } of this.covers.accountImages(req.accountId, signal)) {
+          bytesUsed += bytes.length;
+          if (++count > maxArchiveCovers || bytesUsed > maxArchiveBytes) throw tooLarge();
+          const cover = Readable.from([bytes]);
+          archive.addReadStream(cover, `capas/${name}`, { compress: false });
+          await Promise.race([finished(cover, { cleanup: true }), completion]);
         }
-      });
+        archive.end();
+        await completion;
+      } catch (error) {
+        destination.destroy();
+        await completion.catch(() => undefined);
+        throw error;
+      }
+
       const { size } = await stat(file);
-      const stream = createReadStream(file);
+      // Recheck revocation under the account lock before handing off the
+      // archive. Storage I/O must not hold a PostgreSQL connection.
+      await this.database.asUser(req.accountId, async () => signal.throwIfAborted());
+      const stream = createReadStream(file, { signal: clientSignal });
       stream.once('close', () => void cleanup().catch(() => undefined));
-      return new StreamableFile(stream,{
-        type:'application/zip', length:size, disposition:'attachment; filename="meu-acervo-dados-da-conta.zip"',
+      return new StreamableFile(stream, {
+        type: 'application/zip', length: size, disposition: 'attachment; filename="meu-acervo-dados-da-conta.zip"',
       });
     } catch (error) {
       await cleanup().catch(() => undefined);
+      if (timeout.aborted) {
+        throw new ServiceUnavailableException('A exportação demorou demais. Tente novamente em instantes.');
+      }
       throw error;
     }
   }

@@ -4,6 +4,8 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:meu_acervo/features/collection/data/background.dart';
+import 'package:meu_acervo/features/collection/data/datasources/workspace_catalog_data_source.dart';
+import 'package:meu_acervo/features/collection/domain/workspace_catalog.dart';
 import 'package:meu_acervo/core/router/app_router.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
@@ -35,10 +37,9 @@ Future<void> main() async {
   final startupTrace = developer.TimelineTask()..start('app.bootstrap');
   WidgetsFlutterBinding.ensureInitialized();
   monitorFrames();
-  final (_, appearance) = await (
-    Hive.initFlutter(),
-    ThemeController.load(),
-  ).wait;
+  await Hive.initFlutter();
+  final appearance = ThemeController.start();
+  unawaited(appearance.restore());
   if (!AppConfig.isConfigured) {
     runApp(SetupRequiredApp(appearance: appearance));
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -82,6 +83,7 @@ class AppBootstrap extends StatefulWidget {
 }
 
 class _AppBootstrapState extends State<AppBootstrap> {
+  final _guestLibrary = GuestLibrary.local();
   bool _ready = false;
   bool _handedOff = false;
   String? _notice;
@@ -121,6 +123,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
     if (_ready) {
       return MeuAcervoApp(
         auth: Supabase.instance.client.auth,
+        guestLibrary: _guestLibrary,
         apiUrl: widget.apiUrl,
         appearance: widget.appearance,
       );
@@ -128,6 +131,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
 
     return SetupRequiredApp(
       key: ValueKey(_notice),
+      guestLibrary: _guestLibrary,
       appearance: widget.appearance,
       disposeAppearance: false,
       notice: _notice ?? 'Seu acervo local já está disponível enquanto os recursos conectados iniciam.',
@@ -145,11 +149,13 @@ class MeuAcervoApp extends StatefulWidget {
   const MeuAcervoApp({
     super.key,
     required this.auth,
+    this.guestLibrary,
     required this.apiUrl,
     required this.appearance,
   });
 
   final GoTrueClient auth;
+  final GuestLibrary? guestLibrary;
   final String apiUrl;
   final ThemeController appearance;
 
@@ -160,7 +166,7 @@ class MeuAcervoApp extends StatefulWidget {
 class _MeuAcervoAppState extends State<MeuAcervoApp> {
   late final _session = SessionController(widget.auth);
   final _http = http.Client();
-  final _guestLibrary = GuestLibrary.local();
+  late final _guestLibrary = widget.guestLibrary ?? GuestLibrary.local();
 
   late final AcervoApi _api = AcervoApi(
     widget.apiUrl.replaceFirst(RegExp(r'/$'), ''),
@@ -196,6 +202,9 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
     child: MultiProvider(
       providers: [
         Provider<AcervoApi>.value(value: _api),
+        Provider<WorkspaceCatalog>(
+          create: (_) => WorkspaceCatalogDataSource(_api),
+        ),
         ChangeNotifierProvider<ThemeController>.value(value: widget.appearance),
         Provider<ReadingRepository>.value(value: _readingRepository),
         Provider<OrganizationRepository>.value(value: _orgRepository),
@@ -239,11 +248,13 @@ class SetupRequiredApp extends StatefulWidget {
     super.key,
     required this.appearance,
     this.disposeAppearance = true,
+    this.guestLibrary,
     this.notice,
   });
 
   final ThemeController appearance;
   final bool disposeAppearance;
+  final GuestLibrary? guestLibrary;
   final String? notice;
 
   @override
@@ -252,7 +263,7 @@ class SetupRequiredApp extends StatefulWidget {
 
 class _SetupRequiredAppState extends State<SetupRequiredApp> {
   late final _router = createOfflineRouter(
-    GuestLibrary.local(),
+    widget.guestLibrary ?? GuestLibrary.local(),
     notice: widget.notice,
   );
 

@@ -136,6 +136,7 @@ class EpubClassicReaderSession {
         isViewerReady: () => viewerReady(),
         systemBrightness: () => brightness(),
         onFlowChanged: onFlowChanged,
+        onMessage: onMessage,
         onChanged: () {
           if (mounted()) {
             lifecycleController.syncClock(

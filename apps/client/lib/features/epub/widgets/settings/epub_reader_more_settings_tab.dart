@@ -20,13 +20,8 @@ class EpubReaderMoreSettingsTab extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(16),
     children: [
-      const ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text('Preferências de leitura'),
-        subtitle: Text(
-          'Os ajustes são salvos neste livro. O padrão da conta é usado em livros sem ajustes próprios.',
-        ),
-      ),
+      const _SettingsSection('Ajustes da conta', Icons.tune),
+      const Text('Use os ajustes deste livro como padrão para novas leituras.'),
       ListTile(
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.save_outlined),
@@ -41,6 +36,7 @@ class EpubReaderMoreSettingsTab extends StatelessWidget {
         onTap: () => update(bindings.applyAccountDefaults),
       ),
 
+      const _SettingsSection('Conforto de leitura', Icons.straighten),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Régua de leitura'),
@@ -113,33 +109,33 @@ class EpubReaderMoreSettingsTab extends StatelessWidget {
           ),
         ),
       ],
-      const Divider(),
-      const Text('Progresso da leitura'),
-      SegmentedButton<EpubReaderProgressDisplay>(
-        segments: const [
-          ButtonSegment(
-            value: EpubReaderProgressDisplay.location,
-            icon: Icon(Icons.percent),
-            label: Text('Localização'),
-          ),
-          ButtonSegment(
-            value: EpubReaderProgressDisplay.timeRemaining,
-            icon: Icon(Icons.schedule),
-            label: Text('Tempo restante'),
-          ),
-          ButtonSegment(
-            value: EpubReaderProgressDisplay.hidden,
-            icon: Icon(Icons.visibility_off),
-            label: Text('Ocultar'),
-          ),
-        ],
-        selected: {bindings.preferences.progressDisplay},
-        onSelectionChanged: (v) => update(
-          () => bindings.updatePreferences(
-            bindings.preferences.copyWith(progressDisplay: v.first),
+      const _SettingsSection(
+        'Progresso e indicadores',
+        Icons.insights_outlined,
+      ),
+      const Text('Indicador no rodapé'),
+      for (final option in const [
+        (EpubReaderProgressDisplay.location, Icons.percent, 'Localização'),
+        (
+          EpubReaderProgressDisplay.timeRemaining,
+          Icons.schedule,
+          'Tempo restante',
+        ),
+        (EpubReaderProgressDisplay.hidden, Icons.visibility_off, 'Ocultar'),
+      ])
+        ListTile(
+          leading: Icon(option.$2),
+          title: Text(option.$3),
+          trailing: bindings.preferences.progressDisplay == option.$1
+              ? const Icon(Icons.check)
+              : null,
+          selected: bindings.preferences.progressDisplay == option.$1,
+          onTap: () => update(
+            () => bindings.updatePreferences(
+              bindings.preferences.copyWith(progressDisplay: option.$1),
+            ),
           ),
         ),
-      ),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Mostrar relógio'),
@@ -150,6 +146,7 @@ class EpubReaderMoreSettingsTab extends StatelessWidget {
           ),
         ),
       ),
+      const _SettingsSection('Seleção e destaques', Icons.highlight_alt),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Ações ao selecionar texto'),
@@ -192,7 +189,10 @@ class EpubReaderMoreSettingsTab extends StatelessWidget {
             ),
         ],
       ),
-      const Divider(),
+      const _SettingsSection(
+        'Leitura em voz alta',
+        Icons.record_voice_over_outlined,
+      ),
       ListTile(
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.record_voice_over_outlined),
@@ -279,4 +279,24 @@ class EpubReaderMoreSettingsTab extends StatelessWidget {
         ),
     ],
   );
+}
+
+class _SettingsSection extends StatelessWidget {
+  const _SettingsSection(this.label, this.icon);
+  final String label;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 8),
+      child: Row(
+        children: [
+          Icon(icon, color: theme.colorScheme.primary, size: 20),
+          const SizedBox(width: 10),
+          Expanded(child: Text(label, style: theme.textTheme.titleMedium)),
+        ],
+      ),
+    );
+  }
 }

@@ -91,7 +91,21 @@ class EpubReaderShell extends StatelessWidget {
                     duration: _controlsDuration,
                     curve: _controlsCurve,
                     opacity: showFooter ? 1 : 0,
-                    child: footer,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Material(
+                          color: Theme.of(context).colorScheme.surface,
+                          child: const Padding(
+                            padding: EdgeInsets.all(8),
+                            child: Text(
+                              'Modo clássico: a leitura não conta no paginômetro.',
+                            ),
+                          ),
+                        ),
+                        footer,
+                      ],
+                    ),
                   ),
                 ),
               ),

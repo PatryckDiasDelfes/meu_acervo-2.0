@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_profile.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_thumbnail.dart';
 
 import '../../domain/entities/copy.dart';
@@ -10,12 +11,13 @@ String _metadataSourceLabel(String source) => switch (source) {
   _ => source,
 };
 
-enum EditionAction { add, cover, edit, history, archive, reading }
+enum EditionAction { add, cover, edit, history, archive, reading, metadata }
 
 typedef EditionChoice = ({EditionAction action, Copy copy});
 
 class EditionDetailsPage extends StatelessWidget {
-  const EditionDetailsPage(this.copies, {super.key});
+  const EditionDetailsPage(this.copies, {super.key, this.accountId});
+  final String? accountId;
   final List<Copy> copies;
   @override
   Widget build(BuildContext context) {
@@ -61,6 +63,15 @@ class EditionDetailsPage extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 16),
+          FilledButton.tonalIcon(
+            onPressed: () => choose(EditionAction.metadata),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Editar informações'),
+          ),
+          const Text('Alterações no catálogo são enviadas para análise.'),
+          if (accountId case final owner?)
+            BookReadingProfile(storageId: 'account:$owner:${edition.id}'),
           const SizedBox(height: 12),
           Card(
             child: ListTile(

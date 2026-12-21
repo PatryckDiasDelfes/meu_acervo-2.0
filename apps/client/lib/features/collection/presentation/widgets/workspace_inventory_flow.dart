@@ -74,10 +74,10 @@ class WorkspaceInventoryFlow {
     if (!context.mounted || codes == null) return;
     onBusyChanged(true);
     try {
-      final registration = RegistrationController(library, target, store);
+      final registration = RegistrationController(library, target);
       await for (final (:isbn, :edition, :suggestion) in registration.batch(
-        api,
         codes,
+        lookup: (isbn) => lookupExternalEdition(api, isbn),
       )) {
         if (!context.mounted || !registration.active) return;
         if (edition != null) {
