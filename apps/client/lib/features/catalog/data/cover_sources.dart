@@ -68,9 +68,9 @@ class CoverSources {
         uri.hasPort) {
       return null;
     }
-    if (!uri.host.endsWith(".archive.org") &&
+    if (!uri.host.endsWith('.archive.org') &&
         !const {
-          "archive.org",
+          'archive.org',
           'books.google.com',
           'books.google.com.br',
           'books.googleusercontent.com',
@@ -132,6 +132,126 @@ class CoverSources {
         if (isbn13(json['isbn'].toString()) != code) return [];
         return [?_safe(json['cover_url'] ?? json['coverUrl'] ?? json['cover'])];
     }
+  }
+
+  String _normalize(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  bool _matchesTitle(String candidate, String title) {
+    final expected = _normalize(title);
+    final actual = _normalize(candidate);
+    if (expected.length < 3 || actual.length < 3) return false;
+    return actual == expected ||
+        actual.contains(expected) ||
+        expected.contains(actual);
+  }
+
+  bool _matchesAuthor(Object? rawAuthors, String expectedAuthor) {
+    if (expectedAuthor.trim().isEmpty) return true;
+    final authors = rawAuthors is List
+        ? rawAuthors.join(' ')
+        : rawAuthors?.toString() ?? '';
+    final expected = _normalize(expectedAuthor);
+    final actual = _normalize(authors);
+    if (expected.length < 3 || actual.isEmpty) return false;
+    return actual.contains(expected) ||
+        expected
+            .split(' ')
+            .where((part) => part.length > 2)
+            .every((part) => actual.contains(part));
+  }
+
+  /// Searches by bibliographic metadata when an ISBN is absent or has no cover.
+  /// Results are accepted only when the returned title matches the requested title.
+  Future<List<({Uint8List bytes, String source})>> byMetadata({
+    required String title,
+    String author = '',
+    String publisher = '',
+  }) async {
+    final cleanTitle = title.trim();
+    if (cleanTitle.length < 3) return [];
+    final results = <({Uint8List bytes, String source})>[];
+    final query = [
+      'intitle:$cleanTitle',
+      if (author.trim().isNotEmpty) 'inauthor:${author.trim()}',
+      if (publisher.trim().isNotEmpty) 'inpublisher:${publisher.trim()}',
+    ].join(' ');
+    try {
+      final json = await _json(
+        Uri.https('www.googleapis.com', '/books/v1/volumes', {
+          'q': query,
+          'maxResults': '10',
+          'fields': 'items(volumeInfo(title,authors,imageLinks))',
+        }),
+      );
+      for (final item in (json['items'] as List? ?? []).whereType<Map>()) {
+        final info = item['volumeInfo'];
+        if (info is! Map ||
+            !_matchesTitle(info['title']?.toString() ?? '', cleanTitle)) {
+          continue;
+        }
+        final authors = (info['authors'] as List? ?? []).join(' ');
+        if (!_matchesAuthor(authors, author)) continue;
+        final links = info['imageLinks'];
+        if (links is! Map) continue;
+        for (final size in [
+          'extraLarge',
+          'large',
+          'medium',
+          'small',
+          'thumbnail',
+          'smallThumbnail',
+        ]) {
+          final uri = _safe(links[size]);
+          if (uri == null) continue;
+          try {
+            final bytes = await _get(uri, 2000000);
+            if (await validCover(bytes)) {
+              results.add((bytes: bytes, source: 'Google Books'));
+            }
+            break;
+          } catch (_) {}
+        }
+        if (results.length >= 4) break;
+      }
+    } catch (_) {}
+
+    if (results.length < 4) {
+      try {
+        final json = await _json(
+          Uri.https('openlibrary.org', '/search.json', {
+            'title': cleanTitle,
+            if (author.trim().isNotEmpty) 'author': author.trim(),
+            'limit': '10',
+            'fields': 'title,author_name,cover_i',
+          }),
+        );
+        for (final item in (json['docs'] as List? ?? []).whereType<Map>()) {
+          if (!_matchesTitle(item['title']?.toString() ?? '', cleanTitle)) {
+            continue;
+          }
+          if (!_matchesAuthor(item['author_name'], author)) continue;
+          final coverId = item['cover_i'];
+          if (coverId is! int || coverId <= 0) continue;
+          try {
+            final bytes = await _get(
+              Uri.https('covers.openlibrary.org', '/b/id/$coverId-L.jpg', {
+                'default': 'false',
+              }),
+              2000000,
+            );
+            if (await validCover(bytes)) {
+              results.add((bytes: bytes, source: 'Open Library'));
+            }
+          } catch (_) {}
+          if (results.length >= 6) break;
+        }
+      } catch (_) {}
+    }
+    return results;
   }
 
   Future<Uint8List?> fetch(CoverSource source, String code) async {

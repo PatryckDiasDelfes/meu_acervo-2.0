@@ -14,24 +14,36 @@ class RestContributionsRepository implements ContributionsRepository {
     required String workId,
     required String editionId,
     required String title,
-    String author = "",
+    String subtitle = '',
+    String author = '',
     bool externalCover = false,
     required Category category,
     required String label,
     required String publisher,
     required String isbn,
+    EditorialFormat? editorialFormat,
+    String editorialFormatLabel = '',
+    String volumeNumber = '',
+    int? originalVolumeStart,
+    int? originalVolumeEnd,
   }) async {
     try {
       final data = await _dataSource.submitEdition(
         workId: workId,
         editionId: editionId,
         title: title,
+        subtitle: subtitle,
         author: author,
         externalCover: externalCover,
         category: category.name,
         label: label,
         publisher: publisher,
         isbn: isbn,
+        editorialFormat: editorialFormat,
+        editorialFormatLabel: editorialFormatLabel,
+        volumeNumber: volumeNumber,
+        originalVolumeStart: originalVolumeStart,
+        originalVolumeEnd: originalVolumeEnd,
       );
       return EditionMapper.decode(data);
     } catch (e) {

@@ -1,4 +1,9 @@
+import '../../../catalog/data/book_cover_resolver.dart';
+
 import 'dart:convert';
+import 'dart:typed_data';
+
+import '../../data/book_cover_picker.dart';
 
 import 'package:http/http.dart' as http;
 
@@ -22,6 +27,13 @@ class BookFormController {
   final GuestLibrary library;
   final String origin;
   final List<String> initialShelves;
+  late final _picker = BookCoverPicker();
+  Future<BookCoverPhoto?> photograph() => _picker.photograph();
+  Future<Uint8List?> pickCover() => _picker.gallery();
+
+  Future<Uint8List?> resolveCover(String isbn) => BookCoverResolver.shared
+      .resolve(isbn, custom: () => library.cover('isbn:$isbn'));
+
   final _lookup = BookLookup(http.Client());
   Future<BookSuggestion?> lookup(String isbn) => _lookup.lookup(isbn);
   void dispose() => _lookup.close();

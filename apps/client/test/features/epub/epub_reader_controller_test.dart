@@ -6,7 +6,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:meu_acervo/features/epub/domain/epub_reader_preferences.dart';
-import 'package:meu_acervo/features/epub/presentation/controller/epub_reader_controller.dart';
+import 'package:meu_acervo/features/epub/controllers/reader/epub_reader_controller.dart';
 
 class _FailingBox extends Fake implements Box<dynamic> {
   final Map<dynamic, dynamic> data = {};

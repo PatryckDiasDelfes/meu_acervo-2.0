@@ -9,8 +9,16 @@ import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/catalog/data/repositories/rest_cover_repository.dart';
 import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
 import 'package:meu_acervo/features/collection/data/repositories/rest_library_repository.dart';
+import 'package:meu_acervo/features/collection/data/local/display_preferences.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/library_display_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/pages/workspace_page.dart';
+import 'package:meu_acervo/features/contributions/data/datasources/contributions_remote_datasource.dart';
+import 'package:meu_acervo/features/contributions/data/repositories/rest_contributions_repository.dart';
+import 'package:meu_acervo/features/contributions/domain/repositories/contributions_repository.dart';
+import 'package:meu_acervo/features/loans/data/datasources/organization_remote_datasource.dart';
+import 'package:meu_acervo/features/loans/data/repositories/rest_organization_repository.dart';
+import 'package:meu_acervo/features/loans/domain/repositories/organization_repository.dart';
 
 class AccountLibraryScope extends StatelessWidget {
   const AccountLibraryScope({required this.id, required this.api, super.key});
@@ -32,6 +40,16 @@ class AccountLibraryScope extends StatelessWidget {
           );
         },
       ),
+      Provider<ContributionsRepository>(
+        create: (scope) => RestContributionsRepository(
+          ContributionsRemoteDataSource(scope.read<OfflineLibrary>()),
+        ),
+      ),
+      Provider<OrganizationRepository>(
+        create: (scope) => RestOrganizationRepository(
+          OrganizationRemoteDataSource(scope.read<OfflineLibrary>()),
+        ),
+      ),
       ChangeNotifierProvider(
         create: (scope) {
           final controller = LibraryController(
@@ -41,6 +59,9 @@ class AccountLibraryScope extends StatelessWidget {
           unawaited(controller.initialize());
           return controller;
         },
+      ),
+      Provider<LibraryDisplayController>(
+        create: (_) => LibraryDisplayController(DisplayPreferences(id)),
       ),
       ChangeNotifierProvider(
         create: (scope) {

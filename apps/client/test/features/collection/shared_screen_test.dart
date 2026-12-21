@@ -15,6 +15,8 @@ import 'package:provider/provider.dart';
 import 'package:meu_acervo/features/collection/data/local/copy_pages.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
+import 'package:meu_acervo/features/collection/data/local/display_preferences.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/library_display_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/pages/workspace_page.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
@@ -70,9 +72,13 @@ void main() {
           GuestLibraryPage(library: guest),
           ChangeNotifierProvider(
             create: (_) => CoverPreviewsController(_NoCover()),
-            child: ChangeNotifierProvider.value(
-              value: c,
-              child: const WorkspacePage(),
+            child: Provider<LibraryDisplayController>(
+              create: (_) =>
+                  LibraryDisplayController(DisplayPreferences('test')),
+              child: ChangeNotifierProvider.value(
+                value: c,
+                child: const WorkspacePage(),
+              ),
             ),
           ),
         ]) {

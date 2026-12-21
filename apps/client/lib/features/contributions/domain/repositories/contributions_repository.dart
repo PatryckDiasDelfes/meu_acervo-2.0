@@ -6,12 +6,18 @@ abstract interface class ContributionsRepository {
     required String workId,
     required String editionId,
     required String title,
-    String author = "",
+    String subtitle = '',
+    String author = '',
     bool externalCover = false,
     required Category category,
     required String label,
     required String publisher,
     required String isbn,
+    EditorialFormat? editorialFormat,
+    String editorialFormatLabel = '',
+    String volumeNumber = '',
+    int? originalVolumeStart,
+    int? originalVolumeEnd,
   });
 
   Future<void> submitCorrection({

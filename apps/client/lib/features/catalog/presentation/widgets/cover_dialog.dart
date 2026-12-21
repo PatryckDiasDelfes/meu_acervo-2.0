@@ -128,9 +128,12 @@ class _CoverDialogState extends State<CoverDialog> {
               if (_busy) const LinearProgressIndicator(),
               if (_message case final message?)
                 Semantics(liveRegion: true, child: Text(message)),
-              if (!_busy)
+              if (!_busy && widget.edition.allowsExternalCover)
                 CoverOptions(
                   isbn: widget.edition.isbn ?? '',
+                  title: widget.edition.title,
+                  author: widget.edition.author ?? '',
+                  publisher: widget.edition.publisher ?? '',
                   maxBytes: _maxBytes ?? 2000000,
                   select: (bytes) => setState(() => _candidate = bytes),
                 ),

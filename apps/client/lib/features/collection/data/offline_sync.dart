@@ -1,6 +1,8 @@
 part of 'offline_library.dart';
 
 extension _OfflineSync on OfflineLibrary {
+  bool get _canPull => !_closed && !_paused && pending == 0;
+
   Future<Map<String, _Row>?> _downloadPages(
     String collection,
     String revision,
@@ -14,14 +16,20 @@ extension _OfflineSync on OfflineLibrary {
     if (!await download.fetch(
       remote,
       _copies,
-      () => _closed || pending > 0,
+      () => !_canPull,
       (count) {
         downloaded = start + count;
         _signal();
       },
-      restore: (seq) async => _vault?.stagedPage(download.scope, seq),
+      restore: (seq) async {
+        _Row? page;
+        await _locked(() async {
+          if (_canPull) page = await _vault?.stagedPage(download.scope, seq);
+        });
+        return page;
+      },
       save: (seq, page) => _locked(() async {
-        if (!_closed && pending == 0 && identical(download, _download)) {
+        if (_canPull && identical(download, _download)) {
           await _vault?.stagePage(download.scope, seq, page);
         }
       }),
@@ -47,13 +55,14 @@ extension _OfflineSync on OfflineLibrary {
     try {
       await open();
       if (_closed) return;
-      if (_checkpointPending) {
+      await _locked(() async {
+        if (_closed || !_checkpointPending) return;
         await _vault?.checkpoint();
         _checkpointPending = false;
-      }
+      });
       final elapsed = Stopwatch()..start();
       final rebased = <String>{};
-      while (!_closed && _queue.isNotEmpty) {
+      while (!_closed && !_paused && _queue.isNotEmpty) {
         if (background && elapsed.elapsedMilliseconds > 2500) return;
         final op = _queue.first;
         final path = op['path'] as String;
@@ -99,6 +108,12 @@ extension _OfflineSync on OfflineLibrary {
         }
         if (_closed) return;
         await _locked(() async {
+          if (_closed) return;
+          if (_queue.isEmpty || !identical(_queue.first, op)) {
+            throw const LibraryFailure(
+              'A fila mudou. Confira a sincronização.',
+            );
+          }
           final patch = <String, dynamic>{};
           final previous = <String, _Row>{};
           if (parts.length == 7 &&
@@ -142,18 +157,17 @@ extension _OfflineSync on OfflineLibrary {
           }
         });
       }
-      if (_closed) return;
-      if (background) return;
-      if (!_closed && pending == 0) unawaited(cancel?.call(owner));
+      if (background || !_canPull) return;
+      unawaited(cancel?.call(owner));
 
       final snapshot = await LibraryPull(remote, OfflineLibrary.root).fetch(
         collections: _collections,
         copies: _copies,
         previousShelves: _shelves,
-        cancelled: () => _closed || pending > 0,
+        cancelled: () => !_canPull,
         downloadPages: _downloadPages,
       );
-      if (_closed || pending > 0) return;
+      if (!_canPull) return;
       if (snapshot == null) {
         _lastRefresh = DateTime.now();
         _failures = 0;
@@ -165,7 +179,7 @@ extension _OfflineSync on OfflineLibrary {
       final fresh = snapshot.copies;
       final shelves = snapshot.shelves;
       await _locked(() async {
-        if (_closed || _queue.isNotEmpty || list.isEmpty) return;
+        if (!_canPull || list.isEmpty) return;
         final collections = {
           for (final a in list) a['id'] as String: a as _Row,
         };
@@ -188,11 +202,12 @@ extension _OfflineSync on OfflineLibrary {
         _copies = fresh;
         _shelves = shelves;
         _editions = editions;
+        revision++;
         _checkpointPending = true;
         await _vault?.checkpoint();
         _checkpointPending = false;
-        revision++;
       });
+      if (!_canPull) return;
       _lastRefresh = DateTime.now();
       _failures = 0;
       offline = false;
@@ -218,7 +233,7 @@ extension _OfflineSync on OfflineLibrary {
     } finally {
       syncing = false;
       _signal();
-      if (conflict == null) {
+      if (!_closed && conflict == null) {
         if (offline) {
           if (_failures < 6) _failures++;
           retrySeconds = 2 << _failures;

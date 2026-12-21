@@ -18,6 +18,7 @@ class BookCoverResolver {
   static final shared = BookCoverResolver(http.Client());
   final CoverSources _sources;
   final _pending = <String, Future<Uint8List?>>{};
+  final _metadataMisses = <String, DateTime>{};
   final _waiting = Queue<Completer<void>>();
   int _active = 0;
 
@@ -42,39 +43,85 @@ class BookCoverResolver {
     }
   }
 
-  // Only validated public images go here. Private editions stay in their vault.
   Future<LazyBox<Uint8List>> _disk() =>
       Hive.openLazyBox<Uint8List>('public_isbn_covers_v1');
-  Future<Uint8List?> _cached(String code) async {
+
+  Future<Uint8List?> _cached(String key) async {
     try {
       final box = await _disk();
-      final bytes = await box.get(code);
+      final bytes = await box.get(key);
       if (bytes != null) {
         if (await validCover(bytes)) return bytes;
-        await box.delete(code);
+        await box.delete(key);
       }
-    } catch (_) {
-      /* optional cache */
-    }
+    } catch (_) {}
     return null;
+  }
+
+  String _metadataKey(String title, String author, String publisher) =>
+      'meta:${title.trim().toLowerCase()}|${author.trim().toLowerCase()}|${publisher.trim().toLowerCase()}';
+
+  Future<Uint8List?> _metadata({
+    required String title,
+    String author = '',
+    String publisher = '',
+  }) async {
+    if (title.trim().length < 3) return null;
+    final key = _metadataKey(title, author, publisher);
+    final missUntil = _metadataMisses[key];
+    if (missUntil != null) {
+      if (missUntil.isAfter(DateTime.now())) return null;
+      _metadataMisses.remove(key);
+    }
+    final cached = await _cached(key);
+    if (cached != null) return cached;
+    return _pending[key] ??=
+        _limited(() async {
+          final options = await _sources.byMetadata(
+            title: title,
+            author: author,
+            publisher: publisher,
+          );
+          if (options.isEmpty) {
+            _metadataMisses[key] = DateTime.now().add(
+              const Duration(minutes: 30),
+            );
+            return null;
+          }
+          _metadataMisses.remove(key);
+          final bytes = options.first.bytes;
+          try {
+            await (await _disk()).put(key, bytes);
+          } catch (_) {}
+          return bytes;
+        }).whenComplete(() {
+          _pending.remove(key);
+        });
   }
 
   Future<Uint8List?> resolve(
     String raw, {
     CoverRead? custom,
     CoverRead? catalog,
+    String title = '',
+    String author = '',
+    String publisher = '',
   }) async {
     final chosen = await custom?.call();
     if (chosen != null) return chosen;
     final code = isbn13(raw);
-    if (code == null) return catalog?.call();
+    if (code == null) {
+      final local = catalog == null ? null : await _limited(catalog);
+      if (local != null) return local;
+      return _metadata(title: title, author: author, publisher: publisher);
+    }
     if (catalog != null) {
       final cached = await _cached(code);
       if (cached != null) return cached;
       final local = await _limited(catalog);
       if (local != null) return local;
     }
-    return _pending[code] ??=
+    final found = await (_pending[code] ??=
         _limited(() async {
           if (catalog == null) {
             final cached = await _cached(code);
@@ -85,22 +132,26 @@ class BookCoverResolver {
             if (bytes == null) continue;
             try {
               await (await _disk()).put(code, bytes);
-            } catch (_) {
-              /* full or unavailable */
-            }
+            } catch (_) {}
             return bytes;
           }
           return null;
         }).whenComplete(() {
           _pending.remove(code);
-        });
+        }));
+    if (found != null) return found;
+    return _metadata(title: title, author: author, publisher: publisher);
   }
 
-  Future<List<CoverOption>> options(String raw) async {
+  Future<List<CoverOption>> options(
+    String raw, {
+    String title = '',
+    String author = '',
+    String publisher = '',
+  }) => _limited(() async {
     final code = isbn13(raw);
-    if (code == null) return [];
-    return _limited(() async {
-      final result = <CoverOption>[];
+    final result = <CoverOption>[];
+    if (code != null) {
       for (final source in CoverSource.values) {
         final bytes = await _sources.fetch(source, code);
         if (bytes != null &&
@@ -108,7 +159,20 @@ class BookCoverResolver {
           result.add((bytes: bytes, source: source.label));
         }
       }
-      return result;
-    });
-  }
+    }
+    if (result.length < 4 && title.trim().length >= 3) {
+      final extra = await _sources.byMetadata(
+        title: title,
+        author: author,
+        publisher: publisher,
+      );
+      for (final item in extra) {
+        if (!result.any((existing) => listEquals(existing.bytes, item.bytes))) {
+          result.add(item);
+        }
+        if (result.length >= 6) break;
+      }
+    }
+    return result;
+  });
 }

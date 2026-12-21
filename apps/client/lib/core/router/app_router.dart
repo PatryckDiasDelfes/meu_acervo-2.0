@@ -1,3 +1,7 @@
+import 'route_access.dart';
+
+import 'package:meu_acervo/features/reading/data/epub_history_store.dart';
+
 import 'account_library_scope.dart';
 
 import 'package:go_router/go_router.dart';
@@ -19,9 +23,10 @@ import 'package:meu_acervo/features/contributions/presentation/pages/contributio
 import 'package:meu_acervo/features/loans/presentation/pages/loans_page.dart';
 import 'package:meu_acervo/features/mascots/presentation/pages/mascot_page.dart';
 import 'package:meu_acervo/features/premium/presentation/pages/premium_admin_page.dart';
+import 'package:meu_acervo/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:meu_acervo/features/premium/presentation/pages/premium_page.dart';
 import 'package:meu_acervo/features/reading/presentation/pages/reading_page.dart';
-import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
+import 'package:meu_acervo/features/epub/pages/epub_library_page.dart';
 import 'package:meu_acervo/features/social/presentation/pages/social_page.dart';
 import 'package:meu_acervo/features/profile/presentation/pages/profile_page.dart';
 import 'package:meu_acervo/features/settings/presentation/pages/settings_page.dart';
@@ -35,45 +40,12 @@ GoRouter createAppRouter({
 }) => GoRouter(
   initialLocation: '/',
   refreshListenable: session,
-  redirect: (_, state) {
-    final authenticated = session.session != null;
-    final onSignIn = state.matchedLocation == '/entrar';
-    final recovering = state.matchedLocation == '/recuperar-senha';
-    if (authenticated && session.recovering) {
-      return recovering ? null : '/recuperar-senha';
-    }
-    if (recovering) return authenticated ? '/' : '/entrar';
-    if (!authenticated &&
-        !const {
-          '/',
-          '/acervo',
-          '/leitura',
-          '/perfil',
-          '/configuracoes',
-          '/acervo-local',
-          '/entrar',
-        }.contains(state.matchedLocation)) {
-      final destination = Uri.encodeComponent(state.uri.toString());
-      return '/entrar?redirect=$destination';
-    }
-    if (authenticated && onSignIn) {
-      final requested = state.uri.queryParameters['redirect'];
-      if (requested != null) {
-        final destination = Uri.tryParse(requested);
-        final path = destination?.path ?? '';
-        if (destination != null &&
-            destination.hasScheme == false &&
-            destination.hasAuthority == false &&
-            path.startsWith('/') &&
-            path != '/entrar' &&
-            path != '/recuperar-senha') {
-          return destination.toString();
-        }
-      }
-      return '/';
-    }
-    return null;
-  },
+  redirect: (_, state) => accessRedirect(
+    authenticated: session.session != null,
+    recoveryPending: session.recovering,
+    matchedPath: state.matchedLocation,
+    uri: state.uri,
+  ),
   routes: [
     GoRoute(
       path: '/acervo-local',
@@ -99,12 +71,24 @@ GoRouter createAppRouter({
       },
     ),
     GoRoute(
+      path: '/admin/catalog',
+      redirect: (_, _) => session.isAdmin ? null : '/',
+      builder: (_, _) => AdminDashboardPage(api: api),
+    ),
+    GoRoute(
       path: '/admin/premium',
       redirect: (_, _) => session.isPremiumAdmin ? null : '/',
       builder: (_, _) => PremiumAdminPage(api: api),
     ),
     GoRoute(path: '/recuperar-senha', builder: (_, _) => const RecoveryPage()),
-    GoRoute(path: '/conta', builder: (_, _) => const AccountPage()),
+    GoRoute(
+      path: '/conta',
+      builder: (context, _) => AccountPage(
+        key: ValueKey(
+          context.select<SessionController, String?>((s) => s.session?.user.id),
+        ),
+      ),
+    ),
 
     GoRoute(path: '/epubs', redirect: (_, _) => '/leitura'),
     GoRoute(
@@ -117,7 +101,8 @@ GoRouter createAppRouter({
     ),
     GoRoute(
       path: '/paginometro',
-      builder: (_, _) => const ReadingPage(meterOnly: true),
+      builder: (_, _) =>
+          const ReadingPage(meterOnly: true, epubHistory: EpubHistoryStore()),
     ),
     GoRoute(path: '/emprestimos', builder: (_, _) => const LoansPage()),
     GoRoute(path: '/mascote', builder: (_, _) => const MascotPage()),
@@ -219,7 +204,13 @@ GoRouter createAppRouter({
                       description: 'Crie sua identidade literária, destaque livros da sua coleção e acompanhe suas atividades.',
                       onSignIn: () => context.go('/entrar', extra: '/perfil'),
                     )
-                  : const ProfilePage(),
+                  : ProfilePage(
+                      key: ValueKey(
+                        context.select<SessionController, String?>(
+                          (s) => s.session?.user.id,
+                        ),
+                      ),
+                    ),
             ),
           ],
         ),
@@ -261,16 +252,7 @@ GoRouter createAppRouter({
 GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) =>
     GoRouter(
       initialLocation: '/',
-      redirect: (_, state) =>
-          const {
-            '/',
-            '/acervo',
-            '/leitura',
-            '/perfil',
-            '/configuracoes',
-          }.contains(state.matchedLocation)
-          ? null
-          : '/',
+      redirect: (_, state) => offlineRedirect(state.matchedLocation),
       routes: [
         StatefulShellRoute.indexedStack(
           builder: (context, state, navigationShell) => AcervoNavigation(

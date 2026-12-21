@@ -1,3 +1,5 @@
+import '../controllers/auth_form_controller.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -13,35 +15,20 @@ class RecoveryPage extends StatefulWidget {
 
 class _RecoveryPageState extends State<RecoveryPage> {
   final _password = TextEditingController();
-  String? _message;
-  bool _busy = false;
+  late final AuthFormController _auth;
 
-  Future<void> _save() async {
-    if (_busy) return;
-    if (_password.text.length < 8) {
-      setState(() => _message = 'Use pelo menos 8 caracteres.');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _message = null;
-    });
-    try {
-      await context.read<SessionController>().finishPasswordReset(
-        _password.text,
-      );
-    } catch (_) {
-      if (mounted) {
-        _message =
-            'Não foi possível salvar. Confira a senha ou solicite outro link.';
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  @override
+  void initState() {
+    super.initState();
+    _auth = AuthFormController(context.read<SessionController>())
+      ..addListener(_refresh);
   }
+
+  void _refresh() => setState(() {});
 
   @override
   void dispose() {
+    _auth.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -65,20 +52,20 @@ class _RecoveryPageState extends State<RecoveryPage> {
             TextField(
               controller: _password,
               obscureText: true,
-              enabled: !_busy,
+              enabled: !_auth.busy,
               autofillHints: const [AutofillHints.newPassword],
               decoration: const InputDecoration(labelText: 'Nova senha'),
-              onSubmitted: (_) => _save(),
+              onSubmitted: (_) => _auth.reset(_password.text),
             ),
-            if (_message != null)
-              Semantics(liveRegion: true, child: Text(_message!)),
+            if (_auth.message != null)
+              Semantics(liveRegion: true, child: Text(_auth.message!)),
             const SizedBox(height: 12),
             FilledButton(
-              onPressed: _busy ? null : _save,
+              onPressed: _auth.busy ? null : () => _auth.reset(_password.text),
               child: const Text('Salvar nova senha'),
             ),
             TextButton(
-              onPressed: _busy
+              onPressed: _auth.busy
                   ? null
                   : context.read<SessionController>().signOut,
               child: const Text('Sair'),

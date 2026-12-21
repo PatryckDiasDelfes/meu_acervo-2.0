@@ -113,6 +113,25 @@ void main() {
     await repo.registerCopies(collection, 'reg', 'ed', 1);
   }
 
+  test('pausa mantém a fila gravada e retoma pelo mesmo worker', () async {
+    final db = OfflineLibrary(api, 'paused')..pause();
+    addTearDown(db.dispose);
+    await fill(db);
+    online = true;
+    final queued = db.pending;
+    expect(queued, greaterThan(0));
+    await db.sync();
+    expect(db.pending, queued);
+    expect(sent, isEmpty);
+    db.resume();
+    await db.sync();
+    expect(db.pending, 0);
+    expect(sent, hasLength(queued));
+    final firstClose = db.shutdown();
+    expect(db.shutdown(), same(firstClose));
+    await firstClose;
+  });
+
   test(
     'resposta tardia do upload de A não altera B ou apaga a fila de A',
     () async {
@@ -130,6 +149,7 @@ void main() {
       final a = OfflineLibrary(delayed, 'a')..pause();
       await fill(a);
       final pending = a.pending;
+      a.resume();
       final upload = a.sync();
       await started.future.timeout(const Duration(seconds: 3));
       await a.shutdown();

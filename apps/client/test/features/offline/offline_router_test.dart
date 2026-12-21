@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/core/router/app_router.dart';
-import 'package:meu_acervo/features/epub/presentation/pages/epub_library_page.dart';
+import 'package:meu_acervo/features/epub/pages/epub_library_page.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/home/presentation/pages/guest_home_page.dart';
 

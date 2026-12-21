@@ -38,6 +38,13 @@ class SessionController extends ChangeNotifier {
   Session? get session => _auth.currentSession;
   bool get isPremiumAdmin =>
       session?.user.appMetadata['meu_acervo_premium_admin'] == true;
+  bool get isAdmin => session?.user.appMetadata['meu_acervo_admin'] == true;
+
+  Future<void> refreshSession() async {
+    await _auth.refreshSession();
+    notifyListeners();
+  }
+
   String? get account => session?.user.email;
 
   Future<void> signIn(String email, String password) async {
