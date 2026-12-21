@@ -9,6 +9,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
+import 'package:meu_acervo/features/guest_library/presentation/widgets/book_cover.dart';
 
 void main() {
   testWidgets(
@@ -20,7 +21,7 @@ void main() {
       );
       addTearDown(box.close);
       final library = GuestLibrary(() async => box);
-      final directory = await Directory.systemTemp.createTemp('cover-fallback');
+      final directory = Directory.systemTemp.createTempSync('cover-fallback');
       addTearDown(() => directory.delete(recursive: true));
       final file = File('${directory.path}/capa.png');
       final bytes = await tester.runAsync(() async {
@@ -77,10 +78,8 @@ void main() {
       });
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
-      final preview = find.byWidgetPredicate(
-        (widget) => widget is Image && widget.image is MemoryImage,
-      );
-      expect(preview, findsOneWidget);
+      final preview = tester.widget<BookCover>(find.byType(BookCover));
+      expect(preview.preview, bytes);
 
       final save = find.text('Salvar livro');
       await tester.ensureVisible(save);
