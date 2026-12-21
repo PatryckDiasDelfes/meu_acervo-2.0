@@ -1,8 +1,20 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:meu_acervo/core/network/acervo_api.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../account/data/account_personal_content.dart';
+
 class BookReview extends StatefulWidget {
-  const BookReview({super.key, required this.storageId, this.preferences});
+  const BookReview({
+    super.key,
+    required this.storageId,
+    this.preferences,
+    this.accountId,
+    this.editionId,
+  }) : assert((accountId == null) == (editionId == null));
+  final String? accountId;
+  final String? editionId;
   final SharedPreferencesAsync? preferences;
   final String storageId;
   @override
@@ -15,6 +27,19 @@ class _BookReviewState extends State<BookReview> {
   String _review = '';
   bool _busy = true;
   bool _loadFailed = false;
+  String? _failedDraft;
+
+  AccountPersonalContent? get _content {
+    final owner = widget.accountId;
+    if (owner == null) return null;
+    return AccountPersonalContent(
+      api: context.read<AcervoApi>(),
+      preferences: _preferences,
+      owner: owner,
+      cacheKey: _key,
+      editionId: widget.editionId,
+    );
+  }
 
   @override
   void initState() {
@@ -24,8 +49,22 @@ class _BookReviewState extends State<BookReview> {
 
   Future<void> _load() async {
     try {
-      final value = await _preferences.getString(_key);
-      if (mounted) setState(() => _review = value ?? '');
+      String? cached;
+      try {
+        cached = await _preferences.getString(_key);
+      } catch (_) {
+        if (widget.accountId == null) rethrow;
+      }
+      if (!mounted) return;
+      setState(() => _review = cached ?? '');
+      final content = _content;
+      final value = content == null ? cached : await content.load(cached);
+      if (mounted) {
+        setState(() {
+          _review = value ?? '';
+          _loadFailed = false;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _loadFailed = true);
     } finally {
@@ -38,7 +77,7 @@ class _BookReviewState extends State<BookReview> {
   );
 
   Future<void> _edit() async {
-    var draft = _review;
+    var draft = _failedDraft ?? _review;
     final text = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -66,7 +105,10 @@ class _BookReviewState extends State<BookReview> {
     if (!mounted || text == null) return;
     setState(() => _busy = true);
     try {
-      if (text.isEmpty) {
+      final content = _content;
+      if (content != null) {
+        await content.save(text);
+      } else if (text.isEmpty) {
         await _preferences.remove(_key);
       } else {
         await _preferences.setString(_key, text);
@@ -74,10 +116,12 @@ class _BookReviewState extends State<BookReview> {
       if (mounted) {
         setState(() {
           _review = text;
+          _failedDraft = null;
           _loadFailed = false;
         });
       }
     } catch (_) {
+      _failedDraft = text;
       if (mounted) _showError();
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -93,7 +137,16 @@ class _BookReviewState extends State<BookReview> {
         children: [
           Text('Sobre o livro', style: Theme.of(context).textTheme.titleMedium),
           if (_review.isNotEmpty) Text(_review),
-          if (_loadFailed) const Text('Não foi possível carregar a resenha.'),
+          if (_loadFailed)
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () {
+                      setState(() => _busy = true);
+                      _load();
+                    },
+              child: const Text('Tentar sincronizar a resenha'),
+            ),
           TextButton.icon(
             onPressed: _busy ? null : _edit,
             icon: const Icon(Icons.edit_note),

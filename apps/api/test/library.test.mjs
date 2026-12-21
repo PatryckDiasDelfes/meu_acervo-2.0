@@ -645,6 +645,29 @@ test('administra o Premium e exclui uma conta fictícia com revogação de sess�
     assert.equal((await api(`/catalog/editions/${edition}/cover`,user,{data:image.toString('base64')})).status,200);
     const privateCover = join(directory,target,edition+'.webp');
     await access(privateCover);
+    const photo = `/account/profile-photo?owner=${target}`;
+    const review = `/account/reviews/${edition}?owner=${target}`;
+    const secondLogin = await auth('token?grant_type=password', { email, password });
+    assert.equal(secondLogin.status, 200);
+    const { access_token: secondDevice } = await secondLogin.json();
+    assert.notEqual(secondDevice, user);
+    assert.deepEqual(await (await api(photo, secondDevice)).json(), { value: null });
+    assert.equal((await api(photo, user, { value: 'bm90LWFuLWltYWdl' })).status, 400);
+    const photoValue = image.toString('base64');
+    assert.equal((await api(photo, user, { value: photoValue })).status, 200);
+    const savedPhoto = (await (await api(photo, secondDevice)).json()).value;
+    assert.equal((await sharp(Buffer.from(savedPhoto, 'base64')).metadata()).format, 'webp');
+    assert.deepEqual(await (await api(review, user, { value: 'Primeira leitura', onlyIfAbsent: true })).json(),
+      { value: 'Primeira leitura' });
+    assert.deepEqual(await (await api(review, secondDevice)).json(), { value: 'Primeira leitura' });
+    assert.equal((await api(review, secondDevice, { value: '' })).status, 200);
+    assert.deepEqual(await (await api(review, user, { value: 'Resenha antiga', onlyIfAbsent: true })).json(),
+      { value: '' });
+    assert.equal((await api(photo, secondDevice, { value: '' })).status, 200);
+    assert.deepEqual(await (await api(photo, user, { value: photoValue, onlyIfAbsent: true })).json(), { value: '' });
+    assert.equal((await api(photo, user, { value: photoValue })).status, 200);
+    assert.equal((await api(review, user, { value: 'Resenha atualizada' })).status, 200);
+
     const otherToken = await createToken(randomUUID());
     const otherId = decodeJwt(otherToken).sub;
     assert.equal((await api(`/catalog/editions/${edition}/cover`,otherToken,{data:image.toString('base64')})).status,200);
@@ -663,6 +686,10 @@ test('administra o Premium e exclui uma conta fictícia com revogação de sess�
     assert.deepEqual(otherExport.data.interests,['Suspense']);
     assert.deepEqual(otherExport.data.readingNotes,[]);
     assert.equal(otherExport.data.privacySettings,null);
+    assert.equal(otherExport.data.profilePhoto, null);
+    assert.deepEqual(otherExport.data.bookReviews, []);
+    assert.equal((await api(photo, otherToken)).status, 403);
+    assert.deepEqual(await (await api(review.replace(target, otherId), otherToken)).json(), { value: null });
 
     const archive = await api('/account/export/archive',user);
     assert.equal(archive.status,200);
@@ -678,6 +705,8 @@ test('administra o Premium e exclui uma conta fictícia com revogação de sess�
     assert.deepEqual(archiveJson.data.interests,['Fantasia']);
     assert.equal(archiveJson.data.readingNotes[0].content,'Anotação pessoal');
     assert.equal(archiveJson.data.privacySettings.profile_public,true);
+    assert.equal(archiveJson.data.profilePhoto, savedPhoto);
+    assert.deepEqual(archiveJson.data.bookReviews, [{ editionId: edition, text: 'Resenha atualizada' }]);
     const media = execFileSync('unzip',['-p',path,`capas/${edition}.webp`]);
     assert.deepEqual(media,Buffer.from(await (await api(`/catalog/editions/${edition}/cover`,user)).arrayBuffer()));
     assert.equal((await sharp(media).metadata()).format,'webp');

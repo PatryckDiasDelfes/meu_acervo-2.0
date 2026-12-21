@@ -40,6 +40,8 @@ export class AccountService {
       if (activeLoans) {
         throw new ConflictException('Existem empréstimos ativos. Resolva-os antes de excluir a conta.');
       }
+      await db.query('delete from system.account_profile_photos where owner_id=$1', [req.accountId]);
+      await db.query('delete from reading.book_reviews where owner_id=$1', [req.accountId]);
       await db.query('select system.erase_current_account()');
       await db.query('insert into system.account_cover_cleanup(owner_id) values ($1)', [req.accountId]);
     }, { serialize: true });
@@ -157,6 +159,9 @@ export class AccountService {
         'chapterMarks', (select coalesce(jsonb_agg(m), '[]') from reading.chapter_marks m),
         'manualPages', (select coalesce(jsonb_agg(p), '[]') from reading.manual_pages p),
         'readingNotes', (select coalesce(jsonb_agg(n), '[]') from reading.reading_notes n where n.owner_id=$1),
+        'profilePhoto', (select nullif(value, '') from system.account_profile_photos where owner_id=$1),
+        'bookReviews', (select coalesce(jsonb_agg(jsonb_build_object('editionId', edition_id, 'text', value) order by edition_id), '[]')
+          from reading.book_reviews where owner_id=$1 and value<>''),
         'privacySettings', (select to_jsonb(p) - 'owner_id' from system.user_privacy_settings p where p.owner_id=$1),
         'interests', (select coalesce(jsonb_agg(i.genre order by i.genre), '[]') from system.user_interests i where i.owner_id=$1),
         'itemValuations', (select coalesce(jsonb_agg(v), '[]') from collection.item_valuations v where v.owner_id=$1),

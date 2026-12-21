@@ -75,7 +75,12 @@ class EditionDetailsPage extends StatelessWidget {
           if (accountId case final owner?)
             BookReadingProfile(storageId: 'account:$owner:${edition.id}'),
           if (accountId case final owner?)
-            BookReview(storageId: 'account:$owner:${edition.id}'),
+            BookReview(
+              key: ValueKey('account:$owner:${edition.id}'),
+              storageId: 'account:$owner:${edition.id}',
+              accountId: owner,
+              editionId: edition.id,
+            ),
           const SizedBox(height: 12),
           Card(
             child: ListTile(

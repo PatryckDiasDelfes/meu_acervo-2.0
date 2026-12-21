@@ -3,8 +3,11 @@ import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:meu_acervo/core/network/acervo_api.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../account/data/account_personal_content.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
 
 class ProfileIdentityEditor extends StatefulWidget {
@@ -26,8 +29,16 @@ class ProfileIdentityEditor extends StatefulWidget {
 class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
   late final _preferences = SharedPreferencesAsync();
   Uint8List? _avatar;
-  bool _busy = false;
+  bool _busy = true;
+  bool _loadFailed = false;
   String get _key => 'profile_avatar:${widget.owner}';
+
+  AccountPersonalContent get _content => AccountPersonalContent(
+    api: context.read<AcervoApi>(),
+    preferences: _preferences,
+    owner: widget.owner,
+    cacheKey: _key,
+  );
 
   @override
   void initState() {
@@ -36,22 +47,37 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
   }
 
   Future<void> _load() async {
+    String? cached;
     try {
-      final value = await _preferences.getString(_key);
-      if (mounted && value != null) {
-        setState(() => _avatar = base64Decode(value));
-      }
+      cached = await _preferences.getString(_key);
+      _showAvatar(cached);
     } catch (_) {
-      // A missing or unreadable photo falls back to the user's initials.
+      cached = null;
     }
+    if (!mounted) return;
+    try {
+      _showAvatar(await _content.load(cached));
+    } catch (_) {
+      if (mounted) setState(() => _loadFailed = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _showAvatar(String? value) {
+    if (!mounted) return;
+    final bytes = value == null || value.isEmpty ? null : base64Decode(value);
+    setState(() {
+      _avatar = bytes;
+      _loadFailed = false;
+    });
   }
 
   Future<void> _photo({bool remove = false}) async {
     setState(() => _busy = true);
     try {
       if (remove) {
-        await _preferences.remove(_key);
-        if (mounted) setState(() => _avatar = null);
+        _showAvatar(await _content.save(''));
         return;
       }
       final file = await ImagePicker().pickImage(
@@ -63,8 +89,8 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
       if (file == null) return;
       if (await file.length() > 250000) throw const FormatException();
       final bytes = await file.readAsBytes();
-      await _preferences.setString(_key, base64Encode(bytes));
-      if (mounted) setState(() => _avatar = bytes);
+      if (!mounted) return;
+      _showAvatar(await _content.save(base64Encode(bytes)));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -143,6 +169,16 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Text(widget.session.profileBio),
+          ),
+        if (_loadFailed)
+          TextButton(
+            onPressed: _busy
+                ? null
+                : () {
+                    setState(() => _busy = true);
+                    _load();
+                  },
+            child: const Text('Tentar sincronizar a foto'),
           ),
         Wrap(
           spacing: 8,
