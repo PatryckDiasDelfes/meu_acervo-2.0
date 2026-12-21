@@ -34,51 +34,146 @@ void main() {
     meter = EpubMeter(box);
   });
 
-  test('counts a new range once and ignores exact revisits', () async {
+  test('counts one stable logical page and ignores exact revisits', () async {
     expect(
       await meter.record(hash, (
         section: 0,
         start: 0,
-        end: 100,
-      ), DateTime.utc(2026, 12, 18)),
-      isTrue,
+        end: 1000,
+      ), DateTime(2026, 12, 18)),
+      1,
     );
     expect(
       await meter.record(hash, (
         section: 0,
         start: 0,
-        end: 100,
-      ), DateTime.utc(2026, 12, 18)),
-      isFalse,
+        end: 1000,
+      ), DateTime(2026, 12, 18)),
+      0,
     );
     expect(meter.total(hash: hash), 1);
   });
 
   test(
-    'merges overlapping intervals without double-counting revisits',
+    'partial overlaps in the same logical page are never counted twice',
+    () async {
+      expect(
+        await meter.record(hash, (
+          section: 0,
+          start: 0,
+          end: 1000,
+        ), DateTime(2026, 12, 18)),
+        1,
+      );
+      expect(
+        await meter.record(hash, (
+          section: 0,
+          start: 500,
+          end: 1500,
+        ), DateTime(2026, 12, 18)),
+        0,
+      );
+      expect(
+        await meter.record(hash, (
+          section: 0,
+          start: 1500,
+          end: 2000,
+        ), DateTime(2026, 12, 18)),
+        1,
+      );
+      expect(box.data['$hash/0']['ranges'], [0, 2000]);
+      expect(meter.total(hash: hash), 2);
+    },
+  );
+
+  test('disjoint spans in the same logical page count only once', () async {
+    expect(
+      await meter.record(hash, (
+        section: 0,
+        start: 0,
+        end: 100,
+      ), DateTime(2026, 12, 18)),
+      1,
+    );
+    expect(
+      await meter.record(hash, (
+        section: 0,
+        start: 1200,
+        end: 1300,
+      ), DateTime(2026, 12, 19)),
+      0,
+    );
+    expect(meter.total(hash: hash), 1);
+    expect(meter.total(day: '2026-12-19', hash: hash), 0);
+  });
+
+  test('pages in different sections are distinct', () async {
+    await meter.record(hash, (
+      section: 0,
+      start: 0,
+      end: 100,
+    ), DateTime(2026, 12, 18));
+    await meter.record(hash, (
+      section: 1,
+      start: 0,
+      end: 100,
+    ), DateTime(2026, 12, 18));
+    expect(meter.total(hash: hash), 2);
+  });
+
+  test(
+    'legacy interval history contributes to totals before upgrade',
+    () async {
+      box.data['$hash/0'] = {
+        'ranges': [0, 3000],
+        'days': {'2026-12-18': 1},
+      };
+      expect(meter.total(hash: hash), 2);
+      expect(meter.totals('2026-12-18').accumulated, 2);
+    },
+  );
+
+  test(
+    'legacy interval history is preserved and upgraded without duplicates',
+    () async {
+      box.data['$hash/0'] = {
+        'ranges': [0, 3000],
+        'days': {'2026-12-18': 1},
+      };
+
+      expect(
+        await meter.record(hash, (
+          section: 0,
+          start: 100,
+          end: 200,
+        ), DateTime(2026, 12, 19)),
+        0,
+      );
+      expect(meter.total(hash: hash), 2);
+      expect(meter.total(day: '2026-12-18', hash: hash), 1);
+      expect(box.data['$hash/0']['legacyPages'], 2);
+    },
+  );
+
+  test(
+    'interval union merges partial overlaps across multiple saved ranges',
     () async {
       await meter.record(hash, (
         section: 0,
         start: 0,
         end: 100,
-      ), DateTime.utc(2026, 12, 18));
-      expect(
-        await meter.record(hash, (
-          section: 0,
-          start: 50,
-          end: 150,
-        ), DateTime.utc(2026, 12, 18)),
-        isFalse,
-      );
-      expect(
-        await meter.record(hash, (
-          section: 0,
-          start: 20,
-          end: 80,
-        ), DateTime.utc(2026, 12, 18)),
-        isFalse,
-      );
-      expect(box.data['$hash/0']['ranges'], [0, 150]);
+      ), DateTime(2026, 12, 18));
+      await meter.record(hash, (
+        section: 0,
+        start: 200,
+        end: 300,
+      ), DateTime(2026, 12, 18));
+      await meter.record(hash, (
+        section: 0,
+        start: 50,
+        end: 250,
+      ), DateTime(2026, 12, 18));
+      expect(box.data['$hash/0']['ranges'], [0, 300]);
       expect(meter.total(hash: hash), 1);
     },
   );
@@ -89,7 +184,7 @@ void main() {
       await meter.record(
         hash,
         (section: 0, start: 0, end: 100),
-        DateTime.utc(2026, 12, 18),
+        DateTime(2026, 12, 18),
         enqueue: true,
       );
       box.data['cursor:$hash'] = {'seq': 50};
@@ -111,6 +206,7 @@ void main() {
       expect(box.data['$hash/0']['pending'], isNull);
       expect(box.data['$hash/0']['ranges'], [0, 100]);
       expect(box.data['cursor:$hash']['seq'], 50);
+      expect(meter.total(hash: hash), 1);
     },
   );
 
@@ -120,16 +216,16 @@ void main() {
         section: 0,
         start: 10,
         end: 10,
-      ), DateTime.utc(2026, 12, 18)),
-      isFalse,
+      ), DateTime(2026, 12, 18)),
+      0,
     );
     expect(
       await meter.record(hash, (
         section: -1,
         start: 0,
         end: 10,
-      ), DateTime.utc(2026, 12, 18)),
-      isFalse,
+      ), DateTime(2026, 12, 18)),
+      0,
     );
     expect(meter.total(hash: hash), 0);
   });
@@ -139,11 +235,11 @@ void main() {
       section: 0,
       start: 0,
       end: 100,
-    ), DateTime.utc(2026, 12, 18));
+    ), DateTime(2026, 12, 18));
     await meter.record(
       'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
       (section: 0, start: 0, end: 100),
-      DateTime.utc(2026, 12, 19),
+      DateTime(2026, 12, 19),
     );
     expect(meter.total(hash: hash), 1);
     expect(meter.total(day: '2026-12-18', hash: hash), 1);

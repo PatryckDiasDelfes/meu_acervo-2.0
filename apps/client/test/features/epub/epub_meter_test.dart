@@ -33,7 +33,7 @@ void main() {
     await meter.box.close();
     final reopened = await EpubMeter.open('ana');
     expect(reopened.total(hash: 'hash'), 1);
-    expect(await reopened.record('hash', span, DateTime.now()), false);
+    expect(await reopened.record('hash', span, DateTime.now()), 0);
     expect(reopened.total(hash: 'hash'), 1);
   });
 
@@ -86,7 +86,7 @@ void main() {
     await a.reconcile('book', exchange);
     expect(server.length, 105);
     for (final meter in [a, b]) {
-      expect(meter.total(), 105);
+      expect(meter.total(), 4);
       expect(
         await meter.record(
           'book',
@@ -94,7 +94,7 @@ void main() {
           DateTime(2026),
           enqueue: true,
         ),
-        false,
+        0,
       );
       await meter.reconcile('book', (after, events) async {
         expect(after, 105);
@@ -139,29 +139,25 @@ void main() {
       var m = await EpubMeter.open('ana');
       final today = DateTime(2026, 12, 17, 12),
           tomorrow = DateTime(2026, 12, 18, 12);
-      Future<bool> read(
-        int start,
-        int end, {
-        int chapter = 0,
-        DateTime? date,
-      }) => m.record('hash', (
-        section: chapter,
-        start: start,
-        end: end,
-      ), date ?? today);
-      expect(await read(0, 100), true);
-      expect(await read(100, 200), true);
-      expect(await read(0, 60), false);
-      expect(await read(40, 180), false);
-      expect(await read(0, 200), false);
-      expect(await read(900, 1000, chapter: 5), true);
-      expect(m.total(), 3);
+      Future<int> read(int start, int end, {int chapter = 0, DateTime? date}) =>
+          m.record('hash', (
+            section: chapter,
+            start: start,
+            end: end,
+          ), date ?? today);
+      expect(await read(0, 100), 1);
+      expect(await read(100, 200), 0);
+      expect(await read(0, 60), 0);
+      expect(await read(40, 180), 0);
+      expect(await read(0, 200), 0);
+      expect(await read(900, 1000, chapter: 5), 1);
+      expect(m.total(), 2);
       await m.box.close();
       m = await EpubMeter.open('ana');
-      expect(await read(0, 100, date: tomorrow), false);
-      expect(await read(190, 300, date: tomorrow), true);
-      expect(m.total(day: '2026-12-17'), 3);
-      expect(m.total(day: '2026-12-18'), 1);
+      expect(await read(0, 100, date: tomorrow), 0);
+      expect(await read(190, 300, date: tomorrow), 0);
+      expect(m.total(day: '2026-12-17'), 2);
+      expect(m.total(day: '2026-12-18'), 0);
       expect(m.total(hash: 'outro'), 0);
       expect((await EpubMeter.open('bia')).total(), 0);
     },

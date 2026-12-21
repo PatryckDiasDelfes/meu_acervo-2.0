@@ -7,6 +7,32 @@ import 'dart:typed_data';
 
 void main() {
   test(
+    'mantém páginas de download numa gravação local e limpa ao confirmar',
+    () async {
+      final vault = LibraryVault(
+        NativeDatabase.memory(),
+        await AesGcm.with256bits().newSecretKey(),
+      );
+      addTearDown(vault.close);
+      const scope = (collection: 'a', revision: 'r1');
+      final state = <String, dynamic>{
+        for (final group in LibraryVault.groups) group: <Document>[],
+        'queue': <Document>[],
+      };
+      await vault.stagePage(scope, 0, {'items': []});
+      await vault.write(state);
+      expect(await vault.read(), state);
+      expect(await vault.stagedPage(scope, 0), {'items': []});
+      expect(
+        await vault.stagedPage((collection: 'a', revision: 'r2'), 0),
+        isNull,
+      );
+      await vault.checkpoint(discardDownloadPages: true);
+      expect(await vault.stagedPage(scope, 0), isNull);
+    },
+  );
+
+  test(
     'índice temporário separa acervos, ignora arquivados e troca de geração',
     () async {
       final vault = LibraryVault(

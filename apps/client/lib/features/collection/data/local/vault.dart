@@ -78,17 +78,24 @@ class LibraryVault extends GeneratedDatabase {
       ],
     ).getSingleOrNull();
     if (row == null) return null;
-    final box = SecretBox.fromConcatenation(
-      row.read<Uint8List>('payload'),
-      nonceLength: 12,
-      macLength: 16,
-    );
-    final data = await cipher.decrypt(
-      box,
-      secretKey: key,
-      aad: utf8.encode('download:${scope.collection}:${scope.revision}:$seq'),
-    );
-    return jsonDecode(utf8.decode(data)) as Document;
+    try {
+      final box = SecretBox.fromConcatenation(
+        row.read<Uint8List>('payload'),
+        nonceLength: 12,
+        macLength: 16,
+      );
+      final data = await cipher.decrypt(
+        box,
+        secretKey: key,
+        aad: utf8.encode('download:${scope.collection}:${scope.revision}:$seq'),
+      );
+      return jsonDecode(utf8.decode(data)) as Document;
+    } on SecretBoxAuthenticationError {
+      // Temporary pages from a different revision must be fetched again.
+      return null;
+    } on FormatException {
+      return null;
+    }
   }
 
   Future<void> _ensureCovers() => customStatement(
@@ -229,7 +236,7 @@ class LibraryVault extends GeneratedDatabase {
         }
       }
       if (cursor.isEmpty) return null;
-      if (state['queue'] == null || state['collections'].isEmpty) {
+      if (state['queue'] is! List) {
         throw const FormatException('Acervo incompleto');
       }
       if (!backup) {
@@ -295,7 +302,6 @@ class LibraryVault extends GeneratedDatabase {
     if (updates.isEmpty && removed.isEmpty) return;
     await transaction(() async {
       await customStatement('DROP TABLE IF EXISTS downloads');
-      await customStatement('DROP TABLE IF EXISTS download_pages');
       await batch((b) {
         for (final id in removed) {
           b.customStatement('DELETE FROM records WHERE id=?', [id]);
@@ -330,10 +336,18 @@ class LibraryVault extends GeneratedDatabase {
     _previous.clear();
   }
 
-  Future<void> checkpoint() async {
+  Future<void> checkpoint({
+    bool discardDownloadPages = false,
+    bool preserveRecovery = false,
+  }) async {
     await transaction(() async {
-      await customStatement('DELETE FROM recovery');
-      await customStatement('INSERT INTO recovery SELECT * FROM records');
+      if (!preserveRecovery) {
+        await customStatement('DELETE FROM recovery');
+        await customStatement('INSERT INTO recovery SELECT * FROM records');
+      }
+      if (discardDownloadPages) {
+        await customStatement('DROP TABLE IF EXISTS download_pages');
+      }
     });
   }
 }

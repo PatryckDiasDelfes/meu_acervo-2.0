@@ -11,7 +11,7 @@ import 'epub_import.dart';
 class EpubImportQueue {
   const EpubImportQueue();
   static const _maxQueuedImportBytes = 100 * 1024 * 1024;
-  static const maxBooks = 10;
+  static const maxBatchSize = 10;
   Future<({String? id, String? error})> stageFile(
     Box<dynamic> queue,
     XFile file,
@@ -98,17 +98,6 @@ class EpubImportQueue {
           error: null,
         );
       }
-      if (library.values.whereType<Map>().where(isEpubRecord).length >=
-          maxBooks) {
-        return (
-          imported: false,
-          duplicate: false,
-          retryable: true,
-          error:
-              'Limite de $maxBooks EPUBs atingido. Remova um livro para importar outro.',
-        );
-      }
-
       final id = const Uuid().v4();
       binaryPath = await saveEpubBinary(id, bytes);
       await library.put(id, <String, dynamic>{

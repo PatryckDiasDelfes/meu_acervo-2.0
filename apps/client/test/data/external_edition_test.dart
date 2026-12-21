@@ -23,7 +23,7 @@ void main() {
       );
     });
     addTearDown(client.close);
-    final result = await ExternalEdition.lookup(
+    final result = await lookupExternalEdition(
       AcervoApi('https://api.example.test', client, () => 'teste'),
       '9788595084742',
     );

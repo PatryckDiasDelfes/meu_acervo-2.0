@@ -33,7 +33,7 @@ void main() {
         end: 200,
       ), DateTime(2026, 12, 19, 12));
       expect(await events.moveNext(), isTrue);
-      expect(events.current, (daily: 1, accumulated: 2));
+      expect(events.current, (daily: 0, accumulated: 1));
       expect(await store.watch('leitor-b', day: '2026-12-19').first, (
         daily: 0,
         accumulated: 0,

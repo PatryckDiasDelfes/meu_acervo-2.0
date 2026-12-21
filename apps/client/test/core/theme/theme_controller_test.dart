@@ -11,13 +11,13 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('usa Snapchat como padrão e persiste a escolha localmente', () async {
+  test('usa Branco como padrão e persiste a escolha localmente', () async {
     final controller = await ThemeController.load();
-    expect(controller.selected, AppearanceTheme.snapchat);
+    expect(controller.selected, AppearanceTheme.claro);
 
-    await controller.select(AppearanceTheme.claro);
+    await controller.select(AppearanceTheme.snapchat);
     final reloaded = await ThemeController.load();
-    expect(reloaded.selected, AppearanceTheme.claro);
+    expect(reloaded.selected, AppearanceTheme.snapchat);
 
     controller.dispose();
     reloaded.dispose();

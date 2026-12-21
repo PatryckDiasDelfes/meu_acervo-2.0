@@ -21,7 +21,7 @@ export class Covers {
     });
   }
 
-  private async storage(method: 'GET' | 'POST', key: string, body?: Buffer): Promise<Response> {
+  private async storage(method: 'GET' | 'POST', key: string, body?: Buffer, signal?: AbortSignal): Promise<Response> {
     const secret = process.env.SUPABASE_STORAGE_SERVICE_ROLE_KEY;
     const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
     if (!secret || !url) throw new ServiceUnavailableException('Armazenamento de capas indisponível.');
@@ -35,7 +35,7 @@ export class Covers {
           ...(body ? { 'Content-Type': 'image/webp', 'x-upsert': 'true' } : {}),
         },
         body: body ? Uint8Array.from(body) : undefined,
-        signal: AbortSignal.timeout(10000),
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
       });
     } catch {
       throw new ServiceUnavailableException('Não foi possível acessar o armazenamento.');
@@ -46,11 +46,11 @@ export class Covers {
     return this.readKey(await this.key(owner,edition));
   }
 
-  private async readKey(key: string): Promise<Buffer> {
+  private async readKey(key: string, signal?: AbortSignal): Promise<Buffer> {
     const directory = process.env.COVERS_DIRECTORY;
     if (directory) {
       try {
-        return await readFile(join(directory,key));
+        return await readFile(join(directory,key), { signal });
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
           throw new NotFoundException('Esta edição ainda não tem uma capa privada.');
@@ -58,7 +58,7 @@ export class Covers {
         throw new ServiceUnavailableException('Não foi possível ler a capa.');
       }
     }
-    const response = await this.storage('GET',key);
+    const response = await this.storage('GET',key,undefined,signal);
     if (response.status === 404 || response.status === 400) {
       const details = await response.json().catch(() => null) as { statusCode?: string; error?: string } | null;
       if (response.status === 404 || details?.statusCode === '404' || details?.error === 'not_found') {
@@ -69,7 +69,7 @@ export class Covers {
     return Buffer.from(await response.arrayBuffer());
   }
 
-  async *accountImages(owner: string): AsyncGenerator<{name: string; bytes: Buffer}> {
+  async *accountImages(owner: string, signal: AbortSignal): AsyncGenerator<{name: string; bytes: Buffer}> {
     const prefix = owner.toLowerCase();
     const directory = process.env.COVERS_DIRECTORY;
     const validName = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.webp$/;
@@ -80,8 +80,9 @@ export class Covers {
       });
       if (!entries) return;
       for await (const entry of entries) {
+        signal.throwIfAborted();
         if (entry.isFile() && validName.test(entry.name)) {
-          yield {name:entry.name, bytes:await this.readKey(`${prefix}/${entry.name}`)};
+          yield {name:entry.name, bytes:await this.readKey(`${prefix}/${entry.name}`, signal)};
         }
       }
       return;
@@ -95,13 +96,13 @@ export class Covers {
         method:'POST',
         headers:{apikey:secret, Authorization:`Bearer ${secret}`, 'Content-Type':'application/json'},
         body:JSON.stringify({prefix,limit,offset,sortBy:{column:'name',order:'asc'}}),
-        signal:AbortSignal.timeout(10000),
+        signal:AbortSignal.any([signal, AbortSignal.timeout(10000)]),
       }).catch(() => null);
       if (!response?.ok) throw new ServiceUnavailableException('Não foi possível listar as capas privadas.');
       const files = await response.json() as {name:string}[];
       for (const file of files) {
         if (validName.test(file.name)) {
-          yield {name:file.name, bytes:await this.readKey(`${prefix}/${file.name}`)};
+          yield {name:file.name, bytes:await this.readKey(`${prefix}/${file.name}`, signal)};
         }
       }
       if (files.length < limit) return;

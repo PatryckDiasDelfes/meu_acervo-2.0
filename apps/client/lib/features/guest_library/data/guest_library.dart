@@ -89,12 +89,28 @@ class GuestLibrary {
   final Future<Box<String>> Function() _open;
   Future<void> _writes = Future<void>.value();
 
+  String? _lastSnapshot;
+  Future<List<GuestCopy>>? _lastDecodedSnapshot;
+
   Future<List<GuestCopy>> load({String collectionId = 'snapshot'}) async {
     final stored = (await _open()).get(collectionId);
     if (stored == null) return [];
-    return stored.length > 250000
-        ? await compute(_decode, stored)
-        : _decode(stored);
+    if (stored.length <= 250000) return _decode(stored);
+    if (identical(stored, _lastSnapshot) && _lastDecodedSnapshot != null) {
+      return List.of(await _lastDecodedSnapshot!);
+    }
+    _lastSnapshot = stored;
+    final decoded = compute(_decode, stored);
+    _lastDecodedSnapshot = decoded;
+    try {
+      return List.of(await decoded);
+    } catch (_) {
+      if (identical(decoded, _lastDecodedSnapshot)) {
+        _lastSnapshot = null;
+        _lastDecodedSnapshot = null;
+      }
+      rethrow;
+    }
   }
 
   Future<List<GuestCollection>> collections() async =>

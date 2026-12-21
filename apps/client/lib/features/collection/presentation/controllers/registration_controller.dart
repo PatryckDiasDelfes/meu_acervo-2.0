@@ -1,23 +1,22 @@
-import '../../../catalog/data/book_lookup.dart';
+import '../../../catalog/domain/isbn.dart';
 
 import 'package:uuid/uuid.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
-import 'package:meu_acervo/core/network/acervo_api.dart';
-import 'package:meu_acervo/features/catalog/data/external_edition.dart';
+import 'package:meu_acervo/features/catalog/domain/entities/external_edition.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 
 class RegistrationController {
-  RegistrationController(this.library, this.target, this.store);
+  RegistrationController(this.library, this.target, {this.loadShelves});
   final LibraryController library;
   final Acervo target;
-  final AcervoApi? store;
+  final Future<Map<String, String>> Function()? loadShelves;
   bool get active => !library.isDisposed && library.selected?.id == target.id;
   Stream<({String isbn, Edition? edition, ExternalEdition? suggestion})> batch(
-    AcervoApi api,
-    Iterable<String> codes,
-  ) async* {
+    Iterable<String> codes, {
+    required Future<ExternalEdition?> Function(String) lookup,
+  }) async* {
     for (final isbn in codes) {
       if (!active) return;
       final page = await library.repository.search(isbn, null, 0);
@@ -27,7 +26,7 @@ class RegistrationController {
       ExternalEdition? suggestion;
       if (edition == null && active) {
         try {
-          suggestion = await ExternalEdition.lookup(api, isbn);
+          suggestion = await lookup(isbn);
         } on LibraryFailure catch (e) {
           if (e.statusCode != 503) rethrow;
         }
@@ -45,15 +44,10 @@ class RegistrationController {
       edition,
       firstOnly: true,
     )).isNotEmpty;
-    final options = <String, String>{};
-    final db = store;
-    if (db != null && active) {
-      final rows =
-          await db.request('collection/acervos/${target.id}/shelves') as List;
-      for (final row in rows) {
-        options[row['id']] = row['name'];
-      }
-    }
+    final shelves = loadShelves;
+    final options = shelves != null && active
+        ? await shelves()
+        : <String, String>{};
     return (duplicate: duplicate, options: options, id: const Uuid().v4());
   }
 
