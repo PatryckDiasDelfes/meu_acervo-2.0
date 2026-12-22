@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:meu_acervo/features/catalog/domain/entities/book_registration_draft.dart';
 
 import 'guest_library.dart';
