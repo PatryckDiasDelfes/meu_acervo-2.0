@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_form_layout.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_inventory_fields.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_fields.dart';
+import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_form_sections.dart';
 
 void main() {
   testWidgets('shared registration layout renders the canonical page shell', (
@@ -77,6 +78,50 @@ void main() {
     volume.dispose();
     total.dispose();
     history.dispose();
+  });
+
+  testWidgets('shared form sections enforce the visitor registration order', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: BookRegistrationFormSections(
+              top: const Text('top'),
+              cover: const Text('cover'),
+              beforeIdentity: const Text('before identity'),
+              identity: const Text('identity'),
+              quantity: const Text('quantity'),
+              collection: const Text('collection'),
+              condition: const Text('condition'),
+              shelf: const Text('shelf'),
+              inventory: const Text('inventory'),
+              afterInventory: const Text('after inventory'),
+              footer: const Text('footer'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final labels = [
+      'top',
+      'cover',
+      'before identity',
+      'identity',
+      'quantity',
+      'collection',
+      'condition',
+      'shelf',
+      'inventory',
+      'after inventory',
+      'footer',
+    ];
+    final positions = [
+      for (final label in labels) tester.getTopLeft(find.text(label)).dy,
+    ];
+    expect(positions, orderedEquals([...positions]..sort()));
   });
 
   testWidgets('shared quantity field applies the canonical quantity policy', (

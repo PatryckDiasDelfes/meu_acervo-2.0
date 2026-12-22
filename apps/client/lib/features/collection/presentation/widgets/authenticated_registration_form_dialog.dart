@@ -11,6 +11,7 @@ import 'package:meu_acervo/features/catalog/presentation/widgets/book_identity_f
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_inventory_fields.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_fields.dart';
+import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_form_sections.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/manual_cover_actions.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_form_layout.dart';
 import 'package:meu_acervo/shared/widgets/collection_selector.dart';
@@ -469,139 +470,150 @@ class _AuthenticatedRegistrationFormDialogState
           key: _form,
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Capa da edição'),
-                ManualCoverActions(
-                  maxBytes: 2000000,
-                  enabled: !_saving,
-                  select: (bytes) => setState(() => _cover = bytes),
-                  identity: () => (
-                    isbn: _isbn.text,
-                    title: _title.text,
-                    author: _author.text,
-                    publisher: '',
-                  ),
-                ),
-                ListenableBuilder(
-                  listenable: Listenable.merge([_title, _author, _isbn]),
-                  builder: (context, _) {
-                    final (isbn, title, author) = (
-                      _isbn.text,
-                      _title.text,
-                      _author.text,
-                    );
-                    return CoverOptions(
-                      key: ValueKey((isbn, title, author)),
-                      isbn: isbn,
-                      title: title,
-                      author: author,
-                      selectManual: (bytes) => setState(() => _cover = bytes),
-                      select: (bytes) {
-                        if ((isbn, title, author) ==
-                            (_isbn.text, _title.text, _author.text)) {
-                          setState(() => _cover = bytes);
-                        }
-                      },
-                    );
-                  },
-                ),
-                if (_cover != null)
-                  const Text('Capa personalizada selecionada.'),
-                BookIdentityFields(
-                  title: _title,
-                  author: _author,
-                  code: _isbn,
-                  readOnly: widget.isEditing,
-                  originalIsbn: _edition.isbn,
-                  loading: _lookupLoading || _saving,
-                  hint: _identityHint,
-                  search: _searchIsbn,
-                ),
-                if (!widget.isEditing)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _lookupLoading ? null : _manualEntry,
-                      icon: const Icon(Icons.edit_note),
-                      label: const Text('Preencher dados manualmente'),
+            child: BookRegistrationFormSections(
+              cover: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Capa da edição'),
+                  ManualCoverActions(
+                    maxBytes: 2000000,
+                    enabled: !_saving,
+                    select: (bytes) => setState(() => _cover = bytes),
+                    identity: () => (
+                      isbn: _isbn.text,
+                      title: _title.text,
+                      author: _author.text,
+                      publisher: '',
                     ),
                   ),
-                if (!widget.isEditing)
-                  BookRegistrationQuantityField(
-                    initialValue: '1',
-                    onChanged: (value) => _quantity = int.tryParse(value) ?? 0,
+                  ListenableBuilder(
+                    listenable: Listenable.merge([_title, _author, _isbn]),
+                    builder: (context, _) {
+                      final (isbn, title, author) = (
+                        _isbn.text,
+                        _title.text,
+                        _author.text,
+                      );
+                      return CoverOptions(
+                        key: ValueKey((isbn, title, author)),
+                        isbn: isbn,
+                        title: title,
+                        author: author,
+                        selectManual: (bytes) =>
+                            setState(() => _cover = bytes),
+                        select: (bytes) {
+                          if ((isbn, title, author) ==
+                              (_isbn.text, _title.text, _author.text)) {
+                            setState(() => _cover = bytes);
+                          }
+                        },
+                      );
+                    },
                   ),
-                CollectionSelector(
-                  options: {
-                    for (final acervo in widget.library.acervos)
-                      acervo.id: acervo.name,
-                  },
-                  value: _destinationId,
-                  label: 'Acervo de destino',
-                  busy: _saving || _checkingDestination || widget.isEditing,
-                  onChanged: (value) {
-                    setState(() {
-                      _destinationId = value;
-                      _shelf = '';
-                      _shelves = const {};
-                    });
-                    _loadShelves(value);
-                  },
-                ),
-                BookRegistrationConditionField(
-                  initialValue: _condition,
-                  onChanged: (value) => _condition = value,
-                ),
-                if (!widget.isEditing)
-                  ShelfSelector(
-                    options: _shelves,
-                    value: _shelf,
-                    loading: _loadingShelves,
-                    onChanged: (value) => setState(() => _shelf = value),
+                  if (_cover != null)
+                    const Text('Capa personalizada selecionada.'),
+                ],
+              ),
+              identity: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  BookIdentityFields(
+                    title: _title,
+                    author: _author,
+                    code: _isbn,
+                    readOnly: widget.isEditing,
+                    originalIsbn: _edition.isbn,
+                    loading: _lookupLoading || _saving,
+                    hint: _identityHint,
+                    search: _searchIsbn,
                   ),
-                BookRegistrationInventoryFields(
-                  source: _source,
-                  paid: _paid,
-                  value: _value,
-                  series: _series,
-                  volume: _volume,
-                  total: _total,
-                  history: _history,
-                  dateLabel: _date.isEmpty ? 'Data da aquisição' : _date,
-                  onChooseDate: _saving ? () {} : _chooseDate,
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    TextButton(
-                      onPressed: _saving
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      child: const Text('Cancelar'),
-                    ),
-                    const Spacer(),
-                    FilledButton(
-                      onPressed:
-                          _saving || _checkingDestination || _loadingShelves
-                          ? null
-                          : _save,
-                      child: Text(
-                        _saving
-                            ? 'Salvando...'
-                            : widget.isEditing
-                            ? 'Salvar alterações'
-                            : 'Salvar livro',
+                  if (!widget.isEditing)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _lookupLoading ? null : _manualEntry,
+                        icon: const Icon(Icons.edit_note),
+                        label: const Text('Preencher dados manualmente'),
                       ),
                     ),
-                  ],
-                ),
-              ],
+                ],
+              ),
+              quantity: widget.isEditing
+                  ? null
+                  : BookRegistrationQuantityField(
+                      initialValue: '1',
+                      onChanged: (value) =>
+                          _quantity = int.tryParse(value) ?? 0,
+                    ),
+              collection: CollectionSelector(
+                options: {
+                  for (final acervo in widget.library.acervos)
+                    acervo.id: acervo.name,
+                },
+                value: _destinationId,
+                label: 'Acervo de destino',
+                busy: _saving || _checkingDestination || widget.isEditing,
+                onChanged: (value) {
+                  setState(() {
+                    _destinationId = value;
+                    _shelf = '';
+                    _shelves = const {};
+                  });
+                  _loadShelves(value);
+                },
+              ),
+              condition: BookRegistrationConditionField(
+                initialValue: _condition,
+                onChanged: (value) => _condition = value,
+              ),
+              shelf: widget.isEditing
+                  ? null
+                  : ShelfSelector(
+                      options: _shelves,
+                      value: _shelf,
+                      loading: _loadingShelves,
+                      onChanged: (value) => setState(() => _shelf = value),
+                    ),
+              inventory: BookRegistrationInventoryFields(
+                source: _source,
+                paid: _paid,
+                value: _value,
+                series: _series,
+                volume: _volume,
+                total: _total,
+                history: _history,
+                dateLabel: _date.isEmpty ? 'Data da aquisição' : _date,
+                onChooseDate: _saving ? () {} : _chooseDate,
+              ),
+              footer: Row(
+                children: [
+                  TextButton(
+                    onPressed: _saving
+                        ? null
+                        : () => Navigator.of(context).pop(),
+                    child: const Text('Cancelar'),
+                  ),
+                  const Spacer(),
+                  FilledButton(
+                    onPressed:
+                        _saving || _checkingDestination || _loadingShelves
+                        ? null
+                        : _save,
+                    child: Text(
+                      _saving
+                          ? 'Salvando...'
+                          : widget.isEditing
+                          ? 'Salvar alterações'
+                          : 'Salvar livro',
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
 }

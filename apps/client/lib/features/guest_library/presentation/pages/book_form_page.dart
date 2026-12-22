@@ -1,6 +1,7 @@
 import '../../../catalog/presentation/widgets/manual_cover_actions.dart';
 import '../../../catalog/presentation/widgets/book_registration_form_layout.dart';
 import '../../../catalog/presentation/widgets/book_registration_fields.dart';
+import '../../../catalog/presentation/widgets/book_registration_form_sections.dart';
 import '../controllers/form_cover.dart';
 
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
@@ -318,165 +319,174 @@ class _BookFormPageState extends State<BookFormPage> {
         onChanged: draft ? changed : null,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.position != null) Text(widget.position!),
-              Center(
-                child: BookCover(
-                  widget.library,
-                  (_cover.code == isbn13(widget.original?.isbn ?? "")
-                          ? widget.original
-                          : null) ??
-                      const GuestCopy(
-                        id: '',
-                        title: '',
-                        author: '',
-                        location: '',
-                      ),
-                  width: 88,
-                  preview: _cover.preview,
+          child: BookRegistrationFormSections(
+            top: widget.position == null ? null : Text(widget.position!),
+            cover: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: BookCover(
+                    widget.library,
+                    (_cover.code == isbn13(widget.original?.isbn ?? '')
+                            ? widget.original
+                            : null) ??
+                        const GuestCopy(
+                          id: '',
+                          title: '',
+                          author: '',
+                          location: '',
+                        ),
+                    width: 88,
+                    preview: _cover.preview,
+                  ),
                 ),
-              ),
-              TextButton(onPressed: _pick, child: const Text('Alterar capa')),
-              ManualCoverActions(
-                maxBytes: 2000000,
-                enabled: !loading,
-                select: _choose,
-                identity: () => (
-                  isbn: code.text,
-                  title: _title.text,
-                  author: _author.text,
-                  publisher: '',
+                TextButton(onPressed: _pick, child: const Text('Alterar capa')),
+                ManualCoverActions(
+                  maxBytes: 2000000,
+                  enabled: !loading,
+                  select: _choose,
+                  identity: () => (
+                    isbn: code.text,
+                    title: _title.text,
+                    author: _author.text,
+                    publisher: '',
+                  ),
                 ),
-              ),
-              if (!kIsWeb &&
-                  [
-                    TargetPlatform.android,
-                    TargetPlatform.iOS,
-                  ].contains(defaultTargetPlatform))
-                TextButton.icon(
-                  onPressed: loading ? null : () => _pick(camera: true),
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: const Text('Fotografar capa'),
-                ),
-              ListenableBuilder(
-                listenable: Listenable.merge([_title, _author]),
-                builder: (context, _) {
-                  final (isbn, title, author) = (
-                    code.text,
-                    _title.text,
-                    _author.text,
-                  );
-                  return CoverOptions(
-                    key: ValueKey(_cover.code),
-                    isbn: isbn,
-                    selectManual: _choose,
-                    title: title,
-                    author: author,
-                    select: (bytes) {
-                      if ((code.text, _title.text, _author.text) ==
-                          (isbn, title, author)) {
-                        _choose(bytes, photo: false);
-                      }
-                    },
-                  );
-                },
-              ),
-              if (!kIsWeb &&
-                  widget.original == null &&
-                  [
-                    TargetPlatform.android,
-                    TargetPlatform.iOS,
-                  ].contains(defaultTargetPlatform))
-                TextButton.icon(
-                  onPressed: loading ? null : photograph,
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: const Text('Ler texto da capa'),
-                ),
-              if (widget.copy != null) const Text('Organização deste exemplar'),
-              BookIdentityFields(
-                title: _title,
-                author: _author,
-                code: code,
-                readOnly: widget.seed != null,
-                originalIsbn: widget.copy?.isbn,
-                loading: loading,
-                hint: hint,
-                search: search,
-              ),
-              if (widget.copy == null)
-                BookRegistrationQuantityField(
-                  key: ValueKey('quantity-$recovered'),
-                  initialValue: _quantity.toString(),
-                  onChanged: (value) => _quantity = int.tryParse(value) ?? 0,
-                ),
-              const SizedBox(height: 12),
-              if (widget.collections.isNotEmpty)
-                CollectionSelector(
-                  options: {
-                    for (final item in widget.collections) item.id: item.name,
+                if (!kIsWeb &&
+                    [
+                      TargetPlatform.android,
+                      TargetPlatform.iOS,
+                    ].contains(defaultTargetPlatform))
+                  TextButton.icon(
+                    onPressed: loading ? null : () => _pick(camera: true),
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: const Text('Fotografar capa'),
+                  ),
+                ListenableBuilder(
+                  listenable: Listenable.merge([_title, _author]),
+                  builder: (context, _) {
+                    final (isbn, title, author) = (
+                      code.text,
+                      _title.text,
+                      _author.text,
+                    );
+                    return CoverOptions(
+                      key: ValueKey(_cover.code),
+                      isbn: isbn,
+                      selectManual: _choose,
+                      title: title,
+                      author: author,
+                      select: (bytes) {
+                        if ((code.text, _title.text, _author.text) ==
+                            (isbn, title, author)) {
+                          _choose(bytes, photo: false);
+                        }
+                      },
+                    );
                   },
-                  value: _destination,
-                  onChanged: (value) => _loadShelves(value),
                 ),
-              const SizedBox(height: 10),
-              BookRegistrationConditionField(
-                key: ValueKey('condition-$recovered'),
-                initialValue: _condition,
-                onChanged: (value) => _condition = value,
+                if (!kIsWeb &&
+                    widget.original == null &&
+                    [
+                      TargetPlatform.android,
+                      TargetPlatform.iOS,
+                    ].contains(defaultTargetPlatform))
+                  TextButton.icon(
+                    onPressed: loading ? null : photograph,
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: const Text('Ler texto da capa'),
+                  ),
+              ],
+            ),
+            beforeIdentity: widget.copy == null
+                ? null
+                : const Text('Organização deste exemplar'),
+            identity: BookIdentityFields(
+              title: _title,
+              author: _author,
+              code: code,
+              readOnly: widget.seed != null,
+              originalIsbn: widget.copy?.isbn,
+              loading: loading,
+              hint: hint,
+              search: search,
+            ),
+            quantity: widget.copy == null
+                ? BookRegistrationQuantityField(
+                    key: ValueKey('quantity-$recovered'),
+                    initialValue: _quantity.toString(),
+                    onChanged: (value) =>
+                        _quantity = int.tryParse(value) ?? 0,
+                  )
+                : null,
+            collection: widget.collections.isEmpty
+                ? null
+                : CollectionSelector(
+                    options: {
+                      for (final item in widget.collections)
+                        item.id: item.name,
+                    },
+                    value: _destination,
+                    onChanged: (value) => _loadShelves(value),
+                  ),
+            condition: BookRegistrationConditionField(
+              key: ValueKey('condition-$recovered'),
+              initialValue: _condition,
+              onChanged: (value) => _condition = value,
+            ),
+            shelf: ShelfSelector(
+              options: {for (final name in _names) name: name},
+              value: _location.text,
+              loading: _loadingShelves,
+              onChanged: (value) => setState(() => _location.text = value),
+            ),
+            inventory: InventoryFields(
+              meta,
+              key: ValueKey('inventory-$recovered'),
+            ),
+            afterInventory: widget.copy == null
+                ? null
+                : const Text(
+                    'A localização e a conservação valem apenas para este exemplar. A capa é compartilhada pela edição.',
+                  ),
+            footer: FilledButton(
+              onPressed: () {
+                if (_loadingShelves || !_form.currentState!.validate()) {
+                  return;
+                }
+                final warning = meta.validate();
+                if (warning != null) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(warning)));
+                  return;
+                }
+                if (draft) {
+                  timer?.cancel();
+                  saveDraft();
+                }
+                Navigator.pop(context, (
+                  cover: _cover.selection,
+                  destination: _destination,
+                  quantity: _quantity,
+                  book: GuestCopy(
+                    id: widget.copy?.id ?? '',
+                    isbn: validIsbn(code.text) ?? code.text.trim(),
+                    inventory: meta.result,
+                    condition: _condition,
+                    title: _title.text.trim(),
+                    author: _author.text.trim(),
+                    location: _location.text,
+                  ),
+                ));
+              },
+              child: Text(
+                widget.copy == null ? 'Salvar livro' : 'Salvar alterações',
               ),
-              const SizedBox(height: 10),
-              ShelfSelector(
-                options: {for (final name in _names) name: name},
-                value: _location.text,
-                loading: _loadingShelves,
-                onChanged: (value) => setState(() => _location.text = value),
-              ),
-              InventoryFields(meta, key: ValueKey('inventory-$recovered')),
-              if (widget.copy != null)
-                const Text(
-                  'A localização e a conservação valem apenas para este exemplar. A capa é compartilhada pela edição.',
-                ),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: () {
-                  if (_loadingShelves || !_form.currentState!.validate()) {
-                    return;
-                  }
-                  final warning = meta.validate();
-                  if (warning != null) {
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(SnackBar(content: Text(warning)));
-                    return;
-                  }
-                  if (draft) {
-                    timer?.cancel();
-                    saveDraft();
-                  }
-                  Navigator.pop(context, (
-                    cover: _cover.selection,
-                    destination: _destination,
-                    quantity: _quantity,
-                    book: GuestCopy(
-                      id: widget.copy?.id ?? '',
-                      isbn: validIsbn(code.text) ?? code.text.trim(),
-                      inventory: meta.result,
-                      condition: _condition,
-                      title: _title.text.trim(),
-                      author: _author.text.trim(),
-                      location: _location.text,
-                    ),
-                  ));
-                },
-                child: Text(
-                  widget.copy == null ? 'Salvar livro' : 'Salvar alterações',
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     ),
   );
+}
 }
