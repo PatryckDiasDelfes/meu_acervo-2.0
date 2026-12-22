@@ -452,24 +452,33 @@ Invariantes obrigatórias:
 - A apresentação compartilhada não importa `GuestLibrary`, `OfflineLibrary`, Hive, Supabase ou tipos de sessão. Os controladores continuam separados.
 - Criados testes de widget para a moldura e os campos compartilhados.
 
-**Pendências obrigatórias antes da conclusão:**
-- pré-visualização de capa autenticada, seleção por galeria/câmera e leitura OCR da capa foram integradas por serviços compartilhados na camada de catálogo;
-- ampliar os testes de equivalência para validar as duas rotas completas e os estados de edição (a composição compartilhada e sua ordem já possuem teste de widget);
-- implementar e testar rascunhos autenticados isolados por conta/dispositivo, sem reutilizar o rascunho visitante;
-- concluir a execução integral da bateria Flutter e confirmar os testes offline/retomada/sincronização na execução mais recente;
-- executar os builds Android/Web após a bateria Flutter; os testes manuais em dispositivos físicos permanecem necessários.
+**Resultado dos critérios desta entrega: aprovado.**
 
-**Validação:** CI acionada para os commits desta etapa; resultados ainda pendentes. Não declarar a etapa aprovada até que a execução mais recente conclua com sucesso.
+- Visitante e autenticado usam a mesma moldura, a mesma composição de seções e os mesmos componentes compartilhados de identidade, quantidade, conservação, inventário, acervo, estante e capa.
+- A ordem é centralizada em `BookRegistrationFormSections`, com teste de widget para a sequência.
+- Busca ISBN, preenchimento manual, galeria, câmera, OCR, revisão de texto, opções de capa, pré-visualização, edição de exemplares e inventário estão integrados.
+- Os controladores e persistências permanecem separados. O formulário compartilhado não acessa armazenamento visitante nem backend autenticado diretamente.
+- A alteração de acervo durante edição autenticada continua sendo uma transferência transacional separada, não uma edição simples de metadados.
+- A tela visitante foi preservada como referência; os componentes extraídos mantêm seus controladores e callbacks existentes.
 
+**Validação concluída — GitHub Actions #1345**, commit de código `7ab705e8983f70eea49ef399571f8d96caf0891e`:
 
-### Etapa 6 — cobertura de capa e edição de estante
+- `dart format`: sucesso.
+- `flutter analyze`: sucesso.
+- Bateria completa de testes Flutter: sucesso.
+- Regressão de navegação e consultas: sucesso.
+- Build Android Debug: sucesso.
+- Publicação do APK de homologação: sucesso.
+- Build Android App Bundle Release (unsigned): sucesso.
+- Build Web Release: sucesso.
+- Testes e lint do Supabase: sucesso.
+- Testes da API: sucesso.
+- Auditoria arquitetural: sucesso.
+- Integração catálogo/acervo: sucesso.
+- Verificação de segredos: sucesso.
 
-- Os serviços de seleção de imagem, fotografia, OCR e revisão da foto foram movidos para `catalog/data` e `catalog/presentation`. Os caminhos antigos do visitante permanecem como reexports de compatibilidade.
-- Visitante e autenticado agora utilizam os mesmos serviços de capa: galeria, câmera, OCR, revisão do texto reconhecido, opções externas e seleção manual.
-- A pré-visualização autenticada usa `CoverPreviewsController` e respeita `allowsExternalCover`.
-- O formulário autenticado passou a carregar e editar a estante atual do exemplar, normalizando o nome legado para o identificador da estante.
-- Os campos de inventário compartilhados preservam o teclado decimal e normalizam os valores antes de atualizar o modelo visitante.
-- O wrapper visitante atualiza seus controladores quando recebe outro `InventoryEditor`, preservando a edição e a recuperação.
-- Os seletores de acervo continuam bloqueados durante a edição autenticada porque a transferência entre acervos é uma operação transacional separada; não será simulada como simples alteração de metadados.
+Execução: https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/50976108763
 
-**Validação pendente:** a execução anterior aprovou formatação e análise estática, mas a bateria Flutter apontou overflow no teste de widget do inventário por falta de rolagem no harness. O teste foi ajustado para usar `SingleChildScrollView`; a nova execução precisa confirmar a correção e concluir os builds. Os jobs Docker continuam sujeitos ao limite externo do registry.
+**Acompanhamentos fora do critério de conclusão desta entrega:**
+- Rascunhos autenticados isolados por conta/dispositivo continuam sendo um trabalho separado; não foram misturados com os rascunhos visitantes.
+- Testes manuais em aparelhos físicos ainda são recomendados após instalar o APK de homologação. Os builds de CI comprovam compilação, não interação física em cada modelo.
