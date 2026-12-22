@@ -1,9 +1,9 @@
 import {
   BadRequestException, Body, ConflictException, Controller, ForbiddenException,
-  Get, Header, NotFoundException, Param, ParseUUIDPipe, Put, Req, StreamableFile, UseGuards,
+  Get, Header, NotFoundException, Param, ParseUUIDPipe, Put, Query, Req, StreamableFile, UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { Equals } from 'class-validator';
+import { ApiBearerAuth, ApiOkResponse, ApiProperty, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { Equals, IsString, MaxLength, ValidateIf } from 'class-validator';
 import { SupabaseAuthGuard, type AccountRequest } from '../auth/auth.module.js';
 import { Database } from '../database/database.module.js';
 import { Review } from '../contributions/dto/review.dto.js';
@@ -13,6 +13,14 @@ class ShareCoverConsent {
   @ApiProperty({ enum: [true] })
   @Equals(true)
   consent!: true;
+}
+
+class CoverReview extends Review {
+  @ApiProperty({ required: false, maxLength: 500, description: 'Obrigatório ao recusar uma capa.' })
+  @ValidateIf((input: CoverReview) => input.status === 'rejected')
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
 }
 
 const imageResponse = { schema: { type: 'string', format: 'binary' } };
@@ -71,9 +79,13 @@ export class CatalogCoversController {
   }
 
   @Get('cover-requests')
+  @ApiQuery({ name: 'editionId', required: false, schema: { type: 'string', format: 'uuid' } })
   @Header('Cache-Control', 'private, no-store')
-  own(@Req() req: AccountRequest) {
-    return this.list(req.accountId, false);
+  own(
+    @Req() req: AccountRequest,
+    @Query('editionId', new ParseUUIDPipe({ optional: true })) edition?: string,
+  ) {
+    return this.list(req.accountId, false, edition);
   }
 
   @Get('cover-requests/moderation')
@@ -83,15 +95,16 @@ export class CatalogCoversController {
     return this.list(req.accountId, true);
   }
 
-  private list(owner: string, moderate: boolean) {
+  private list(owner: string, moderate: boolean, edition?: string) {
     return this.db.asUser(owner, async db => (await db.query(`
       select r.id, r.edition_id as "editionId", w.title, e.label, e.publisher, r.isbn, r.status,
-        (r.owner_id=$1) as own
+        r.rejection_reason as "rejectionReason", (r.owner_id=$1) as own
       from catalog.cover_requests r join catalog.editions e on e.id=r.edition_id
         join catalog.works w on w.id=e.work_id
       where ${moderate ? "r.status='pending'" : 'r.owner_id=$1'}
+        and ($2::uuid is null or r.edition_id=$2)
       order by r.consented_at desc, r.id desc limit 100
-    `, [owner])).rows, moderate ? { catalogModerator: true } : undefined);
+    `, [owner, edition ?? null])).rows, moderate ? { catalogModerator: true } : undefined);
   }
 
   @Get('cover-requests/:id/image')
@@ -111,20 +124,24 @@ export class CatalogCoversController {
 
   @Put('cover-requests/:id/review')
   async review(
-    @Req() req: AccountRequest, @Param('id', ParseUUIDPipe) id: string, @Body() input: Review,
+    @Req() req: AccountRequest, @Param('id', ParseUUIDPipe) id: string, @Body() input: CoverReview,
   ) {
     this.requireModerator(req);
+    const reason = input.status === 'rejected' ? input.reason?.trim() : null;
+    if (input.status === 'rejected' && !reason) {
+      throw new BadRequestException('Informe o motivo da recusa.');
+    }
     return this.db.asUser(req.accountId, async db => {
       const result = await db.query(`
         update catalog.cover_requests r
-        set status=$2, reviewed_at=now(), reviewer_id=$3,
+        set status=$2, reviewed_at=now(), reviewer_id=$3, rejection_reason=$4,
           image=case when $2='rejected' then null else r.image end
         where r.id=$1 and r.status='pending' and r.owner_id<>$3
           and ($2='rejected' or exists (
             select 1 from catalog.editions e join catalog.works w on w.id=e.work_id
             where e.id=r.edition_id and w.publication='published' and e.isbn is not distinct from r.isbn
           ))
-      `, [id, input.status, req.accountId]);
+      `, [id, input.status, req.accountId, reason]);
       if (!result.rowCount) throw new ConflictException('A solicitação mudou ou pertence à sua conta.');
       return { status: input.status };
     }, { catalogModerator: true });

@@ -2955,7 +2955,17 @@
     "/catalog/cover-requests": {
       "get": {
         "operationId": "CatalogCoversController_own",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "editionId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -3044,7 +3054,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Review"
+                "$ref": "#/components/schemas/CoverReview"
               }
             }
           }
@@ -5308,6 +5318,26 @@
         },
         "required": [
           "consent"
+        ]
+      },
+      "CoverReview": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Obrigatório ao recusar uma capa."
+          }
+        },
+        "required": [
+          "status"
         ]
       },
       "DeletionConfirmation": {

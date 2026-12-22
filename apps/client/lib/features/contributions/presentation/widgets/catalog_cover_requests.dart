@@ -9,10 +9,12 @@ class CatalogCoverRequests extends StatefulWidget {
     super.key,
     required this.api,
     required this.moderating,
+    this.editionId,
   });
 
   final AcervoApi api;
   final bool moderating;
+  final String? editionId;
 
   @override
   State<CatalogCoverRequests> createState() => _CatalogCoverRequestsState();
@@ -26,6 +28,7 @@ class _CatalogCoverRequestsState extends State<CatalogCoverRequests> {
     widget.moderating
         ? 'catalog/cover-requests/moderation'
         : 'catalog/cover-requests',
+    query: widget.editionId == null ? null : {'editionId': widget.editionId!},
   ) as List<dynamic>;
 
   void _reload() => setState(() => _items = _load());
@@ -49,7 +52,14 @@ class _CatalogCoverRequestsState extends State<CatalogCoverRequests> {
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Image.memory(bytes, height: 250, fit: BoxFit.contain),
+                  InteractiveViewer(
+                    child: Image.memory(
+                      bytes,
+                      height: 280,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'Capa para revisão',
+                    ),
+                  ),
                   Text(
                     [
                       row['label'],
@@ -90,9 +100,51 @@ class _CatalogCoverRequestsState extends State<CatalogCoverRequests> {
         ],
       ),
     );
-    if (decision != null && mounted) {
-      await _send('catalog/cover-requests/$id/review', {'status': decision});
-    }
+    if (decision == null || !mounted) return;
+    final reason = decision == 'rejected' ? await _askForReason() : null;
+    if (!mounted || (decision == 'rejected' && reason == null)) return;
+    await _send('catalog/cover-requests/$id/review', {
+      'status': decision,
+      'reason': ?reason,
+    });
+  }
+
+  Future<String?> _askForReason() {
+    final form = GlobalKey<FormState>();
+    var reason = '';
+    return showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Motivo da recusa'),
+        scrollable: true,
+        content: Form(
+          key: form,
+          child: TextFormField(
+            autofocus: true,
+            maxLength: 500,
+            minLines: 2,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              labelText: 'Explique o motivo para quem enviou a capa',
+            ),
+            onChanged: (value) => reason = value.trim(),
+            validator: (_) => reason.isEmpty ? 'Informe o motivo.' : null,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (form.currentState!.validate()) Navigator.pop(dialog, reason);
+            },
+            child: const Text('Confirmar recusa'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _withdraw(String id) async {
@@ -142,13 +194,25 @@ class _CatalogCoverRequestsState extends State<CatalogCoverRequests> {
     }
   }
 
+  String _status(Object? status) => switch (status) {
+    'approved' => 'Aprovada',
+    'rejected' => 'Recusada',
+    _ => 'Em revisão',
+  };
+
   @override
   Widget build(BuildContext context) => FutureBuilder<List<dynamic>>(
     future: _items,
     builder: (context, snapshot) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const ListTile(title: Text('Contribuições de capa')),
+        ListTile(
+          title: Text(
+            widget.editionId == null
+                ? 'Contribuições de capa'
+                : 'Compartilhamento da capa',
+          ),
+        ),
         if (snapshot.connectionState != ConnectionState.done || _busy)
           const LinearProgressIndicator()
         else if (snapshot.hasError)
@@ -157,15 +221,30 @@ class _CatalogCoverRequestsState extends State<CatalogCoverRequests> {
             child: const Text('Tentar carregar as capas'),
           )
         else if (snapshot.data?.isEmpty == true)
-          const ListTile(title: Text('Nenhuma contribuição de capa.')),
+          ListTile(
+            title: Text(
+              widget.editionId == null
+                  ? 'Nenhuma contribuição de capa.'
+                  : 'Privada',
+            ),
+          ),
         for (final row in (snapshot.data ?? const []).whereType<Map>())
           ListTile(
-            title: Text(row['title'] as String),
-            subtitle: Text(switch (row['status']) {
-              'approved' => 'Publicada',
-              'rejected' => 'Recusada',
-              _ => 'Em revisão',
-            }),
+            title: Text(
+              widget.editionId == null
+                  ? row['title'] as String
+                  : _status(row['status']),
+            ),
+            subtitle: widget.editionId != null && row['status'] != 'rejected'
+                ? null
+                : Text(
+                    [
+                      if (widget.editionId == null) _status(row['status']),
+                      if (row['status'] == 'rejected')
+                        row['rejectionReason'] as String? ??
+                            'Motivo não registrado.',
+                    ].join(' · '),
+                  ),
             trailing: TextButton(
               onPressed: _busy
                   ? null

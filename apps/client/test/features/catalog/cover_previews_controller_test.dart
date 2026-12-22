@@ -26,7 +26,38 @@ class _SlowRepository implements CoverRepository {
   }
 }
 
+class _SharedCoverRepository implements SharedEditionCoverRepository {
+  Uint8List? publishedCover;
+  int privateReads = 0;
+
+  @override
+  Future<Uint8List?> load(String id) async =>
+      await loadPrivate(id) ?? await loadShared(id);
+
+  @override
+  Future<Uint8List?> loadPrivate(String id) async {
+    privateReads++;
+    return null;
+  }
+
+  @override
+  Future<Uint8List?> loadShared(String id) async => publishedCover;
+}
+
 void main() {
+  test('reabrir a edição reflete a publicação e a retirada da capa', () async {
+    final repository = _SharedCoverRepository();
+    final controller = CoverPreviewsController(repository);
+    addTearDown(controller.dispose);
+
+    expect(await controller.load('edition'), isNull);
+    repository.publishedCover = Uint8List.fromList([1]);
+    expect(await controller.load('edition'), orderedEquals([1]));
+    repository.publishedCover = null;
+    expect(await controller.load('edition'), isNull);
+    expect(repository.privateReads, 1);
+  });
+
   test(
     'miniaturas privadas também respeitam o limite de três consultas',
     () async {

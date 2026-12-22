@@ -110,6 +110,12 @@ class _ProfileContent extends StatelessWidget {
                           isSocialModerator: session.isSocialModerator,
                           isPremiumAdmin: session.isPremiumAdmin,
                         ),
+                        if (session.isCatalogModerator)
+                          TextButton.icon(
+                            onPressed: () => context.push('/revisar-capas'),
+                            icon: const Icon(LucideIcons.images),
+                            label: const Text('Revisar capas'),
+                          ),
                       ],
                       const SizedBox(height: 12),
                       FilledButton.tonalIcon(

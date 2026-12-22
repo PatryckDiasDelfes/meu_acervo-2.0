@@ -1,3 +1,7 @@
+import 'package:meu_acervo/core/network/acervo_api.dart';
+import 'package:meu_acervo/features/contributions/presentation/widgets/catalog_cover_requests.dart';
+import 'package:provider/provider.dart';
+
 import 'package:meu_acervo/shared/widgets/book_details_header.dart';
 
 import '../../../reading/presentation/widgets/book_review.dart';
@@ -53,6 +57,14 @@ class EditionDetailsPage extends StatelessWidget {
             editCover: () => choose(EditionAction.cover),
           ),
           const SizedBox(height: 12),
+          if (accountId != null && !edition.isPrivate)
+            if (context.read<AcervoApi?>() case final api?)
+              CatalogCoverRequests(
+                key: ValueKey((accountId, edition.id)),
+                api: api,
+                moderating: false,
+                editionId: edition.id,
+              ),
           if (accountId case final owner?)
             BookReadingProfile(storageId: 'account:$owner:${edition.id}'),
           if (accountId case final owner?)

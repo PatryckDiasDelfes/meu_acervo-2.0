@@ -40,10 +40,22 @@ class CoverPreviewsController extends ChangeNotifier {
     }
   }
 
-  Future<Uint8List?> load(String editionId) => _covers.load(
-    editionId,
-    () => _resolver.privateCover(() => _repository.load(editionId)),
-  );
+  Future<Uint8List?> load(String editionId) async {
+    final repository = _repository;
+    if (repository is! SharedEditionCoverRepository) {
+      return _covers.load(
+        editionId,
+        () => _resolver.privateCover(() => repository.load(editionId)),
+      );
+    }
+
+    final personal = await _covers.load(
+      editionId,
+      () => _resolver.privateCover(() => repository.loadPrivate(editionId)),
+    );
+    return personal ??
+        await _resolver.privateCover(() => repository.loadShared(editionId));
+  }
 
   final _external = CoverCache(cacheMisses: false);
   Future<Uint8List?> thumbnail(

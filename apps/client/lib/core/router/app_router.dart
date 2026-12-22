@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/contributions/presentation/widgets/catalog_cover_requests.dart';
+
 import 'route_access.dart';
 
 import 'package:meu_acervo/features/reading/data/epub_history_store.dart';
@@ -109,6 +111,22 @@ GoRouter createAppRouter({
     GoRoute(
       path: '/solicitacoes',
       builder: (_, _) => ContributionsPage(api: api),
+    ),
+    GoRoute(
+      path: '/revisar-capas',
+      redirect: (_, _) => session.isCatalogModerator ? null : '/',
+      builder: (_, _) => Scaffold(
+        appBar: AppBar(title: const Text('Revisar capas')),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 740),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [CatalogCoverRequests(api: api, moderating: true)],
+            ),
+          ),
+        ),
+      ),
     ),
     GoRoute(path: '/social', builder: (_, _) => const SocialPage()),
 
