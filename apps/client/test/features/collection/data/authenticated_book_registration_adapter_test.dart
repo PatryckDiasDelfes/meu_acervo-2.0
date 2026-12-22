@@ -24,6 +24,7 @@ void main() {
     String? editingCopyId,
     Uint8List? coverBytes,
     List<String> history = const ['Compra registrada'],
+    String? operationId = 'stable-operation',
   }) => BookRegistrationDraft(
     title: 'Livro de teste',
     author: 'Autoria',
@@ -44,7 +45,7 @@ void main() {
     ),
     coverBytes: coverBytes,
     editingCopyId: editingCopyId,
-    operationId: 'stable-operation',
+    operationId: operationId,
     metadataOrigin: 'scan',
   );
 
@@ -137,7 +138,7 @@ void main() {
       );
       expect(
         () => AuthenticatedBookRegistrationAdapter.prepare(
-          draft: draft(),
+          draft: draft(operationId: null),
           edition: edition,
           shelfOptions: const {},
           registrationId: ' ',
