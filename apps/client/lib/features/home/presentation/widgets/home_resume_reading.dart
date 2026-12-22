@@ -19,7 +19,18 @@ class HomeResumeReading extends StatefulWidget {
 }
 
 class _HomeResumeReadingState extends State<HomeResumeReading> {
-  late final _book = EpubLibraryRepository(widget.accountId).watchReading();
+  Stream<EpubReadingSummary?>? _book;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _book = EpubLibraryRepository(widget.accountId).watchReading();
+      });
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

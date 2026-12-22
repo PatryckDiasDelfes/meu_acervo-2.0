@@ -194,13 +194,16 @@ class LibraryBrowse {
     final rows = descending ? _sorted!.reversed : _sorted!;
     final selected = shelf;
     final reading = _reading;
+    final filtered = selected == null && reading == null
+        ? rows
+        : rows.where(
+            (row) =>
+                (selected == null || (row['shelf'] ?? '') == selected) &&
+                (reading == null ||
+                    reading((row['edition'] as Row)['id'] as String)),
+          );
     return _pages.read(
-      rows.where(
-        (row) =>
-            (selected == null || (row['shelf'] ?? '') == selected) &&
-            (reading == null ||
-                reading((row['edition'] as Row)['id'] as String)),
-      ),
+      filtered,
       collection,
       offset,
       limit,

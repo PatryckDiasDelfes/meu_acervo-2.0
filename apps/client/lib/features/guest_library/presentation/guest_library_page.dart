@@ -282,13 +282,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
   @override
   Widget build(BuildContext context) {
     final canEdit = c.canEdit;
-    final reading = _readingFilter;
-    final groups = reading == null
-        ? c.visible
-        : [
-            for (final group in c.visible)
-              if (reading(c.readingId(group.first))) group,
-          ];
+    final groups = c.visibleWithReadingFilter(_readingFilter);
     return LibraryScreen(
       name: c.selected.name,
       actions: [

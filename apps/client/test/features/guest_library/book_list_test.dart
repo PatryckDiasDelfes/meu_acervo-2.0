@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/guest_library/presentation/controllers/book_list_controller.dart';
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -11,6 +13,43 @@ import 'package:meu_acervo/features/guest_library/presentation/guest_library_pag
 import 'package:meu_acervo/features/guest_library/presentation/widgets/book_cover.dart';
 
 void main() {
+  test('reusa o filtro de leitura e recalcula quando a busca muda', () {
+    final controller =
+        BookListController(GuestLibrary(() async => throw UnimplementedError()))
+          ..copies = const [
+            GuestCopy(
+              id: 'a',
+              title: 'Aurora',
+              author: 'Ana',
+              location: 'Sala',
+            ),
+            GuestCopy(
+              id: 'b',
+              title: 'Horizonte',
+              author: 'Bia',
+              location: 'Quarto',
+            ),
+          ];
+    var calls = 0;
+    bool favorite(String id) {
+      calls++;
+      return id == 'b';
+    }
+
+    final first = controller.visibleWithReadingFilter(favorite);
+    expect(first.single.first.title, 'Horizonte');
+    for (var i = 0; i < 10; i++) {
+      expect(
+        identical(first, controller.visibleWithReadingFilter(favorite)),
+        isTrue,
+      );
+    }
+    expect(calls, 2);
+    controller.filter = 'Aurora';
+    expect(controller.visibleWithReadingFilter(favorite), isEmpty);
+    expect(calls, 3);
+  });
+
   testWidgets(
     'salva a capa manual quando a consulta de capas não encontra a edição',
     (tester) async {
