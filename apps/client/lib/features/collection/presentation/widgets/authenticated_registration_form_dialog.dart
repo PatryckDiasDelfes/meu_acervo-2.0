@@ -10,6 +10,12 @@ import 'package:meu_acervo/features/collection/presentation/controllers/authenti
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 
+class AuthenticatedRegistrationDialogResult {
+  const AuthenticatedRegistrationDialogResult({required this.queued});
+
+  final bool queued;
+}
+
 /// Authenticated counterpart of the visitor registration form.
 ///
 /// The form returns the neutral draft; it never accesses visitor persistence.
@@ -270,12 +276,16 @@ class _AuthenticatedRegistrationFormDialogState
         bibliographicReviewApproved: reviewApproved,
         editingCopyId: widget.editingCopyId,
       );
-      await widget.registration.save(
+      final result = await widget.registration.save(
         draft: draft,
         edition: widget.edition,
         registrationId: const Uuid().v4(),
       );
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) {
+        Navigator.of(context).pop(
+          AuthenticatedRegistrationDialogResult(queued: result.queued),
+        );
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
