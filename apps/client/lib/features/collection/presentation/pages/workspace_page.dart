@@ -11,8 +11,6 @@ import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/workspace_page_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/widgets/transfer_dialog.dart';
-import 'package:meu_acervo/features/contributions/domain/repositories/contributions_repository.dart';
-import 'package:meu_acervo/features/contributions/presentation/widgets/manual_edition_dialog.dart';
 import 'package:meu_acervo/shared/widgets/library_screen.dart';
 import 'package:meu_acervo/shared/widgets/library_view.dart';
 
@@ -20,6 +18,7 @@ import '../widgets/library_account_menu.dart';
 import '../widgets/workspace_catalog_dialog.dart';
 import '../widgets/workspace_edition_flow.dart';
 import '../widgets/workspace_inventory_flow.dart';
+import '../widgets/workspace_manual_edition_flow.dart';
 import '../widgets/workspace_library_view.dart';
 import '../widgets/workspace_registration_dialogs.dart';
 import '../widgets/authenticated_registration_form_dialog.dart';
@@ -66,39 +65,13 @@ class _WorkspacePageState extends State<WorkspacePage>
   Future<void> _createAcervo() =>
       WorkspaceRegistrationDialogs.createCollection(context);
 
-  Future<Edition?> _createManualEdition({
-    ExternalEdition? suggestion,
-    String? initialIsbn,
-    String? initialTitle,
-    String? initialAuthor,
-  }) {
-    final contributions = _controller.contributions;
-    return showDialog<Edition>(
-      context: context,
-      builder: (_) {
-        final dialog = ManualEditionDialog(
-          suggestion: suggestion,
-          initialTitle: initialTitle,
-          initialAuthor: initialAuthor,
-          initialIsbn: initialIsbn ?? _controller.isbnFromQuery,
-          initialCategory: suggestion == null
-              ? null
-              : _controller.library.searchCategory,
-        );
-        if (_controller.store == null) return dialog;
-        return Provider<ContributionsRepository>.value(
-          value: contributions!,
-          child: dialog,
-        );
-      },
-    );
-  }
-
   Future<void> _addManual({
     ExternalEdition? suggestion,
     String? initialIsbn,
   }) async {
-    final saved = await _createManualEdition(
+    final saved = await WorkspaceManualEditionFlow.createManualEdition(
+      context: context,
+      controller: _controller,
       suggestion: suggestion,
       initialIsbn: initialIsbn,
     );
@@ -119,19 +92,14 @@ class _WorkspacePageState extends State<WorkspacePage>
     required String title,
     required String author,
     required bool manual,
-  }) async {
-    ExternalEdition? suggestion;
-    if (!manual) {
-      suggestion = await _controller.catalog.lookup(isbn);
-      if (!mounted || suggestion == null) return null;
-    }
-    return _createManualEdition(
-      suggestion: suggestion,
-      initialIsbn: isbn,
-      initialTitle: title,
-      initialAuthor: author,
-    );
-  }
+  }) => WorkspaceManualEditionFlow.resolveRegistrationEdition(
+    context: context,
+    controller: _controller,
+    isbn: isbn,
+    title: title,
+    author: author,
+    manual: manual,
+  );
 
   Future<void> _lookupExternal(LibraryController library, String isbn) async {
     if (!identical(library, _controller.library)) return;
