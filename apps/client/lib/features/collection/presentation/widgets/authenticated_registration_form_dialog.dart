@@ -67,7 +67,7 @@ class _AuthenticatedRegistrationFormDialogState
   bool _loadingShelves = false;
   Map<String, String> _shelves = const {};
   int _shelfLoadVersion = 0;
-  String _operationId = const Uuid().v4();
+  final String _operationId = const Uuid().v4();
   String? _attemptFingerprint;
 
   @override
@@ -102,8 +102,9 @@ class _AuthenticatedRegistrationFormDialogState
       final rows = await widget.registration.loadShelves(collectionId);
       if (!mounted ||
           version != _shelfLoadVersion ||
-          _destinationId != collectionId)
+          _destinationId != collectionId) {
         return;
+      }
       setState(() {
         _shelves = rows;
         if (_shelf.isNotEmpty && !rows.values.contains(_shelf)) _shelf = '';
@@ -171,8 +172,9 @@ class _AuthenticatedRegistrationFormDialogState
     if (_saving ||
         _checkingDestination ||
         _loadingShelves ||
-        !_form.currentState!.validate())
+        !_form.currentState!.validate()) {
       return;
+    }
     final volume = _integer(_volume.text)!;
     final total = _integer(_total.text)!;
     if ((_series.text.trim().isNotEmpty &&
