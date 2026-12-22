@@ -22,6 +22,7 @@ class AuthenticatedRegistrationPlan {
     required this.copyMetadata,
     required this.coverBytes,
     required this.metadataOrigin,
+    required this.bibliographicReviewApproved,
   });
 
   final String collectionId;
@@ -31,7 +32,7 @@ class AuthenticatedRegistrationPlan {
   /// True when the entered bibliographic identity differs from the selected
   /// catalog edition and needs an explicit review before persistence.
   bool get requiresBibliographicReview =>
-      bibliography.differsFrom(edition);
+      bibliography.differsFrom(edition) && !bibliographicReviewApproved;
 
   /// Stable registration identity used by the existing registrations route.
   final String registrationId;
@@ -48,6 +49,7 @@ class AuthenticatedRegistrationPlan {
 
   /// Informational source; it does not rewrite an existing catalog edition.
   final String metadataOrigin;
+  final bool bibliographicReviewApproved;
 
   bool get isEditing => copyMetadata.copyId != null;
 }
@@ -146,6 +148,7 @@ class AuthenticatedBookRegistrationAdapter {
           ? null
           : Uint8List.fromList(draft.coverBytes!),
       metadataOrigin: draft.metadataOrigin,
+      bibliographicReviewApproved: draft.bibliographicReviewApproved,
     );
   }
 
