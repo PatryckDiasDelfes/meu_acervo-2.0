@@ -22,7 +22,7 @@ class AuthenticatedRegistrationGateway {
 
   Future<AuthenticatedRegistrationResult> execute(
     AuthenticatedRegistrationPlan plan,
-  ) {
+  ) async {
     final coordinator = AuthenticatedRegistrationCoordinator(
       registerCopies: (registration) async {
         final response = await api.request(
