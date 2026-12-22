@@ -40,9 +40,15 @@ void main() {
     messenger.setMockMethodCallHandler(selector, (_) async => [file.path]);
     addTearDown(() => messenger.setMockMethodCallHandler(selector, null));
     var saves = 0;
+    var shares = 0;
     final client = MockClient((request) async {
       if (request.url.path.endsWith('/settings')) {
         return http.Response('{"maxBytes":2000000}', 200);
+      }
+      if (request.url.path == '/catalog/shared-covers/a') {
+        expect(jsonDecode(request.body), {'consent': true});
+        shares++;
+        return http.Response('{"status":"pending"}', 200);
       }
       expect(request.url.path, '/catalog/editions/a/cover');
       if (request.method == 'GET') return http.Response('', 404);
@@ -96,5 +102,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(saves, 2);
     expect(find.text('Capa privada salva.'), findsOneWidget);
+    expect(shares, 0);
+    final share = find.text('Contribuir com a capa salva');
+    await tester.ensureVisible(share);
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(shares, 0);
+
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Autorizar e enviar'));
+    await tester.pumpAndSettle();
+    expect(shares, 1);
   });
 }

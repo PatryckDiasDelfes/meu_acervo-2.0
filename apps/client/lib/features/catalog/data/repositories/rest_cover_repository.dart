@@ -41,7 +41,12 @@ class RestCoverRepository implements CoverRepository, CatalogCoverRepository {
     } catch (_) {
       // A full disk must not prevent displaying a successful response.
     }
-    return result;
+    if (result != null) return result;
+    return await _api.request(
+      'catalog/shared-covers/$editionId',
+      bytes: true,
+      acceptMissing: true,
+    ) as Uint8List?;
   }
 
   @override

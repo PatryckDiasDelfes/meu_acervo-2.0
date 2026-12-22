@@ -4,3 +4,7 @@ set -eu
 docker exec -i meu-acervo-dev-db-1 sh -ec \
   'PGPASSWORD="${POSTGRES_PASSWORD:?}" psql -w -U postgres -d postgres -v ON_ERROR_STOP=1' \
   < supabase/migrations/20261218172908_admin_roles_and_catalog_health.sql
+
+docker exec -i meu-acervo-dev-db-1 sh -ec \
+  'PGPASSWORD="${POSTGRES_PASSWORD:?}" psql -w -U postgres -d postgres -v ON_ERROR_STOP=1' \
+  < supabase/migrations/20261222000000_catalog_cover_requests.sql

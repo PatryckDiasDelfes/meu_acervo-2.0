@@ -1,3 +1,5 @@
+import '../widgets/catalog_cover_requests.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:meu_acervo/shared/widgets/page_intro.dart';
@@ -78,6 +80,11 @@ class _ContributionsPageState extends State<ContributionsPage> {
                       ? null
                       : (values) => _queue.selectQueue(values.single),
                 ),
+              CatalogCoverRequests(
+                key: ValueKey(_queue.moderating),
+                api: widget.api,
+                moderating: _queue.moderating,
+              ),
               if (_queue.busy) const LinearProgressIndicator(),
               if (_queue.message case final error?)
                 ListTile(

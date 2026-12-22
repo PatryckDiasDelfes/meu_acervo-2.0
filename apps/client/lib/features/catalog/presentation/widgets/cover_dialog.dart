@@ -96,6 +96,37 @@ class _CoverDialogState extends State<CoverDialog> {
     _message = 'Capa privada salva.';
   });
 
+  Future<void> _share() async {
+    final consent = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Contribuir com esta capa'),
+        content: const Text(
+          'Autorizo o envio da capa salva para revisão. Confirmo que posso compartilhar a imagem e que ela corresponde a esta edição. A capa só ficará visível no catálogo após aprovação. Posso retirar a contribuição em Solicitações do catálogo.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Autorizar e enviar'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || consent != true) return;
+    await _run(() async {
+      await widget.api.request(
+        'catalog/shared-covers/${widget.edition.id}',
+        body: {'consent': true},
+      );
+      _message =
+          'Capa enviada para revisão. Acompanhe em Solicitações do catálogo.';
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final image = _candidate ?? _image;
@@ -154,6 +185,14 @@ class _CoverDialogState extends State<CoverDialog> {
                       )
                     : null,
               ),
+              if (_image != null &&
+                  _candidate == null &&
+                  !widget.edition.isPrivate)
+                TextButton.icon(
+                  onPressed: _busy ? null : _share,
+                  icon: const Icon(Icons.send_outlined),
+                  label: const Text('Contribuir com a capa salva'),
+                ),
               Wrap(
                 spacing: 8,
                 children: [
