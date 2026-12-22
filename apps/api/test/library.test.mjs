@@ -591,6 +591,37 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal(liked.liked,true);
     assert.equal((await request(comment+'/removal',one,{})).status,200);
     assert.equal((await request(interactions+'/comments',one)).body.items.length,1);
+    const concurrentDestinations = [randomUUID(), randomUUID()];
+    for (const id of concurrentDestinations) {
+      assert.equal(
+        (await request(`/collection/acervos/${id}`, one, { name: 'Destino concorrente' })).status,
+        200,
+      );
+    }
+    const concurrentMoves = await Promise.all(
+      concurrentDestinations.map(destinationId =>
+        request(`${acervo}/copies/${copy}/destination/${destinationId}`, one, {}),
+      ),
+    );
+    assert.deepEqual(
+      concurrentMoves.map(result => result.status).sort((a, b) => a - b),
+      [200, 409],
+    );
+    const winningDestination =
+      concurrentDestinations[concurrentMoves.findIndex(result => result.status === 200)];
+    const memberships = await Promise.all(
+      [acervoId, destination, ...concurrentDestinations].map(async id => ({
+        id,
+        containsCopy: (await request(`/collection/acervos/${id}/copies`, one)).body.items
+          .some(item => item.id === copy),
+      })),
+    );
+    assert.equal(memberships.filter(item => item.containsCopy).length, 1);
+    assert.equal(
+      memberships.find(item => item.id === winningDestination).containsCopy,
+      true,
+    );
+
     if (process.env.TEST_LIVE_AUTH === '1') {
       const owner = decodeJwt(one).sub;
       assert.equal((await request('/social/following/'+owner,two,{active:true})).status,200);
