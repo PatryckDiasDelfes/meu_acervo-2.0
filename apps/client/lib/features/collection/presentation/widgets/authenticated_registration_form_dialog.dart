@@ -302,11 +302,18 @@ class _AuthenticatedRegistrationFormDialogState
 
   Future<void> _chooseDate() async {
     final now = DateTime.now();
+    final minimum = DateTime(1800);
+    final parsed = DateTime.tryParse(_date);
+    final initial = parsed == null || parsed.isAfter(now)
+        ? now
+        : parsed.isBefore(minimum)
+        ? minimum
+        : parsed;
     final picked = await showDatePicker(
       context: context,
-      firstDate: DateTime(1800),
+      firstDate: minimum,
       lastDate: now,
-      initialDate: _date.isEmpty ? now : DateTime.tryParse(_date) ?? now,
+      initialDate: initial,
     );
     if (picked != null && mounted) {
       setState(() => _date = picked.toIso8601String().split('T').first);

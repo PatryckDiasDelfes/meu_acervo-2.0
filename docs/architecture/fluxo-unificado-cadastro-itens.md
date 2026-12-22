@@ -453,10 +453,23 @@ Invariantes obrigatórias:
 - Criados testes de widget para a moldura e os campos compartilhados.
 
 **Pendências obrigatórias antes da conclusão:**
-- integrar a pré-visualização de capa autenticada e os fluxos de fotografia/leitura de capa onde a plataforma permitir;
-- comparar a árvore visual e a sequência completa das duas rotas em testes de equivalência, incluindo edição;
+- pré-visualização de capa autenticada, seleção por galeria/câmera e leitura OCR da capa foram integradas por serviços compartilhados na camada de catálogo;
+- ampliar os testes de equivalência para validar as duas rotas completas e os estados de edição (a composição compartilhada e sua ordem já possuem teste de widget);
 - implementar e testar rascunhos autenticados isolados por conta/dispositivo, sem reutilizar o rascunho visitante;
-- testar cadastro offline, retomada após falha parcial, sincronização e troca de conta;
-- executar a bateria Flutter e os builds Android/Web após as mudanças.
+- concluir a execução integral da bateria Flutter e confirmar os testes offline/retomada/sincronização na execução mais recente;
+- executar os builds Android/Web após a bateria Flutter; os testes manuais em dispositivos físicos permanecem necessários.
 
 **Validação:** CI acionada para os commits desta etapa; resultados ainda pendentes. Não declarar a etapa aprovada até que a execução mais recente conclua com sucesso.
+
+
+### Etapa 6 — cobertura de capa e edição de estante
+
+- Os serviços de seleção de imagem, fotografia, OCR e revisão da foto foram movidos para `catalog/data` e `catalog/presentation`. Os caminhos antigos do visitante permanecem como reexports de compatibilidade.
+- Visitante e autenticado agora utilizam os mesmos serviços de capa: galeria, câmera, OCR, revisão do texto reconhecido, opções externas e seleção manual.
+- A pré-visualização autenticada usa `CoverPreviewsController` e respeita `allowsExternalCover`.
+- O formulário autenticado passou a carregar e editar a estante atual do exemplar, normalizando o nome legado para o identificador da estante.
+- Os campos de inventário compartilhados preservam o teclado decimal e normalizam os valores antes de atualizar o modelo visitante.
+- O wrapper visitante atualiza seus controladores quando recebe outro `InventoryEditor`, preservando a edição e a recuperação.
+- Os seletores de acervo continuam bloqueados durante a edição autenticada porque a transferência entre acervos é uma operação transacional separada; não será simulada como simples alteração de metadados.
+
+**Validação pendente:** a execução anterior aprovou formatação e análise estática, mas a bateria Flutter apontou overflow no teste de widget do inventário por falta de rolagem no harness. O teste foi ajustado para usar `SingleChildScrollView`; a nova execução precisa confirmar a correção e concluir os builds. Os jobs Docker continuam sujeitos ao limite externo do registry.
