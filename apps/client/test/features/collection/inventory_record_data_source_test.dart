@@ -45,11 +45,14 @@ void main() {
     );
   });
 
-  test('writes inventory without legacy history payload', () async {
+  test('writes inventory preserving textual history', () async {
     final api = _RecordingApi();
     final record = InventoryRecord(api, 'collection-1', 'copy-2');
 
-    await record.save(Inventory(), 'Bom');
+    await record.save(
+      const Inventory(history: ['Compra registrada', 'Recebido em troca']),
+      'Bom',
+    );
 
     final call = api.calls.single;
     expect(
@@ -57,6 +60,6 @@ void main() {
       startsWith('collection/acervos/collection-1/copies/copy-2/inventory/'),
     );
     expect(call.body?['condition'], 'Bom');
-    expect(call.body?.containsKey('history'), isFalse);
+    expect(call.body?['history'], ['Compra registrada', 'Recebido em troca']);
   });
 }
