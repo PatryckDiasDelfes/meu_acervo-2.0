@@ -114,6 +114,7 @@ void main() {
   test('prepares the complete draft and refreshes after remote save', () async {
     final repository = _Repository();
     final library = LibraryController(repository, accountId: 'account-1')
+      ..acervos = const [Acervo(id: 'collection-1', name: 'Meu Acervo')]
       ..selected = const Acervo(id: 'collection-1', name: 'Meu Acervo');
     final executor = _Executor(saved);
     final controller = AuthenticatedBookRegistrationController(
@@ -161,6 +162,39 @@ void main() {
       throwsA(isA<Exception>()),
     );
     expect(executor.calls, 0);
+    expect(repository.copyLoads, 0);
+    controller.dispose();
+    library.dispose();
+  });
+
+  test('allows an explicit destination other than the current selection', () async {
+    final repository = _Repository();
+    final library = LibraryController(repository, accountId: 'account-1')
+      ..acervos = const [
+        Acervo(id: 'collection-1', name: 'Meu Acervo'),
+        Acervo(id: 'collection-2', name: 'Leituras'),
+      ]
+      ..selected = const Acervo(id: 'collection-1', name: 'Meu Acervo');
+    final executor = _Executor(saved);
+    var loadedShelfCollection = '';
+    final controller = AuthenticatedBookRegistrationController(
+      library: library,
+      executor: executor,
+      loadShelves: (id) async {
+        loadedShelfCollection = id;
+        return {'shelf-2': 'Estante A'};
+      },
+    );
+
+    await controller.save(
+      draft: draft(destination: 'collection-2'),
+      edition: edition,
+      registrationId: 'fallback-id',
+    );
+
+    expect(loadedShelfCollection, 'collection-2');
+    expect(executor.received!.collectionId, 'collection-2');
+    expect(executor.received!.shelfId, 'shelf-2');
     expect(repository.copyLoads, 0);
     controller.dispose();
     library.dispose();
