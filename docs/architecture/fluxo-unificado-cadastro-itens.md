@@ -286,6 +286,7 @@ Invariantes obrigatórias:
 - `CoverRepository` agora define `save`; `RestCoverRepository` envia bytes em base64 ao endpoint privado existente e preserva o cache local como operação auxiliar.
 - `OfflineLibrary` aceita gravação de capa como comando da fila, mantém o payload dentro do cofre criptografado da conta e guarda uma cópia local quando ela cabe no limite do cache. A fila envia registration, lote opcional de estante, inventário por exemplar e capa em ordem.
 - A criação offline retorna IDs locais para o coordenador. Após a confirmação remota da registration, a fila associa os IDs reais e resolve esses IDs nas operações dependentes.
+- `OfflineLibrary.withQueuedCommands` mantém a sincronização suspensa durante a execução do coordenador e aguarda uma sincronização anterior terminar. Isso impede que a fila seja esvaziada e o snapshot remoto substitua IDs locais entre registration e inventory.
 - Criado `AuthenticatedRegistrationGateway`, conectando o coordenador aos comandos de registration, inventory e cover. A confirmação de histórico offline só ocorre depois de a operação estar gravada na fila criptografada.
 
 #### Segurança e impacto no banco
