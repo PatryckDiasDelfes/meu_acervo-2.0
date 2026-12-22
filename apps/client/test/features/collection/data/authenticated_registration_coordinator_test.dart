@@ -74,6 +74,7 @@ void main() {
           expect(collectionId, 'collection-1');
           expect(condition, 'Muito bom');
           expect(plan.copyMetadata.inventory.history, ['Compra registrada']);
+          return const AuthenticatedInventoryReceipt(historyPersisted: true);
         },
         saveCover: (editionId, bytes) async {
           calls.add('cover:$editionId');
@@ -114,6 +115,7 @@ void main() {
           required plan,
         }) async {
           inventoryCalls.add(copyId);
+          return const AuthenticatedInventoryReceipt(historyPersisted: true);
         },
         saveCover: (_, _) async {},
       );
@@ -140,7 +142,7 @@ void main() {
           required operationId,
           required condition,
           required plan,
-        }) async {},
+        }) async => const AuthenticatedInventoryReceipt(historyPersisted: true),
         saveCover: (_, _) async {},
       );
 
@@ -167,6 +169,7 @@ void main() {
           if (copyId == 'copy-2' && shouldFail) {
             throw StateError('temporary failure');
           }
+          return const AuthenticatedInventoryReceipt(historyPersisted: true);
         },
         saveCover: (_, _) async {},
       );
@@ -195,6 +198,7 @@ void main() {
           required plan,
         }) async {
           retryIds.add(operationId);
+          return const AuthenticatedInventoryReceipt(historyPersisted: true);
         },
         saveCover: (_, _) async {},
       );
@@ -212,7 +216,7 @@ void main() {
           required operationId,
           required condition,
           required plan,
-        }) async {},
+        }) async => const AuthenticatedInventoryReceipt(historyPersisted: true),
         saveCover: (_, _) async => throw StateError('cover unavailable'),
       );
 
@@ -222,6 +226,30 @@ void main() {
           isA<AuthenticatedRegistrationFailure>()
               .having((e) => e.stage, 'stage', AuthenticatedRegistrationStage.cover)
               .having((e) => e.completedInventoryCopyIds, 'completed', ['copy-1', 'copy-2']),
+        ),
+      );
+    });
+
+    test('does not report inventory complete when legacy history was dropped', () async {
+      final coordinator = AuthenticatedRegistrationCoordinator(
+        registerCopies: (_) async => ['copy-1', 'copy-2'],
+        saveInventory: ({
+          required collectionId,
+          required copyId,
+          required operationId,
+          required condition,
+          required plan,
+        }) async => const AuthenticatedInventoryReceipt(historyPersisted: false),
+        saveCover: (_, _) async {},
+      );
+
+      await expectLater(
+        coordinator.execute(makePlan()),
+        throwsA(
+          isA<AuthenticatedRegistrationFailure>()
+              .having((e) => e.stage, 'stage', AuthenticatedRegistrationStage.inventory)
+              .having((e) => e.completedInventoryCopyIds, 'completed', isEmpty)
+              .having((e) => e.cause, 'cause', isA<LibraryFailure>()),
         ),
       );
     });
@@ -238,6 +266,7 @@ void main() {
           required plan,
         }) async {
           inventoryCalled = true;
+          return const AuthenticatedInventoryReceipt(historyPersisted: true);
         },
         saveCover: (_, _) async {},
       );
