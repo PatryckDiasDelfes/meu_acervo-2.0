@@ -207,7 +207,7 @@ class SyncPage extends StatelessWidget {
                         'Cadastro ${recovery.registrationId.length > 8 ? recovery.registrationId.substring(0, 8) : recovery.registrationId}',
                       ),
                       subtitle: Text(
-                        '${recovery.copyCount} exemplar(es) • '
+                        'Acervo ${recovery.collectionId} • ${recovery.copyCount} exemplar(es) • '
                         '${recovery.registrationPending ? 'cadastro aguardando confirmação' : 'cadastro confirmado'} • '
                         '${recovery.pendingInventoryCopyCount} exemplar(es) com inventário pendente',
                       ),
