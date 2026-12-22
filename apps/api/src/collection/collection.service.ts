@@ -262,7 +262,7 @@ export class CollectionService {
 
   saveInventory(owner: string, acervo: string, copy: string, id: string, input: InventoryInput) {
     const { volume, total, paid, value, date, condition, source } = input;
-    const historyNote = encodeInventoryHistory(input.history);
+    const historyPayload = encodeInventoryHistory(input.history);
     const series = input.series.trim();
     if (series ? !volume || (total && total < volume) : volume || total)
       throw new BadRequestException('Confira a série e o volume.');
@@ -288,7 +288,7 @@ export class CollectionService {
         const existing = prior.rows[0];
         if (
           existing.copy_id !== copy.toLowerCase() ||
-          JSON.stringify(existing.history ?? []) !== historyNote ||
+          JSON.stringify(existing.history ?? []) !== historyPayload ||
           existing.series !== series ||
           existing.volume !== volume ||
           existing.total !== total ||
@@ -305,7 +305,7 @@ export class CollectionService {
       await db.query(
         `insert into collection.acquisition_history(id,owner_id,copy_id,series,volume,total,paid_value,origin,acquired_at,history)
         values($1,$2,$3,$4,$5,$6,$7::numeric/100,$8,$9,$10::jsonb)`,
-        [id, owner, copy, series, volume, total, paid, source, date || null, historyNote],
+        [id, owner, copy, series, volume, total, paid, source, date || null, historyPayload],
       );
       await db.query(
         'insert into collection.item_condition_history(id,owner_id,copy_id,condition) values($1,$2,$3,$4)',
