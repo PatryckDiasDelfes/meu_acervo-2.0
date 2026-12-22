@@ -4,7 +4,7 @@ import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/collection/data/authenticated_book_registration_adapter.dart';
 import 'package:meu_acervo/features/collection/data/authenticated_registration_coordinator.dart';
-import 'package:meu_acervo/features/collection/domain/authenticated_registration_executor.dart';
+import 'package:meu_acervo/features/collection/data/authenticated_registration_executor.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
 import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
 import 'package:meu_acervo/features/collection/domain/repositories/library_repository.dart';
