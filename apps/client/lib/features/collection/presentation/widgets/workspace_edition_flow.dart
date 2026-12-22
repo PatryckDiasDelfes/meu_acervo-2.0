@@ -28,6 +28,7 @@ class WorkspaceEditionFlow {
     required Future<void> Function(Edition) register,
     required Future<void> Function(Edition) cover,
     required Future<void> Function(Edition) editMetadata,
+    required Future<bool> Function(Copy, Map<String, dynamic>) editCopy,
   }) async {
     final acervo = library.selected;
     if (acervo == null) return;
@@ -90,7 +91,11 @@ class WorkspaceEditionFlow {
             await Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => InventoryRecordPage(record, data),
+                builder: (_) => InventoryRecordPage(
+                  record,
+                  data,
+                  onEdit: () => editCopy(choice.copy, data),
+                ),
               ),
             );
           }
