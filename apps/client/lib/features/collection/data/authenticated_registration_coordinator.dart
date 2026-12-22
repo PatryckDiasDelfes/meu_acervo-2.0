@@ -4,8 +4,9 @@ import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/features/collection/data/authenticated_book_registration_adapter.dart';
 import 'package:uuid/uuid.dart';
 
-typedef RegisterAuthenticatedCopies =
-    Future<List<String>> Function(AuthenticatedRegistrationPlan plan);
+typedef RegisterAuthenticatedCopies = Future<List<String>> Function(
+  AuthenticatedRegistrationPlan plan,
+);
 
 typedef SaveAuthenticatedCopyInventory =
     Future<AuthenticatedInventoryReceipt> Function({
@@ -16,8 +17,10 @@ typedef SaveAuthenticatedCopyInventory =
       required AuthenticatedRegistrationPlan plan,
     });
 
-typedef SaveAuthenticatedEditionCover =
-    Future<void> Function(String editionId, Uint8List bytes);
+typedef SaveAuthenticatedEditionCover = Future<void> Function(
+  String editionId,
+  Uint8List bytes,
+);
 
 /// Which durable step failed while applying a registration plan.
 enum AuthenticatedRegistrationStage { register, inventory, cover }

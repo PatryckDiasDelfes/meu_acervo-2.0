@@ -90,8 +90,9 @@ class _AuthenticatedRegistrationFormDialogState
     if (!widget.isEditing) _loadShelves(_destinationId);
   }
 
-  String _moneyText(int cents) =>
-      cents <= 0 ? '' : '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
+  String _moneyText(int cents) => cents <= 0
+      ? ''
+      : '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
 
   Future<void> _loadShelves(String collectionId) async {
     final version = ++_shelfLoadVersion;
@@ -99,8 +100,10 @@ class _AuthenticatedRegistrationFormDialogState
     setState(() => _loadingShelves = true);
     try {
       final rows = await widget.registration.loadShelves(collectionId);
-      if (!mounted || version != _shelfLoadVersion ||
-          _destinationId != collectionId) return;
+      if (!mounted ||
+          version != _shelfLoadVersion ||
+          _destinationId != collectionId)
+        return;
       setState(() {
         _shelves = rows;
         if (_shelf.isNotEmpty && !rows.values.contains(_shelf)) _shelf = '';
@@ -108,7 +111,9 @@ class _AuthenticatedRegistrationFormDialogState
     } catch (_) {
       if (mounted && version == _shelfLoadVersion) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Não foi possível carregar as estantes.')),
+          const SnackBar(
+            content: Text('Não foi possível carregar as estantes.'),
+          ),
         );
       }
     } finally {
@@ -149,8 +154,9 @@ class _AuthenticatedRegistrationFormDialogState
     }
   }
 
-  String? _validateMoney(String? value) =>
-      _money(value ?? '') == null ? 'Informe um valor válido, por exemplo 29,90.' : null;
+  String? _validateMoney(String? value) => _money(value ?? '') == null
+      ? 'Informe um valor válido, por exemplo 29,90.'
+      : null;
 
   String? _validateInteger(String? value) {
     final number = _integer(value ?? '');
@@ -162,13 +168,19 @@ class _AuthenticatedRegistrationFormDialogState
   }
 
   Future<void> _save() async {
-    if (_saving || _checkingDestination || _loadingShelves ||
-        !_form.currentState!.validate()) return;
+    if (_saving ||
+        _checkingDestination ||
+        _loadingShelves ||
+        !_form.currentState!.validate())
+      return;
     final volume = _integer(_volume.text)!;
     final total = _integer(_total.text)!;
     if ((_series.text.trim().isNotEmpty &&
-            (volume < 1 || volume > 10000 || total < 0 ||
-                total > 10000 || (total > 0 && volume > total))) ||
+            (volume < 1 ||
+                volume > 10000 ||
+                total < 0 ||
+                total > 10000 ||
+                (total > 0 && volume > total))) ||
         (_series.text.trim().isEmpty && (volume > 0 || total > 0))) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Confira série, volume e total.')),
@@ -184,7 +196,9 @@ class _AuthenticatedRegistrationFormDialogState
     if (history.length > 100 || history.any((entry) => entry.length > 500)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('O histórico aceita até 100 entradas de 500 caracteres cada.'),
+          content: Text(
+            'O histórico aceita até 100 entradas de 500 caracteres cada.',
+          ),
         ),
       );
       return;
@@ -228,7 +242,9 @@ class _AuthenticatedRegistrationFormDialogState
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Não foi possível verificar os exemplares existentes. Tente novamente.'),
+              content: Text(
+                'Não foi possível verificar os exemplares existentes. Tente novamente.',
+              ),
             ),
           );
         }
@@ -251,8 +267,14 @@ class _AuthenticatedRegistrationFormDialogState
             'Os dados digitados diferem da edição selecionada. O cadastro continuará vinculado à edição do catálogo; estes valores não substituirão os metadados compartilhados. Para corrigir a edição, use o fluxo de correção do catálogo. Deseja continuar?',
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Revisar')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Confirmar dados')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Revisar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Confirmar dados'),
+            ),
           ],
         ),
       );
@@ -322,14 +344,17 @@ class _AuthenticatedRegistrationFormDialogState
         registrationId: _operationId,
       );
       if (mounted) {
-        Navigator.of(context).pop(
-          AuthenticatedRegistrationDialogResult(queued: result.queued),
-        );
+        Navigator.of(context)
+            .pop(AuthenticatedRegistrationDialogResult(queued: result.queued));
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(widget.registration.error ?? 'Falha ao salvar: $error')),
+          SnackBar(
+            content: Text(
+              widget.registration.error ?? 'Falha ao salvar: $error',
+            ),
+          ),
         );
       }
     } finally {
@@ -340,7 +365,16 @@ class _AuthenticatedRegistrationFormDialogState
   @override
   void dispose() {
     for (final field in [
-      _title, _author, _isbn, _source, _series, _volume, _total, _paid, _value, _history,
+      _title,
+      _author,
+      _isbn,
+      _source,
+      _series,
+      _volume,
+      _total,
+      _paid,
+      _value,
+      _history,
     ]) {
       field.dispose();
     }
@@ -350,7 +384,9 @@ class _AuthenticatedRegistrationFormDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.isEditing ? 'Editar exemplar' : 'Adicionar exemplar ao acervo'),
+      title: Text(
+        widget.isEditing ? 'Editar exemplar' : 'Adicionar exemplar ao acervo',
+      ),
       content: SizedBox(
         width: 560,
         child: Form(
@@ -363,10 +399,15 @@ class _AuthenticatedRegistrationFormDialogState
                 DropdownButtonFormField<String>(
                   key: ValueKey(_destinationId),
                   initialValue: _destinationId.isEmpty ? null : _destinationId,
-                  decoration: const InputDecoration(labelText: 'Acervo de destino'),
+                  decoration: const InputDecoration(
+                    labelText: 'Acervo de destino',
+                  ),
                   items: [
                     for (final acervo in widget.library.acervos)
-                      DropdownMenuItem(value: acervo.id, child: Text(acervo.name)),
+                      DropdownMenuItem(
+                        value: acervo.id,
+                        child: Text(acervo.name),
+                      ),
                   ],
                   onChanged: _saving || widget.isEditing
                       ? null
@@ -387,7 +428,9 @@ class _AuthenticatedRegistrationFormDialogState
                   controller: _title,
                   readOnly: widget.isEditing,
                   decoration: const InputDecoration(labelText: 'Título'),
-                  validator: (v) => v == null || v.trim().isEmpty ? 'Informe o título.' : null,
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Informe o título.'
+                      : null,
                 ),
                 TextFormField(
                   controller: _author,
@@ -399,21 +442,24 @@ class _AuthenticatedRegistrationFormDialogState
                   readOnly: widget.isEditing,
                   decoration: const InputDecoration(labelText: 'ISBN'),
                 ),
-                if (!widget.isEditing) TextFormField(
-                  initialValue: '1',
-                  decoration: const InputDecoration(labelText: 'Quantidade'),
-                  keyboardType: TextInputType.number,
-                  validator: (v) {
-                    final n = int.tryParse(v ?? '');
-                    return n == null || n < 1 || n > 1000
-                        ? 'Informe uma quantidade entre 1 e 1000.'
-                        : null;
-                  },
-                  onChanged: (v) => _quantity = int.tryParse(v) ?? 0,
-                ),
+                if (!widget.isEditing)
+                  TextFormField(
+                    initialValue: '1',
+                    decoration: const InputDecoration(labelText: 'Quantidade'),
+                    keyboardType: TextInputType.number,
+                    validator: (v) {
+                      final n = int.tryParse(v ?? '');
+                      return n == null || n < 1 || n > 1000
+                          ? 'Informe uma quantidade entre 1 e 1000.'
+                          : null;
+                    },
+                    onChanged: (v) => _quantity = int.tryParse(v) ?? 0,
+                  ),
                 TextFormField(
                   initialValue: _condition,
-                  decoration: const InputDecoration(labelText: 'Estado de conservação'),
+                  decoration: const InputDecoration(
+                    labelText: 'Estado de conservação',
+                  ),
                   maxLength: 80,
                   onChanged: (v) => _condition = v,
                 ),
@@ -428,24 +474,28 @@ class _AuthenticatedRegistrationFormDialogState
                 ],
                 const SizedBox(height: 8),
                 if (!widget.isEditing) const Text('Capa da edição'),
-                if (!widget.isEditing) ManualCoverActions(
-                  maxBytes: 2000000,
-                  enabled: !_saving,
-                  select: (bytes) => setState(() => _cover = bytes),
-                  identity: () => (
-                    isbn: _isbn.text,
-                    title: _title.text,
-                    author: _author.text,
-                    publisher: '',
+                if (!widget.isEditing)
+                  ManualCoverActions(
+                    maxBytes: 2000000,
+                    enabled: !_saving,
+                    select: (bytes) => setState(() => _cover = bytes),
+                    identity: () => (
+                      isbn: _isbn.text,
+                      title: _title.text,
+                      author: _author.text,
+                      publisher: '',
+                    ),
                   ),
-                ),
-                if (_cover != null) const Text('Capa personalizada selecionada.'),
+                if (_cover != null)
+                  const Text('Capa personalizada selecionada.'),
                 const Divider(),
                 const Text('Aquisição, valores e série'),
                 TextFormField(
                   controller: _source,
                   maxLength: 120,
-                  decoration: const InputDecoration(labelText: 'Origem da aquisição'),
+                  decoration: const InputDecoration(
+                    labelText: 'Origem da aquisição',
+                  ),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -455,14 +505,22 @@ class _AuthenticatedRegistrationFormDialogState
                 ),
                 TextFormField(
                   controller: _paid,
-                  decoration: const InputDecoration(labelText: 'Preço pago por exemplar (R\$)'),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Preço pago por exemplar (R\$)',
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   validator: _validateMoney,
                 ),
                 TextFormField(
                   controller: _value,
-                  decoration: const InputDecoration(labelText: 'Avaliação por exemplar (R\$)'),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Avaliação por exemplar (R\$)',
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   validator: _validateMoney,
                 ),
                 TextFormField(
@@ -480,11 +538,15 @@ class _AuthenticatedRegistrationFormDialogState
                   controller: _history,
                   minLines: 2,
                   maxLines: 5,
-                  decoration: const InputDecoration(labelText: 'Histórico de aquisição (uma entrada por linha)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Histórico de aquisição (uma entrada por linha)',
+                  ),
                 ),
                 TextFormField(
                   controller: _total,
-                  decoration: const InputDecoration(labelText: 'Total de volumes (opcional)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Total de volumes (opcional)',
+                  ),
                   keyboardType: TextInputType.number,
                   validator: _validateInteger,
                 ),
@@ -499,8 +561,16 @@ class _AuthenticatedRegistrationFormDialogState
           child: const Text('Cancelar'),
         ),
         FilledButton(
-          onPressed: _saving || _checkingDestination || _loadingShelves ? null : _save,
-          child: Text(_saving ? 'Salvando...' : widget.isEditing ? 'Salvar alterações' : 'Salvar exemplar'),
+          onPressed: _saving || _checkingDestination || _loadingShelves
+              ? null
+              : _save,
+          child: Text(
+            _saving
+                ? 'Salvando...'
+                : widget.isEditing
+                ? 'Salvar alterações'
+                : 'Salvar exemplar',
+          ),
         ),
       ],
     );

@@ -86,29 +86,28 @@ void main() {
     int quantity = 2,
     String shelf = 'Estante A',
     String? editingCopyId,
-  }) =>
-      BookRegistrationDraft(
-        title: 'Livro',
-        author: 'Autoria',
-        isbn: '9780000000000',
-        destinationId: destination,
-        shelf: shelf,
-        quantity: quantity,
-        condition: 'Muito bom',
-        inventory: const RegistrationInventory(
-          series: 'Coleção',
-          volume: 2,
-          total: 10,
-          paid: 2590,
-          value: 3200,
-          date: '2026-12-20',
-          source: 'Sebo',
-          history: ['Compra registrada'],
-        ),
-        operationId: 'registration-1',
-        metadataOrigin: 'visitor-form',
-        editingCopyId: editingCopyId,
-      );
+  }) => BookRegistrationDraft(
+    title: 'Livro',
+    author: 'Autoria',
+    isbn: '9780000000000',
+    destinationId: destination,
+    shelf: shelf,
+    quantity: quantity,
+    condition: 'Muito bom',
+    inventory: const RegistrationInventory(
+      series: 'Coleção',
+      volume: 2,
+      total: 10,
+      paid: 2590,
+      value: 3200,
+      date: '2026-12-20',
+      source: 'Sebo',
+      history: ['Compra registrada'],
+    ),
+    operationId: 'registration-1',
+    metadataOrigin: 'visitor-form',
+    editingCopyId: editingCopyId,
+  );
 
   const saved = AuthenticatedRegistrationResult(
     registrationId: 'registration-1',
@@ -148,90 +147,99 @@ void main() {
     library.dispose();
   });
 
-  test('rejects a destination outside the account before calling the executor', () async {
-    final repository = _Repository();
-    final library = LibraryController(repository, accountId: 'account-1')
-      ..acervos = const [Acervo(id: 'other-collection', name: 'Outro')]
-      ..selected = const Acervo(id: 'other-collection', name: 'Outro');
-    final executor = _Executor(saved);
-    final controller = AuthenticatedBookRegistrationController(
-      library: library,
-      executor: executor,
-      loadShelves: (_) async => const {},
-    );
+  test(
+    'rejects a destination outside the account before calling the executor',
+    () async {
+      final repository = _Repository();
+      final library = LibraryController(repository, accountId: 'account-1')
+        ..acervos = const [Acervo(id: 'other-collection', name: 'Outro')]
+        ..selected = const Acervo(id: 'other-collection', name: 'Outro');
+      final executor = _Executor(saved);
+      final controller = AuthenticatedBookRegistrationController(
+        library: library,
+        executor: executor,
+        loadShelves: (_) async => const {},
+      );
 
-    await expectLater(
-      controller.save(
-        draft: draft(),
+      await expectLater(
+        controller.save(
+          draft: draft(),
+          edition: edition,
+          registrationId: 'fallback-id',
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect(executor.calls, 0);
+      expect(repository.copyLoads, 0);
+      controller.dispose();
+      library.dispose();
+    },
+  );
+
+  test(
+    'allows an explicit destination other than the current selection',
+    () async {
+      final repository = _Repository();
+      final library = LibraryController(repository, accountId: 'account-1')
+        ..acervos = const [
+          Acervo(id: 'collection-1', name: 'Meu Acervo'),
+          Acervo(id: 'collection-2', name: 'Leituras'),
+        ]
+        ..selected = const Acervo(id: 'collection-1', name: 'Meu Acervo');
+      final executor = _Executor(saved);
+      var loadedShelfCollection = '';
+      final controller = AuthenticatedBookRegistrationController(
+        library: library,
+        executor: executor,
+        loadShelves: (id) async {
+          loadedShelfCollection = id;
+          return {'shelf-2': 'Estante A'};
+        },
+      );
+
+      await controller.save(
+        draft: draft(destination: 'collection-2'),
         edition: edition,
         registrationId: 'fallback-id',
-      ),
-      throwsA(isA<Exception>()),
-    );
-    expect(executor.calls, 0);
-    expect(repository.copyLoads, 0);
-    controller.dispose();
-    library.dispose();
-  });
+      );
 
-  test('allows an explicit destination other than the current selection', () async {
-    final repository = _Repository();
-    final library = LibraryController(repository, accountId: 'account-1')
-      ..acervos = const [
-        Acervo(id: 'collection-1', name: 'Meu Acervo'),
-        Acervo(id: 'collection-2', name: 'Leituras'),
-      ]
-      ..selected = const Acervo(id: 'collection-1', name: 'Meu Acervo');
-    final executor = _Executor(saved);
-    var loadedShelfCollection = '';
-    final controller = AuthenticatedBookRegistrationController(
-      library: library,
-      executor: executor,
-      loadShelves: (id) async {
-        loadedShelfCollection = id;
-        return {'shelf-2': 'Estante A'};
-      },
-    );
+      expect(loadedShelfCollection, 'collection-2');
+      expect(executor.received!.collectionId, 'collection-2');
+      expect(executor.received!.shelfId, 'shelf-2');
+      expect(repository.copyLoads, 0);
+      controller.dispose();
+      library.dispose();
+    },
+  );
 
-    await controller.save(
-      draft: draft(destination: 'collection-2'),
-      edition: edition,
-      registrationId: 'fallback-id',
-    );
+  test(
+    'prepares an existing copy edit without changing its identity',
+    () async {
+      final repository = _Repository();
+      final library = LibraryController(repository, accountId: 'account-1')
+        ..acervos = const [Acervo(id: 'collection-1', name: 'Meu Acervo')]
+        ..selected = const Acervo(id: 'collection-1', name: 'Meu Acervo');
+      final executor = _Executor(saved);
+      final controller = AuthenticatedBookRegistrationController(
+        library: library,
+        executor: executor,
+        loadShelves: (_) async => const {},
+      );
 
-    expect(loadedShelfCollection, 'collection-2');
-    expect(executor.received!.collectionId, 'collection-2');
-    expect(executor.received!.shelfId, 'shelf-2');
-    expect(repository.copyLoads, 0);
-    controller.dispose();
-    library.dispose();
-  });
+      await controller.save(
+        draft: draft(quantity: 1, editingCopyId: 'copy-existing', shelf: ''),
+        edition: edition,
+        registrationId: 'edit-operation',
+      );
 
-  test('prepares an existing copy edit without changing its identity', () async {
-    final repository = _Repository();
-    final library = LibraryController(repository, accountId: 'account-1')
-      ..acervos = const [Acervo(id: 'collection-1', name: 'Meu Acervo')]
-      ..selected = const Acervo(id: 'collection-1', name: 'Meu Acervo');
-    final executor = _Executor(saved);
-    final controller = AuthenticatedBookRegistrationController(
-      library: library,
-      executor: executor,
-      loadShelves: (_) async => const {},
-    );
-
-    await controller.save(
-      draft: draft(quantity: 1, editingCopyId: 'copy-existing', shelf: ''),
-      edition: edition,
-      registrationId: 'edit-operation',
-    );
-
-    expect(executor.received!.isEditing, isTrue);
-    expect(executor.received!.copyMetadata.copyId, 'copy-existing');
-    expect(executor.received!.quantity, 1);
-    expect(repository.copyLoads, 1);
-    controller.dispose();
-    library.dispose();
-  });
+      expect(executor.received!.isEditing, isTrue);
+      expect(executor.received!.copyMetadata.copyId, 'copy-existing');
+      expect(executor.received!.quantity, 1);
+      expect(repository.copyLoads, 1);
+      controller.dispose();
+      library.dispose();
+    },
+  );
 
   test('does not replace local state after an offline queued save', () async {
     final repository = _Repository();

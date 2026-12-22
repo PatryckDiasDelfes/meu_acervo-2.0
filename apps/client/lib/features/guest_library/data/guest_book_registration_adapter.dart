@@ -40,18 +40,16 @@ class GuestBookRegistrationAdapter {
   /// An explicit [copyId] wins; otherwise an editing draft preserves its
   /// original copy identity. New registrations keep the visitor's historical
   /// empty-id convention so GuestLibrary.save continues generating IDs.
-  static GuestCopy toGuestCopy(
-    BookRegistrationDraft draft, {
-    String? copyId,
-  }) => GuestCopy(
-    id: copyId ?? draft.editingCopyId ?? '',
-    title: draft.title,
-    author: draft.author,
-    isbn: draft.isbn,
-    location: draft.shelf,
-    condition: draft.condition,
-    inventory: toInventory(draft.inventory),
-  );
+  static GuestCopy toGuestCopy(BookRegistrationDraft draft, {String? copyId}) =>
+      GuestCopy(
+        id: copyId ?? draft.editingCopyId ?? '',
+        title: draft.title,
+        author: draft.author,
+        isbn: draft.isbn,
+        location: draft.shelf,
+        condition: draft.condition,
+        inventory: toInventory(draft.inventory),
+      );
 
   static RegistrationInventory _inventoryToDraft(Inventory value) =>
       RegistrationInventory(
@@ -65,15 +63,14 @@ class GuestBookRegistrationAdapter {
         history: List<String>.unmodifiable(value.history),
       );
 
-  static Inventory toInventory(RegistrationInventory value) =>
-      Inventory(
-        series: value.series,
-        volume: value.volume,
-        total: value.total,
-        paid: value.paid,
-        value: value.value,
-        date: value.date,
-        source: value.source,
-        history: List<String>.unmodifiable(value.history),
-      );
+  static Inventory toInventory(RegistrationInventory value) => Inventory(
+    series: value.series,
+    volume: value.volume,
+    total: value.total,
+    paid: value.paid,
+    value: value.value,
+    date: value.date,
+    source: value.source,
+    history: List<String>.unmodifiable(value.history),
+  );
 }

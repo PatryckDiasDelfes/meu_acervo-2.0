@@ -152,10 +152,7 @@ void main() {
         () => AuthenticatedBookRegistrationAdapter.prepare(
           draft: draft(),
           edition: edition,
-          shelfOptions: const {
-            'shelf-1': 'Estante A',
-            'shelf-2': 'Estante A',
-          },
+          shelfOptions: const {'shelf-1': 'Estante A', 'shelf-2': 'Estante A'},
           registrationId: 'registration-1',
         ),
         throwsA(isA<LibraryFailure>()),

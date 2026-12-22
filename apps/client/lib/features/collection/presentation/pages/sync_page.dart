@@ -221,9 +221,7 @@ class SyncPage extends StatelessWidget {
                 if (pendingCovers > 0)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      'Capas aguardando envio: $pendingCovers',
-                    ),
+                    child: Text('Capas aguardando envio: $pendingCovers'),
                   ),
                 Text(
                   'Alterações pendentes (${items.length})',

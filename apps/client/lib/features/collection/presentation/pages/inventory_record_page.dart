@@ -7,12 +7,7 @@ import '../../../guest_library/presentation/widgets/inventory_fields.dart';
 import '../controllers/account_inventory.dart';
 
 class InventoryRecordPage extends StatefulWidget {
-  const InventoryRecordPage(
-    this.record,
-    this.data, {
-    super.key,
-    this.onEdit,
-  });
+  const InventoryRecordPage(this.record, this.data, {super.key, this.onEdit});
   final InventoryRecord record;
   final Map<String, dynamic> data;
   final Future<bool> Function()? onEdit;

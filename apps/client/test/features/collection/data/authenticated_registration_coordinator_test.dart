@@ -64,20 +64,25 @@ void main() {
             calls.add('register:${plan.registrationId}');
             return ['copy-1', 'copy-2'];
           },
-          saveInventory: ({
-            required collectionId,
-            required copyId,
-            required operationId,
-            required condition,
-            required plan,
-          }) async {
-            calls.add('inventory:$copyId');
-            operationIds.add(operationId);
-            expect(collectionId, 'collection-1');
-            expect(condition, 'Muito bom');
-            expect(plan.copyMetadata.inventory.history, ['Compra registrada']);
-            return const AuthenticatedInventoryReceipt(historyPersisted: true);
-          },
+          saveInventory:
+              ({
+                required collectionId,
+                required copyId,
+                required operationId,
+                required condition,
+                required plan,
+              }) async {
+                calls.add('inventory:$copyId');
+                operationIds.add(operationId);
+                expect(collectionId, 'collection-1');
+                expect(condition, 'Muito bom');
+                expect(plan.copyMetadata.inventory.history, [
+                  'Compra registrada',
+                ]);
+                return const AuthenticatedInventoryReceipt(
+                  historyPersisted: true,
+                );
+              },
           saveCover: (editionId, bytes) async {
             calls.add('cover:$editionId');
             savedCover = bytes;
@@ -99,7 +104,8 @@ void main() {
         expect(result.inventoryCopyIds, ['copy-1', 'copy-2']);
         expect(result.coverSaved, isTrue);
         expect(savedCover, [1, 2, 3]);
-    });
+      },
+    );
 
     test('edits one existing copy without creating a registration', () async {
       var registerCalls = 0;
@@ -109,16 +115,19 @@ void main() {
           registerCalls++;
           return ['unexpected'];
         },
-        saveInventory: ({
-          required collectionId,
-          required copyId,
-          required operationId,
-          required condition,
-          required plan,
-        }) async {
-          inventoryCalls.add(copyId);
-          return const AuthenticatedInventoryReceipt(historyPersisted: true);
-        },
+        saveInventory:
+            ({
+              required collectionId,
+              required copyId,
+              required operationId,
+              required condition,
+              required plan,
+            }) async {
+              inventoryCalls.add(copyId);
+              return const AuthenticatedInventoryReceipt(
+                historyPersisted: true,
+              );
+            },
         saveCover: (_, _) async {},
       );
 
@@ -140,14 +149,15 @@ void main() {
             called = true;
             return ['copy-1', 'copy-2'];
           },
-          saveInventory: ({
-            required collectionId,
-            required copyId,
-            required operationId,
-            required condition,
-            required plan,
-          }) async =>
-              const AuthenticatedInventoryReceipt(historyPersisted: true),
+          saveInventory:
+              ({
+                required collectionId,
+                required copyId,
+                required operationId,
+                required condition,
+                required plan,
+              }) async =>
+                  const AuthenticatedInventoryReceipt(historyPersisted: true),
           saveCover: (_, _) async {},
         );
 
@@ -156,7 +166,8 @@ void main() {
           throwsA(isA<LibraryFailure>()),
         );
         expect(called, isFalse);
-    });
+      },
+    );
 
     test(
       'reports partial inventory progress and deterministic retry identity',
@@ -165,19 +176,22 @@ void main() {
         var shouldFail = true;
         final coordinator = AuthenticatedRegistrationCoordinator(
           registerCopies: (_) async => ['copy-1', 'copy-2'],
-          saveInventory: ({
-            required collectionId,
-            required copyId,
-            required operationId,
-            required condition,
-            required plan,
-          }) async {
-            firstAttemptIds.add(operationId);
-            if (copyId == 'copy-2' && shouldFail) {
-              throw StateError('temporary failure');
-            }
-            return const AuthenticatedInventoryReceipt(historyPersisted: true);
-          },
+          saveInventory:
+              ({
+                required collectionId,
+                required copyId,
+                required operationId,
+                required condition,
+                required plan,
+              }) async {
+                firstAttemptIds.add(operationId);
+                if (copyId == 'copy-2' && shouldFail) {
+                  throw StateError('temporary failure');
+                }
+                return const AuthenticatedInventoryReceipt(
+                  historyPersisted: true,
+                );
+              },
           saveCover: (_, _) async {},
         );
 
@@ -197,36 +211,41 @@ void main() {
         final retryIds = <String>[];
         final retry = AuthenticatedRegistrationCoordinator(
           registerCopies: (_) async => ['copy-1', 'copy-2'],
-          saveInventory: ({
-            required collectionId,
-            required copyId,
-            required operationId,
-            required condition,
-            required plan,
-          }) async {
-            retryIds.add(operationId);
-            return const AuthenticatedInventoryReceipt(historyPersisted: true);
-          },
+          saveInventory:
+              ({
+                required collectionId,
+                required copyId,
+                required operationId,
+                required condition,
+                required plan,
+              }) async {
+                retryIds.add(operationId);
+                return const AuthenticatedInventoryReceipt(
+                  historyPersisted: true,
+                );
+              },
           saveCover: (_, _) async {},
         );
         await retry.execute(makePlan());
 
         expect(retryIds, firstAttemptIds);
-    });
+      },
+    );
 
     test(
       'reports cover failure after all copies have durable inventory',
       () async {
         final coordinator = AuthenticatedRegistrationCoordinator(
           registerCopies: (_) async => ['copy-1', 'copy-2'],
-          saveInventory: ({
-            required collectionId,
-            required copyId,
-            required operationId,
-            required condition,
-            required plan,
-          }) async =>
-              const AuthenticatedInventoryReceipt(historyPersisted: true),
+          saveInventory:
+              ({
+                required collectionId,
+                required copyId,
+                required operationId,
+                required condition,
+                required plan,
+              }) async =>
+                  const AuthenticatedInventoryReceipt(historyPersisted: true),
           saveCover: (_, _) async => throw StateError('cover unavailable'),
         );
 
@@ -239,28 +258,29 @@ void main() {
                   'stage',
                   AuthenticatedRegistrationStage.cover,
                 )
-                .having(
-                  (e) => e.completedInventoryCopyIds,
-                  'completed',
-                  ['copy-1', 'copy-2'],
-                ),
+                .having((e) => e.completedInventoryCopyIds, 'completed', [
+                  'copy-1',
+                  'copy-2',
+                ]),
           ),
         );
-    });
+      },
+    );
 
     test(
       'does not report inventory complete when legacy history was dropped',
       () async {
         final coordinator = AuthenticatedRegistrationCoordinator(
           registerCopies: (_) async => ['copy-1', 'copy-2'],
-          saveInventory: ({
-            required collectionId,
-            required copyId,
-            required operationId,
-            required condition,
-            required plan,
-          }) async =>
-              const AuthenticatedInventoryReceipt(historyPersisted: false),
+          saveInventory:
+              ({
+                required collectionId,
+                required copyId,
+                required operationId,
+                required condition,
+                required plan,
+              }) async =>
+                  const AuthenticatedInventoryReceipt(historyPersisted: false),
           saveCover: (_, _) async {},
         );
 
@@ -281,22 +301,26 @@ void main() {
                 .having((e) => e.cause, 'cause', isA<LibraryFailure>()),
           ),
         );
-    });
+      },
+    );
 
     test('rejects inconsistent copy receipt before inventory writes', () async {
       var inventoryCalled = false;
       final coordinator = AuthenticatedRegistrationCoordinator(
         registerCopies: (_) async => ['copy-1'],
-        saveInventory: ({
-          required collectionId,
-          required copyId,
-          required operationId,
-          required condition,
-          required plan,
-        }) async {
-          inventoryCalled = true;
-          return const AuthenticatedInventoryReceipt(historyPersisted: true);
-        },
+        saveInventory:
+            ({
+              required collectionId,
+              required copyId,
+              required operationId,
+              required condition,
+              required plan,
+            }) async {
+              inventoryCalled = true;
+              return const AuthenticatedInventoryReceipt(
+                historyPersisted: true,
+              );
+            },
         saveCover: (_, _) async {},
       );
 

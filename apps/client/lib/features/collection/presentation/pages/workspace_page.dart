@@ -197,23 +197,29 @@ class _WorkspacePageState extends State<WorkspacePage>
       if (!mounted || saved == null) return;
       if (_controller.catalogDialogOpen) Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(saved.queued ? 'Cadastro salvo neste dispositivo e aguardando sincronização.' : 'Cadastro concluído. Confira o acervo de destino.')),
+        SnackBar(
+          content: Text(
+            saved.queued
+                ? 'Cadastro salvo neste dispositivo e aguardando sincronização.'
+                : 'Cadastro concluído. Confira o acervo de destino.',
+          ),
+        ),
       );
     } on LibraryFailure catch (failure) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(failure.message)),
-      );
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(failure.message)));
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível preparar o cadastro.')),
-      );
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível preparar o cadastro.'),
+          ),
+        );
     }
   }
 
-  Future<bool> _editCopy(
-    Copy copy,
-    Map<String, dynamic> inventory,
-  ) async {
+  Future<bool> _editCopy(Copy copy, Map<String, dynamic> inventory) async {
     final library = _controller.library;
     final target = library.selected;
     if (target == null) return false;
@@ -230,14 +236,19 @@ class _WorkspacePageState extends State<WorkspacePage>
       );
       if (!mounted || saved == null) return false;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(saved.queued ? 'Alterações salvas neste dispositivo e aguardando sincronização.' : 'Exemplar atualizado em ${target.name}.')),
+        SnackBar(
+          content: Text(
+            saved.queued
+                ? 'Alterações salvas neste dispositivo e aguardando sincronização.'
+                : 'Exemplar atualizado em ${target.name}.',
+          ),
+        ),
       );
       return true;
     } on LibraryFailure catch (failure) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failure.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(failure.message)));
       }
       return false;
     }

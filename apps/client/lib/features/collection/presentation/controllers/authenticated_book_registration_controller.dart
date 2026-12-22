@@ -57,7 +57,8 @@ class AuthenticatedBookRegistrationController extends ChangeNotifier {
           ? const <String, String>{}
           : await loadShelves(target.id);
 
-      if (_disposed || library.isDisposed ||
+      if (_disposed ||
+          library.isDisposed ||
           !library.acervos.any((acervo) => acervo.id == target.id)) {
         throw const LibraryFailure(
           'O acervo de destino deixou de estar disponível durante o cadastro.',

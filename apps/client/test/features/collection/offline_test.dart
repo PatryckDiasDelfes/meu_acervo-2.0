@@ -597,60 +597,57 @@ void main() {
       );
     },
   );
-  test(
-    'transferência offline valida destino e mantém um único acervo proprietário',
-    () async {
-      final db = OfflineLibrary(api, 'move-validation');
-      addTearDown(db.dispose);
-      await fill(db);
-      final repo = RestLibraryRepository(db);
-      const destination =
-          '11111111-1111-4111-8111-111111111111';
-      await repo.createAcervo(destination, 'Destino');
+  test('transferência offline valida destino e mantém um único acervo proprietário', () async {
+    final db = OfflineLibrary(api, 'move-validation');
+    addTearDown(db.dispose);
+    await fill(db);
+    final repo = RestLibraryRepository(db);
+    const destination = '11111111-1111-4111-8111-111111111111';
+    await repo.createAcervo(destination, 'Destino');
 
-      final beforeInvalid = db.pending;
-      await expectLater(
-        repo.move(collection, 'local-reg-1', '22222222-2222-4222-8222-222222222222'),
-        throwsA(isA<LibraryFailure>()),
-      );
-      await expectLater(
-        repo.move(collection, 'local-reg-1', collection),
-        throwsA(isA<LibraryFailure>()),
-      );
-      expect(db.pending, beforeInvalid);
-      expect(
-        (await repo.copies(collection, null, 0)).items.single.id,
+    final beforeInvalid = db.pending;
+    await expectLater(
+      repo.move(
+        collection,
         'local-reg-1',
-      );
+        '22222222-2222-4222-8222-222222222222',
+      ),
+      throwsA(isA<LibraryFailure>()),
+    );
+    await expectLater(
+      repo.move(collection, 'local-reg-1', collection),
+      throwsA(isA<LibraryFailure>()),
+    );
+    expect(db.pending, beforeInvalid);
+    expect(
+      (await repo.copies(collection, null, 0)).items.single.id,
+      'local-reg-1',
+    );
 
-      await repo.move(collection, 'local-reg-1', destination);
-      expect((await repo.copies(collection, null, 0)).items, isEmpty);
-      expect(
-        (await repo.copies(destination, null, 0)).items.single.id,
-        'local-reg-1',
-      );
-      expect(
-        db.books.where((copy) => copy['id'] == 'local-reg-1').length,
-        1,
-      );
+    await repo.move(collection, 'local-reg-1', destination);
+    expect((await repo.copies(collection, null, 0)).items, isEmpty);
+    expect(
+      (await repo.copies(destination, null, 0)).items.single.id,
+      'local-reg-1',
+    );
+    expect(db.books.where((copy) => copy['id'] == 'local-reg-1').length, 1);
 
-      await db.shutdown();
-      await Hive.close();
-      final reopened = OfflineLibrary(api, 'move-validation')..pause();
-      addTearDown(reopened.dispose);
-      await reopened.open();
-      final restored = RestLibraryRepository(reopened);
-      expect((await restored.copies(collection, null, 0)).items, isEmpty);
-      expect(
-        (await restored.copies(destination, null, 0)).items.single.id,
-        'local-reg-1',
-      );
-      expect(
-        reopened.books.where((copy) => copy['id'] == 'local-reg-1').length,
-        1,
-      );
-    },
-  );
+    await db.shutdown();
+    await Hive.close();
+    final reopened = OfflineLibrary(api, 'move-validation')..pause();
+    addTearDown(reopened.dispose);
+    await reopened.open();
+    final restored = RestLibraryRepository(reopened);
+    expect((await restored.copies(collection, null, 0)).items, isEmpty);
+    expect(
+      (await restored.copies(destination, null, 0)).items.single.id,
+      'local-reg-1',
+    );
+    expect(
+      reopened.books.where((copy) => copy['id'] == 'local-reg-1').length,
+      1,
+    );
+  });
 
   test(
     'replay ordenado retoma transferência após resposta perdida e reinício',
@@ -658,19 +655,14 @@ void main() {
       var db = OfflineLibrary(api, 'move-replay');
       await fill(db);
       final repo = RestLibraryRepository(db);
-      const firstDestination =
-          '33333333-3333-4333-8333-333333333333';
-      const secondDestination =
-          '44444444-4444-4444-8444-444444444444';
+      const firstDestination = '33333333-3333-4333-8333-333333333333';
+      const secondDestination = '44444444-4444-4444-8444-444444444444';
       await repo.createAcervo(firstDestination, 'Destino 1');
       await repo.createAcervo(secondDestination, 'Destino 2');
       await repo.move(collection, 'local-reg-1', firstDestination);
       await repo.move(firstDestination, 'local-reg-1', secondDestination);
       expect(db.books.single['collection'], secondDestination);
-      expect(
-        db.books.where((copy) => copy['id'] == 'local-reg-1').length,
-        1,
-      );
+      expect(db.books.where((copy) => copy['id'] == 'local-reg-1').length, 1);
 
       await db.shutdown();
       await Hive.close();
@@ -686,11 +678,7 @@ void main() {
       await db.shutdown();
       await Hive.close();
 
-      final resumed = OfflineLibrary(
-        api,
-        'move-replay',
-        background: true,
-      );
+      final resumed = OfflineLibrary(api, 'move-replay', background: true);
       addTearDown(resumed.dispose);
       await resumed.open();
       expect(resumed.pending, greaterThan(0));
@@ -709,7 +697,9 @@ void main() {
       );
       expect(
         transfers[2].url.path,
-        contains('/$firstDestination/copies/real/destination/$secondDestination'),
+        contains(
+          '/$firstDestination/copies/real/destination/$secondDestination',
+        ),
       );
       expect(
         resumed.books.where((copy) => copy['id'] == 'local-reg-1').length,

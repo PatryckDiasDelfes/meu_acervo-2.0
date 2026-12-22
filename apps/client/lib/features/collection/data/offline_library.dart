@@ -307,6 +307,7 @@ class OfflineLibrary extends ChangeNotifier
       }
     }
   }
+
   Future<void> _load() async {
     final trace = developer.TimelineTask()..start('library.restore');
     try {
@@ -513,7 +514,8 @@ class OfflineLibrary extends ChangeNotifier
 
     final collection =
         path.startsWith('$root/') && parts.length >= 3 && !parts.contains('');
-    final coverCommand = path.startsWith('catalog/editions/') &&
+    final coverCommand =
+        path.startsWith('catalog/editions/') &&
         parts.length == 4 &&
         parts[3] == 'cover';
     final copy = collection && parts.length == 6 && parts[3] == 'copies';

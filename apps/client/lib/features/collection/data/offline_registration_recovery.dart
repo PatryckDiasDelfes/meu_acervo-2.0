@@ -132,6 +132,9 @@ extension OfflineRegistrationRecovery on OfflineLibrary {
   /// Number of queued cover uploads. Cover bytes remain in the owner-scoped
   /// queue and are replayed by the existing synchronization worker.
   int get pendingCoverUploads => _queue
-      .where((operation) => (operation['path'] as String?)?.endsWith('/cover') == true)
+      .where(
+        (operation) =>
+            (operation['path'] as String?)?.endsWith('/cover') == true,
+      )
       .length;
 }

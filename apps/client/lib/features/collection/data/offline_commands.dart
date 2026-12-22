@@ -50,7 +50,8 @@ extension _OfflineCommands on OfflineLibrary {
           beforeCopies = {for (final id in affected) id: _copies[id]},
           beforeEdition = _editions[body['editionId']],
           beforeCollections = Map.of(_collections);
-      final coverCommand = path.startsWith('catalog/editions/') &&
+      final coverCommand =
+          path.startsWith('catalog/editions/') &&
           parts.length == 4 &&
           parts[3] == 'cover';
       if (coverCommand) {
@@ -64,7 +65,8 @@ extension _OfflineCommands on OfflineLibrary {
           throw const LibraryFailure('Imagem de capa inválida.');
         }
         result = {'saved': true, 'queued': true};
-      } else if (path.startsWith('catalog/contributions/') && parts.length == 3) {
+      } else if (path.startsWith('catalog/contributions/') &&
+          parts.length == 3) {
         result = {
           ...body,
           'workId': parts.last,

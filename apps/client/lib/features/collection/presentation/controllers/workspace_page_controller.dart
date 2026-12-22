@@ -56,8 +56,7 @@ class WorkspacePageController extends ChangeNotifier {
           'collection/acervos/$collectionId/shelves',
         ) as List;
         return {
-          for (final row in rows)
-            row['id'] as String: row['name'] as String,
+          for (final row in rows) row['id'] as String: row['name'] as String,
         };
       },
     );
