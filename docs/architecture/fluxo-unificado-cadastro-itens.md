@@ -288,6 +288,7 @@ Invariantes obrigatórias:
 - A criação offline retorna IDs locais para o coordenador. Após a confirmação remota da registration, a fila associa os IDs reais e resolve esses IDs nas operações dependentes.
 - `OfflineLibrary.withQueuedCommands` mantém a sincronização suspensa durante a execução do coordenador e aguarda uma sincronização anterior terminar. Isso impede que a fila seja esvaziada e o snapshot remoto substitua IDs locais entre registration e inventory.
 - Criado `AuthenticatedRegistrationGateway`, conectando o coordenador aos comandos de registration, inventory e cover. A confirmação de histórico offline só ocorre depois de a operação estar gravada na fila local; a proteção criptográfica segue a diferença Android/Web descrita acima.
+- O resultado do gateway diferencia conclusão remota de aceitação local: `queued=true` indica que as operações foram gravadas na fila do `OfflineLibrary` e ainda aguardam sincronização.
 
 #### Segurança e impacto no banco
 
@@ -300,6 +301,7 @@ Invariantes obrigatórias:
 
 - Criado teste Node para serialização, leitura de arrays JSONB, entradas ausentes/malformadas e limites do histórico.
 - Criado teste Flutter para a sequência do gateway autenticado, envio do histórico por exemplar e gravação única da capa.
+- Esse teste cobre o gateway com API simulada; a execução integrada de fila/offline contra `OfflineLibrary` ainda precisa de validação automatizada específica.
 - Os testes Flutter anteriores do adaptador/coordenador continuam presentes; não foi possível executá-los neste ambiente.
 - O gateway está implementado, mas ainda não foi conectado ao formulário/controller autenticado. Portanto, a paridade funcional integral entre visitante e autenticado ainda não está liberada.
 - A fila preserva operações em ordem e permite retomada, mas registration, inventários individuais e Storage continuam sendo operações remotas distintas; não há atomicidade global entre todas elas. O payload de capa pode permanecer na persistência local do Web sem criptografia, conforme o fallback Hive atual.
