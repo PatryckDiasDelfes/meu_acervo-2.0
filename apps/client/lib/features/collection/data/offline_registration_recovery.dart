@@ -103,7 +103,7 @@ List<PendingRegistrationRecovery> buildPendingRegistrationRecoveries({
           pendingInventoryCopyCount: builder.pendingInventoryCopyIds.length,
         ),
       )
-      .toList(growable: false)
+      .toList()
     ..sort((a, b) => a.registrationId.compareTo(b.registrationId));
 }
 
