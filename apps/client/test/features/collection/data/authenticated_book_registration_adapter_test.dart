@@ -78,6 +78,29 @@ void main() {
       expect(plan.isEditing, isFalse);
     });
 
+    test('preserves entered bibliography and flags catalog mismatch', () {
+      final plan = AuthenticatedBookRegistrationAdapter.prepare(
+        draft: BookRegistrationDraft(
+          title: 'Título digitado',
+          author: 'Autor digitado',
+          isbn: '9781111111111',
+          destinationId: 'collection-1',
+          shelf: '',
+          quantity: 1,
+          condition: '',
+          inventory: const RegistrationInventory(),
+        ),
+        edition: edition,
+        shelfOptions: const {},
+        registrationId: 'registration-1',
+      );
+
+      expect(plan.bibliography.title, 'Título digitado');
+      expect(plan.bibliography.author, 'Autor digitado');
+      expect(plan.bibliography.isbn, '9781111111111');
+      expect(plan.requiresBibliographicReview, isTrue);
+    });
+
     test('allows registration without a shelf', () {
       final plan = AuthenticatedBookRegistrationAdapter.prepare(
         draft: draft(shelf: ''),
