@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_form_layout.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_inventory_fields.dart';
