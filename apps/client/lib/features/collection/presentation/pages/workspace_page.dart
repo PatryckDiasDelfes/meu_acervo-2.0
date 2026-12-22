@@ -194,14 +194,16 @@ class _WorkspacePageState extends State<WorkspacePage>
     final target = library.selected;
     if (target == null) return false;
     try {
-      final saved = await showDialog<AuthenticatedRegistrationDialogResult>(
-        context: context,
-        builder: (_) => AuthenticatedRegistrationFormDialog(
-          edition: copy.edition,
-          library: library,
-          registration: _controller.registration,
-          initialInventory: inventory,
-          editingCopyId: copy.id,
+      final saved = await Navigator.of(context)
+          .push<AuthenticatedRegistrationDialogResult>(
+        MaterialPageRoute(
+          builder: (_) => AuthenticatedRegistrationFormDialog(
+            edition: copy.edition,
+            library: library,
+            registration: _controller.registration,
+            initialInventory: inventory,
+            editingCopyId: copy.id,
+          ),
         ),
       );
       if (!mounted || saved == null) return false;

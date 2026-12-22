@@ -1,4 +1,5 @@
 import '../../../catalog/presentation/widgets/manual_cover_actions.dart';
+import '../../../catalog/presentation/widgets/book_registration_form_layout.dart';
 import '../controllers/form_cover.dart';
 
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
@@ -309,10 +310,8 @@ class _BookFormPageState extends State<BookFormPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(widget.copy == null ? 'Adicionar livro' : 'Editar exemplar'),
-    ),
+  Widget build(BuildContext context) => BookRegistrationFormLayout(
+    title: widget.copy == null ? 'Adicionar livro' : 'Editar exemplar',
     body: SafeArea(
       child: Form(
         key: _form,

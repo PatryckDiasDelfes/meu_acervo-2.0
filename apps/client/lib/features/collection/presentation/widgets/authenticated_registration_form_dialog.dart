@@ -7,6 +7,8 @@ import 'package:uuid/uuid.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/book_registration_draft.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/manual_cover_actions.dart';
+import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_form_layout.dart';
+import 'package:meu_acervo/shared/widgets/collection_selector.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/authenticated_book_registration_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
@@ -385,50 +387,34 @@ class _AuthenticatedRegistrationFormDialogState
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(
-        widget.isEditing ? 'Editar exemplar' : 'Adicionar exemplar ao acervo',
-      ),
-      content: SizedBox(
-        width: 560,
+    return BookRegistrationFormLayout(
+      title: widget.isEditing ? 'Editar exemplar' : 'Adicionar livro',
+      body: SafeArea(
         child: Form(
           key: _form,
           child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                DropdownButtonFormField<String>(
-                  key: ValueKey(_destinationId),
-                  initialValue: _destinationId.isEmpty ? null : _destinationId,
-                  decoration: const InputDecoration(
-                    labelText: 'Acervo de destino',
+                const Text('Capa da edição'),
+                ManualCoverActions(
+                  maxBytes: 2000000,
+                  enabled: !_saving,
+                  select: (bytes) => setState(() => _cover = bytes),
+                  identity: () => (
+                    isbn: _isbn.text,
+                    title: _title.text,
+                    author: _author.text,
+                    publisher: '',
                   ),
-                  items: [
-                    for (final acervo in widget.library.acervos)
-                      DropdownMenuItem(
-                        value: acervo.id,
-                        child: Text(acervo.name),
-                      ),
-                  ],
-                  onChanged: _saving || widget.isEditing
-                      ? null
-                      : (value) {
-                          if (value == null) return;
-                          setState(() {
-                            _destinationId = value;
-                            _shelf = '';
-                            _shelves = const {};
-                          });
-                          _loadShelves(value);
-                        },
-                  validator: (value) => value == null || value.isEmpty
-                      ? 'Escolha o acervo de destino.'
-                      : null,
                 ),
+                if (_cover != null)
+                  const Text('Capa personalizada selecionada.'),
                 TextFormField(
                   controller: _title,
                   readOnly: widget.isEditing,
+                  maxLength: 200,
                   decoration: const InputDecoration(labelText: 'Título'),
                   validator: (v) => v == null || v.trim().isEmpty
                       ? 'Informe o título.'
@@ -437,6 +423,7 @@ class _AuthenticatedRegistrationFormDialogState
                 TextFormField(
                   controller: _author,
                   readOnly: widget.isEditing,
+                  maxLength: 200,
                   decoration: const InputDecoration(labelText: 'Autor'),
                 ),
                 TextFormField(
@@ -457,6 +444,23 @@ class _AuthenticatedRegistrationFormDialogState
                     },
                     onChanged: (v) => _quantity = int.tryParse(v) ?? 0,
                   ),
+                CollectionSelector(
+                  options: {
+                    for (final acervo in widget.library.acervos)
+                      acervo.id: acervo.name,
+                  },
+                  value: _destinationId,
+                  label: 'Acervo de destino',
+                  busy: _saving || _checkingDestination || widget.isEditing,
+                  onChanged: (value) {
+                    setState(() {
+                      _destinationId = value;
+                      _shelf = '';
+                      _shelves = const {};
+                    });
+                    _loadShelves(value);
+                  },
+                ),
                 TextFormField(
                   initialValue: _condition,
                   decoration: const InputDecoration(
@@ -465,33 +469,15 @@ class _AuthenticatedRegistrationFormDialogState
                   maxLength: 80,
                   onChanged: (v) => _condition = v,
                 ),
-                if (!widget.isEditing) ...[
-                  const SizedBox(height: 8),
+                if (!widget.isEditing)
                   ShelfSelector(
                     options: _shelves,
                     value: _shelf,
                     loading: _loadingShelves,
                     onChanged: (value) => setState(() => _shelf = value),
                   ),
-                ],
-                const SizedBox(height: 8),
-                if (!widget.isEditing) const Text('Capa da edição'),
-                if (!widget.isEditing)
-                  ManualCoverActions(
-                    maxBytes: 2000000,
-                    enabled: !_saving,
-                    select: (bytes) => setState(() => _cover = bytes),
-                    identity: () => (
-                      isbn: _isbn.text,
-                      title: _title.text,
-                      author: _author.text,
-                      publisher: '',
-                    ),
-                  ),
-                if (_cover != null)
-                  const Text('Capa personalizada selecionada.'),
                 const Divider(),
-                const Text('Aquisição, valores e série'),
+                const Text('Aquisição, valor e série'),
                 TextFormField(
                   controller: _source,
                   maxLength: 120,
@@ -503,7 +489,7 @@ class _AuthenticatedRegistrationFormDialogState
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.event),
                   title: Text(_date.isEmpty ? 'Data da aquisição' : _date),
-                  onTap: _chooseDate,
+                  onTap: _saving ? null : _chooseDate,
                 ),
                 TextFormField(
                   controller: _paid,
@@ -537,14 +523,6 @@ class _AuthenticatedRegistrationFormDialogState
                   validator: _validateInteger,
                 ),
                 TextFormField(
-                  controller: _history,
-                  minLines: 2,
-                  maxLines: 5,
-                  decoration: const InputDecoration(
-                    labelText: 'Histórico de aquisição (uma entrada por linha)',
-                  ),
-                ),
-                TextFormField(
                   controller: _total,
                   decoration: const InputDecoration(
                     labelText: 'Total de volumes (opcional)',
@@ -552,29 +530,46 @@ class _AuthenticatedRegistrationFormDialogState
                   keyboardType: TextInputType.number,
                   validator: _validateInteger,
                 ),
+                TextFormField(
+                  controller: _history,
+                  minLines: 2,
+                  maxLines: 5,
+                  decoration: const InputDecoration(
+                    labelText: 'Histórico de aquisição (uma entrada por linha)',
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: _saving
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      child: const Text('Cancelar'),
+                    ),
+                    const Spacer(),
+                    FilledButton(
+                      onPressed: _saving ||
+                              _checkingDestination ||
+                              _loadingShelves
+                          ? null
+                          : _save,
+                      child: Text(
+                        _saving
+                            ? 'Salvando...'
+                            : widget.isEditing
+                            ? 'Salvar alterações'
+                            : 'Salvar livro',
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(
-          onPressed: _saving || _checkingDestination || _loadingShelves
-              ? null
-              : _save,
-          child: Text(
-            _saving
-                ? 'Salvando...'
-                : widget.isEditing
-                ? 'Salvar alterações'
-                : 'Salvar exemplar',
-          ),
-        ),
-      ],
     );
   }
+}
 }

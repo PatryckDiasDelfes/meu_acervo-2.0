@@ -31,12 +31,14 @@ class WorkspaceEditionFlow {
     required bool catalogDialogOpen,
   }) async {
     try {
-      final saved = await showDialog<AuthenticatedRegistrationDialogResult>(
-        context: context,
-        builder: (_) => AuthenticatedRegistrationFormDialog(
-          edition: edition,
-          library: library,
-          registration: registration,
+      final saved = await Navigator.of(context)
+          .push<AuthenticatedRegistrationDialogResult>(
+        MaterialPageRoute(
+          builder: (_) => AuthenticatedRegistrationFormDialog(
+            edition: edition,
+            library: library,
+            registration: registration,
+          ),
         ),
       );
       if (!context.mounted || saved == null) return;
