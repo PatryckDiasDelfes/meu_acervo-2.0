@@ -17,9 +17,7 @@ class InventoryRecord {
       await api.request(path) as Map<String, dynamic>;
 
   Future<void> save(Inventory inventory, String condition) async {
-    final body = inventory.toJson()
-      ..remove('history')
-      ..['condition'] = condition;
+    final body = inventory.toJson()..['condition'] = condition;
     if (_previous == null ||
         body.entries.any((item) => _previous![item.key] != item.value)) {
       _id = const Uuid().v4();
