@@ -155,7 +155,7 @@ Invariantes obrigatórias:
 
 **Validação:** testes ainda não executados; não há aprovação de build/análise estática nesta etapa.
 
-## 10. Registro de implementação
+## 9. Registro de implementação
 
 ### Etapa 1 — contrato inicial e política compartilhada
 
@@ -221,7 +221,7 @@ Invariantes obrigatórias:
 
 **Validação:** os testes do adaptador foram adicionados, mas não executados neste ambiente. Não houve análise estática, formatação automática ou builds Android/Web. Nenhuma alteração de banco, migration, RLS, grants ou dados Supabase foi feita.
 
-## 9. Restrições desta implementação
+## 10. Restrições desta implementação
 
 - Não alterar a `main` diretamente.
 - Não alterar migrations, RLS, grants ou funções do banco sem demonstrar necessidade e auditar o impacto.
