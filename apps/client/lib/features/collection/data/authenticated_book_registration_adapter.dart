@@ -74,9 +74,6 @@ class AuthenticatedBookRegistrationAdapter {
     if (draft.destinationId.trim().isEmpty) {
       throw const LibraryFailure('Escolha um acervo de destino.');
     }
-    if (registrationId.trim().isEmpty) {
-      throw const LibraryFailure('Identificador de cadastro inválido.');
-    }
     final effectiveRegistrationId = draft.operationId ?? registrationId;
     if (effectiveRegistrationId.trim().isEmpty) {
       throw const LibraryFailure('Identificador de cadastro inválido.');
