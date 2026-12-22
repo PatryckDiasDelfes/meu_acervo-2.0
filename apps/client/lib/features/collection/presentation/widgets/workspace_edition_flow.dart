@@ -28,6 +28,12 @@ class WorkspaceEditionFlow {
     required Edition edition,
     required LibraryController library,
     required AuthenticatedBookRegistrationController registration,
+    required Future<Edition?> Function(
+      String isbn, {
+      required String title,
+      required String author,
+      required bool manual,
+    }) resolveEdition,
     required bool catalogDialogOpen,
   }) async {
     try {
@@ -38,6 +44,7 @@ class WorkspaceEditionFlow {
             edition: edition,
             library: library,
             registration: registration,
+            resolveEdition: resolveEdition,
           ),
         ),
       );

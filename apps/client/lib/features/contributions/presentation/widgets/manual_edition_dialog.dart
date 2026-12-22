@@ -25,13 +25,14 @@ class ManualEditionDialog extends StatefulWidget {
     super.key,
     this.correction,
     this.initialTitle,
+    this.initialAuthor,
     this.initialIsbn,
     this.suggestion,
     this.initialCategory,
   });
 
   final Edition? correction;
-  final String? initialTitle, initialIsbn;
+  final String? initialTitle, initialAuthor, initialIsbn;
   final ExternalEdition? suggestion;
   final Category? initialCategory;
 
@@ -62,7 +63,9 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
         widget.suggestion?.isbn ??
         widget.initialIsbn,
   );
-  late final _author = TextEditingController(text: widget.suggestion?.author);
+  late final _author = TextEditingController(
+    text: widget.suggestion?.author ?? widget.initialAuthor,
+  );
   late final _subtitle = TextEditingController(
     text: widget.suggestion?.subtitle,
   );

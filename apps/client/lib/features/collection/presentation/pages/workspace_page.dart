@@ -66,19 +66,24 @@ class _WorkspacePageState extends State<WorkspacePage>
   Future<void> _createAcervo() =>
       WorkspaceRegistrationDialogs.createCollection(context);
 
-  Future<void> _addManual({
+  Future<Edition?> _createManualEdition({
     ExternalEdition? suggestion,
     String? initialIsbn,
-  }) async {
-    final library = _controller.library;
+    String? initialTitle,
+    String? initialAuthor,
+  }) {
     final contributions = _controller.contributions;
-    final saved = await showDialog<Edition>(
+    return showDialog<Edition>(
       context: context,
       builder: (_) {
         final dialog = ManualEditionDialog(
           suggestion: suggestion,
+          initialTitle: initialTitle,
+          initialAuthor: initialAuthor,
           initialIsbn: initialIsbn ?? _controller.isbnFromQuery,
-          initialCategory: suggestion == null ? null : library.searchCategory,
+          initialCategory: suggestion == null
+              ? null
+              : _controller.library.searchCategory,
         );
         if (_controller.store == null) return dialog;
         return Provider<ContributionsRepository>.value(
@@ -87,6 +92,17 @@ class _WorkspacePageState extends State<WorkspacePage>
         );
       },
     );
+  }
+
+  Future<void> _addManual({
+    ExternalEdition? suggestion,
+    String? initialIsbn,
+  }) async {
+    final saved = await _createManualEdition(
+      suggestion: suggestion,
+      initialIsbn: initialIsbn,
+    );
+    final library = _controller.library;
     if (!mounted || saved == null) return;
     _controller.query.text = saved.title;
     library.query = saved.title;
@@ -96,6 +112,25 @@ class _WorkspacePageState extends State<WorkspacePage>
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Título privado salvo.')));
     if (library.selected != null) await _register(saved);
+  }
+
+  Future<Edition?> _resolveRegistrationEdition(
+    String isbn, {
+    required String title,
+    required String author,
+    required bool manual,
+  }) async {
+    ExternalEdition? suggestion;
+    if (!manual) {
+      suggestion = await _controller.catalog.lookup(isbn);
+      if (!mounted || suggestion == null) return null;
+    }
+    return _createManualEdition(
+      suggestion: suggestion,
+      initialIsbn: isbn,
+      initialTitle: title,
+      initialAuthor: author,
+    );
   }
 
   Future<void> _lookupExternal(LibraryController library, String isbn) async {
@@ -187,6 +222,7 @@ class _WorkspacePageState extends State<WorkspacePage>
         edition: edition,
         library: _controller.library,
         registration: _controller.registration,
+        resolveEdition: _resolveRegistrationEdition,
         catalogDialogOpen: _controller.catalogDialogOpen,
       );
   Future<bool> _editCopy(Copy copy, Map<String, dynamic> inventory) async {
@@ -201,6 +237,7 @@ class _WorkspacePageState extends State<WorkspacePage>
             edition: copy.edition,
             library: library,
             registration: _controller.registration,
+            resolveEdition: _resolveRegistrationEdition,
             initialInventory: inventory,
             editingCopyId: copy.id,
           ),

@@ -6,6 +6,9 @@ import 'package:uuid/uuid.dart';
 
 import 'package:meu_acervo/features/catalog/domain/entities/book_registration_draft.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
+import 'package:meu_acervo/features/catalog/data/isbn.dart';
+import 'package:meu_acervo/features/catalog/presentation/widgets/book_identity_fields.dart';
+import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/manual_cover_actions.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_form_layout.dart';
 import 'package:meu_acervo/shared/widgets/collection_selector.dart';
@@ -28,6 +31,7 @@ class AuthenticatedRegistrationFormDialog extends StatefulWidget {
     required this.edition,
     required this.library,
     required this.registration,
+    required this.resolveEdition,
     this.initialInventory,
     this.editingCopyId,
   });
@@ -35,6 +39,12 @@ class AuthenticatedRegistrationFormDialog extends StatefulWidget {
   final Edition edition;
   final LibraryController library;
   final AuthenticatedBookRegistrationController registration;
+  final Future<Edition?> Function(
+    String isbn, {
+    required String title,
+    required String author,
+    required bool manual,
+  }) resolveEdition;
   final Map<String, dynamic>? initialInventory;
   final String? editingCopyId;
 
@@ -48,9 +58,13 @@ class AuthenticatedRegistrationFormDialog extends StatefulWidget {
 class _AuthenticatedRegistrationFormDialogState
     extends State<AuthenticatedRegistrationFormDialog> {
   final _form = GlobalKey<FormState>();
-  late final _title = TextEditingController(text: widget.edition.title);
-  late final _author = TextEditingController(text: widget.edition.author ?? '');
-  late final _isbn = TextEditingController(text: widget.edition.isbn ?? '');
+  late Edition _edition = widget.edition;
+  bool _lookupLoading = false;
+  bool _manualEntryAvailable = false;
+  String? _identityHint;
+  late final _title = TextEditingController(text: _edition.title);
+  late final _author = TextEditingController(text: _edition.author ?? '');
+  late final _isbn = TextEditingController(text: _edition.isbn ?? '');
   late final _source = TextEditingController();
   late final _series = TextEditingController();
   late final _volume = TextEditingController();
@@ -126,6 +140,80 @@ class _AuthenticatedRegistrationFormDialogState
     }
   }
 
+  Future<void> _searchIsbn() async {
+    final isbn = validIsbn(_isbn.text);
+    if (isbn == null) {
+      setState(() => _identityHint = 'Confira o ISBN informado.');
+      return;
+    }
+    if (_lookupLoading || _saving) return;
+    setState(() {
+      _lookupLoading = true;
+      _identityHint = null;
+      _manualEntryAvailable = false;
+    });
+    try {
+      final edition = await widget.resolveEdition(
+        isbn,
+        title: _title.text,
+        author: _author.text,
+        manual: false,
+      );
+      if (!mounted) return;
+      if (edition == null) {
+        setState(() {
+          _identityHint =
+              'ISBN não encontrado. Você pode preencher os dados manualmente.';
+          _manualEntryAvailable = true;
+        });
+      } else {
+        _applyEdition(edition);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _identityHint =
+              'Não foi possível consultar o ISBN. Você ainda pode preencher manualmente.';
+          _manualEntryAvailable = true;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _lookupLoading = false);
+    }
+  }
+
+  Future<void> _manualEntry() async {
+    if (_lookupLoading || _saving) return;
+    setState(() => _lookupLoading = true);
+    try {
+      final edition = await widget.resolveEdition(
+        validIsbn(_isbn.text) ?? _isbn.text.trim(),
+        title: _title.text,
+        author: _author.text,
+        manual: true,
+      );
+      if (mounted && edition != null) _applyEdition(edition);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _identityHint = 'Não foi possível abrir o cadastro manual.');
+      }
+    } finally {
+      if (mounted) setState(() => _lookupLoading = false);
+    }
+  }
+
+  void _applyEdition(Edition edition) {
+    setState(() {
+      _edition = edition;
+      _title.text = edition.title;
+      _author.text = edition.author ?? '';
+      _isbn.text = edition.isbn ?? '';
+      _identityHint = 'Edição identificada. Confira os dados antes de salvar.';
+      _manualEntryAvailable = false;
+      _cover = null;
+    });
+  }
+
   bool _different(String entered, String catalog) =>
       entered.trim().isNotEmpty &&
       entered.trim().toLowerCase() != catalog.trim().toLowerCase();
@@ -172,6 +260,7 @@ class _AuthenticatedRegistrationFormDialogState
 
   Future<void> _save() async {
     if (_saving ||
+        _lookupLoading ||
         _checkingDestination ||
         _loadingShelves ||
         !_form.currentState!.validate()) {
@@ -226,7 +315,7 @@ class _AuthenticatedRegistrationFormDialogState
             builder: (dialogContext) => AlertDialog(
               title: const Text('Edição já cadastrada'),
               content: Text(
-                'Já existem exemplares de ${widget.edition.title} em ${selected.name}. Deseja adicionar mais?',
+                'Já existem exemplares de ${_edition.title} em ${selected.name}. Deseja adicionar mais?',
               ),
               actions: [
                 TextButton(
@@ -259,9 +348,9 @@ class _AuthenticatedRegistrationFormDialogState
     }
     var reviewApproved = false;
     final changedBibliography =
-        _different(_title.text, widget.edition.title) ||
-        _different(_author.text, widget.edition.author ?? '') ||
-        _different(_isbn.text, widget.edition.isbn ?? '');
+        _different(_title.text, _edition.title) ||
+        _different(_author.text, _edition.author ?? '') ||
+        _different(_isbn.text, _edition.isbn ?? '');
     if (changedBibliography) {
       final approved = await showDialog<bool>(
         context: context,
@@ -287,7 +376,7 @@ class _AuthenticatedRegistrationFormDialogState
     }
     final fingerprint = jsonEncode([
       selected.id,
-      widget.edition.id,
+      _edition.id,
       _title.text.trim(),
       _author.text.trim(),
       _isbn.text.trim(),
@@ -344,7 +433,7 @@ class _AuthenticatedRegistrationFormDialogState
       );
       final result = await widget.registration.save(
         draft: draft,
-        edition: widget.edition,
+        edition: _edition,
         registrationId: _operationId,
       );
       if (mounted) {
@@ -409,28 +498,50 @@ class _AuthenticatedRegistrationFormDialogState
                     publisher: '',
                   ),
                 ),
+                ListenableBuilder(
+                  listenable: Listenable.merge([_title, _author, _isbn]),
+                  builder: (context, _) {
+                    final (isbn, title, author) = (
+                      _isbn.text,
+                      _title.text,
+                      _author.text,
+                    );
+                    return CoverOptions(
+                      key: ValueKey((isbn, title, author)),
+                      isbn: isbn,
+                      title: title,
+                      author: author,
+                      selectManual: (bytes) => setState(() => _cover = bytes),
+                      select: (bytes) {
+                        if ((isbn, title, author) ==
+                            (_isbn.text, _title.text, _author.text)) {
+                          setState(() => _cover = bytes);
+                        }
+                      },
+                    );
+                  },
+                ),
                 if (_cover != null)
                   const Text('Capa personalizada selecionada.'),
-                TextFormField(
-                  controller: _title,
+                BookIdentityFields(
+                  title: _title,
+                  author: _author,
+                  code: _isbn,
                   readOnly: widget.isEditing,
-                  maxLength: 200,
-                  decoration: const InputDecoration(labelText: 'Título'),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Informe o título.'
-                      : null,
+                  originalIsbn: _edition.isbn,
+                  loading: _lookupLoading || _saving,
+                  hint: _identityHint,
+                  search: _searchIsbn,
                 ),
-                TextFormField(
-                  controller: _author,
-                  readOnly: widget.isEditing,
-                  maxLength: 200,
-                  decoration: const InputDecoration(labelText: 'Autor'),
-                ),
-                TextFormField(
-                  controller: _isbn,
-                  readOnly: widget.isEditing,
-                  decoration: const InputDecoration(labelText: 'ISBN'),
-                ),
+                if (_manualEntryAvailable && !widget.isEditing)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _lookupLoading ? null : _manualEntry,
+                      icon: const Icon(Icons.edit_note),
+                      label: const Text('Preencher dados manualmente'),
+                    ),
+                  ),
                 if (!widget.isEditing)
                   TextFormField(
                     initialValue: '1',
