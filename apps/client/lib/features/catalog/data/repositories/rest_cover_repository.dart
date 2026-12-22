@@ -55,7 +55,9 @@ class RestCoverRepository implements CoverRepository, CatalogCoverRepository {
       body: {'data': base64Encode(bytes)},
     );
     try {
-      await storeCover?.call(editionId, bytes);
+      if (bytes.length <= 256 * 1024) {
+        await storeCover?.call(editionId, bytes);
+      }
     } catch (_) {
       // A successful remote save must not fail because the local cache is full.
     }
