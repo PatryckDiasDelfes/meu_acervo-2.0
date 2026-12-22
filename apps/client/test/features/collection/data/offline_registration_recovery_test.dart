@@ -66,7 +66,7 @@ void main() {
       expect(result, hasLength(1));
       expect(result.single.registrationId, 'registration-2');
       expect(result.single.registrationPending, isFalse);
-      expect(result.single.pendingInventoryCount, 1);
+      expect(result.single.pendingInventoryCopyCount, 1);
       expect(result.single.copyCount, 1);
     });
 
