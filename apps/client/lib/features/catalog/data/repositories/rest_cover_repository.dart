@@ -8,7 +8,8 @@ import 'package:meu_acervo/features/catalog/domain/repositories/cover_repository
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
 
-class RestCoverRepository implements CoverRepository, CatalogCoverRepository {
+class RestCoverRepository
+    implements CoverRepository, CatalogCoverRepository, CoverUploadRepository {
   RestCoverRepository(this._api, {this.readCover, this.storeCover});
   final Future<Uint8List?> Function(String)? readCover;
   final Future<void> Function(String, Uint8List?)? storeCover;
