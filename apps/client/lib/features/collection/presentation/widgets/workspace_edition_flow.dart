@@ -12,13 +12,59 @@ import 'package:meu_acervo/features/collection/data/offline_library.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
 import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/authenticated_book_registration_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/pages/edition_details_page.dart';
 import 'package:meu_acervo/features/collection/presentation/widgets/copy_actions_dialog.dart';
 import 'package:meu_acervo/features/loans/domain/repositories/organization_repository.dart';
 
+import 'package:meu_acervo/features/collection/presentation/widgets/authenticated_registration_form_dialog.dart';
+
 /// Dialog and navigation flows associated with a selected edition/copy.
 class WorkspaceEditionFlow {
   const WorkspaceEditionFlow._();
+
+  static Future<void> registerAuthenticatedEdition({
+    required BuildContext context,
+    required Edition edition,
+    required LibraryController library,
+    required AuthenticatedBookRegistrationController registration,
+    required bool catalogDialogOpen,
+  }) async {
+    try {
+      final saved = await showDialog<AuthenticatedRegistrationDialogResult>(
+        context: context,
+        builder: (_) => AuthenticatedRegistrationFormDialog(
+          edition: edition,
+          library: library,
+          registration: registration,
+        ),
+      );
+      if (!context.mounted || saved == null) return;
+      if (catalogDialogOpen) Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            saved.queued
+                ? 'Cadastro salvo neste dispositivo e aguardando sincronização.'
+                : 'Cadastro concluído. Confira o acervo de destino.',
+          ),
+        ),
+      );
+    } on LibraryFailure catch (failure) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(failure.message)));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível preparar o cadastro.'),
+          ),
+        );
+      }
+    }
+  }
 
   static Future<void> openDetails({
     required BuildContext context,
