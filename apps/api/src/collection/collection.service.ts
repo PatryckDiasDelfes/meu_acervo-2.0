@@ -130,6 +130,13 @@ export class CollectionService {
       if (!acervo.rowCount || !edition.rowCount) {
         throw new NotFoundException('Acervo ou edição não encontrado.');
       }
+      if (input.initialShelf) {
+        const shelf = await client.query(
+          'select 1 from collection.shelves where id=$1 and acervo_id=$2',
+          [input.initialShelf, acervoId],
+        );
+        if (!shelf.rowCount) throw new NotFoundException('Estante não encontrada neste acervo.');
+      }
 
       const inserted = await client.query(
         `insert into collection.registrations(id, acervo_id, edition_id, quantity)
@@ -160,7 +167,27 @@ export class CollectionService {
         );
       }
       const copies = await client.query('select id from collection.copies where registration_id=$1 order by ordinal', [id]);
-      return { ...registration, copyIds: copies.rows.map(row => row.id) };
+      const copyIds = copies.rows.map(row => row.id);
+      if (input.initialShelf) {
+        const locations = await client.query(
+          `select count(*)::int as total,
+             count(*) filter (where shelf_id=$2)::int as matching
+           from collection.copy_locations where copy_id=any($1::uuid[])`,
+          [copyIds, input.initialShelf],
+        );
+        const total = locations.rows[0].total as number;
+        const matching = locations.rows[0].matching as number;
+        if (total > 0 && (total !== copyIds.length || matching !== copyIds.length)) {
+          throw new ConflictException('O cadastro já existe com outra localização.');
+        }
+        if (total === 0) {
+          await client.query(
+            'insert into collection.copy_locations(copy_id,shelf_id) select unnest($1::uuid[]),$2',
+            [copyIds, input.initialShelf],
+          );
+        }
+      }
+      return { ...registration, copyIds };
     });
   }
 
