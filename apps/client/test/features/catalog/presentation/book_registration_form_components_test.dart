@@ -98,9 +98,8 @@ void main() {
 
     await tester.enterText(find.byType(TextFormField), '1001');
     expect(quantity, '1001');
-    await tester.tap(find.byType(Scaffold));
-    await tester.pump();
-    await tester.ensureVisible(find.byType(TextFormField));
+    final form = tester.state<FormState>(find.byType(Form));
+    expect(form.validate(), isFalse);
     await tester.pump();
     expect(find.text('Informe uma quantidade entre 1 e 1000.'), findsOneWidget);
   });
