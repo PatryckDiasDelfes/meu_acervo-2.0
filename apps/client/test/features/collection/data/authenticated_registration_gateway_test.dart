@@ -34,15 +34,12 @@ class _RecordingApi implements AcervoApi {
   }
 }
 
-class _RecordingCoverRepository implements CoverRepository {
+class _RecordingCoverRepository implements CoverUploadRepository {
   _RecordingCoverRepository(this.events);
 
   final List<String> events;
   String? editionId;
   Uint8List? bytes;
-
-  @override
-  Future<Uint8List?> load(String editionId) async => null;
 
   @override
   Future<void> save(String editionId, Uint8List bytes) async {
