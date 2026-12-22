@@ -77,6 +77,10 @@ class AuthenticatedBookRegistrationAdapter {
     if (registrationId.trim().isEmpty) {
       throw const LibraryFailure('Identificador de cadastro inválido.');
     }
+    final effectiveRegistrationId = draft.operationId ?? registrationId;
+    if (effectiveRegistrationId.trim().isEmpty) {
+      throw const LibraryFailure('Identificador de cadastro inválido.');
+    }
     final quantityError = BookRegistrationPolicy.validateQuantity(
       draft.quantity.toString(),
     );
@@ -91,7 +95,7 @@ class AuthenticatedBookRegistrationAdapter {
     return AuthenticatedRegistrationPlan(
       collectionId: draft.destinationId,
       edition: edition,
-      registrationId: draft.operationId ?? registrationId,
+      registrationId: effectiveRegistrationId,
       quantity: draft.quantity,
       shelfId: shelfId,
       copyMetadata: AuthenticatedCopyMetadata(
