@@ -140,6 +140,21 @@ Invariantes obrigatórias:
 - [ ] Dados legados do visitante e da conta continuam legíveis.
 - [ ] Testes e builds Android/Web aprovados.
 
+### Etapa 2 — adaptador do fluxo visitante
+
+**Estado:** implementado; execução de testes ainda pendente.
+
+- Criado `GuestBookRegistrationAdapter` na camada de dados do visitante para traduzir `GuestCopy` e `Inventory` para o contrato neutro e vice-versa.
+- O adaptador não acessa Hive nem altera a persistência. `GuestLibrary` continua responsável por salvar, mover, gerar IDs e registrar histórico.
+- O `BookListController.save` agora converte o resultado legado do formulário para `BookRegistrationDraft` antes de chamar o mesmo método de persistência de sempre.
+- O mapeamento preserva título, autor, ISBN, destino, estante, quantidade, conservação, inventário, histórico, bytes da capa e identidade do exemplar.
+- Mantidos o argumento de ID legado do salvamento, o comportamento de rascunho, a limpeza condicional, a seleção do acervo de destino e a geração de IDs pelo armazenamento.
+- Adicionados testes de mapeamento, ida e volta dos campos e preservação da convenção de ID vazio para novos exemplares.
+
+**Limite intencional:** o formulário visitante e o record `BookEdit` continuam compatíveis com seus consumidores atuais. O adaptador foi ligado na fronteira do controlador sem substituir a tela nem alterar o formato persistido.
+
+**Validação:** testes ainda não executados; não há aprovação de build/análise estática nesta etapa.
+
 ## 10. Registro de implementação
 
 ### Etapa 1 — contrato inicial e política compartilhada
