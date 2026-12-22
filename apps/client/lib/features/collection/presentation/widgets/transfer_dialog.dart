@@ -11,10 +11,16 @@ import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
 
 class TransferDialog extends StatefulWidget {
-  const TransferDialog({super.key, required this.api, required this.acervo});
+  const TransferDialog({
+    super.key,
+    required this.api,
+    required this.acervo,
+    this.beforeTransfer,
+  });
 
   final AcervoApi api;
   final Acervo acervo;
+  final Future<void> Function()? beforeTransfer;
 
   @override
   State<TransferDialog> createState() => _TransferDialogState();
@@ -49,6 +55,7 @@ class _TransferDialogState extends State<TransferDialog> {
 
   void _export(bool csv) => _run(() async {
     final type = csv ? 'csv' : 'json';
+    await widget.beforeTransfer?.call();
     final response =
         await widget.api.request('$_path/$type', text: true) as String;
     await FileSaver.instance.saveFile(
@@ -80,6 +87,7 @@ class _TransferDialogState extends State<TransferDialog> {
     }
     final raw = jsonDecode(await source.readAsString());
     if (raw is! Map<String, dynamic>) throw const FormatException();
+    await widget.beforeTransfer?.call();
     final result = await widget.api.request(
       '$_path/preview',
       body: raw,
@@ -92,6 +100,7 @@ class _TransferDialogState extends State<TransferDialog> {
 
   void _merge() => _run(() async {
     if (_file == null) return;
+    await widget.beforeTransfer?.call();
     final result = await widget.api.request(
       '$_path/merge',
       body: _file,

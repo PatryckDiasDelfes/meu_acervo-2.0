@@ -1,3 +1,5 @@
+import '../controllers/workspace_sync_controller.dart';
+import '../widgets/rejected_move_dialog.dart';
 import '../../../../core/errors/library_failure.dart';
 import '../../data/synchronization/revision_merge.dart';
 import 'recovery_page.dart';
@@ -84,6 +86,20 @@ class SyncPage extends StatelessWidget {
     }
   }
 
+  Future<void> _sync(BuildContext context) async {
+    try {
+      await WorkspaceSyncController(store).synchronize(
+        confirmCancellation: (conflict) =>
+            confirmRejectedMove(context, conflict),
+      );
+    } on LibraryFailure catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Sincronização')),
@@ -162,7 +178,7 @@ class SyncPage extends StatelessWidget {
                   Text('Exemplares conferidos: ${store.downloaded}'),
                 const SizedBox(height: 16),
                 FilledButton.icon(
-                  onPressed: store.syncing ? null : store.sync,
+                  onPressed: store.syncing ? null : () => _sync(context),
                   icon: const Icon(Icons.sync),
                   label: Text(
                     store.syncError != null || store.offline
