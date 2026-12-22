@@ -73,7 +73,16 @@ class AuthenticatedRegistrationGateway {
           covers.save(editionId, bytes),
     );
     if (api is OfflineLibrary) {
-      return api.withQueuedCommands(() => coordinator.execute(plan));
+      final result = await api.withQueuedCommands(
+        () => coordinator.execute(plan),
+      );
+      return AuthenticatedRegistrationResult(
+        registrationId: result.registrationId,
+        copyIds: result.copyIds,
+        inventoryCopyIds: result.inventoryCopyIds,
+        coverSaved: result.coverSaved,
+        queued: true,
+      );
     }
     return coordinator.execute(plan);
   }
