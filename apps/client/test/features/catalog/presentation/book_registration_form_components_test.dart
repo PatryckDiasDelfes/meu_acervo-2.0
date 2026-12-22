@@ -41,14 +41,14 @@ void main() {
           body: SingleChildScrollView(
             child: Form(
               child: BookRegistrationInventoryFields(
-              source: source,
-              paid: paid,
-              value: value,
-              series: series,
-              volume: volume,
-              total: total,
-              history: history,
-              dateLabel: 'Data da aquisição',
+                source: source,
+                paid: paid,
+                value: value,
+                series: series,
+                volume: volume,
+                total: total,
+                history: history,
+                dateLabel: 'Data da aquisição',
                 onChooseDate: () {},
               ),
             ),

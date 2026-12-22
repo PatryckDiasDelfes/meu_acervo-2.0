@@ -14,7 +14,6 @@ import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 
-
 import 'dart:async';
 import 'dart:typed_data';
 
