@@ -411,6 +411,7 @@ Invariantes obrigatórias:
 - A edição envia `editingCopyId` e quantidade 1. O coordenador usa o ID do exemplar existente e **não cria uma nova registration**.
 - O salvamento utiliza o endpoint de inventário já existente. A API mantém os eventos como registros históricos idempotentes; o formulário não sobrescreve o exemplar nem altera sua localização física.
 - A edição da estante e a transferência entre acervos continuam sendo operações separadas, com os fluxos existentes de localização e movimentação.
+- O datasource legado `InventoryRecord.save` deixou de remover o campo `history` do payload. Assim, atualizações feitas pela tela histórica antiga também preservam o histórico textual existente, em vez de gravar uma nova versão vazia.
 
 #### Seleção do acervo de destino
 
@@ -429,7 +430,8 @@ Invariantes obrigatórias:
 
 #### Testes e limites
 
-- Testes de controller cobrem destino pertencente à conta diferente do acervo atualmente selecionado, resolução de estantes do destino e ausência de refresh indevido na tela de origem.
+- Testes de controller cobrem destino pertencente à conta diferente do acervo atualmente selecionado, resolução de estantes do destino, edição de um único exemplar e ausência de refresh indevido na tela de origem.
+- Novo teste do datasource confirma que o histórico textual é enviado e que uma repetição idêntica reutiliza o mesmo ID de operação.
 - Os testes existentes do coordenador já cobrem edição de um exemplar sem nova registration, falha parcial e reuso de IDs determinísticos.
 - Não foram adicionados testes de widget para o formulário nem testes end-to-end de movimentação entre acervos nesta etapa.
 - A edição completa é acessada a partir da tela de histórico do exemplar. A ação antiga de gerenciamento de localização/empréstimos permanece separada e inalterada.
