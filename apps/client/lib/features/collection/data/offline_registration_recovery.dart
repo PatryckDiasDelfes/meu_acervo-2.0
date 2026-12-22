@@ -15,7 +15,7 @@ class PendingRegistrationRecovery {
   final String collectionId;
   final int copyCount;
   final bool registrationPending;
-  final int pendingInventoryCount;
+  final int pendingInventoryCopyCount;
 }
 
 /// Builds recovery summaries from the persisted queue and its local copy
@@ -100,7 +100,7 @@ List<PendingRegistrationRecovery> buildPendingRegistrationRecoveries({
           collectionId: builder.collectionId,
           copyCount: builder.copyIds.length,
           registrationPending: builder.registrationPending,
-          pendingInventoryCount: builder.pendingInventoryCopyIds.length,
+          pendingInventoryCopyCount: builder.pendingInventoryCopyIds.length,
         ),
       )
       .toList(growable: false)
