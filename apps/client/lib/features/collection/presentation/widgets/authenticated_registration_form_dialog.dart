@@ -64,7 +64,7 @@ class _AuthenticatedRegistrationFormDialogState
     super.initState();
     final initial = widget.initialInventory ?? const <String, dynamic>{};
     _condition = initial['condition'] as String? ?? '';
-    _shelf = initial['location'] as String? ?? '';
+    _shelf = '';
     _date = initial['date'] as String? ?? '';
     _destinationId = widget.library.selected?.id ?? '';
     _source.text = initial['source'] as String? ?? '';
@@ -252,7 +252,7 @@ class _AuthenticatedRegistrationFormDialogState
         .where((acervo) => acervo.id == _destinationId)
         .firstOrNull;
     return AlertDialog(
-      title: const Text('Adicionar exemplar ao acervo'),
+      title: Text(widget.isEditing ? 'Editar exemplar' : 'Adicionar exemplar ao acervo'),
       content: SizedBox(
         width: 560,
         child: Form(
@@ -287,15 +287,18 @@ class _AuthenticatedRegistrationFormDialogState
                 ),
                 TextFormField(
                   controller: _title,
+                  readOnly: widget.isEditing,
                   decoration: const InputDecoration(labelText: 'Título'),
                   validator: (v) => v == null || v.trim().isEmpty ? 'Informe o título.' : null,
                 ),
                 TextFormField(
                   controller: _author,
+                  readOnly: widget.isEditing,
                   decoration: const InputDecoration(labelText: 'Autor'),
                 ),
                 TextFormField(
                   controller: _isbn,
+                  readOnly: widget.isEditing,
                   decoration: const InputDecoration(labelText: 'ISBN'),
                 ),
                 if (!widget.isEditing) TextFormField(
@@ -311,17 +314,20 @@ class _AuthenticatedRegistrationFormDialogState
                   onChanged: (v) => _quantity = int.tryParse(v) ?? 0,
                 ),
                 TextFormField(
+                  initialValue: _condition,
                   decoration: const InputDecoration(labelText: 'Estado de conservação'),
                   maxLength: 80,
                   onChanged: (v) => _condition = v,
                 ),
-                const SizedBox(height: 8),
-                ShelfSelector(
-                  options: _shelves,
-                  value: _shelf,
-                  loading: _loadingShelves,
-                  onChanged: (value) => setState(() => _shelf = value),
-                ),
+                if (!widget.isEditing) ...[
+                  const SizedBox(height: 8),
+                  ShelfSelector(
+                    options: _shelves,
+                    value: _shelf,
+                    loading: _loadingShelves,
+                    onChanged: (value) => setState(() => _shelf = value),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 if (!widget.isEditing) const Text('Capa da edição'),
                 if (!widget.isEditing) ManualCoverActions(
