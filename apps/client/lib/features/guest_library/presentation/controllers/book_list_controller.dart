@@ -3,8 +3,10 @@ import 'dart:developer' as developer;
 
 import 'package:meu_acervo/core/performance/worker.dart';
 
+import '../../data/guest_book_registration_adapter.dart';
 import 'organizer.dart';
 import '../../data/guest_library.dart';
+import '../../data/inventory.dart';
 
 class BookListController implements Organizer {
   @override
@@ -216,20 +218,35 @@ class BookListController implements Organizer {
     bool clearDraft = false,
   }) async {
     final origin = selected.id;
-    final book = edit.book;
+    final draft = GuestBookRegistrationAdapter.toDraft(
+      book: edit.book,
+      destinationId: edit.destination,
+      quantity: edit.quantity,
+      coverBytes: edit.cover,
+      metadataOrigin: 'visitor-form',
+    );
     await _replace(
       await library.save(
         collectionId: selected.id,
-        destination: edit.destination,
+        destination: draft.destinationId,
         id: id,
-        quantity: edit.quantity,
-        coverBytes: edit.cover,
-        title: book.title,
-        author: book.author,
-        isbn: book.isbn,
-        location: book.location,
-        condition: book.condition,
-        inventory: book.inventory,
+        quantity: draft.quantity,
+        coverBytes: draft.coverBytes,
+        title: draft.title,
+        author: draft.author,
+        isbn: draft.isbn,
+        location: draft.shelf,
+        condition: draft.condition,
+        inventory: Inventory(
+          series: draft.inventory.series,
+          volume: draft.inventory.volume,
+          total: draft.inventory.total,
+          paid: draft.inventory.paid,
+          value: draft.inventory.value,
+          date: draft.inventory.date,
+          source: draft.inventory.source,
+          history: draft.inventory.history,
+        ),
       ),
     );
     if (clearDraft && id == null) {
