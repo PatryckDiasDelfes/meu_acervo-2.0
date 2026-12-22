@@ -13,6 +13,7 @@ import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/workspace_page_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/widgets/transfer_dialog.dart';
+import 'package:meu_acervo/features/contributions/presentation/widgets/manual_edition_dialog.dart';
 import 'package:meu_acervo/shared/widgets/library_screen.dart';
 import 'package:meu_acervo/shared/widgets/library_view.dart';
 
