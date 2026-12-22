@@ -396,3 +396,42 @@ Invariantes obrigatórias:
 - Não houve alterações no formulário visitante nem em sua persistência.
 - Testes foram escritos/atualizados, mas não executados. Não houve `dart format`, `flutter test`, `flutter analyze`, builds Android/Web ou execução de CI nesta sessão.
 - Nenhum PR foi aberto e nenhum merge foi realizado.
+
+
+### Etapa 8 — edição de exemplar e destino explícito
+
+**Estado:** fluxo de edição de inventário conectado ao mesmo contrato autenticado; seleção de destino adicionada ao formulário de novo cadastro; testes de controller ampliados; execução automatizada pendente.
+
+#### Edição de exemplar existente
+
+- `InventoryRecordPage` agora oferece a ação **Editar cadastro completo** quando aberta pelo fluxo autenticado de histórico do exemplar.
+- A tela recupera os dados pelo endpoint autenticado `GET collection/acervos/{acervo}/copies/{copy}/inventory` e entrega o snapshot ao formulário unificado.
+- O formulário preenche conservação, origem, data, série, volume, total, valores e histórico textual com os dados retornados pelo backend.
+- Em modo de edição, o título, autor e ISBN ficam somente para leitura: a operação altera metadados do exemplar, não a identidade bibliográfica compartilhada da Edition.
+- A edição envia `editingCopyId` e quantidade 1. O coordenador usa o ID do exemplar existente e **não cria uma nova registration**.
+- O salvamento utiliza o endpoint de inventário já existente. A API mantém os eventos como registros históricos idempotentes; o formulário não sobrescreve o exemplar nem altera sua localização física.
+- A edição da estante e a transferência entre acervos continuam sendo operações separadas, com os fluxos existentes de localização e movimentação.
+
+#### Seleção do acervo de destino
+
+- O formulário de novo cadastro agora permite escolher qualquer acervo pertencente à conta, não apenas o atualmente selecionado.
+- A lista de estantes é recarregada para o destino escolhido. Uma resposta assíncrona antiga não pode sobrescrever as estantes do destino mais recente.
+- A verificação de edição duplicada foi movida para depois da escolha do destino; portanto, a consulta é feita no acervo correto.
+- O controller valida a existência do destino na lista de acervos da conta e só atualiza a listagem visível quando o destino cadastrado é o acervo atualmente selecionado.
+- A edição de um exemplar existente mantém o acervo de origem fixo. Para mover o exemplar, usa-se a operação de transferência, que altera a propriedade do exemplar em uma única operação no backend.
+
+#### Idempotência e retorno de sincronização
+
+- O formulário mantém o mesmo UUID de operação durante novas tentativas com o mesmo conteúdo, permitindo que registration e inventários idempotentes reconheçam uma resposta perdida.
+- Se o usuário alterar o conteúdo depois que uma tentativa já começou, o formulário bloqueia a submissão com outro payload usando a mesma identidade, para evitar uma segunda registration acidental. O usuário deve restaurar os dados originais e repetir a tentativa.
+- O resultado do diálogo agora distingue cadastro remoto de operação aceita pela fila offline. As mensagens não apresentam uma operação enfileirada como já sincronizada.
+- A identidade de operação ainda vive no estado do diálogo; recuperação após encerramento do aplicativo ou abandono do diálogo durante uma falha parcial depende da futura persistência de rascunhos/recibos de recuperação. Não se declara essa recuperação implementada.
+
+#### Testes e limites
+
+- Testes de controller cobrem destino pertencente à conta diferente do acervo atualmente selecionado, resolução de estantes do destino e ausência de refresh indevido na tela de origem.
+- Os testes existentes do coordenador já cobrem edição de um exemplar sem nova registration, falha parcial e reuso de IDs determinísticos.
+- Não foram adicionados testes de widget para o formulário nem testes end-to-end de movimentação entre acervos nesta etapa.
+- A edição completa é acessada a partir da tela de histórico do exemplar. A ação antiga de gerenciamento de localização/empréstimos permanece separada e inalterada.
+- Nenhuma migration, política RLS, grant ou dado Supabase foi alterado. O DTO e serviço existentes já aceitam e persistem até 100 entradas de histórico, cada uma com até 500 caracteres.
+- Testes, formatação, análise estática e builds continuam pendentes de execução em ambiente com Flutter/Dart. Nenhum PR ou merge foi realizado.
