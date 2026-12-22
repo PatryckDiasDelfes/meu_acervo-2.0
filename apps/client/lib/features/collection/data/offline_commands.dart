@@ -186,12 +186,19 @@ extension _OfflineCommands on OfflineLibrary {
         };
       } else if (parts.length == 7 && parts[5] == 'destination') {
         final copy = _copies[parts[4]];
-        if (copy == null || copy['collection'] != parts[2]) {
-          throw const LibraryFailure('Atualize o exemplar.');
+        final destination = parts.last;
+        if (copy == null ||
+            copy['collection'] != parts[2] ||
+            !_collections.containsKey(destination) ||
+            destination == parts[2] ||
+            copy['loaned'] == true) {
+          throw const LibraryFailure(
+            'Confira a origem, o destino e a disponibilidade do exemplar.',
+          );
         }
         _copies[parts[4]] = {
           ...copy,
-          'collection': parts.last,
+          'collection': destination,
           'shelf': null,
           'shelfId': null,
         };
