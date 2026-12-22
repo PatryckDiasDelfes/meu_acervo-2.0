@@ -315,3 +315,44 @@ Invariantes obrigatórias:
 - Não migrar a caixa Hive visitante para a conta autenticada.
 - Não transformar a tela em uma reconstrução visual que descarte a lógica já existente.
 - Cada etapa deve ser pequena, revisável, testável e registrada nesta branch.
+
+
+### Etapa 6 — controller autenticado e composição do workspace
+
+**Estado:** controller implementado e conectado à composição do workspace; interface ainda não conectada por falta de paridade de campos; testes adicionados, execução pendente.
+
+#### Auditoria que orientou a implementação
+
+- O diálogo autenticado atual em `workspace_registration_dialogs.dart` coleta quantidade e, quando disponível, estante.
+- O formulário visitante também trabalha com conservação, inventário, histórico textual, capa personalizada, edição de exemplar e outros metadados do exemplar.
+- Portanto, usar o diálogo atual para construir um `BookRegistrationDraft` exigiria preencher silenciosamente campos ausentes com valores padrão e perderia dados do contrato de referência. Essa integração foi deliberadamente recusada.
+
+#### Implementação
+
+- Criada a interface `AuthenticatedRegistrationExecutor` na camada de domínio para separar o controller de apresentação da implementação online/offline.
+- `AuthenticatedRegistrationGateway` agora implementa essa interface sem alterar seu contrato de persistência.
+- Criado `AuthenticatedBookRegistrationController`, que:
+  - recebe o `BookRegistrationDraft` completo;
+  - confirma que o acervo selecionado corresponde ao destino do draft;
+  - resolve estantes pelo ID do acervo de destino;
+  - revalida a seleção após operações assíncronas;
+  - prepara o plano pelo adaptador autenticado e executa pelo gateway;
+  - atualiza a listagem após confirmação remota;
+  - não executa refresh remoto após uma operação aceita pela fila offline;
+  - expõe estado de execução e erro sem mover regra de negócio para a Page.
+- O `WorkspacePageController` agora compõe o controller autenticado com o mesmo `AcervoApi` do workspace e um `RestCoverRepository` conectado ao cache local do `OfflineLibrary`, quando presente.
+- O controller é descartado junto ao ciclo de vida do workspace.
+
+#### Testes adicionados
+
+- Preparação de draft completo, resolução de estante e atualização após confirmação remota.
+- Recusa de destino diferente do acervo selecionado, sem chamar o executor.
+- Preservação do estado local quando o resultado informa `queued=true`.
+
+#### Limite intencional
+
+- O diálogo autenticado existente ainda não fornece os campos necessários para construir o draft completo. Ele permanece no fluxo legado até que a UI equivalente ao visitante seja implementada e validada.
+- Não foi alterada a persistência visitante, não houve migração de dados, e não foram removidos os caminhos antigos.
+- Não se declara paridade de interface nem conclusão do cadastro unificado nesta etapa.
+
+**Validação:** testes adicionados, mas não executados nesta sessão. Não houve `dart format`, `flutter test`, `flutter analyze` ou builds Android/Web. A implementação permanece na branch de feature e não foi aberto PR.
