@@ -455,13 +455,13 @@ class _AuthenticatedRegistrationFormDialogState
                 ),
                 TextFormField(
                   controller: _paid,
-                  decoration: const InputDecoration(labelText: 'Preço pago por exemplar (R$)'),
+                  decoration: const InputDecoration(labelText: 'Preço pago por exemplar (R\$)'),
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   validator: _validateMoney,
                 ),
                 TextFormField(
                   controller: _value,
-                  decoration: const InputDecoration(labelText: 'Avaliação por exemplar (R$)'),
+                  decoration: const InputDecoration(labelText: 'Avaliação por exemplar (R\$)'),
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   validator: _validateMoney,
                 ),
