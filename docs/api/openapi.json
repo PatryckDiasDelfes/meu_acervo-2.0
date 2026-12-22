@@ -3515,6 +3515,13 @@
           },
           "date": {
             "type": "string"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100
           }
         },
         "required": [
@@ -3539,6 +3546,10 @@
             "type": "number",
             "minimum": 1,
             "maximum": 1000
+          },
+          "initialShelf": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
