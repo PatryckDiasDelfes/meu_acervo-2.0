@@ -84,6 +84,7 @@ void main() {
   BookRegistrationDraft draft({
     String destination = 'collection-1',
     int quantity = 2,
+    String shelf = 'Estante A',
     String? editingCopyId,
   }) =>
       BookRegistrationDraft(
@@ -91,7 +92,7 @@ void main() {
         author: 'Autoria',
         isbn: '9780000000000',
         destinationId: destination,
-        shelf: 'Estante A',
+        shelf: shelf,
         quantity: quantity,
         condition: 'Muito bom',
         inventory: const RegistrationInventory(
