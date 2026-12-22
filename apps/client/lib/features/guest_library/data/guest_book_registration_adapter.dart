@@ -50,7 +50,7 @@ class GuestBookRegistrationAdapter {
     isbn: draft.isbn,
     location: draft.shelf,
     condition: draft.condition,
-    inventory: _inventoryFromDraft(draft.inventory),
+    inventory: toInventory(draft.inventory),
   );
 
   static RegistrationInventory _inventoryToDraft(Inventory value) =>
@@ -65,7 +65,7 @@ class GuestBookRegistrationAdapter {
         history: List<String>.unmodifiable(value.history),
       );
 
-  static Inventory _inventoryFromDraft(RegistrationInventory value) =>
+  static Inventory toInventory(RegistrationInventory value) =>
       Inventory(
         series: value.series,
         volume: value.volume,
