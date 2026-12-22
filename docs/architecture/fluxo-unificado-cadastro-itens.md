@@ -319,7 +319,7 @@ Invariantes obrigatórias:
 
 ### Etapa 6 — controller autenticado e composição do workspace
 
-**Estado:** controller implementado e conectado à composição do workspace; interface ainda não conectada por falta de paridade de campos; testes adicionados, execução pendente.
+**Estado:** controller implementado e conectado à composição do workspace; interface completa adicionada na Etapa 7; validação automatizada pendente.
 
 #### Auditoria que orientou a implementação
 
@@ -356,3 +356,42 @@ Invariantes obrigatórias:
 - Não se declara paridade de interface nem conclusão do cadastro unificado nesta etapa.
 
 **Validação:** testes adicionados, mas não executados nesta sessão. Não houve `dart format`, `flutter test`, `flutter analyze` ou builds Android/Web. A implementação permanece na branch de feature e não foi aberto PR.
+
+
+### Etapa 7 — formulário autenticado conectado ao cadastro unificado
+
+**Estado:** formulário autenticado implementado e conectado ao fluxo de registro do workspace; equivalência funcional parcial; testes e builds pendentes.
+
+#### Implementação
+
+- Criado `AuthenticatedRegistrationFormDialog`, consumindo `BookRegistrationDraft` e sem dependência de `GuestLibrary`, Hive visitante ou persistência visitante.
+- O formulário coleta título, autor, ISBN, quantidade, conservação, estante, capa personalizada, origem e data de aquisição, valores pagos/estimados, série, volume, total e histórico textual.
+- A capa usa o componente compartilhado `ManualCoverActions` e é encaminhada ao gateway para gravação privada da edição.
+- O histórico textual é enviado como lista de linhas no campo `RegistrationInventory.history`; o gateway e a API existentes são responsáveis por persistir esse conteúdo por exemplar.
+- A validação monetária usa centavos inteiros e aceita vírgula ou ponto decimal; validação de série/volume mantém os limites do formulário visitante.
+- O formulário consulta as estantes do acervo selecionado e o controller revalida o destino antes de executar.
+- Divergências entre título, autor ou ISBN digitados e a edição selecionada exigem confirmação explícita. Foi adicionado `bibliographicReviewApproved` ao draft e ao plano para distinguir divergência ainda não revisada de divergência confirmada; os dados catalogados compartilhados não são sobrescritos.
+- O workspace passou a abrir o novo formulário no fluxo de registro. A confirmação de edição duplicada continua permitindo adicionar exemplares adicionais, preservando a regra anterior.
+- O ID de operação é UUID gerado no início do envio e reutilizado dentro do draft durante a execução, em vez de derivar uma identidade temporal frágil.
+
+#### Testes
+
+- Adicionado teste do adaptador para aprovação explícita de divergência bibliográfica.
+- Os testes anteriores do controller, adaptador, coordenador e gateway permanecem como cobertura de unidade.
+- Não foram adicionados testes de widget do novo formulário nesta etapa; a validação visual e de interação permanece pendente.
+
+#### Limites conhecidos
+
+- O formulário autenticado trabalha com o acervo atualmente selecionado. A seleção de outro destino dentro do próprio formulário ainda não foi adicionada; o usuário pode selecionar o acervo antes de abrir o cadastro.
+- Edição de exemplar existente ainda não está ligada a este formulário. O adaptador/coordenador já suportam identidade de edição individual, mas a tela de detalhes autenticada precisa expor a ação e preencher o draft com os metadados existentes.
+- A busca/escaneamento e recuperação automática de rascunho do visitante não foram replicadas ainda.
+- A aprovação de divergência mantém os valores digitados no plano, mas não altera a Edition global. O endpoint de registro atual continua vinculando exemplares à Edition existente; se o usuário pretende criar uma edição bibliográfica privada diferente, isso exige o fluxo separado de criação de Edition e não pode ser inferido a partir deste cadastro.
+- O novo formulário coleta histórico livre por linhas; ele não reproduz automaticamente eventos de auditoria já gerados por outras operações.
+- A UI não é declarada equivalente ao visitante. Paridade completa exige resolver destino múltiplo, edição, recuperação de rascunho, busca/scan e testes de comportamento.
+
+#### Validação e segurança
+
+- Nenhuma migration, política RLS, grant, função ou dado Supabase foi alterado nesta etapa.
+- Não houve alterações no formulário visitante nem em sua persistência.
+- Testes foram escritos/atualizados, mas não executados. Não houve `dart format`, `flutter test`, `flutter analyze`, builds Android/Web ou execução de CI nesta sessão.
+- Nenhum PR foi aberto e nenhum merge foi realizado.
