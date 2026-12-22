@@ -224,7 +224,7 @@ Invariantes obrigatórias:
 
 ### Etapa 4 — coordenação do cadastro autenticado e recuperação de falhas
 
-**Estado:** núcleo de orquestração implementado e testado em código; integração com os gateways reais ainda pendente.
+**Estado:** núcleo de orquestração implementado; testes adicionados, execução pendente; integração com os gateways reais ainda pendente.
 
 #### Contratos confirmados no backend
 
