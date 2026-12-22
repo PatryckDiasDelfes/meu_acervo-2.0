@@ -60,7 +60,7 @@ export class CollectionService {
           coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
           coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,
           coalesce(h.condition,'') condition,
-          coalesce(a.note,(select (payload->'inventory'->'history')::text from collection.imported_copy_payloads where copy_id=c.id and owner_id=c.owner_id),'') as "historyPayload"
+          coalesce(a.history,(select payload->'inventory'->'history' from collection.imported_copy_payloads where copy_id=c.id and owner_id=c.owner_id),'[]'::jsonb) as "historyPayload"
 ) i) as inventory
            from collection.copies c
            join collection.registrations r on r.id = c.registration_id
@@ -211,7 +211,7 @@ export class CollectionService {
           coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
           coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,
           coalesce(h.condition,'') condition,
-          coalesce(a.note,(select (payload->'inventory'->'history')::text from collection.imported_copy_payloads where copy_id=c.id and owner_id=c.owner_id),'') as "historyPayload"
+          coalesce(a.history,(select payload->'inventory'->'history' from collection.imported_copy_payloads where copy_id=c.id and owner_id=c.owner_id),'[]'::jsonb) as "historyPayload"
           from collection.copies c join collection.registrations r on r.id=c.registration_id
           join catalog.editions e on e.id=r.edition_id join catalog.works w on w.id=e.work_id
           left join collection.copy_locations l on l.copy_id=c.id
@@ -267,7 +267,7 @@ export class CollectionService {
       );
       if (!found.rowCount) throw new NotFoundException('Exemplar não encontrado.');
       const prior = await db.query(
-        `select a.copy_id,a.note,a.series,a.volume,a.total,
+        `select a.copy_id,a.history,a.series,a.volume,a.total,
           coalesce((a.paid_value*100)::bigint,0) as paid,a.origin,
           a.acquired_at::text as date,h.condition,
           coalesce((v.avg_value*100)::bigint,0) as value
@@ -281,7 +281,7 @@ export class CollectionService {
         const existing = prior.rows[0];
         if (
           existing.copy_id !== copy.toLowerCase() ||
-          existing.note !== historyNote ||
+          JSON.stringify(existing.history ?? []) !== historyNote ||
           existing.series !== series ||
           existing.volume !== volume ||
           existing.total !== total ||
@@ -296,8 +296,8 @@ export class CollectionService {
         return { id };
       }
       await db.query(
-        `insert into collection.acquisition_history(id,owner_id,copy_id,series,volume,total,paid_value,origin,acquired_at,note)
-        values($1,$2,$3,$4,$5,$6,$7::numeric/100,$8,$9,$10)`,
+        `insert into collection.acquisition_history(id,owner_id,copy_id,series,volume,total,paid_value,origin,acquired_at,history)
+        values($1,$2,$3,$4,$5,$6,$7::numeric/100,$8,$9,$10::jsonb)`,
         [id, owner, copy, series, volume, total, paid, source, date || null, historyNote],
       );
       await db.query(
