@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 import 'package:meu_acervo/features/catalog/domain/entities/book_registration_draft.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
@@ -41,6 +42,7 @@ class _AuthenticatedRegistrationFormDialogState
   late final _total = TextEditingController();
   late final _paid = TextEditingController();
   late final _value = TextEditingController();
+  late final _history = TextEditingController();
   String _condition = '';
   String _shelf = '';
   String _date = '';
@@ -74,6 +76,10 @@ class _AuthenticatedRegistrationFormDialogState
       if (mounted) setState(() => _loadingShelves = false);
     }
   }
+
+  bool _different(String entered, String catalog) =>
+      entered.trim().isNotEmpty &&
+      entered.trim().toLowerCase() != catalog.trim().toLowerCase();
 
   int? _money(String value) {
     final raw = value.trim();
@@ -124,6 +130,27 @@ class _AuthenticatedRegistrationFormDialogState
 
     final selected = widget.library.selected;
     if (selected == null) return;
+    final changedBibliography =
+        _different(_title.text, widget.edition.title) ||
+        _different(_author.text, widget.edition.author ?? '') ||
+        _different(_isbn.text, widget.edition.isbn ?? '');
+    if (changedBibliography) {
+      final approved = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Confirmar divergência bibliográfica'),
+          content: const Text(
+            'Os dados digitados diferem da edição selecionada no catálogo. '
+            'Confirme se deseja manter esses dados associados ao cadastro.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Revisar')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Confirmar dados')),
+          ],
+        ),
+      );
+      if (!mounted || approved != true) return;
+    }
     setState(() => _saving = true);
     try {
       final draft = BookRegistrationDraft(
@@ -142,15 +169,16 @@ class _AuthenticatedRegistrationFormDialogState
           value: _money(_value.text)!,
           date: _date,
           source: _source.text.trim(),
+          history: _history.text.split(String.fromCharCode(10)).map((line) => line.trim()).where((line) => line.isNotEmpty).toList(growable: false),
         ),
         coverBytes: _cover,
-        operationId: null,
+        operationId: const Uuid().v4(),
         metadataOrigin: 'authenticated-form',
       );
       await widget.registration.save(
         draft: draft,
         edition: widget.edition,
-        registrationId: 'registration-${DateTime.now().microsecondsSinceEpoch}',
+        registrationId: const Uuid().v4(),
       );
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
@@ -167,7 +195,7 @@ class _AuthenticatedRegistrationFormDialogState
   @override
   void dispose() {
     for (final field in [
-      _title, _author, _isbn, _source, _series, _volume, _total, _paid, _value,
+      _title, _author, _isbn, _source, _series, _volume, _total, _paid, _value, _history,
     ]) {
       field.dispose();
     }
@@ -273,6 +301,12 @@ class _AuthenticatedRegistrationFormDialogState
                   decoration: const InputDecoration(labelText: 'Volume'),
                   keyboardType: TextInputType.number,
                   validator: _validateInteger,
+                ),
+                TextFormField(
+                  controller: _history,
+                  minLines: 2,
+                  maxLines: 5,
+                  decoration: const InputDecoration(labelText: 'Histórico de aquisição (uma entrada por linha)'),
                 ),
                 TextFormField(
                   controller: _total,
