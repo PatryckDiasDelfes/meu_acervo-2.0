@@ -25,7 +25,6 @@
   "features/guest_library/presentation/guest_library_page.dart: dependência proibida features/guest_library/data/guest_library.dart",
   "features/guest_library/presentation/pages/book_details_page.dart: dependência proibida features/guest_library/data/guest_library.dart",
   "features/guest_library/presentation/pages/book_form_page.dart: dependência proibida features/catalog/data/book_lookup.dart",
-  "features/guest_library/presentation/pages/book_form_page.dart: dependência proibida features/guest_library/data/cover_text.dart",
   "features/guest_library/presentation/pages/book_form_page.dart: dependência proibida features/guest_library/data/guest_library.dart",
   "features/guest_library/presentation/pages/book_form_page.dart: dependência proibida features/guest_library/data/inventory.dart",
   "features/guest_library/presentation/pages/collector_page.dart: dependência proibida features/guest_library/data/guest_library.dart",
