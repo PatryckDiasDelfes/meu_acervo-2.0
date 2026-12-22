@@ -61,7 +61,11 @@ class LibraryStorage {
     required bool background,
   }) async {
     var state = await vault?.read();
-    if (background && state == null) return null;
+    if (background &&
+        state == null &&
+        (vault != null || !await AppHive.boxExists(_boxName))) {
+      return null;
+    }
     if (state == null) {
       final box = await _storage;
       final raw = box.get('state') ?? '{}';
