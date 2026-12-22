@@ -60,12 +60,16 @@ class AuthenticatedRegistrationResult {
     required this.copyIds,
     required this.inventoryCopyIds,
     required this.coverSaved,
+    this.queued = false,
   });
 
   final String registrationId;
   final List<String> copyIds;
   final List<String> inventoryCopyIds;
   final bool coverSaved;
+
+  /// True when OfflineLibrary durably accepted the workflow for later replay.
+  final bool queued;
 }
 
 /// Coordinates the authenticated multi-record workflow.
