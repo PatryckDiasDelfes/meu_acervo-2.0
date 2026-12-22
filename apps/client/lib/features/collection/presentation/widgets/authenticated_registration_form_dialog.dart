@@ -84,7 +84,7 @@ class _AuthenticatedRegistrationFormDialogState
   int? _money(String value) {
     final raw = value.trim();
     if (raw.isEmpty) return 0;
-    if (!RegExp(r'^\d{1,8}([,.]\d{1,2})?
+    if (!RegExp(r'^\d{1,8}([,.]\d{1,2})?$').hasMatch(raw)) return null;
     final parts = raw.replaceAll(',', '.').split('.');
     return int.parse(parts.first) * 100 +
         (parts.length == 1 ? 0 : int.parse(parts.last.padRight(2, '0')));
