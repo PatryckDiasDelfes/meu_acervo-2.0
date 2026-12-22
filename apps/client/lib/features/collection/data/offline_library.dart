@@ -297,6 +297,7 @@ class OfflineLibrary extends ChangeNotifier
       final active = _inFlight;
       if (active != null) await active;
       if (_closed) throw const LibraryFailure('Conta desconectada.');
+      if (conflict != null) throw LibraryFailure(conflict!);
       return await action();
     } finally {
       _queueHolds--;
