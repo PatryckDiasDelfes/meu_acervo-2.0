@@ -173,6 +173,54 @@ Invariantes obrigatórias:
 
 **Validação:** os arquivos foram gravados na branch e precisam de execução local de `flutter test`, análise estática e builds Android/Web. Até esses comandos serem executados, a etapa não deve ser considerada aprovada.
 
+### Etapa 3 — auditoria e adaptador de preparação autenticado
+
+**Estado:** adaptador de mapeamento criado; integração de persistência deliberadamente pendente.
+
+#### Modelo autenticado confirmado na auditoria
+
+- Edition representa a identidade bibliográfica: id, workId, categoria, rótulo editorial, título, autor, ISBN e metadados editoriais.
+- Copy representa o exemplar físico, mas atualmente expõe apenas id, ordinal, quantity, edition e shelf.
+- A criação de exemplares usa collection/acervos/{acervo}/registrations/{registrationId} com editionId, quantity e initialShelf.
+- A localização é validada por ID de estante e pelo acervo de destino; o nome exibido no formulário visitante precisa ser resolvido para o ID autenticado.
+- Conservação e inventário são gravados por exemplar em uma operação separada (copies/{copyId}/inventory/{recordId}), não no objeto Copy.
+- A capa é associada à edição, não ao exemplar. O armazenamento local do OfflineLibrary usa o cofre da conta e tem retenção local limitada; não é correto tratá-lo como campo do exemplar ou afirmar que bytes enviados ao cofre já foram sincronizados remotamente.
+- A fila offline cria primeiro os exemplares e reconhece seus IDs remotos depois. Operações posteriores podem resolver IDs locais, mas cadastro e gravação de inventário são comandos distintos.
+
+#### Matriz de mapeamento e limites
+
+| Campo neutro | Destino autenticado | Resultado |
+|---|---|---|
+| destinationId | collectionId | Direto |
+| edição selecionada | Edition.id | Exige edição existente |
+| operationId | registrationId | Direto; fallback explícito fornecido pelo coordenador |
+| quantity | comando registrations | Direto, política compartilhada 1–1.000 |
+| shelf (nome) | ID em shelfOptions | Resolvido por nome; rejeita estante ausente/estranha ao acervo |
+| editingCopyId | identidade de um Copy | Preservada; edição exige quantidade 1 |
+| condition + inventory | comando separado copies/{id}/inventory | Preparados por exemplar, não fazem parte de Copy |
+| coverBytes | armazenamento de capa da edição | Bytes mantidos no plano; gravação ainda não executada |
+| metadataOrigin | metadado de Edition | Preservado como informação do plano; não reescreve edição existente |
+| inventory.history | sem campo equivalente confirmado no comando atual | Preservado no plano; persistência não aprovada |
+
+#### Implementação
+
+- Criado collection/data/authenticated_book_registration_adapter.dart.
+- O adaptador produz um AuthenticatedRegistrationPlan, sem executar comandos, abrir cofre, importar GuestLibrary ou alterar OfflineLibrary.
+- O plano mantém edição, acervo, identidade idempotente, quantidade, ID de estante, metadados do exemplar, bytes de capa e origem dos metadados.
+- A resolução de estante falha explicitamente quando o nome não existe nas opções do acervo de destino.
+- A edição de exemplar exige quantidade 1, evitando que uma ação de edição individual seja convertida em cadastro em lote.
+- Criados testes para mapeamento, inventário/histórico, capa, estante vazia, estante inválida, identidade de edição e quantidade inválida.
+
+#### Bloqueios identificados antes da integração
+
+1. O endpoint atual de inventário remove history antes de enviar o comando. O adaptador mantém o histórico no plano, mas não o envia nem o descarta silenciosamente. É necessária uma decisão de compatibilidade/persistência antes da integração.
+2. Cadastro de exemplares e gravação do inventário são comandos separados. Ainda não há garantia de atomicidade entre ambos; a integração precisa definir recuperação/repetição idempotente e estado parcial em caso de falha.
+3. O armazenamento local de capa e o repositório remoto de capas têm contratos diferentes. A persistência dos bytes deve ser integrada pelo repositório correto, sem supor que storeCover sincronize a capa.
+4. BookRegistrationDraft não contém os campos completos necessários para criar uma nova Edition privada (workId, categoria e rótulo editorial, entre outros). Por isso, o adaptador exige uma Edition já identificada e não inventa uma criação bibliográfica incompleta.
+5. O fluxo autenticado atual não possui um contrato completo de rascunho equivalente ao visitante. O isolamento por conta/dispositivo precisa ser implementado antes de declarar paridade.
+
+**Validação:** os testes do adaptador foram adicionados, mas não executados neste ambiente. Não houve análise estática, formatação automática ou builds Android/Web. Nenhuma alteração de banco, migration, RLS, grants ou dados Supabase foi feita.
+
 ## 9. Restrições desta implementação
 
 - Não alterar a `main` diretamente.
