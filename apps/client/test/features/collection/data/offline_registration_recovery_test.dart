@@ -41,7 +41,7 @@ void main() {
       expect(result.single.collectionId, 'collection-1');
       expect(result.single.copyCount, 2);
       expect(result.single.registrationPending, isTrue);
-      expect(result.single.pendingInventoryCount, 2);
+      expect(result.single.pendingInventoryCopyCount, 2);
     });
 
     test('recovers inventory after registration acknowledgement was persisted', () {
@@ -49,7 +49,7 @@ void main() {
         queuedOperations: [
           {
             'path':
-                'collection/acervos/collection-1/copies/local-registration-2-1/inventory/op-1',
+                'collection/acervos/collection-1/copies/server-copy-1/inventory/op-1',
             'body': {'history': []},
           },
         ],
