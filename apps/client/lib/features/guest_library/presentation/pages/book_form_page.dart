@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../widgets/book_photo_review.dart';
 
+import '../../../catalog/domain/book_registration_policy.dart';
 import '../../../catalog/data/book_lookup.dart';
 import '../../data/inventory.dart';
 import '../controllers/inventory_controller.dart';
@@ -412,9 +413,7 @@ class _BookFormPageState extends State<BookFormPage> {
                   decoration: const InputDecoration(labelText: 'Quantidade'),
                   keyboardType: TextInputType.number,
                   onChanged: (v) => _quantity = int.tryParse(v) ?? 0,
-                  validator: (_) => _quantity < 1 || _quantity > 1000
-                      ? 'Use de 1 a 1.000.'
-                      : null,
+                  validator: (_) => BookRegistrationPolicy.validateQuantity(_quantity.toString()),
                 ),
               const SizedBox(height: 12),
               if (widget.collections.isNotEmpty)
