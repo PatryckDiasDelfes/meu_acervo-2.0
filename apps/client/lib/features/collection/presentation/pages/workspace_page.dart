@@ -186,7 +186,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     final target = library.selected;
     if (target == null) return;
     try {
-      final saved = await showDialog<bool>(
+      final saved = await showDialog<AuthenticatedRegistrationDialogResult>(
         context: context,
         builder: (_) => AuthenticatedRegistrationFormDialog(
           edition: edition,
@@ -194,10 +194,10 @@ class _WorkspacePageState extends State<WorkspacePage>
           registration: _controller.registration,
         ),
       );
-      if (!mounted || saved != true) return;
+      if (!mounted || saved == null) return;
       if (_controller.catalogDialogOpen) Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cadastro concluído. Confira o acervo de destino.')),
+        SnackBar(content: Text(saved.queued ? 'Cadastro salvo neste dispositivo e aguardando sincronização.' : 'Cadastro concluído. Confira o acervo de destino.')),
       );
     } on LibraryFailure catch (failure) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -228,11 +228,9 @@ class _WorkspacePageState extends State<WorkspacePage>
           editingCopyId: copy.id,
         ),
       );
-      if (!mounted || saved != true) return false;
-      await library.loadCopies(preserveVisible: true);
-      if (!mounted) return false;
+      if (!mounted || saved == null) return false;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Exemplar atualizado em ${target.name}.')),
+        SnackBar(content: Text(saved.queued ? 'Alterações salvas neste dispositivo e aguardando sincronização.' : 'Exemplar atualizado em ${target.name}.')),
       );
       return true;
     } on LibraryFailure catch (failure) {
