@@ -183,6 +183,9 @@ export class CollectionService {
           throw new ConflictException('O cadastro já existe com outra localização.');
         }
         if (total === 0) {
+          if (!inserted.rowCount) {
+            throw new ConflictException('O cadastro já existe sem essa localização inicial.');
+          }
           await client.query(
             'insert into collection.copy_locations(copy_id,shelf_id) select unnest($1::uuid[]),$2',
             [copyIds, input.initialShelf],
