@@ -605,6 +605,18 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       assert.equal(authorView.likeCount,0);
     }
 
+    // Use a fresh, unarchived and unloaned copy so this race is isolated
+    // from the long-running scenarios above (loans, revisions and transfers).
+    const concurrentRegistrationId = randomUUID();
+    const concurrentRegistration = await request(
+      `${acervo}/registrations/${concurrentRegistrationId}`,
+      one,
+      { editionId, quantity: 1 },
+    );
+    assert.equal(concurrentRegistration.status, 200);
+    const concurrentCopy = concurrentRegistration.body.copyIds[0];
+    assert.ok(concurrentCopy);
+
     const concurrentDestinations = [randomUUID(), randomUUID()];
     for (const id of concurrentDestinations) {
       assert.equal(
@@ -614,7 +626,7 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     }
     const concurrentMoves = await Promise.all(
       concurrentDestinations.map(destinationId =>
-        request(`${acervo}/copies/${copy}/destination/${destinationId}`, one, {}),
+        request(`${acervo}/copies/${concurrentCopy}/destination/${destinationId}`, one, {}),
       ),
     );
     assert.deepEqual(
@@ -627,7 +639,7 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       [acervoId, destination, ...concurrentDestinations].map(async id => ({
         id,
         containsCopy: (await request(`/collection/acervos/${id}/copies`, one)).body.items
-          .some(item => item.id === copy),
+          .some(item => item.id === concurrentCopy),
       })),
     );
     assert.equal(memberships.filter(item => item.containsCopy).length, 1);
