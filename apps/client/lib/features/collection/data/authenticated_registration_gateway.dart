@@ -8,7 +8,8 @@ import 'authenticated_book_registration_adapter.dart';
 import 'authenticated_registration_coordinator.dart';
 
 /// Connects the persistence-neutral registration plan to the existing API and
-/// encrypted OfflineLibrary command queue. Commands are issued in coordinator
+/// OfflineLibrary command queue. Android uses the encrypted vault; Web retains
+/// the existing Hive persistence fallback. Commands are issued in coordinator
 /// order: registration, each copy's inventory, then the edition cover.
 class AuthenticatedRegistrationGateway {
   const AuthenticatedRegistrationGateway({
@@ -65,7 +66,7 @@ class AuthenticatedRegistrationGateway {
           },
         );
         // Online, the API committed the row. Offline, OfflineLibrary returns
-        // only after the encrypted command and payload were durably queued.
+        // only after the command and payload were durably queued locally.
         return const AuthenticatedInventoryReceipt(historyPersisted: true);
       },
       saveCover: (String editionId, Uint8List bytes) =>
