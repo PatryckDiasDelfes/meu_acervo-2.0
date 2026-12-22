@@ -157,7 +157,7 @@ GoRouter createAppRouter({
                   state.uri.queryParameters.containsKey('obra')
                   ? state.uri.replace(path: '/leitura/capitulos').toString()
                   : null,
-              builder: (context, _) {
+              builder: (context, state) {
                 final userId = context.select<SessionController, String?>(
                   (s) => s.session?.user.id,
                 );
@@ -166,6 +166,7 @@ GoRouter createAppRouter({
                   key: ValueKey(accountId),
                   accountId: accountId,
                   offlineMode: userId == null,
+                  resumeId: state.uri.queryParameters['retomar'],
                 );
               },
             ),
@@ -175,19 +176,26 @@ GoRouter createAppRouter({
           routes: [
             GoRoute(
               path: '/',
-              // A Home é a mesma experiência para visitante e conta.
-              // A autenticação libera recursos conectados nas demais áreas,
-              // mas não substitui a tela principal por outro produto visual.
-              builder: (context, _) => GuestHomePage(
-                onOpenLibrary: () => context.go('/acervo'),
-                onOpenEpub: () => context.go('/leitura'),
-                onSignIn:
-                    context.select<SessionController, bool>(
-                      (s) => s.session == null,
-                    )
-                    ? () => context.go('/entrar')
-                    : null,
-              ),
+              builder: (context, _) {
+                final account = context.select<SessionController, String?>(
+                  (session) => session.session?.user.id,
+                );
+                return GuestHomePage(
+                  onOpenLibrary: () => context.go('/acervo'),
+                  onOpenEpub: () => context.go('/leitura'),
+                  epubAccountId: account ?? 'offline-epub-preview',
+                  onResumeEpub: (id) => context.go(
+                    Uri(
+                      path: '/leitura',
+                      queryParameters: {'retomar': id},
+                    ).toString(),
+                  ),
+                  onOpenCommunity: () => context.push('/social'),
+                  onSignIn: account == null
+                      ? () => context.go('/entrar')
+                      : null,
+                );
+              },
             ),
           ],
         ),
@@ -272,8 +280,9 @@ GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) =>
               routes: [
                 GoRoute(
                   path: '/leitura',
-                  builder: (_, _) => const EpubLibraryPage(
-                    key: ValueKey('offline-epub-preview'),
+                  builder: (_, state) => EpubLibraryPage(
+                    key: const ValueKey('offline-epub-preview'),
+                    resumeId: state.uri.queryParameters['retomar'],
                     accountId: 'offline-epub-preview',
                     offlineMode: true,
                   ),
@@ -287,6 +296,13 @@ GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) =>
                   builder: (context, _) => GuestHomePage(
                     onOpenLibrary: () => context.go('/acervo'),
                     onOpenEpub: () => context.go('/leitura'),
+                    epubAccountId: 'offline-epub-preview',
+                    onResumeEpub: (id) => context.go(
+                      Uri(
+                        path: '/leitura',
+                        queryParameters: {'retomar': id},
+                      ).toString(),
+                    ),
                     notice: notice ?? 'Modo local: seus exemplares ficam neste dispositivo. A configuração da API e do Supabase habilita os recursos conectados.',
                   ),
                 ),

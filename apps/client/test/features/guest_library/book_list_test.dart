@@ -50,10 +50,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Adicionar primeiro livro'));
       await tester.pumpAndSettle();
-      final title = find.byType(TextFormField).first;
+      final title = find.byType(TextFormField).at(1);
       await tester.enterText(title, 'Edição fictícia sem capa');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Buscar capas por ISBN, título e autor'));
+      final coverSection = find.text('Capa do livro');
+      await tester.ensureVisible(coverSection);
+      await tester.tap(coverSection);
+      await tester.pumpAndSettle();
+      final searchCover = find.text('Buscar capas por ISBN, título e autor');
+      await tester.ensureVisible(searchCover);
+      await tester.tap(searchCover);
       await tester.pumpAndSettle();
       // The widget test HTTP client returns failure for every external request.
       expect(
@@ -109,7 +115,7 @@ void main() {
       of: find.byType(Form),
       matching: find.byType(TextFormField),
     );
-    await tester.enterText(fields.first, 'Aurora');
+    await tester.enterText(fields.at(1), 'Aurora');
     await tester.enterText(fields.at(3), '7');
     await tester.enterText(fields.at(4), 'Usado');
     await tester.pageBack();
@@ -140,7 +146,7 @@ void main() {
         of: find.byType(Form),
         matching: find.byType(TextFormField),
       );
-      await tester.enterText(fields.first, 'Aurora');
+      await tester.enterText(fields.at(1), 'Aurora');
       await tester.enterText(fields.at(3), '2');
       await tester.ensureVisible(find.text('Salvar livro'));
       await tester.pumpAndSettle();

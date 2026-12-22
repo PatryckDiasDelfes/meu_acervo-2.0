@@ -2,9 +2,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/epub/pages/epub_library_page.dart';
+import 'package:meu_acervo/features/home/presentation/widgets/home_resume_reading.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -68,6 +70,58 @@ void main() {
     expect(find.text('Livro da conta A'), findsNothing);
     expect(find.text('Livro da conta B'), findsOneWidget);
     expect(find.text('Livro antigo'), findsNothing);
+  });
+
+  testWidgets('retoma o EPUB indicado pela Home e volta à biblioteca', (
+    tester,
+  ) async {
+    final box = Hive.box<dynamic>('epub_library_rootnav');
+    await tester.runAsync(
+      () => box.put('book-rootnav', {
+        ...box.get('book-rootnav') as Map,
+        'progress': .25,
+        'positionChangedAt': '2026-12-21T10:00:00Z',
+      }),
+    );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, _) => Scaffold(
+            body: HomeResumeReading(
+              accountId: 'rootnav',
+              open: (id) => context.go('/leitura?retomar=$id'),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/leitura',
+          builder: (context, state) => EpubLibraryPage(
+            accountId: 'rootnav',
+            resumeId: state.uri.queryParameters['retomar'],
+            readerPageOverride: Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () =>
+                      Navigator.of(context, rootNavigator: true).pop(),
+                  child: const Text('Fechar leitor retomado'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    expect(find.text('Livro em tela integral'), findsOneWidget);
+    await tester.tap(find.text('Retomar EPUB'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fechar leitor retomado'));
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.toString(), '/leitura');
+    expect(find.byType(EpubLibraryPage), findsOneWidget);
   });
 
   testWidgets('abre o leitor em tela integral e permite retornar à navegação', (

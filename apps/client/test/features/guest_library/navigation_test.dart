@@ -149,7 +149,7 @@ void main() {
       }
 
       await tap(find.text('Adicionar primeiro livro'));
-      await tester.enterText(find.byType(TextFormField).first, 'Aurora');
+      await tester.enterText(find.byType(TextFormField).at(1), 'Aurora');
       final picker = find.byType(ShelfSelector);
       expect(tester.widget<ShelfSelector>(picker).value, '');
       await tap(picker);

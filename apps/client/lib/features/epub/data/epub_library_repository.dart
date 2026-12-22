@@ -29,6 +29,40 @@ class EpubLibraryRepository {
     return box;
   }
 
+  Stream<({String id, String title})?> watchReading() async* {
+    // Home can load its first frame without waiting for the EPUB library.
+    final box = await AppHive.openBox<dynamic>('epub_library_$accountId');
+    yield _recentReading(box);
+    await for (final _ in box.watch()) {
+      yield _recentReading(box);
+    }
+  }
+
+  ({String id, String title})? _recentReading(Box<dynamic> box) {
+    ({String id, String title})? selected;
+    var timestamp = '';
+    for (final book in box.values.whereType<Map>()) {
+      final id = book['id'];
+      if (id is! String || epubStatus(book) != EpubReadingStatus.reading) {
+        continue;
+      }
+      final at =
+          (book['foliateHash'] == book['sha256']
+              ? book['foliateTime']
+              : null) ??
+          book['positionChangedAt'] ??
+          book['addedAt'];
+      final candidateTime = at?.toString() ?? '';
+      if (selected != null && candidateTime.compareTo(timestamp) <= 0) continue;
+      timestamp = candidateTime;
+      selected = (
+        id: id,
+        title: (book['title'] ?? book['name'] ?? 'EPUB').toString(),
+      );
+    }
+    return selected;
+  }
+
   Future<({String? id, String? error})> stage(XFile file) async =>
       _imports.stageFile(await queue, file);
   Future<void> setGrid(bool grid) async =>
