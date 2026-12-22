@@ -8,6 +8,16 @@ class _Preferences extends Fake implements SharedPreferencesAsync {
   final values = <String, List<String>>{};
 
   @override
+  Future<Set<String>> getKeys({Set<String>? allowList}) async => values.keys
+      .where((key) => allowList == null || allowList.contains(key))
+      .toSet();
+
+  @override
+  Future<Map<String, Object?>> getAll({Set<String>? allowList}) async => {
+    for (final key in await getKeys(allowList: allowList)) key: values[key],
+  };
+
+  @override
   Future<List<String>?> getStringList(String key) async => values[key];
 
   @override
@@ -17,6 +27,19 @@ class _Preferences extends Fake implements SharedPreferencesAsync {
 }
 
 void main() {
+  test('lê perfis do acervo sem misturar contas ou modo visitante', () async {
+    final store = BookReadingProfileStore(preferences: _Preferences());
+    await store.save('account:ana:livro', ['finished', 'true', '5']);
+    await store.save('account:bia:livro', ['unread', 'false', '0']);
+    await store.save('guest:livro', ['reading', 'false', '0']);
+    expect(await store.readScope('account:ana:'), {
+      'livro': (status: BookReadingStatus.finished, favorite: true, rating: 5),
+    });
+    expect(await store.readScope('guest:'), {
+      'livro': (status: BookReadingStatus.reading, favorite: false, rating: 0),
+    });
+  });
+
   testWidgets('salva favorito, leitura e estrelas por livro e conta', (
     tester,
   ) async {

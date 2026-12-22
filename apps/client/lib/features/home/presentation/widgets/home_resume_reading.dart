@@ -23,7 +23,7 @@ class _HomeResumeReadingState extends State<HomeResumeReading> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<({String id, String title})?>(
+    return StreamBuilder<EpubReadingSummary?>(
       stream: _book,
       builder: (context, snapshot) {
         final book = snapshot.data;
@@ -34,6 +34,12 @@ class _HomeResumeReadingState extends State<HomeResumeReading> {
             icon: LucideIcons.bookOpenText,
             title: 'Continuar leitura',
             description: book.title,
+            detail: [
+              ?book.chapter,
+              '${(book.progress * 100).round()}% de progresso',
+              if (book.savedAt case final time?)
+                'Posição salva às ${TimeOfDay.fromDateTime(time.toLocal()).format(context)}',
+            ].join(' · '),
             actionLabel: 'Retomar EPUB',
             onTap: () => widget.open(book.id),
           ),

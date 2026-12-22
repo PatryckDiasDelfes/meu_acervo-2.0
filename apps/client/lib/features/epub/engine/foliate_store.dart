@@ -141,7 +141,7 @@ class FoliateStore {
   // from large book records so paging does not rewrite embedded EPUB bytes.
   String get _journalKey => foliateCheckpointKey(id);
 
-  Future<void> checkpoint(ReaderPosition location) async {
+  Future<void> checkpoint(ReaderPosition location, {String? chapter}) async {
     final row = latest;
     if (row['foliateHash'] == hash &&
         row['foliateCfi'] == location.cfi &&
@@ -154,6 +154,7 @@ class FoliateStore {
         'hash': hash,
         'cfi': location.cfi,
         'progress': location.progress,
+        'chapter': chapter,
         'at': DateTime.now().toUtc().toIso8601String(),
       }),
     );
@@ -185,6 +186,7 @@ class FoliateStore {
         'foliateHash': hash,
         'foliateCfi': location.cfi,
         'foliateProgress': location.progress,
+        'foliateChapter': entry['chapter'],
         'foliateTime': entry['at'],
       });
     }
@@ -192,7 +194,10 @@ class FoliateStore {
     return newer ? location.cfi : fallback;
   }
 
-  Future<String?> resume(String? fallback) async {
+  Future<String?> resume(
+    String? fallback, {
+    Future<bool> Function(Map<String, dynamic> position)? acceptRemote,
+  }) async {
     try {
       final row = latest;
       if (row['foliateHash'] == hash) {
@@ -239,12 +244,17 @@ class FoliateStore {
           cfi.startsWith('epubcfi(') &&
           cfi.endsWith(')') &&
           latest['foliateTime'] == row['foliateTime']) {
+        if (cfi != fallback && acceptRemote != null) {
+          if (!await acceptRemote(result)) return fallback;
+          if (latest['foliateTime'] != row['foliateTime']) return fallback;
+        }
         await box.put(id, {
           ...latest,
           'foliateHash': hash,
           'foliateCfi': cfi,
           'foliateTime': result['positionChangedAt'],
           'foliateProgress': result['progress'],
+          if (cfi != fallback) 'foliateChapter': null,
         });
         return cfi;
       }
@@ -257,6 +267,7 @@ class FoliateStore {
   Future<void> save(String cfi, double progress) async {
     final row = latest;
     final journal = box.get(_journalKey);
+    String? chapter;
     if (journal is String) {
       try {
         final entry = jsonDecode(journal);
@@ -265,6 +276,9 @@ class FoliateStore {
             parsePosition(entry) != null &&
             entry['cfi'] != cfi) {
           return;
+        }
+        if (entry is Map && entry['chapter'] is String) {
+          chapter = entry['chapter'] as String;
         }
       } on FormatException {
         /* Replace a damaged checkpoint. */
@@ -281,6 +295,7 @@ class FoliateStore {
       'foliateCfi': cfi,
       'foliateTime': now,
       'foliateProgress': progress,
+      'foliateChapter': chapter,
     });
     if (journal != null && box.get(_journalKey) == journal) {
       await box.delete(_journalKey);

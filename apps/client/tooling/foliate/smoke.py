@@ -41,6 +41,7 @@ with sync_playwright() as pw:
     first=p.evaluate("events.map(x=>JSON.parse(x).cfi).filter(Boolean).at(-1)")
     assert 'de' in host.locator('output').inner_text()
     assert 'Tela' in host.locator('#chapter').inner_text()
+    assert p.evaluate("events.some(e=>JSON.parse(e).chapter?.includes('Seção'))")
     assert p.evaluate("events.some(x=>JSON.parse(x).visible?.end>0)")
     animated="document.querySelector('foliate-view').renderer.hasAttribute('animated')"
     assert host.evaluate(animated)

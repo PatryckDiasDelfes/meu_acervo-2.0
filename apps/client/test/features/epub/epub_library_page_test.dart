@@ -116,6 +116,7 @@ void main() {
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.pumpAndSettle();
     expect(find.text('Livro em tela integral'), findsOneWidget);
+    expect(find.textContaining('25% de progresso'), findsOneWidget);
     await tester.tap(find.text('Retomar EPUB'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fechar leitor retomado'));

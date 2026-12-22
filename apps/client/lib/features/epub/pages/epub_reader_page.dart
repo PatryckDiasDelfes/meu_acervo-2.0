@@ -1,3 +1,4 @@
+import '../widgets/dialogs/resume_position_dialog.dart';
 import '../widgets/settings/epub_classic_settings_bindings.dart';
 import '../controllers/reader/epub_classic_reader_session.dart';
 
@@ -150,9 +151,12 @@ class _EpubReaderPageState extends State<EpubReaderPage>
     });
   }
 
-  Future<void> _loadSettings() => _session.loadSettings(() {
-    setState(() => _settingsReady = true);
-  });
+  Future<void> _loadSettings() => _session.loadSettings(
+    () => setState(() => _settingsReady = true),
+    acceptRemote: (position) => mounted && !_disposing
+        ? confirmRemoteEpubPosition(context, position)
+        : Future.value(false),
+  );
 
   Color get _backgroundColor =>
       _session.displayController.backgroundColor(Theme.of(context).brightness);

@@ -44,6 +44,19 @@ class BookListController implements Organizer {
   bool grid = false;
   bool busy = false;
   String? error;
+  List<GuestCopy>? _readingSource;
+  Map<String, String> _readingIds = {};
+  String readingId(GuestCopy copy) {
+    if (!identical(_readingSource, copies)) {
+      _readingSource = copies;
+      _readingIds = {};
+      for (final candidate in copies ?? const <GuestCopy>[]) {
+        _readingIds.putIfAbsent(candidate.editionKey, () => candidate.id);
+      }
+    }
+    return _readingIds[copy.editionKey] ?? copy.id;
+  }
+
   bool get canEdit => !busy && copies != null;
 
   @override

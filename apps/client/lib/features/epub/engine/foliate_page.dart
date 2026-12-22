@@ -1,3 +1,4 @@
+import '../widgets/dialogs/resume_position_dialog.dart';
 import 'foliate_event.dart';
 import '../services/export/epub_reader_annotation_export_service.dart';
 import '../services/platform/epub_reader_text_selection_service.dart';
@@ -146,7 +147,16 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
 
   Future<void> load() async {
     try {
-      final resume = widget.store.resume(widget.position);
+      final resume = widget.store.resume(
+        widget.position,
+        acceptRemote: (location) async {
+          if (!mounted) return false;
+          timeout?.cancel();
+          final confirmed = await confirmRemoteEpubPosition(context, location);
+          if (mounted) timeout = Timer(const Duration(seconds: 45), fail);
+          return confirmed;
+        },
+      );
       final (shell, position) = await (template(), resume).wait;
       if (!mounted || failed) return;
       final accent = Theme.of(context).colorScheme.primary
@@ -250,10 +260,12 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
           case ReaderAction.stop:
             if (voice.speech != null) unawaited(voice.speak(''));
         }
-      case PositionEvent(:final location):
+      case PositionEvent(:final location, :final chapter):
         if (ready && position.schedule(location)) {
           unawaited(
-            widget.store.checkpoint(location).catchError((Object _) {
+            widget.store.checkpoint(location, chapter: chapter).catchError((
+              Object _,
+            ) {
               _saveError();
             }),
           );

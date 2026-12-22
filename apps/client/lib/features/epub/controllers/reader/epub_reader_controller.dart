@@ -146,15 +146,25 @@ class EpubReaderController {
       writeProfiles(_profileStore.delete(readProfiles(), name));
 
   /// Resolve the opening CFI before the WebView emits its first relocation.
-  Future<void> prepareInitialPosition() async {
+  Future<void> prepareInitialPosition({
+    Future<bool> Function(Map<String, dynamic>)? acceptRemote,
+  }) async {
     try {
-      await reconcilePosition(timeout: const Duration(seconds: 3));
+      await reconcilePosition(
+        timeout: const Duration(seconds: 3),
+        acceptRemote: acceptRemote,
+      );
     } catch (_) {
       // Opening offline or after a timeout keeps the saved local position.
     }
   }
 
-  Future<Map<String, dynamic>?> reconcilePosition({Duration? timeout}) async {
+  bool _keepLocalOnFirstRelocation = false;
+
+  Future<Map<String, dynamic>?> reconcilePosition({
+    Duration? timeout,
+    Future<bool> Function(Map<String, dynamic>)? acceptRemote,
+  }) async {
     final sync = positionSync;
     if (sync == null ||
         !library.isOpen ||
@@ -183,6 +193,15 @@ class EpubReaderController {
     final resolved = await (timeout == null
         ? request
         : request.timeout(timeout));
+
+    if (acceptRemote != null &&
+        resolved['cfi'] is String &&
+        resolved['cfi'] != original['cfi'] &&
+        !_disposed &&
+        !await acceptRemote(resolved)) {
+      _keepLocalOnFirstRelocation = true;
+      return null;
+    }
 
     if (_disposed || !library.isOpen || _pendingPosition != null) return null;
     final latest = library.get(book['id']);
@@ -219,6 +238,11 @@ class EpubReaderController {
   }
 
   Future<void> savePosition(EpubLocation location) async {
+    if (_keepLocalOnFirstRelocation) {
+      // The engine may normalize the opening CFI even before the user turns a page.
+      _keepLocalOnFirstRelocation = false;
+      return;
+    }
     if (!library.isOpen || !location.progress.isFinite || _disposed) return;
     final current = library.get(book['id']);
     if (current is! Map) return;

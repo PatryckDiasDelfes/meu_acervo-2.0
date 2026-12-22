@@ -11,7 +11,8 @@ enum CopyAction { edit, remove, add }
 typedef CopyChoice = ({CopyAction action, GuestCopy copy});
 
 class BookDetailsPage extends StatelessWidget {
-  const BookDetailsPage(this.library, this.group, {super.key});
+  const BookDetailsPage(this.library, this.group, {super.key, this.readingId});
+  final String? readingId;
   final GuestLibrary library;
   final List<GuestCopy> group;
   @override
@@ -47,7 +48,7 @@ class BookDetailsPage extends StatelessWidget {
             label: const Text('Editar informações'),
           ),
           const SizedBox(height: 12),
-          BookReadingProfile(storageId: 'guest:${book.id}'),
+          BookReadingProfile(storageId: 'guest:${readingId ?? book.id}'),
           BookReview(storageId: 'guest:${book.id}'),
           const SizedBox(height: 24),
           Text('Exemplares (${group.length})', style: styles.titleLarge),

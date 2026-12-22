@@ -22,13 +22,13 @@ const notify = data => {
 }
 view.addEventListener('external-link', event => event.preventDefault())
 view.addEventListener('relocate', ({detail}) => {
-    const {cfi, fraction, tocItem} = detail
+    const {cfi, fraction, tocItem, section} = detail
     const labels=pagination(detail,view.renderer)
     if(chapter.textContent!==labels[0])chapter.textContent=labels[0]
     if(status.textContent!==labels[1])status.textContent=labels[1]
     span=contentSpan(detail,view.renderer)
     visibility()
-    if(cfi && cfi !== lastCfi) {lastCfi = cfi; notify({cfi,progress:fraction})}
+    if(cfi && cfi !== lastCfi) {lastCfi = cfi; notify({cfi,progress:fraction,chapter:(tocItem?.label || 'Seção '+((section?.current??view.renderer.index??0)+1)).slice(0,250)})}
 })
 const appearance=controls(view,notify)
 let started = false

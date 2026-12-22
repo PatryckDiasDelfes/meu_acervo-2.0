@@ -1,3 +1,4 @@
+import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_filters.dart';
 import 'package:meu_acervo/shared/widgets/library_notice.dart';
 import 'package:meu_acervo/shared/widgets/library_book_card.dart';
 import 'package:meu_acervo/shared/widgets/library_screen.dart';
@@ -40,6 +41,7 @@ class GuestLibraryPage extends StatefulWidget {
 class _GuestLibraryPageState extends State<GuestLibraryPage> {
   late final c = BookListController(widget.library);
   int columns = 3;
+  ReadingFilter? _readingFilter;
   void _refresh() {
     if (mounted) setState(() {});
   }
@@ -54,7 +56,13 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
   Future<void> _details(List<GuestCopy> group) async {
     final result = await Navigator.push<CopyChoice>(
       context,
-      MaterialPageRoute(builder: (_) => BookDetailsPage(widget.library, group)),
+      MaterialPageRoute(
+        builder: (_) => BookDetailsPage(
+          widget.library,
+          group,
+          readingId: c.readingId(group.first),
+        ),
+      ),
     );
     if (!mounted || result == null) return;
     switch (result.action) {
@@ -274,7 +282,13 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
   @override
   Widget build(BuildContext context) {
     final canEdit = c.canEdit;
-    final groups = c.visible;
+    final reading = _readingFilter;
+    final groups = reading == null
+        ? c.visible
+        : [
+            for (final group in c.visible)
+              if (reading(c.readingId(group.first))) group,
+          ];
     return LibraryScreen(
       name: c.selected.name,
       actions: [
@@ -375,6 +389,16 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
             columns: columns,
             resize: (n) => setState(() => columns = n),
             messages: [
+              if (c.copies?.isNotEmpty == true)
+                BookReadingFilters(
+                  scope: 'guest:',
+                  count: groups.length,
+                  clearSearchAndShelf: () {
+                    c.filter = '';
+                    c.shelf = null;
+                  },
+                  onFilter: (value) => setState(() => _readingFilter = value),
+                ),
               if (widget.notice case final notice?) Text(notice),
               LibraryResultsState(
                 loading: c.busy,

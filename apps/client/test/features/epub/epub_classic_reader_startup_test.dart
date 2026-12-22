@@ -32,9 +32,13 @@ class _DelayedPosition extends Fake implements EpubPositionSync {
 void main() {
   const local = 'epubcfi(/6/2)';
   const remote = 'epubcfi(/6/8)';
-  for (final timeout in [false, true]) {
+  for (final (timeout, accept) in [
+    (false, true),
+    (false, false),
+    (true, false),
+  ]) {
     testWidgets(
-      'abre com posição ${timeout ? "local após timeout" : "remota antes da primeira relocação"}',
+      'abre com a posição esperada (timeout: $timeout, aceita a da conta: $accept)',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         await SharedPreferences.getInstance();
@@ -74,7 +78,18 @@ void main() {
         }
         await tester.pump();
         await tester.pump();
-        expect(viewer?.initialCfi, timeout ? local : remote);
+        if (!timeout) {
+          expect(viewer, isNull);
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.tap(
+            find.text(
+              accept ? 'Retomar posição da conta' : 'Continuar neste aparelho',
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pump();
+        }
+        expect(viewer?.initialCfi, accept ? remote : local);
         if (timeout) {
           sync.response.complete({'cfi': remote, 'progress': .5});
           await tester.pump();

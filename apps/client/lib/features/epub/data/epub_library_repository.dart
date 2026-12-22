@@ -14,6 +14,14 @@ import 'epub_binary_store.dart';
 import 'epub_import_queue.dart';
 import '../domain/epub_status.dart';
 
+typedef EpubReadingSummary = ({
+  String id,
+  String title,
+  String? chapter,
+  double progress,
+  DateTime? savedAt,
+});
+
 class EpubLibraryRepository {
   EpubLibraryRepository(this.accountId);
   final String accountId;
@@ -29,7 +37,7 @@ class EpubLibraryRepository {
     return box;
   }
 
-  Stream<({String id, String title})?> watchReading() async* {
+  Stream<EpubReadingSummary?> watchReading() async* {
     // Home can load its first frame without waiting for the EPUB library.
     final box = await AppHive.openBox<dynamic>('epub_library_$accountId');
     yield _recentReading(box);
@@ -38,8 +46,8 @@ class EpubLibraryRepository {
     }
   }
 
-  ({String id, String title})? _recentReading(Box<dynamic> box) {
-    ({String id, String title})? selected;
+  EpubReadingSummary? _recentReading(Box<dynamic> box) {
+    EpubReadingSummary? selected;
     var timestamp = '';
     for (final book in box.values.whereType<Map>()) {
       final id = book['id'];
@@ -50,14 +58,19 @@ class EpubLibraryRepository {
           (book['foliateHash'] == book['sha256']
               ? book['foliateTime']
               : null) ??
-          book['positionChangedAt'] ??
-          book['addedAt'];
-      final candidateTime = at?.toString() ?? '';
+          book['positionChangedAt'];
+      final candidateTime = (at ?? book['addedAt'])?.toString() ?? '';
       if (selected != null && candidateTime.compareTo(timestamp) <= 0) continue;
       timestamp = candidateTime;
       selected = (
         id: id,
         title: (book['title'] ?? book['name'] ?? 'EPUB').toString(),
+        chapter:
+            book['foliateHash'] != null && book['foliateHash'] == book['sha256']
+            ? book['foliateChapter'] as String?
+            : null,
+        progress: epubProgress(book),
+        savedAt: at is String ? DateTime.tryParse(at) : null,
       );
     }
     return selected;
