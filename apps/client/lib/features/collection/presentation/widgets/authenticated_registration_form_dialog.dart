@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -66,6 +67,8 @@ class _AuthenticatedRegistrationFormDialogState
   bool _loadingShelves = false;
   Map<String, String> _shelves = const {};
   int _shelfLoadVersion = 0;
+  String _operationId = const Uuid().v4();
+  String? _attemptFingerprint;
 
   @override
   void initState() {
@@ -84,7 +87,7 @@ class _AuthenticatedRegistrationFormDialogState
     _history.text = ((initial['history'] as List?) ?? const [])
         .whereType<String>()
         .join(String.fromCharCode(10));
-    _loadShelves(_destinationId);
+    if (!widget.isEditing) _loadShelves(_destinationId);
   }
 
   String _moneyText(int cents) =>
@@ -250,6 +253,30 @@ class _AuthenticatedRegistrationFormDialogState
       if (!mounted || approved != true) return;
       reviewApproved = true;
     }
+    final fingerprint = jsonEncode([
+      selected.id,
+      widget.edition.id,
+      _title.text.trim(),
+      _author.text.trim(),
+      _isbn.text.trim(),
+      widget.isEditing ? 1 : _quantity,
+      _condition.trim(),
+      _shelf,
+      _series.text.trim(),
+      volume,
+      total,
+      _money(_paid.text),
+      _money(_value.text),
+      _date,
+      _source.text.trim(),
+      history,
+      _cover?.toList(),
+      widget.editingCopyId,
+    ]);
+    if (_attemptFingerprint != null && _attemptFingerprint != fingerprint) {
+      _operationId = const Uuid().v4();
+    }
+    _attemptFingerprint = fingerprint;
     setState(() => _saving = true);
     try {
       final draft = BookRegistrationDraft(
@@ -271,7 +298,7 @@ class _AuthenticatedRegistrationFormDialogState
           history: history,
         ),
         coverBytes: _cover,
-        operationId: const Uuid().v4(),
+        operationId: _operationId,
         metadataOrigin: 'authenticated-form',
         bibliographicReviewApproved: reviewApproved,
         editingCopyId: widget.editingCopyId,
@@ -279,7 +306,7 @@ class _AuthenticatedRegistrationFormDialogState
       final result = await widget.registration.save(
         draft: draft,
         edition: widget.edition,
-        registrationId: const Uuid().v4(),
+        registrationId: _operationId,
       );
       if (mounted) {
         Navigator.of(context).pop(
