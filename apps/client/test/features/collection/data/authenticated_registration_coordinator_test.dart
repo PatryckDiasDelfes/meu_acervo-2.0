@@ -83,11 +83,11 @@ void main() {
             savedCover = bytes;
           },
         );
-  
+
         final result = await coordinator.execute(
           makePlan(cover: Uint8List.fromList([1, 2, 3])),
         );
-  
+
         expect(calls, [
           'register:registration-1',
           'inventory:copy-1',
@@ -146,10 +146,11 @@ void main() {
             required operationId,
             required condition,
             required plan,
-          }) async => const AuthenticatedInventoryReceipt(historyPersisted: true),
+          }) async =>
+              const AuthenticatedInventoryReceipt(historyPersisted: true),
           saveCover: (_, _) async {},
         );
-  
+
         expect(
           () => coordinator.execute(makePlan(title: 'Outro título')),
           throwsA(isA<LibraryFailure>()),
@@ -179,7 +180,7 @@ void main() {
           },
           saveCover: (_, _) async {},
         );
-  
+
         AuthenticatedRegistrationFailure? failure;
         try {
           await coordinator.execute(makePlan());
@@ -191,7 +192,7 @@ void main() {
         expect(failure.registrationId, 'registration-1');
         expect(failure.copyIds, ['copy-1', 'copy-2']);
         expect(failure.completedInventoryCopyIds, ['copy-1']);
-  
+
         shouldFail = false;
         final retryIds = <String>[];
         final retry = AuthenticatedRegistrationCoordinator(
@@ -209,7 +210,7 @@ void main() {
           saveCover: (_, _) async {},
         );
         await retry.execute(makePlan());
-  
+
         expect(retryIds, firstAttemptIds);
     });
 
@@ -227,7 +228,7 @@ void main() {
           }) async => const AuthenticatedInventoryReceipt(historyPersisted: true),
           saveCover: (_, _) async => throw StateError('cover unavailable'),
         );
-  
+
         await expectLater(
           coordinator.execute(makePlan(cover: Uint8List.fromList([9]))),
           throwsA(
@@ -261,7 +262,7 @@ void main() {
               const AuthenticatedInventoryReceipt(historyPersisted: false),
           saveCover: (_, _) async {},
         );
-  
+
         await expectLater(
           coordinator.execute(makePlan()),
           throwsA(
@@ -271,7 +272,11 @@ void main() {
                   'stage',
                   AuthenticatedRegistrationStage.inventory,
                 )
-                .having((e) => e.completedInventoryCopyIds, 'completed', isEmpty)
+                .having(
+                  (e) => e.completedInventoryCopyIds,
+                  'completed',
+                  isEmpty,
+                )
                 .having((e) => e.cause, 'cause', isA<LibraryFailure>()),
           ),
         );
