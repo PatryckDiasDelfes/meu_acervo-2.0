@@ -11,7 +11,6 @@ import 'package:meu_acervo/features/catalog/domain/entities/book_registration_dr
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/catalog/data/isbn.dart';
 import 'package:meu_acervo/features/catalog/data/book_cover_picker.dart';
-import 'package:meu_acervo/features/catalog/data/cover_text.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_identity_fields.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_inventory_fields.dart';

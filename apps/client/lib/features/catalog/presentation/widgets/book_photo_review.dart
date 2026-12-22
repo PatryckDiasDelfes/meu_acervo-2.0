@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/book_cover_picker.dart';
-import '../../data/cover_text.dart';
+import '../../data/cover_text.dart' as cover_text;
 
 Future<String?> reviewBookPhoto(BuildContext context, BookCoverPhoto photo) {
   return showModalBottomSheet<String>(
