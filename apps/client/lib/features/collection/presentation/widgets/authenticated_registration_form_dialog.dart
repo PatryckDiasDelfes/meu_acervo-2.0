@@ -274,9 +274,16 @@ class _AuthenticatedRegistrationFormDialogState
       widget.editingCopyId,
     ]);
     if (_attemptFingerprint != null && _attemptFingerprint != fingerprint) {
-      _operationId = const Uuid().v4();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Este cadastro já iniciou uma operação. Para evitar duplicação, restaure os mesmos dados e tente novamente.',
+          ),
+        ),
+      );
+      return;
     }
-    _attemptFingerprint = fingerprint;
+    _attemptFingerprint ??= fingerprint;
     setState(() => _saving = true);
     try {
       final draft = BookRegistrationDraft(
