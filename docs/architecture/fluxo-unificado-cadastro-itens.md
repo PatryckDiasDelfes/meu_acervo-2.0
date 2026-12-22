@@ -192,7 +192,7 @@ Invariantes obrigatórias:
 | Campo neutro | Destino autenticado | Resultado |
 |---|---|---|
 | destinationId | collectionId | Direto |
-| edição selecionada | Edition.id | Exige edição existente |
+| edição selecionada | Edition.id | Exige edição existente; título/autor/ISBN digitados permanecem no plano e divergências exigem revisão |
 | operationId | registrationId | Direto; fallback explícito fornecido pelo coordenador |
 | quantity | comando registrations | Direto, política compartilhada 1–1.000 |
 | shelf (nome) | ID em shelfOptions | Resolvido por nome; rejeita estante ausente/estranha ao acervo |
@@ -206,8 +206,8 @@ Invariantes obrigatórias:
 
 - Criado collection/data/authenticated_book_registration_adapter.dart.
 - O adaptador produz um AuthenticatedRegistrationPlan, sem executar comandos, abrir cofre, importar GuestLibrary ou alterar OfflineLibrary.
-- O plano mantém edição, acervo, identidade idempotente, quantidade, ID de estante, metadados do exemplar, bytes de capa e origem dos metadados.
-- A resolução de estante falha explicitamente quando o nome não existe nas opções do acervo de destino.
+- O plano mantém edição, título/autor/ISBN digitados, sinalização de divergência bibliográfica, acervo, identidade idempotente, quantidade, ID de estante, metadados do exemplar, bytes de capa e origem dos metadados.
+- A resolução de estante falha explicitamente quando o nome não existe nas opções do acervo de destino ou quando o nome é ambíguo.
 - A edição de exemplar exige quantidade 1, evitando que uma ação de edição individual seja convertida em cadastro em lote.
 - Criados testes para mapeamento, inventário/histórico, capa, estante vazia, estante inválida, identidade de edição e quantidade inválida.
 
