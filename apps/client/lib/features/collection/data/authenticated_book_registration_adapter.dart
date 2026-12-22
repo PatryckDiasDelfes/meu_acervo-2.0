@@ -15,6 +15,7 @@ class AuthenticatedRegistrationPlan {
   const AuthenticatedRegistrationPlan({
     required this.collectionId,
     required this.edition,
+    required this.bibliography,
     required this.registrationId,
     required this.quantity,
     required this.shelfId,
@@ -25,6 +26,12 @@ class AuthenticatedRegistrationPlan {
 
   final String collectionId;
   final Edition edition;
+  final AuthenticatedRegistrationBibliography bibliography;
+
+  /// True when the entered bibliographic identity differs from the selected
+  /// catalog edition and needs an explicit review before persistence.
+  bool get requiresBibliographicReview =>
+      bibliography.differsFrom(edition);
 
   /// Stable registration identity used by the existing registrations route.
   final String registrationId;
@@ -43,6 +50,27 @@ class AuthenticatedRegistrationPlan {
   final String metadataOrigin;
 
   bool get isEditing => copyMetadata.copyId != null;
+}
+
+class AuthenticatedRegistrationBibliography {
+  const AuthenticatedRegistrationBibliography({
+    required this.title,
+    required this.author,
+    required this.isbn,
+  });
+
+  final String title;
+  final String author;
+  final String isbn;
+
+  bool differsFrom(Edition edition) {
+    bool differs(String entered, String? catalog) =>
+        entered.trim().isNotEmpty &&
+        entered.trim().toLowerCase() != (catalog ?? '').trim().toLowerCase();
+    return differs(title, edition.title) ||
+        differs(author, edition.author) ||
+        differs(isbn, edition.isbn);
+  }
 }
 
 class AuthenticatedCopyMetadata {
@@ -92,6 +120,11 @@ class AuthenticatedBookRegistrationAdapter {
     return AuthenticatedRegistrationPlan(
       collectionId: draft.destinationId,
       edition: edition,
+      bibliography: AuthenticatedRegistrationBibliography(
+        title: draft.title,
+        author: draft.author,
+        isbn: draft.isbn,
+      ),
       registrationId: effectiveRegistrationId,
       quantity: draft.quantity,
       shelfId: shelfId,
