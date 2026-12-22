@@ -424,7 +424,6 @@ class _WorkspacePageState extends State<WorkspacePage>
       }
     }
   }
-
   Future<void> _inventory(LibraryController library, bool organize) =>
       WorkspaceInventoryFlow.openInventory(
         context: context,
@@ -433,7 +432,6 @@ class _WorkspacePageState extends State<WorkspacePage>
         organize: organize,
         onBusyChanged: _controller.setWorking,
       );
-
   Future<void> _scanBatch(LibraryController library) =>
       WorkspaceInventoryFlow.scanBatch(
         context: context,
@@ -443,7 +441,6 @@ class _WorkspacePageState extends State<WorkspacePage>
         register: _register,
         addManual: _addManual,
       );
-
   LibraryView _acervoPanel(LibraryController library) => WorkspaceLibraryView(
     library: library,
     store: _controller.store,
