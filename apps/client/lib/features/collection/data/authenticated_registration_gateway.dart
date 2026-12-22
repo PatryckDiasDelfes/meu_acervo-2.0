@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/catalog/domain/repositories/cover_repository.dart';
+import 'offline_library.dart';
 
 import 'authenticated_book_registration_adapter.dart';
 import 'authenticated_registration_coordinator.dart';
@@ -70,6 +71,9 @@ class AuthenticatedRegistrationGateway {
       saveCover: (String editionId, Uint8List bytes) =>
           covers.save(editionId, bytes),
     );
+    if (api is OfflineLibrary) {
+      return api.withQueuedCommands(() => coordinator.execute(plan));
+    }
     return coordinator.execute(plan);
   }
 }
