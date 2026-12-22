@@ -15,7 +15,6 @@ import 'local/vault.dart';
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart'
     show SecretBoxAuthenticationError;
