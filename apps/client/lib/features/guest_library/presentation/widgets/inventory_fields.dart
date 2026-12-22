@@ -82,14 +82,10 @@ class _InventoryFieldsState extends State<InventoryFields> {
     dateLabel: _date.isEmpty ? 'Data da aquisição' : _date,
     onChooseDate: _chooseDate,
     onSourceChanged: (value) => widget.editor.source = value.trim(),
-    onPaidChanged: (value) =>
-        widget.editor.paid = cents(value) ?? 0,
-    onValueChanged: (value) =>
-        widget.editor.value = cents(value) ?? 0,
+    onPaidChanged: (value) => widget.editor.paid = cents(value) ?? 0,
+    onValueChanged: (value) => widget.editor.value = cents(value) ?? 0,
     onSeriesChanged: (value) => widget.editor.series = value.trim(),
-    onVolumeChanged: (value) =>
-        widget.editor.volume = int.tryParse(value) ?? 0,
-    onTotalChanged: (value) =>
-        widget.editor.total = int.tryParse(value) ?? 0,
+    onVolumeChanged: (value) => widget.editor.volume = int.tryParse(value) ?? 0,
+    onTotalChanged: (value) => widget.editor.total = int.tryParse(value) ?? 0,
   );
 }

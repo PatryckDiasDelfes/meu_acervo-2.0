@@ -46,7 +46,8 @@ class AuthenticatedRegistrationFormDialog extends StatefulWidget {
     required String title,
     required String author,
     required bool manual,
-  }) resolveEdition;
+  })
+  resolveEdition;
   final Map<String, dynamic>? initialInventory;
   final String? editingCopyId;
 
@@ -171,8 +172,7 @@ class _AuthenticatedRegistrationFormDialogState
     } catch (_) {
       if (mounted) {
         setState(() {
-          _identityHint =
-              'Não foi possível consultar o ISBN. Você ainda pode preencher manualmente.';
+          _identityHint = 'Não foi possível consultar o ISBN. Você ainda pode preencher manualmente.';
         });
       }
     } finally {
@@ -193,7 +193,9 @@ class _AuthenticatedRegistrationFormDialogState
       if (mounted && edition != null) _applyEdition(edition);
     } catch (_) {
       if (mounted) {
-        setState(() => _identityHint = 'Não foi possível abrir o cadastro manual.');
+        setState(
+          () => _identityHint = 'Não foi possível abrir o cadastro manual.',
+        );
       }
     } finally {
       if (mounted) setState(() => _lookupLoading = false);
@@ -529,8 +531,7 @@ class _AuthenticatedRegistrationFormDialogState
                 if (!widget.isEditing)
                   BookRegistrationQuantityField(
                     initialValue: '1',
-                    onChanged: (value) =>
-                        _quantity = int.tryParse(value) ?? 0,
+                    onChanged: (value) => _quantity = int.tryParse(value) ?? 0,
                   ),
                 CollectionSelector(
                   options: {
@@ -582,9 +583,8 @@ class _AuthenticatedRegistrationFormDialogState
                     ),
                     const Spacer(),
                     FilledButton(
-                      onPressed: _saving ||
-                              _checkingDestination ||
-                              _loadingShelves
+                      onPressed:
+                          _saving || _checkingDestination || _loadingShelves
                           ? null
                           : _save,
                       child: Text(

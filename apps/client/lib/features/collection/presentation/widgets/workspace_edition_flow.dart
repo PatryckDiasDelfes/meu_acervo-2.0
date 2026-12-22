@@ -33,21 +33,22 @@ class WorkspaceEditionFlow {
       required String title,
       required String author,
       required bool manual,
-    }) resolveEdition,
+    })
+    resolveEdition,
     required bool catalogDialogOpen,
   }) async {
     try {
       final saved = await Navigator.of(context)
           .push<AuthenticatedRegistrationDialogResult>(
-        MaterialPageRoute(
-          builder: (_) => AuthenticatedRegistrationFormDialog(
-            edition: edition,
-            library: library,
-            registration: registration,
-            resolveEdition: resolveEdition,
-          ),
-        ),
-      );
+            MaterialPageRoute(
+              builder: (_) => AuthenticatedRegistrationFormDialog(
+                edition: edition,
+                library: library,
+                registration: registration,
+                resolveEdition: resolveEdition,
+              ),
+            ),
+          );
       if (!context.mounted || saved == null) return;
       if (catalogDialogOpen) Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(

@@ -200,17 +200,17 @@ class _WorkspacePageState extends State<WorkspacePage>
     try {
       final saved = await Navigator.of(context)
           .push<AuthenticatedRegistrationDialogResult>(
-        MaterialPageRoute(
-          builder: (_) => AuthenticatedRegistrationFormDialog(
-            edition: copy.edition,
-            library: library,
-            registration: _controller.registration,
-            resolveEdition: _resolveRegistrationEdition,
-            initialInventory: inventory,
-            editingCopyId: copy.id,
-          ),
-        ),
-      );
+            MaterialPageRoute(
+              builder: (_) => AuthenticatedRegistrationFormDialog(
+                edition: copy.edition,
+                library: library,
+                registration: _controller.registration,
+                resolveEdition: _resolveRegistrationEdition,
+                initialInventory: inventory,
+                editingCopyId: copy.id,
+              ),
+            ),
+          );
       if (!mounted || saved == null) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
