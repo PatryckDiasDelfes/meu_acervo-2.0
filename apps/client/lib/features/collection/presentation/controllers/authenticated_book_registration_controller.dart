@@ -82,7 +82,7 @@ class AuthenticatedBookRegistrationController extends ChangeNotifier {
     } on LibraryFailure catch (failure) {
       error = failure.message;
       rethrow;
-    } catch (failure) {
+    } catch (_) {
       error = 'Não foi possível concluir o cadastro do exemplar.';
       rethrow;
     } finally {
