@@ -122,8 +122,14 @@ class AuthenticatedBookRegistrationAdapter {
   ) {
     final normalized = shelfName.trim();
     if (normalized.isEmpty) return null;
-    for (final entry in shelfOptions.entries) {
-      if (entry.value.trim() == normalized) return entry.key;
+    final matches = shelfOptions.entries
+        .where((entry) => entry.value.trim() == normalized)
+        .toList(growable: false);
+    if (matches.length == 1) return matches.single.key;
+    if (matches.length > 1) {
+      throw const LibraryFailure(
+        'Há estantes com o mesmo nome. Selecione uma estante identificada.',
+      );
     }
     throw const LibraryFailure(
       'A estante selecionada não pertence ao acervo de destino.',
