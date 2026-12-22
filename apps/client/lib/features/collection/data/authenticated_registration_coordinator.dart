@@ -8,7 +8,7 @@ typedef RegisterAuthenticatedCopies =
     Future<List<String>> Function(AuthenticatedRegistrationPlan plan);
 
 typedef SaveAuthenticatedCopyInventory =
-    Future<void> Function({
+    Future<AuthenticatedInventoryReceipt> Function({
       required String collectionId,
       required String copyId,
       required String operationId,
@@ -44,6 +44,14 @@ class AuthenticatedRegistrationFailure implements Exception {
       'Authenticated registration failed at $stage '
       '(registration: $registrationId, copies: ${copyIds.length}, '
       'inventory completed: ${completedInventoryCopyIds.length}): $cause';
+}
+
+/// Confirms whether legacy free-text inventory history was durably stored.
+/// A gateway must not silently discard non-empty history.
+class AuthenticatedInventoryReceipt {
+  const AuthenticatedInventoryReceipt({required this.historyPersisted});
+
+  final bool historyPersisted;
 }
 
 class AuthenticatedRegistrationResult {
@@ -121,13 +129,19 @@ class AuthenticatedRegistrationCoordinator {
     for (final copyId in copyIds) {
       final operationId = _inventoryOperationId(plan.registrationId, copyId);
       try {
-        await saveInventory(
+        final receipt = await saveInventory(
           collectionId: plan.collectionId,
           copyId: copyId,
           operationId: operationId,
           condition: plan.copyMetadata.condition,
           plan: plan,
         );
+        if (plan.copyMetadata.inventory.history.isNotEmpty &&
+            !receipt.historyPersisted) {
+          throw const LibraryFailure(
+            'O histórico textual do inventário não foi confirmado pela persistência.',
+          );
+        }
         completed.add(copyId);
       } catch (error) {
         throw AuthenticatedRegistrationFailure(
