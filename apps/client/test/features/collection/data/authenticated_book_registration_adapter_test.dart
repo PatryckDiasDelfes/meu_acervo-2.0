@@ -101,6 +101,21 @@ void main() {
       );
     });
 
+    test('rejects ambiguous shelf names', () {
+      expect(
+        () => AuthenticatedBookRegistrationAdapter.prepare(
+          draft: draft(),
+          edition: edition,
+          shelfOptions: const {
+            'shelf-1': 'Estante A',
+            'shelf-2': 'Estante A',
+          },
+          registrationId: 'registration-1',
+        ),
+        throwsA(isA<LibraryFailure>()),
+      );
+    });
+
     test('preserves a single-copy editing identity', () {
       final plan = AuthenticatedBookRegistrationAdapter.prepare(
         draft: draft(quantity: 1, editingCopyId: 'copy-9'),
