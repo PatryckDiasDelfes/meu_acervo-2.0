@@ -25,6 +25,7 @@ void main() {
   late String revision;
   bool disconnectOnAck = false;
   Map<String, dynamic>? remoteChange;
+  String? remoteCopyCollection;
 
   const edition = {
     'title': 'Teste',
@@ -39,6 +40,7 @@ void main() {
     disconnectOnAck = false;
     loseDestination = false;
     remoteChange = null;
+    remoteCopyCollection = null;
     sent = [];
     pages = 0;
     revision = 'v1';
@@ -65,6 +67,7 @@ void main() {
           }
           if (blocked) return reply({'message': 'Conflito'}, 409);
           if (path.contains('/registrations/')) {
+            remoteCopyCollection = path.split('/')[3];
             if (lose) {
               lose = false;
               throw http.ClientException('lost');
@@ -74,6 +77,14 @@ void main() {
             });
           }
           if (path.contains('/destination/')) {
+            final segments = path.split('/');
+            final source = segments[3];
+            final destination = segments[7];
+            if (remoteCopyCollection == destination) return reply({});
+            if (remoteCopyCollection != source) {
+              return reply({'message': 'Origem desatualizada.'}, 409);
+            }
+            remoteCopyCollection = destination;
             if (loseDestination) {
               loseDestination = false;
               throw http.ClientException('lost transfer acknowledgement');
