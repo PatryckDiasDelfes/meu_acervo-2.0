@@ -33,8 +33,27 @@ import '../../presentation/controllers/library_controller_test.mocks.dart';
 
 class _NoApi extends Fake implements AcervoApi {}
 
+class _CoverApi extends Fake implements AcervoApi {
+  final paths = <String>[];
+
+  @override
+  Future<Object?> request(
+    String path, {
+    Map<String, String>? query,
+    Map<String, Object?>? body,
+    bool text = false,
+    bool bytes = false,
+    bool acceptMissing = false,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    paths.add(path);
+    if (path == 'catalog/covers/settings') return {'maxBytes': 2000000};
+    return null;
+  }
+}
+
 class _OfflineStore extends OfflineLibrary {
-  _OfflineStore() : super(_NoApi(), 'test', browseByTitle: true);
+  _OfflineStore(AcervoApi remote) : super(remote, 'test', browseByTitle: true);
 
   @override
   Future<({Acervo collection, List<Copy> items})?> firstRemotePage() async =>
@@ -102,7 +121,8 @@ void main() {
           );
         addTearDown(c.dispose);
         final positions = <String, Offset>{};
-        final store = _OfflineStore();
+        final coverApi = _CoverApi();
+        final store = _OfflineStore(coverApi);
         addTearDown(store.dispose);
         for (final screen in <Widget>[
           GuestLibraryPage(library: guest),
@@ -172,6 +192,19 @@ void main() {
               positions.putIfAbsent(label, () => point),
               reason: label,
             );
+          }
+          if (populated && screen is! GuestLibraryPage) {
+            when(repo.copies('account', null, 0, editionId: 'edition'))
+                .thenAnswer((_) async => c.collection!);
+            await tester.tap(find.text('Aurora'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Alterar capa'));
+            await tester.pumpAndSettle();
+            expect(coverApi.paths, [
+              'catalog/covers/settings',
+              'catalog/editions/edition/cover',
+            ]);
+            expect(find.text('Capa privada da edição'), findsOneWidget);
           }
         }
       },

@@ -137,7 +137,10 @@ class _WorkspacePageState extends State<WorkspacePage>
   Future<void> _cover(Edition edition) async {
     await showDialog<void>(
       context: context,
-      builder: (_) => CoverDialog(edition: edition, api: _controller.api),
+      builder: (_) => CoverDialog(
+        edition: edition,
+        api: _controller.store?.remote ?? _controller.api,
+      ),
     );
     if (mounted) _controller.coverPreviews.invalidate(edition.id);
   }

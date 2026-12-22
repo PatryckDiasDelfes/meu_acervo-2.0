@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/acervo_api.dart';
+import '../../../../core/errors/library_failure.dart';
 import '../../../catalog/domain/entities/category.dart';
 import '../../../catalog/domain/entities/edition.dart';
 import '../../../catalog/domain/isbn.dart';
@@ -177,12 +178,12 @@ class _ConfirmConnectedBookState extends State<_ConfirmConnectedBook> {
         setState(() => _busy = false);
         Navigator.pop(context, true);
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           _busy = false;
           _error = _registered
-              ? 'Livro cadastrado. Falta salvar a capa.'
+              ? 'Livro cadastrado. Não foi possível salvar a capa. ${error is LibraryFailure ? error.message : 'Tente novamente.'}'
               : 'Não foi possível concluir o cadastro. Tente novamente.';
         });
       }
@@ -199,7 +200,7 @@ class _ConfirmConnectedBookState extends State<_ConfirmConnectedBook> {
         if (!_busy) ...[
           TextButton(
             onPressed: () => Navigator.pop(context, _registered),
-            child: Text(_registered ? 'Concluir' : 'Fechar'),
+            child: Text(_registered ? 'Concluir sem capa' : 'Fechar'),
           ),
           FilledButton(
             onPressed: _submit,

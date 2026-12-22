@@ -3,12 +3,12 @@ import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 
 import 'cover_text.dart';
+import '../../catalog/data/manual_cover_file.dart';
 
 typedef BookCoverPhoto = ({List<String> lines, Uint8List? bytes});
 
 class BookCoverPicker {
   final _picker = ImagePicker();
-  static const _maximumBytes = 2000000;
 
   Future<BookCoverPhoto?> photograph() async {
     final image = await _picker.pickImage(
@@ -19,9 +19,12 @@ class BookCoverPicker {
     );
     if (image == null) return null;
     final lines = await readCover(image.path);
-    final bytes = await image.length() <= _maximumBytes
-        ? await image.readAsBytes()
-        : null;
+    Uint8List? bytes;
+    try {
+      bytes = await readManualCoverFile(image, defaultCoverMaxBytes);
+    } catch (_) {
+      // OCR can still suggest a title when the cover cannot be attached.
+    }
     return (lines: lines, bytes: bytes);
   }
 
@@ -33,7 +36,6 @@ class BookCoverPicker {
       imageQuality: 85,
     );
     if (image == null) return null;
-    if (await image.length() > _maximumBytes) throw const FormatException();
-    return image.readAsBytes();
+    return readManualCoverFile(image, defaultCoverMaxBytes);
   }
 }

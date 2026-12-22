@@ -7,6 +7,11 @@ import 'dart:typed_data';
 
 import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+
+import '../../data/manual_cover_file.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
@@ -59,6 +64,8 @@ class _CoverDialogState extends State<CoverDialog> {
     });
     try {
       await action();
+    } on FormatException catch (failure) {
+      _message = failure.message;
     } on LibraryFailure catch (failure) {
       _message = failure.message;
     } catch (_) {
@@ -76,21 +83,16 @@ class _CoverDialogState extends State<CoverDialog> {
       imageQuality: 90,
     );
     if (chosen == null) return;
-    final maximum = _maxBytes;
-    if (maximum != null && await chosen.length() > maximum) {
-      final megabytes = (maximum / (1024 * 1024))
-          .toStringAsFixed(2)
-          .replaceAll('.', ',');
-      _message = 'Escolha uma imagem com até $megabytes MB.';
-      return;
-    }
-    _candidate = await chosen.readAsBytes();
+    _candidate = await readManualCoverFile(
+      chosen,
+      _maxBytes ?? defaultCoverMaxBytes,
+    );
   });
 
   void _save() => _run(() async {
     await widget.api.request(_path, body: {'data': base64Encode(_candidate!)});
+    _image = _candidate;
     _candidate = null;
-    await _load();
     _message = 'Capa privada salva.';
   });
 
@@ -136,12 +138,12 @@ class _CoverDialogState extends State<CoverDialog> {
                   title: widget.edition.title,
                   author: widget.edition.author ?? '',
                   publisher: widget.edition.publisher ?? '',
-                  maxBytes: _maxBytes ?? 2000000,
+                  maxBytes: _maxBytes ?? defaultCoverMaxBytes,
                   select: (bytes) => setState(() => _candidate = bytes),
                 ),
               ManualCoverActions(
                 enabled: !_busy,
-                maxBytes: _maxBytes ?? 2000000,
+                maxBytes: _maxBytes ?? defaultCoverMaxBytes,
                 select: (bytes) => setState(() => _candidate = bytes),
                 identity: widget.edition.allowsExternalCover
                     ? () => (
@@ -160,11 +162,14 @@ class _CoverDialogState extends State<CoverDialog> {
                     icon: const Icon(Icons.photo_library_outlined),
                     label: const Text('Galeria'),
                   ),
-                  TextButton.icon(
-                    onPressed: _busy ? null : () => _pick(ImageSource.camera),
-                    icon: const Icon(Icons.camera_alt_outlined),
-                    label: const Text('Câmera'),
-                  ),
+                  if (kIsWeb ||
+                      defaultTargetPlatform == TargetPlatform.android ||
+                      defaultTargetPlatform == TargetPlatform.iOS)
+                    TextButton.icon(
+                      onPressed: _busy ? null : () => _pick(ImageSource.camera),
+                      icon: const Icon(Icons.camera_alt_outlined),
+                      label: const Text('Câmera'),
+                    ),
                 ],
               ),
             ],

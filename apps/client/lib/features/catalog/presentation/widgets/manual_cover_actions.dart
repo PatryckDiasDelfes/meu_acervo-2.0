@@ -35,12 +35,10 @@ class _ManualCoverActionsState extends State<ManualCoverActions> {
     try {
       final image = await pickManualCoverFile(widget.maxBytes);
       if (mounted && widget.enabled && image != null) widget.select(image);
+    } on FormatException catch (error) {
+      _message = error.message;
     } catch (_) {
-      final maximum = (widget.maxBytes / (1024 * 1024))
-          .toStringAsFixed(1)
-          .replaceAll('.', ',');
-      _message =
-          'Use uma imagem JPG, PNG ou WebP de até $maximum MB e 12 megapixels.';
+      _message = 'Não foi possível ler a imagem. Baixe uma cópia no aparelho e tente novamente.';
     } finally {
       if (mounted) setState(() => _busy = false);
     }
