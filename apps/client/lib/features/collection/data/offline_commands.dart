@@ -50,7 +50,21 @@ extension _OfflineCommands on OfflineLibrary {
           beforeCopies = {for (final id in affected) id: _copies[id]},
           beforeEdition = _editions[body['editionId']],
           beforeCollections = Map.of(_collections);
-      if (path.startsWith('catalog/contributions/') && parts.length == 3) {
+      final coverCommand = path.startsWith('catalog/editions/') &&
+          parts.length == 4 &&
+          parts[3] == 'cover';
+      if (coverCommand) {
+        final encoded = body['data'];
+        if (encoded is! String || encoded.isEmpty) {
+          throw const LibraryFailure('Imagem de capa inválida.');
+        }
+        try {
+          base64Decode(encoded);
+        } on FormatException {
+          throw const LibraryFailure('Imagem de capa inválida.');
+        }
+        result = {'saved': true, 'queued': true};
+      } else if (path.startsWith('catalog/contributions/') && parts.length == 3) {
         result = {
           ...body,
           'workId': parts.last,
@@ -80,6 +94,13 @@ extension _OfflineCommands on OfflineLibrary {
             'edition': e,
           });
         }
+        result = {
+          'copyIds': [
+            for (int i = 1; i <= body['quantity']; i++)
+              'local-${parts.last}-$i',
+          ],
+          'queued': true,
+        };
       } else if (parts.length >= 5 && parts[3] == 'shelves') {
         final id = parts[4];
         final old = _shelves[id];
@@ -245,6 +266,16 @@ extension _OfflineCommands on OfflineLibrary {
           patch['editions:$id'] = _editions[id];
         }
         await _save(patch);
+        if (coverCommand) {
+          try {
+            final bytes = base64Decode(body['data'] as String);
+            if (bytes.length <= 256 * 1024) {
+              await _vault?.storeCover(parts[2], Uint8List.fromList(bytes));
+            }
+          } catch (_) {
+            // The encrypted queue remains authoritative if cache storage fails.
+          }
+        }
       } catch (_) {
         _index.invalidate();
         _queue.removeRange(queueLength, _queue.length);
