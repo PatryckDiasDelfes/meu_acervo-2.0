@@ -34,6 +34,7 @@ import '../domain/workspace_lifecycle_store.dart';
 part 'offline_commands.dart';
 part 'offline_queries.dart';
 part 'offline_sync.dart';
+part 'offline_registration_recovery.dart';
 
 typedef _Row = Map<String, dynamic>;
 
