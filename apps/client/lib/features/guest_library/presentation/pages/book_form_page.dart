@@ -413,7 +413,9 @@ class _BookFormPageState extends State<BookFormPage> {
                   decoration: const InputDecoration(labelText: 'Quantidade'),
                   keyboardType: TextInputType.number,
                   onChanged: (v) => _quantity = int.tryParse(v) ?? 0,
-                  validator: (_) => BookRegistrationPolicy.validateQuantity(_quantity.toString()),
+                  validator: (_) => BookRegistrationPolicy.validateQuantity(
+                    _quantity.toString(),
+                  ),
                 ),
               const SizedBox(height: 12),
               if (widget.collections.isNotEmpty)
