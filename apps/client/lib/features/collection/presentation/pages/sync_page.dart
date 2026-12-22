@@ -91,6 +91,8 @@ class SyncPage extends StatelessWidget {
       listenable: store,
       builder: (context, _) {
         final items = store.actions;
+        final recoveries = store.pendingRegistrationRecoveries;
+        final pendingCovers = store.pendingCoverUploads;
         final last = store.lastRefresh;
         return ListView.builder(
           padding: const EdgeInsets.all(16),
@@ -191,6 +193,38 @@ class SyncPage extends StatelessWidget {
                   child: const Text('Consultar cópia de recuperação'),
                 ),
                 const SizedBox(height: 24),
+                if (recoveries.isNotEmpty) ...[
+                  Text(
+                    'Cadastros aguardando recuperação',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  for (final recovery in recoveries)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.library_add_check_outlined),
+                      title: Text(
+                        'Cadastro ${recovery.registrationId.length > 8 ? recovery.registrationId.substring(0, 8) : recovery.registrationId}',
+                      ),
+                      subtitle: Text(
+                        '${recovery.copyCount} exemplar(es) • '
+                        '${recovery.registrationPending ? 'registration aguardando confirmação' : 'registration confirmada'} • '
+                        '${recovery.pendingInventoryCount} inventário(s) pendente(s)',
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Essas operações já estão salvas neste aparelho. A sincronização retoma pela fila existente; não refaça o cadastro.',
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (pendingCovers > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Capas aguardando envio: $pendingCovers',
+                    ),
+                  ),
                 Text(
                   'Alterações pendentes (${items.length})',
                   style: Theme.of(context).textTheme.titleMedium,
