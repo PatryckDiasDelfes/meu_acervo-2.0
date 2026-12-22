@@ -68,7 +68,8 @@ class _InventoryRecordPageState extends State<InventoryRecordPage> {
                       ? null
                       : () async {
                           final saved = await widget.onEdit!();
-                          if (mounted && saved) Navigator.pop(context);
+                          if (!mounted) return;
+                          if (saved) Navigator.pop(context);
                         },
                   icon: const Icon(Icons.edit_outlined),
                   label: const Text('Editar cadastro completo'),
