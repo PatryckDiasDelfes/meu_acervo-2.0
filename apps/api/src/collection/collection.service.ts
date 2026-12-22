@@ -211,7 +211,7 @@ export class CollectionService {
           coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
           coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,
           coalesce(h.condition,'') condition,
-          coalesce(a.note,'') as "historyPayload"
+          coalesce(a.note,(select (payload->'inventory'->'history')::text from collection.imported_copy_payloads where copy_id=c.id and owner_id=c.owner_id),'') as "historyPayload"
           from collection.copies c join collection.registrations r on r.id=c.registration_id
           join catalog.editions e on e.id=r.edition_id join catalog.works w on w.id=e.work_id
           left join collection.copy_locations l on l.copy_id=c.id
@@ -266,9 +266,31 @@ export class CollectionService {
         [copy, acervo],
       );
       if (!found.rowCount) throw new NotFoundException('Exemplar não encontrado.');
-      const prior = await db.query('select copy_id,note from collection.acquisition_history where id=$1', [id]);
+      const prior = await db.query(
+        `select a.copy_id,a.note,a.series,a.volume,a.total,
+          coalesce((a.paid_value*100)::bigint,0) as paid,a.origin,
+          a.acquired_at::text as date,h.condition,
+          coalesce((v.avg_value*100)::bigint,0) as value
+         from collection.acquisition_history a
+         left join collection.item_condition_history h using(id,copy_id,owner_id)
+         left join collection.item_valuations v using(id,copy_id,owner_id)
+         where a.id=$1`,
+        [id],
+      );
       if (prior.rowCount) {
-        if (prior.rows[0].copy_id !== copy.toLowerCase() || prior.rows[0].note !== historyNote) {
+        const existing = prior.rows[0];
+        if (
+          existing.copy_id !== copy.toLowerCase() ||
+          existing.note !== historyNote ||
+          existing.series !== series ||
+          existing.volume !== volume ||
+          existing.total !== total ||
+          Number(existing.paid) !== paid ||
+          existing.origin !== source ||
+          existing.date !== (date || null) ||
+          existing.condition !== condition ||
+          Number(existing.value) !== value
+        ) {
           throw new ConflictException('Registro em uso com dados diferentes.');
         }
         return { id };
