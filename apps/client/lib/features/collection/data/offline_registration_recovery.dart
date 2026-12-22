@@ -8,7 +8,7 @@ class PendingRegistrationRecovery {
     required this.collectionId,
     required this.copyCount,
     required this.registrationPending,
-    required this.pendingInventoryCount,
+    required this.pendingInventoryCopyCount,
   });
 
   final String registrationId;
