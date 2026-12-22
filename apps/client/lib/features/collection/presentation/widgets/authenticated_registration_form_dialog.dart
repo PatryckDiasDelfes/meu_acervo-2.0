@@ -56,6 +56,7 @@ class _AuthenticatedRegistrationFormDialogState
   late String _destinationId;
   Uint8List? _cover;
   bool _saving = false;
+  bool _checkingDestination = false;
   bool _loadingShelves = false;
   Map<String, String> _shelves = const {};
 
@@ -141,7 +142,8 @@ class _AuthenticatedRegistrationFormDialogState
       _integer(value ?? '') == null ? 'Use um número inteiro.' : null;
 
   Future<void> _save() async {
-    if (_saving || _loadingShelves || !_form.currentState!.validate()) return;
+    if (_saving || _checkingDestination || _loadingShelves ||
+        !_form.currentState!.validate()) return;
     final volume = _integer(_volume.text)!;
     final total = _integer(_total.text)!;
     if ((_series.text.trim().isNotEmpty &&
@@ -172,33 +174,47 @@ class _AuthenticatedRegistrationFormDialogState
         .firstOrNull;
     if (selected == null) return;
     if (!widget.isEditing) {
-      final existing = await widget.library.editionCopies(
-        selected,
-        widget.edition,
-        firstOnly: true,
-      );
-      if (!mounted || _destinationId != selected.id) return;
-      if (existing.isNotEmpty) {
-        final proceed = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Edição já cadastrada'),
-            content: Text(
-              'Já existem exemplares de ${widget.edition.title} em ${selected.name}. Deseja adicionar mais?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Adicionar exemplar'),
-              ),
-            ],
-          ),
+      setState(() => _checkingDestination = true);
+      try {
+        final existing = await widget.library.editionCopies(
+          selected,
+          widget.edition,
+          firstOnly: true,
         );
-        if (!mounted || proceed != true) return;
+        if (!mounted || _destinationId != selected.id) return;
+        if (existing.isNotEmpty) {
+          final proceed = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: const Text('Edição já cadastrada'),
+              content: Text(
+                'Já existem exemplares de ${widget.edition.title} em ${selected.name}. Deseja adicionar mais?',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('Adicionar exemplar'),
+                ),
+              ],
+            ),
+          );
+          if (!mounted || proceed != true) return;
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Não foi possível verificar os exemplares existentes. Tente novamente.'),
+            ),
+          );
+        }
+        return;
+      } finally {
+        if (mounted) setState(() => _checkingDestination = false);
       }
     }
     var reviewApproved = false;
@@ -429,7 +445,7 @@ class _AuthenticatedRegistrationFormDialogState
           child: const Text('Cancelar'),
         ),
         FilledButton(
-          onPressed: _saving || _loadingShelves ? null : _save,
+          onPressed: _saving || _checkingDestination || _loadingShelves ? null : _save,
           child: Text(_saving ? 'Salvando...' : widget.isEditing ? 'Salvar alterações' : 'Salvar exemplar'),
         ),
       ],
