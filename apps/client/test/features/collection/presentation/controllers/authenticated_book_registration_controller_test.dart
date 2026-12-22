@@ -142,9 +142,10 @@ void main() {
     library.dispose();
   });
 
-  test('rejects a changed destination before calling the executor', () async {
+  test('rejects a destination outside the account before calling the executor', () async {
     final repository = _Repository();
     final library = LibraryController(repository, accountId: 'account-1')
+      ..acervos = const [Acervo(id: 'other-collection', name: 'Outro')]
       ..selected = const Acervo(id: 'other-collection', name: 'Outro');
     final executor = _Executor(saved);
     final controller = AuthenticatedBookRegistrationController(
@@ -203,6 +204,7 @@ void main() {
   test('does not replace local state after an offline queued save', () async {
     final repository = _Repository();
     final library = LibraryController(repository, accountId: 'account-1')
+      ..acervos = const [Acervo(id: 'collection-1', name: 'Meu Acervo')]
       ..selected = const Acervo(id: 'collection-1', name: 'Meu Acervo');
     final executor = _Executor(
       const AuthenticatedRegistrationResult(
