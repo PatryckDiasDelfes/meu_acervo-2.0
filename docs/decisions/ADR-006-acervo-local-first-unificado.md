@@ -2,6 +2,7 @@
 
 **Estado:** Aceito — decisão de produto em 15/12/2026  
 **Substitui:** a separação de experiência descrita no ADR 005 para a tela de Acervo.  
+**Complementa:** ADR-009 — cadastro unificado com referência funcional no visitante.  
 **Escopo:** apresentação e fluxo do Acervo; não remove autenticação, sincronização ou recursos sociais.
 
 ## Contexto
