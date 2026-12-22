@@ -22,7 +22,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../widgets/book_photo_review.dart';
 
-import '../../../catalog/domain/book_registration_policy.dart';
 import '../../../catalog/data/book_lookup.dart';
 import '../../data/inventory.dart';
 import '../controllers/inventory_controller.dart';

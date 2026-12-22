@@ -242,19 +242,6 @@ class _AuthenticatedRegistrationFormDialogState
     }
   }
 
-  String? _validateMoney(String? value) => _money(value ?? '') == null
-      ? 'Informe um valor válido, por exemplo 29,90.'
-      : null;
-
-  String? _validateInteger(String? value) {
-    final number = _integer(value ?? '');
-    if (number == null) return 'Use um número inteiro.';
-    if (number < 0 || number > 10000) {
-      return 'Informe um número entre 0 e 10.000.';
-    }
-    return null;
-  }
-
   Future<void> _save() async {
     if (_saving ||
         _lookupLoading ||

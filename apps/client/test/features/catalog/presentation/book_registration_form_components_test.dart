@@ -101,6 +101,6 @@ void main() {
     final form = tester.state<FormState>(find.byType(Form));
     expect(form.validate(), isFalse);
     await tester.pump();
-    expect(find.text('Informe uma quantidade entre 1 e 1000.'), findsOneWidget);
+    expect(find.text('Informe uma quantidade entre 1 e 1.000.'), findsOneWidget);
   });
 }
