@@ -485,10 +485,7 @@ class _AuthenticatedRegistrationFormDialogState
                       final bytes = _cover ?? snapshot.data;
                       return Center(
                         child: bytes == null
-                            ? const Icon(
-                                Icons.menu_book_outlined,
-                                size: 72,
-                              )
+                            ? const Icon(Icons.menu_book_outlined, size: 72)
                             : Image.memory(
                                 bytes,
                                 width: 88,
@@ -524,8 +521,7 @@ class _AuthenticatedRegistrationFormDialogState
                         isbn: isbn,
                         title: title,
                         author: author,
-                        selectManual: (bytes) =>
-                            setState(() => _cover = bytes),
+                        selectManual: (bytes) => setState(() => _cover = bytes),
                         select: (bytes) {
                           if ((isbn, title, author) ==
                               (_isbn.text, _title.text, _author.text)) {

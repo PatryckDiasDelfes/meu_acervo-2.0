@@ -415,16 +415,14 @@ class _BookFormPageState extends State<BookFormPage> {
                 ? BookRegistrationQuantityField(
                     key: ValueKey('quantity-$recovered'),
                     initialValue: _quantity.toString(),
-                    onChanged: (value) =>
-                        _quantity = int.tryParse(value) ?? 0,
+                    onChanged: (value) => _quantity = int.tryParse(value) ?? 0,
                   )
                 : null,
             collection: widget.collections.isEmpty
                 ? null
                 : CollectionSelector(
                     options: {
-                      for (final item in widget.collections)
-                        item.id: item.name,
+                      for (final item in widget.collections) item.id: item.name,
                     },
                     value: _destination,
                     onChanged: (value) => _loadShelves(value),
