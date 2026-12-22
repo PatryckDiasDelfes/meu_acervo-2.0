@@ -221,6 +221,49 @@ Invariantes obrigatórias:
 
 **Validação:** os testes do adaptador foram adicionados, mas não executados neste ambiente. Não houve análise estática, formatação automática ou builds Android/Web. Nenhuma alteração de banco, migration, RLS, grants ou dados Supabase foi feita.
 
+
+### Etapa 4 — coordenação do cadastro autenticado e recuperação de falhas
+
+**Estado:** núcleo de orquestração implementado e testado em código; integração com os gateways reais ainda pendente.
+
+#### Contratos confirmados no backend
+
+- PUT registrations cria a registration e todos os copies em uma única transação SQL. O identificador da registration é idempotente: repetir o mesmo identificador com acervo, edição e quantidade iguais retorna os mesmos copyIds; reutilizá-lo com dados diferentes resulta em conflito.
+- PUT inventory/{id} grava acquisition_history, item_condition_history e item_valuations dentro da mesma transação. O ID do registro é idempotente por exemplar.
+- PUT catalog/editions/{edition}/cover grava a capa privada da edição, normaliza a imagem para WebP e aplica limite configurado pelo backend.
+- Não existe uma transação única que abranja registration, inventários de vários exemplares e armazenamento externo da capa. A coordenação deve expor progresso parcial, não prometer atomicidade inexistente.
+
+#### Implementação
+
+- Criado collection/data/authenticated_registration_coordinator.dart.
+- A coordenação cria os exemplares uma única vez, valida o recibo de IDs e persiste o inventário individualmente para cada exemplar.
+- Edição de exemplar existente não chama o endpoint de criação de registration.
+- Cada inventário recebe uma chave UUID v5 determinística baseada na registration e no exemplar. Repetir a execução com a mesma identidade reutiliza as mesmas chaves.
+- A capa é enviada uma única vez, associada à Edition, depois da conclusão dos inventários.
+- Divergência entre os dados bibliográficos digitados e a Edition selecionada bloqueia a execução antes de qualquer operação durável.
+- Falhas retornam estágio, registrationId, IDs dos exemplares e IDs cujo inventário foi confirmado. Isso permite retomar sem criar outra registration.
+- O coordenador exige confirmação explícita de que o histórico textual do inventário foi persistido. Se o gateway não confirmar essa persistência, o exemplar não é contabilizado como concluído.
+
+#### Testes adicionados
+
+- Sequência de criação, inventário para todos os exemplares e capa única.
+- Edição de um exemplar sem nova registration.
+- Bloqueio prévio por divergência bibliográfica.
+- Falha parcial no inventário e estabilidade das chaves na repetição.
+- Falha da capa após inventários concluídos.
+- Recibo inconsistente de IDs.
+- Rejeição explícita quando o gateway não confirma o histórico textual.
+
+#### Limites e decisão de integração
+
+- O endpoint atual InventoryInput não aceita o campo history. O histórico importado é consultado a partir de imported_copy_payloads, tabela vinculada a registros de importação e não a novas registrations comuns.
+- Portanto, ainda não existe gateway legítimo capaz de confirmar historyPersisted para um cadastro novo. O coordenador bloqueia a conclusão nesse caso em vez de descartar o histórico.
+- O contrato de gravação de capas já existe no backend, mas o repositório Flutter atual só implementa load. A integração deverá adicionar gravação com o endpoint privado e enfileiramento offline compatível.
+- O núcleo de coordenação ainda não está ligado ao formulário autenticado nem ao OfflineLibrary. Não foi alterado o fluxo atual de cadastro e não há mudança de comportamento em produção nesta etapa.
+- A próxima integração deverá adicionar persistência do histórico textual com isolamento por owner e RLS, adaptar a fila offline para manter ordem registration → inventory por exemplar → cover, e só então conectar o controller/formulário.
+
+**Validação:** testes do coordenador foram adicionados, mas não executados neste ambiente. Não houve flutter test, flutter analyze, dart format ou builds Android/Web. Nenhuma migration, política RLS, grant ou dado remoto foi alterado nesta etapa.
+
 ## 10. Restrições desta implementação
 
 - Não alterar a `main` diretamente.
