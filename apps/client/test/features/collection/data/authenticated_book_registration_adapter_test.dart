@@ -12,7 +12,7 @@ void main() {
     id: 'edition-1',
     title: 'Livro de teste',
     workId: 'work-1',
-    category: Category.books,
+    category: Category.book,
     label: 'Edição comum',
     author: 'Autoria',
     isbn: '9780000000000',
