@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -35,6 +37,7 @@ class WorkspaceEditionFlow {
       required bool manual,
     })
     resolveEdition,
+    required Future<Uint8List?> Function(Edition) loadCover,
     required bool catalogDialogOpen,
   }) async {
     try {
@@ -46,6 +49,7 @@ class WorkspaceEditionFlow {
                 library: library,
                 registration: registration,
                 resolveEdition: resolveEdition,
+                loadCover: loadCover,
               ),
             ),
           );

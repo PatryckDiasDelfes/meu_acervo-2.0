@@ -35,6 +35,7 @@ class AuthenticatedRegistrationFormDialog extends StatefulWidget {
     required this.library,
     required this.registration,
     required this.resolveEdition,
+    required this.loadCover,
     this.initialInventory,
     this.editingCopyId,
   });
@@ -49,6 +50,7 @@ class AuthenticatedRegistrationFormDialog extends StatefulWidget {
     required bool manual,
   })
   resolveEdition;
+  final Future<Uint8List?> Function(Edition) loadCover;
   final Map<String, dynamic>? initialInventory;
   final String? editingCopyId;
 
@@ -63,6 +65,7 @@ class _AuthenticatedRegistrationFormDialogState
     extends State<AuthenticatedRegistrationFormDialog> {
   final _form = GlobalKey<FormState>();
   late Edition _edition = widget.edition;
+  late Future<Uint8List?> _coverFuture;
   bool _lookupLoading = false;
   String? _identityHint;
   late final _title = TextEditingController(text: _edition.title);
@@ -92,6 +95,7 @@ class _AuthenticatedRegistrationFormDialogState
   @override
   void initState() {
     super.initState();
+    _coverFuture = widget.loadCover(_edition);
     final initial = widget.initialInventory ?? const <String, dynamic>{};
     _condition = initial['condition'] as String? ?? '';
     _shelf = '';
@@ -206,6 +210,7 @@ class _AuthenticatedRegistrationFormDialogState
   void _applyEdition(Edition edition) {
     setState(() {
       _edition = edition;
+      _coverFuture = widget.loadCover(edition);
       _title.text = edition.title;
       _author.text = edition.author ?? '';
       _isbn.text = edition.isbn ?? '';
@@ -474,6 +479,26 @@ class _AuthenticatedRegistrationFormDialogState
               cover: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  FutureBuilder<Uint8List?>(
+                    future: _coverFuture,
+                    builder: (context, snapshot) {
+                      final bytes = _cover ?? snapshot.data;
+                      return Center(
+                        child: bytes == null
+                            ? const Icon(
+                                Icons.menu_book_outlined,
+                                size: 72,
+                              )
+                            : Image.memory(
+                                bytes,
+                                width: 88,
+                                height: 124,
+                                cacheWidth: 320,
+                                fit: BoxFit.contain,
+                              ),
+                      );
+                    },
+                  ),
                   const Text('Capa da edição'),
                   ManualCoverActions(
                     maxBytes: 2000000,

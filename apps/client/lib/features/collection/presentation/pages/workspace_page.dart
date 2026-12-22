@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -184,6 +186,16 @@ class _WorkspacePageState extends State<WorkspacePage>
     }
   }
 
+  Future<Uint8List?> _loadRegistrationCover(Edition edition) =>
+      _controller.coverPreviews.thumbnail(
+        edition.id,
+        edition.isbn,
+        allowExternal: edition.allowsExternalCover,
+        title: edition.title,
+        author: edition.author ?? '',
+        publisher: edition.publisher ?? '',
+      );
+
   Future<void> _register(Edition edition) =>
       WorkspaceEditionFlow.registerAuthenticatedEdition(
         context: context,
@@ -191,6 +203,7 @@ class _WorkspacePageState extends State<WorkspacePage>
         library: _controller.library,
         registration: _controller.registration,
         resolveEdition: _resolveRegistrationEdition,
+        loadCover: _loadRegistrationCover,
         catalogDialogOpen: _controller.catalogDialogOpen,
       );
   Future<bool> _editCopy(Copy copy, Map<String, dynamic> inventory) async {
