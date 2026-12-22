@@ -1,0 +1,150 @@
+# Fluxo unificado de cadastro de itens do Acervo
+
+**Estado:** aprovado para implementação incremental  
+**Branch de implementação:** `feature/unified-book-registration`  
+**Referência funcional:** cadastro do visitante (`GuestLibraryPage` + `BookFormPage`)  
+**Data:** 21/12/2026
+
+## 1. Decisões de produto
+
+1. O cadastro do visitante é a referência funcional e de experiência para qualquer sessão.
+2. Visitante e usuário autenticado devem executar o mesmo fluxo, com os mesmos campos, validações, recursos de identificação, seleção de capa, organização, inventário, quantidade, rascunho e confirmação.
+3. A persistência não será compartilhada: visitante continua no armazenamento local visitante; conta autenticada continua no armazenamento local protegido e sincronizável, isolado pelo UUID da conta.
+4. Cada exemplar físico pertence a exatamente um acervo por vez. Transferir significa retirar o vínculo anterior e criar o vínculo de destino na mesma operação lógica.
+5. Exemplares diferentes da mesma edição podem pertencer a acervos diferentes. A edição bibliográfica continua única quando a identidade for a mesma.
+6. A localização física pertence ao exemplar. A estante pertence a um único acervo. Uma estante de outro acervo nunca pode ser atribuída ao exemplar.
+7. A ausência de rede não impede o cadastro local autenticado. A sincronização posterior deve preservar a operação e sua identidade.
+8. Nenhuma migração pode descartar campos antigos de visitante, histórico de inventário, capa personalizada, rascunhos ou organização.
+
+## 2. Referência funcional que deve ser preservada
+
+O fluxo visitante atual inclui:
+- busca por ISBN e preenchimento manual quando a busca falhar;
+- leitura/fotografia de capa em plataformas compatíveis;
+- seleção de capa local, fontes de capa e pré-visualização;
+- título, autor e ISBN;
+- quantidade de exemplares;
+- escolha do acervo de destino;
+- conservação;
+- estante/localização;
+- dados de inventário: série, volume, total, aquisição, data, valor pago e avaliação;
+- validação do inventário;
+- rascunho automático, recuperação e gravação ao suspender a aplicação;
+- edição de exemplar individual e preservação de capa compartilhada pela edição;
+- detecção de duplicidade antes de acrescentar exemplares;
+- movimentação de exemplar entre acervos com preservação de identidade e histórico.
+
+A implementação autenticada atual usa um diálogo simplificado de edição/quantidade/estante. Esse fluxo não é equivalente e deverá deixar de ser o ponto de entrada de cadastro.
+
+## 3. Fronteiras arquiteturais
+
+A implementação deve respeitar as camadas já adotadas no projeto:
+
+- **presentation/pages:** composição de tela e navegação; sem regras de persistência ou sincronização.
+- **presentation/widgets:** campos e componentes visuais reutilizáveis, sem conhecer Hive, vault, API ou sessão.
+- **presentation/controllers:** estado do formulário, coordenação de etapas, validação de interação e recuperação de rascunho.
+- **domain/entities e domain/value_objects:** dados tipados do formulário e regras invariantes independentes de Flutter.
+- **domain/repositories:** contratos de cadastro, organização, capas e rascunhos.
+- **data/datasources:** adaptação dos formatos visitante e autenticado, armazenamento local, cofre, fila e API.
+- **data/repositories:** orquestração de operações, idempotência e persistência.
+
+O formulário não deve importar `GuestLibrary`, `OfflineLibrary`, Hive, Supabase ou tipos de sessão. Os adaptadores podem depender de suas implementações concretas; a apresentação depende somente de contratos e modelos neutros.
+
+## 4. Contrato de cadastro
+
+O contrato de domínio deve representar, no mínimo:
+
+- identidade bibliográfica: título, autor(es), ISBN e metadados disponíveis;
+- origem dos metadados: catálogo, fonte externa ou entrada manual;
+- capa selecionada e origem da capa;
+- acervo de destino;
+- estante/localização e posição, quando informada;
+- quantidade (1–1.000, conforme política já existente);
+- conservação por exemplar;
+- inventário por exemplar, incluindo série/volume, aquisição, data, valor pago, avaliação e histórico;
+- identidade do exemplar em edição;
+- identificador estável da operação para reenvio idempotente.
+
+Não converter silenciosamente dados ausentes em dados confirmados. A UI pode sugerir valores, mas a decisão de destino deve ser explícita quando houver troca de acervo.
+
+## 5. Identidade e duplicidade
+
+- ISBN válido normalizado é a primeira chave de correspondência da edição.
+- Sem ISBN, a aplicação deve apresentar possíveis correspondências por título/autor e pedir confirmação; não fundir automaticamente obras homônimas.
+- Se a edição já existir no acervo selecionado, a ação primária será adicionar exemplares à edição existente.
+- Se a edição existir no catálogo global, reutilizar sua identidade.
+- Se não existir, o adaptador autenticado deverá criar uma edição privada pelo fluxo de contribuições já autorizado, e então registrar os exemplares.
+- O cadastro visitante preserva sua compatibilidade com snapshots legados e sua chave de edição atual até existir migração explícita e testada.
+
+## 6. Organização e transferência
+
+Invariantes obrigatórias:
+- cada exemplar tem um único `collection/acervo` atual;
+- estante, se informada, deve pertencer ao acervo atual;
+- movimentação deve atualizar acervo e estante como uma operação indivisível do ponto de vista do domínio;
+- falha de validação, persistência local ou enfileiramento não pode deixar o exemplar nos dois acervos nem em nenhum;
+- movimentação de exemplar emprestado deve respeitar a regra de empréstimos existente;
+- histórico registra origem, destino, localização anterior/nova e data;
+- transferência offline gera operação estável e idempotente;
+- conflitos de sincronização não podem aplicar a mesma transferência duas vezes;
+- posição e etiqueta são atributos do exemplar, não da edição.
+
+## 7. Plano de execução
+
+### Fase A — caracterização e contratos
+- mapear todos os campos e callbacks do formulário visitante;
+- criar modelos/contratos neutros para o formulário;
+- criar testes de caracterização para cadastro, edição, rascunho, duplicidade e movimentação;
+- manter o formato persistido existente.
+
+### Fase B — extração do formulário canônico
+- extrair os campos e seções do formulário visitante para widgets reutilizáveis;
+- fazer a página visitante consumir os novos componentes sem alteração comportamental;
+- remover dependência de tipos concretos de persistência da camada visual;
+- manter os recursos de capa e leitura de ISBN.
+
+### Fase C — adaptador autenticado
+- adaptar o contrato ao armazenamento local protegido e ao catálogo/contribuições;
+- reutilizar a mesma apresentação;
+- criar/identificar edição e registrar cópias com metadados de exemplar;
+- persistir rascunho no escopo correto da conta/dispositivo;
+- preservar funcionamento offline e fila de sincronização.
+
+### Fase D — organização
+- alinhar o modelo de estantes e posições entre visitante e conta;
+- assegurar estante vinculada ao acervo;
+- unificar a operação de transferência e o histórico;
+- manter compatibilidade com dados antigos.
+
+### Fase E — validação e remoção de legado
+- testes unitários de domínio e controllers;
+- testes de repositório para visitante e conta;
+- testes de widget comparando campos/validações;
+- testes de integração para offline, sincronização, conflitos, troca de conta e transferência;
+- builds Android e Web;
+- só então remover os diálogos simplificados antigos e código duplicado.
+
+## 8. Critérios de aceite
+
+- [ ] Mesma composição funcional do formulário visitante para visitante e autenticado.
+- [ ] Nenhum campo ou recurso do visitante foi perdido.
+- [ ] Mesmo limite e validação de quantidade.
+- [ ] Capa personalizada é persistida e recuperada em ambos os modos.
+- [ ] Dados de inventário e conservação permanecem associados ao exemplar correto.
+- [ ] Rascunhos são isolados por identidade e recuperados sem cruzar contas.
+- [ ] Duplicidade não cria edições indevidas.
+- [ ] Um exemplar só pode pertencer a um acervo.
+- [ ] Transferência preserva identidade, inventário, histórico e localização válida.
+- [ ] Falha offline/rede não perde cadastro confirmado localmente.
+- [ ] Reenvio da fila não duplica edição, exemplar ou transferência.
+- [ ] Dados legados do visitante e da conta continuam legíveis.
+- [ ] Testes e builds Android/Web aprovados.
+
+## 9. Restrições desta implementação
+
+- Não alterar a `main` diretamente.
+- Não alterar migrations, RLS, grants ou funções do banco sem demonstrar necessidade e auditar o impacto.
+- Não apagar nem renomear os fluxos antigos antes de paridade comprovada.
+- Não migrar a caixa Hive visitante para a conta autenticada.
+- Não transformar a tela em uma reconstrução visual que descarte a lógica já existente.
+- Cada etapa deve ser pequena, revisável, testável e registrada nesta branch.
