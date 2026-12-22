@@ -208,8 +208,8 @@ class SyncPage extends StatelessWidget {
                       ),
                       subtitle: Text(
                         '${recovery.copyCount} exemplar(es) • '
-                        '${recovery.registrationPending ? 'registration aguardando confirmação' : 'registration confirmada'} • '
-                        '${recovery.pendingInventoryCount} inventário(s) pendente(s)',
+                        '${recovery.registrationPending ? 'cadastro aguardando confirmação' : 'cadastro confirmado'} • '
+                        '${recovery.pendingInventoryCopyCount} exemplar(es) com inventário pendente',
                       ),
                     ),
                   const SizedBox(height: 8),
