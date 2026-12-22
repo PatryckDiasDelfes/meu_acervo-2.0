@@ -96,6 +96,7 @@ class WorkspacePageController extends ChangeNotifier {
   bool get isEmpty =>
       library.collection?.items.isEmpty == true &&
       library.filter.isEmpty &&
+      store?.browse.hasReadingFilter != true &&
       library.collectionCategory == null &&
       store?.browse.shelf == null;
 

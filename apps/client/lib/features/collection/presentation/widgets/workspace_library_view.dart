@@ -123,6 +123,7 @@ class WorkspaceLibraryView {
             ?syncNotice,
             if (browse != null &&
                 store!.browseByTitle &&
+                !empty &&
                 library.selected != null)
               BookReadingFilters(
                 scope: 'account:${library.accountId}:',

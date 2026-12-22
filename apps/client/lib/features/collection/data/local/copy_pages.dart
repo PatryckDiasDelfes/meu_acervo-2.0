@@ -65,6 +65,7 @@ class LibraryBrowse {
   String? shelf;
   bool descending = false;
   bool Function(String)? _reading;
+  bool get hasReadingFilter => _reading != null;
   String? _collection;
   final _pages = CopyPages();
   static final _worker = BurstWorker(_sort);
