@@ -56,49 +56,49 @@ void main() {
     test(
       'registers once and persists metadata for every physical copy',
       () async {
-      final calls = <String>[];
-      final operationIds = <String>[];
-      Uint8List? savedCover;
-      final coordinator = AuthenticatedRegistrationCoordinator(
-        registerCopies: (plan) async {
-          calls.add('register:${plan.registrationId}');
-          return ['copy-1', 'copy-2'];
-        },
-        saveInventory: ({
-          required collectionId,
-          required copyId,
-          required operationId,
-          required condition,
-          required plan,
-        }) async {
-          calls.add('inventory:$copyId');
-          operationIds.add(operationId);
-          expect(collectionId, 'collection-1');
-          expect(condition, 'Muito bom');
-          expect(plan.copyMetadata.inventory.history, ['Compra registrada']);
-          return const AuthenticatedInventoryReceipt(historyPersisted: true);
-        },
-        saveCover: (editionId, bytes) async {
-          calls.add('cover:$editionId');
-          savedCover = bytes;
-        },
-      );
-
-      final result = await coordinator.execute(
-        makePlan(cover: Uint8List.fromList([1, 2, 3])),
-      );
-
-      expect(calls, [
-        'register:registration-1',
-        'inventory:copy-1',
-        'inventory:copy-2',
-        'cover:edition-1',
-      ]);
-      expect(operationIds.toSet(), hasLength(2));
-      expect(result.copyIds, ['copy-1', 'copy-2']);
-      expect(result.inventoryCopyIds, ['copy-1', 'copy-2']);
-      expect(result.coverSaved, isTrue);
-      expect(savedCover, [1, 2, 3]);
+        final calls = <String>[];
+        final operationIds = <String>[];
+        Uint8List? savedCover;
+        final coordinator = AuthenticatedRegistrationCoordinator(
+          registerCopies: (plan) async {
+            calls.add('register:${plan.registrationId}');
+            return ['copy-1', 'copy-2'];
+          },
+          saveInventory: ({
+            required collectionId,
+            required copyId,
+            required operationId,
+            required condition,
+            required plan,
+          }) async {
+            calls.add('inventory:$copyId');
+            operationIds.add(operationId);
+            expect(collectionId, 'collection-1');
+            expect(condition, 'Muito bom');
+            expect(plan.copyMetadata.inventory.history, ['Compra registrada']);
+            return const AuthenticatedInventoryReceipt(historyPersisted: true);
+          },
+          saveCover: (editionId, bytes) async {
+            calls.add('cover:$editionId');
+            savedCover = bytes;
+          },
+        );
+  
+        final result = await coordinator.execute(
+          makePlan(cover: Uint8List.fromList([1, 2, 3])),
+        );
+  
+        expect(calls, [
+          'register:registration-1',
+          'inventory:copy-1',
+          'inventory:copy-2',
+          'cover:edition-1',
+        ]);
+        expect(operationIds.toSet(), hasLength(2));
+        expect(result.copyIds, ['copy-1', 'copy-2']);
+        expect(result.inventoryCopyIds, ['copy-1', 'copy-2']);
+        expect(result.coverSaved, isTrue);
+        expect(savedCover, [1, 2, 3]);
     });
 
     test('edits one existing copy without creating a registration', () async {
@@ -134,147 +134,147 @@ void main() {
     test(
       'rejects bibliography mismatch before any durable operation',
       () async {
-      var called = false;
-      final coordinator = AuthenticatedRegistrationCoordinator(
-        registerCopies: (_) async {
-          called = true;
-          return ['copy-1', 'copy-2'];
-        },
-        saveInventory: ({
-          required collectionId,
-          required copyId,
-          required operationId,
-          required condition,
-          required plan,
-        }) async => const AuthenticatedInventoryReceipt(historyPersisted: true),
-        saveCover: (_, _) async {},
-      );
-
-      expect(
-        () => coordinator.execute(makePlan(title: 'Outro título')),
-        throwsA(isA<LibraryFailure>()),
-      );
-      expect(called, isFalse);
+        var called = false;
+        final coordinator = AuthenticatedRegistrationCoordinator(
+          registerCopies: (_) async {
+            called = true;
+            return ['copy-1', 'copy-2'];
+          },
+          saveInventory: ({
+            required collectionId,
+            required copyId,
+            required operationId,
+            required condition,
+            required plan,
+          }) async => const AuthenticatedInventoryReceipt(historyPersisted: true),
+          saveCover: (_, _) async {},
+        );
+  
+        expect(
+          () => coordinator.execute(makePlan(title: 'Outro título')),
+          throwsA(isA<LibraryFailure>()),
+        );
+        expect(called, isFalse);
     });
 
     test(
       'reports partial inventory progress and deterministic retry identity',
       () async {
-      final firstAttemptIds = <String>[];
-      var shouldFail = true;
-      final coordinator = AuthenticatedRegistrationCoordinator(
-        registerCopies: (_) async => ['copy-1', 'copy-2'],
-        saveInventory: ({
-          required collectionId,
-          required copyId,
-          required operationId,
-          required condition,
-          required plan,
-        }) async {
-          firstAttemptIds.add(operationId);
-          if (copyId == 'copy-2' && shouldFail) {
-            throw StateError('temporary failure');
-          }
-          return const AuthenticatedInventoryReceipt(historyPersisted: true);
-        },
-        saveCover: (_, _) async {},
-      );
-
-      AuthenticatedRegistrationFailure? failure;
-      try {
-        await coordinator.execute(makePlan());
-      } on AuthenticatedRegistrationFailure catch (error) {
-        failure = error;
-      }
-      expect(failure, isNotNull);
-      expect(failure!.stage, AuthenticatedRegistrationStage.inventory);
-      expect(failure.registrationId, 'registration-1');
-      expect(failure.copyIds, ['copy-1', 'copy-2']);
-      expect(failure.completedInventoryCopyIds, ['copy-1']);
-
-      shouldFail = false;
-      final retryIds = <String>[];
-      final retry = AuthenticatedRegistrationCoordinator(
-        registerCopies: (_) async => ['copy-1', 'copy-2'],
-        saveInventory: ({
-          required collectionId,
-          required copyId,
-          required operationId,
-          required condition,
-          required plan,
-        }) async {
-          retryIds.add(operationId);
-          return const AuthenticatedInventoryReceipt(historyPersisted: true);
-        },
-        saveCover: (_, _) async {},
-      );
-      await retry.execute(makePlan());
-
-      expect(retryIds, firstAttemptIds);
+        final firstAttemptIds = <String>[];
+        var shouldFail = true;
+        final coordinator = AuthenticatedRegistrationCoordinator(
+          registerCopies: (_) async => ['copy-1', 'copy-2'],
+          saveInventory: ({
+            required collectionId,
+            required copyId,
+            required operationId,
+            required condition,
+            required plan,
+          }) async {
+            firstAttemptIds.add(operationId);
+            if (copyId == 'copy-2' && shouldFail) {
+              throw StateError('temporary failure');
+            }
+            return const AuthenticatedInventoryReceipt(historyPersisted: true);
+          },
+          saveCover: (_, _) async {},
+        );
+  
+        AuthenticatedRegistrationFailure? failure;
+        try {
+          await coordinator.execute(makePlan());
+        } on AuthenticatedRegistrationFailure catch (error) {
+          failure = error;
+        }
+        expect(failure, isNotNull);
+        expect(failure!.stage, AuthenticatedRegistrationStage.inventory);
+        expect(failure.registrationId, 'registration-1');
+        expect(failure.copyIds, ['copy-1', 'copy-2']);
+        expect(failure.completedInventoryCopyIds, ['copy-1']);
+  
+        shouldFail = false;
+        final retryIds = <String>[];
+        final retry = AuthenticatedRegistrationCoordinator(
+          registerCopies: (_) async => ['copy-1', 'copy-2'],
+          saveInventory: ({
+            required collectionId,
+            required copyId,
+            required operationId,
+            required condition,
+            required plan,
+          }) async {
+            retryIds.add(operationId);
+            return const AuthenticatedInventoryReceipt(historyPersisted: true);
+          },
+          saveCover: (_, _) async {},
+        );
+        await retry.execute(makePlan());
+  
+        expect(retryIds, firstAttemptIds);
     });
 
     test(
       'reports cover failure after all copies have durable inventory',
       () async {
-      final coordinator = AuthenticatedRegistrationCoordinator(
-        registerCopies: (_) async => ['copy-1', 'copy-2'],
-        saveInventory: ({
-          required collectionId,
-          required copyId,
-          required operationId,
-          required condition,
-          required plan,
-        }) async => const AuthenticatedInventoryReceipt(historyPersisted: true),
-        saveCover: (_, _) async => throw StateError('cover unavailable'),
-      );
-
-      await expectLater(
-        coordinator.execute(makePlan(cover: Uint8List.fromList([9]))),
-        throwsA(
-          isA<AuthenticatedRegistrationFailure>()
-              .having(
-                (e) => e.stage,
-                'stage',
-                AuthenticatedRegistrationStage.cover,
-              )
-              .having(
-                (e) => e.completedInventoryCopyIds,
-                'completed',
-                ['copy-1', 'copy-2'],
-              ),
-        ),
-      );
+        final coordinator = AuthenticatedRegistrationCoordinator(
+          registerCopies: (_) async => ['copy-1', 'copy-2'],
+          saveInventory: ({
+            required collectionId,
+            required copyId,
+            required operationId,
+            required condition,
+            required plan,
+          }) async => const AuthenticatedInventoryReceipt(historyPersisted: true),
+          saveCover: (_, _) async => throw StateError('cover unavailable'),
+        );
+  
+        await expectLater(
+          coordinator.execute(makePlan(cover: Uint8List.fromList([9]))),
+          throwsA(
+            isA<AuthenticatedRegistrationFailure>()
+                .having(
+                  (e) => e.stage,
+                  'stage',
+                  AuthenticatedRegistrationStage.cover,
+                )
+                .having(
+                  (e) => e.completedInventoryCopyIds,
+                  'completed',
+                  ['copy-1', 'copy-2'],
+                ),
+          ),
+        );
     });
 
     test(
       'does not report inventory complete when legacy history was dropped',
       () async {
-      final coordinator = AuthenticatedRegistrationCoordinator(
-        registerCopies: (_) async => ['copy-1', 'copy-2'],
-        saveInventory: ({
-          required collectionId,
-          required copyId,
-          required operationId,
-          required condition,
-          required plan,
-        }) async =>
-            const AuthenticatedInventoryReceipt(historyPersisted: false),
-        saveCover: (_, _) async {},
-      );
-
-      await expectLater(
-        coordinator.execute(makePlan()),
-        throwsA(
-          isA<AuthenticatedRegistrationFailure>()
-              .having(
-                (e) => e.stage,
-                'stage',
-                AuthenticatedRegistrationStage.inventory,
-              )
-              .having((e) => e.completedInventoryCopyIds, 'completed', isEmpty)
-              .having((e) => e.cause, 'cause', isA<LibraryFailure>()),
-        ),
-      );
+        final coordinator = AuthenticatedRegistrationCoordinator(
+          registerCopies: (_) async => ['copy-1', 'copy-2'],
+          saveInventory: ({
+            required collectionId,
+            required copyId,
+            required operationId,
+            required condition,
+            required plan,
+          }) async =>
+              const AuthenticatedInventoryReceipt(historyPersisted: false),
+          saveCover: (_, _) async {},
+        );
+  
+        await expectLater(
+          coordinator.execute(makePlan()),
+          throwsA(
+            isA<AuthenticatedRegistrationFailure>()
+                .having(
+                  (e) => e.stage,
+                  'stage',
+                  AuthenticatedRegistrationStage.inventory,
+                )
+                .having((e) => e.completedInventoryCopyIds, 'completed', isEmpty)
+                .having((e) => e.cause, 'cause', isA<LibraryFailure>()),
+          ),
+        );
     });
 
     test('rejects inconsistent copy receipt before inventory writes', () async {
