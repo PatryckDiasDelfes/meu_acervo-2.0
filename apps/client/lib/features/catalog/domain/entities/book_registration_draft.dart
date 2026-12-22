@@ -19,6 +19,7 @@ class BookRegistrationDraft {
     this.editingCopyId,
     this.operationId,
     this.metadataOrigin = 'manual',
+    this.bibliographicReviewApproved = false,
   });
 
   final String title;
@@ -42,6 +43,10 @@ class BookRegistrationDraft {
 
   /// Examples: catalog, external, scan, manual.
   final String metadataOrigin;
+
+  /// Explicit user approval when entered bibliographic identity differs from
+  /// the selected catalog edition. This never mutates the shared edition.
+  final bool bibliographicReviewApproved;
 
   bool get isEditing => editingCopyId != null;
 }
