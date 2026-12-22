@@ -553,7 +553,22 @@ class OfflineLibrary extends ChangeNotifier
           timeout: timeout,
         );
       }
-      return _vault?.readCover(parts[2]);
+      for (final operation in _queue.reversed) {
+        if (operation['path'] != path) continue;
+        final encoded = (operation['body'] as _Row)['data'];
+        if (encoded is String) {
+          try {
+            return Uint8List.fromList(base64Decode(encoded));
+          } catch (_) {
+            break;
+          }
+        }
+      }
+      try {
+        return await _vault?.readCover(parts[2]);
+      } catch (_) {
+        return null;
+      }
     }
     if (path != root &&
         path != 'catalog/editions' &&
