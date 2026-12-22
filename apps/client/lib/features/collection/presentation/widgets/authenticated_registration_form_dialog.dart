@@ -10,6 +10,7 @@ import 'package:meu_acervo/features/catalog/data/isbn.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_identity_fields.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_inventory_fields.dart';
+import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_fields.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/manual_cover_actions.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_form_layout.dart';
 import 'package:meu_acervo/shared/widgets/collection_selector.dart';
@@ -206,7 +207,6 @@ class _AuthenticatedRegistrationFormDialogState
       _author.text = edition.author ?? '';
       _isbn.text = edition.isbn ?? '';
       _identityHint = 'Edição identificada. Confira os dados antes de salvar.';
-      _manualEntryAvailable = false;
       _cover = null;
     });
   }
@@ -540,17 +540,10 @@ class _AuthenticatedRegistrationFormDialogState
                     ),
                   ),
                 if (!widget.isEditing)
-                  TextFormField(
+                  BookRegistrationQuantityField(
                     initialValue: '1',
-                    decoration: const InputDecoration(labelText: 'Quantidade'),
-                    keyboardType: TextInputType.number,
-                    validator: (v) {
-                      final n = int.tryParse(v ?? '');
-                      return n == null || n < 1 || n > 1000
-                          ? 'Informe uma quantidade entre 1 e 1000.'
-                          : null;
-                    },
-                    onChanged: (v) => _quantity = int.tryParse(v) ?? 0,
+                    onChanged: (value) =>
+                        _quantity = int.tryParse(value) ?? 0,
                   ),
                 CollectionSelector(
                   options: {
@@ -569,13 +562,9 @@ class _AuthenticatedRegistrationFormDialogState
                     _loadShelves(value);
                   },
                 ),
-                TextFormField(
+                BookRegistrationConditionField(
                   initialValue: _condition,
-                  decoration: const InputDecoration(
-                    labelText: 'Estado de conservação',
-                  ),
-                  maxLength: 80,
-                  onChanged: (v) => _condition = v,
+                  onChanged: (value) => _condition = value,
                 ),
                 if (!widget.isEditing)
                   ShelfSelector(

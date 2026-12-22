@@ -437,3 +437,26 @@ Invariantes obrigatórias:
 - A edição completa é acessada a partir da tela de histórico do exemplar. A ação antiga de gerenciamento de localização/empréstimos permanece separada e inalterada.
 - Nenhuma migration, política RLS, grant ou dado Supabase foi alterado. O DTO e serviço existentes já aceitam e persistem até 100 entradas de histórico, cada uma com até 500 caracteres.
 - Testes, formatação, análise estática e builds continuam pendentes de execução em ambiente com Flutter/Dart. Nenhum PR ou merge foi realizado.
+
+
+### Etapa 5 — primeira integração da apresentação compartilhada
+
+**Estado:** em andamento; não aprovada como equivalência completa.
+
+- Criado `BookRegistrationFormLayout`, usado pela página visitante e pela página autenticada. Ambas agora compartilham a mesma moldura de página, AppBar e área segura.
+- O cadastro autenticado deixou de usar o diálogo compacto e passou a abrir em uma rota de página.
+- Extraído `BookIdentityFields` para a camada de apresentação do catálogo; visitante e autenticado consomem o mesmo widget, incluindo validação ISBN, leitor de código e ação de busca.
+- O autenticado passou a oferecer busca de ISBN por fontes externas e criação manual de edição privada por `ManualEditionDialog`, mantendo a confirmação bibliográfica e o fluxo de contribuições.
+- Extraídos os campos de quantidade, conservação e inventário para widgets compartilhados. Visitante mantém seu `InventoryEditor`; autenticado mantém seu draft e seu executor.
+- Seletores de acervo e estante, opções de capa e ações de capa já eram widgets compartilhados e permanecem assim.
+- A apresentação compartilhada não importa `GuestLibrary`, `OfflineLibrary`, Hive, Supabase ou tipos de sessão. Os controladores continuam separados.
+- Criados testes de widget para a moldura e os campos compartilhados.
+
+**Pendências obrigatórias antes da conclusão:**
+- integrar a pré-visualização de capa autenticada e os fluxos de fotografia/leitura de capa onde a plataforma permitir;
+- comparar a árvore visual e a sequência completa das duas rotas em testes de equivalência, incluindo edição;
+- implementar e testar rascunhos autenticados isolados por conta/dispositivo, sem reutilizar o rascunho visitante;
+- testar cadastro offline, retomada após falha parcial, sincronização e troca de conta;
+- executar a bateria Flutter e os builds Android/Web após as mudanças.
+
+**Validação:** CI acionada para os commits desta etapa; resultados ainda pendentes. Não declarar a etapa aprovada até que a execução mais recente conclua com sucesso.

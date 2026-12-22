@@ -1,5 +1,6 @@
 import '../../../catalog/presentation/widgets/manual_cover_actions.dart';
 import '../../../catalog/presentation/widgets/book_registration_form_layout.dart';
+import '../../../catalog/presentation/widgets/book_registration_fields.dart';
 import '../controllers/form_cover.dart';
 
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
@@ -406,15 +407,10 @@ class _BookFormPageState extends State<BookFormPage> {
                 search: search,
               ),
               if (widget.copy == null)
-                TextFormField(
+                BookRegistrationQuantityField(
                   key: ValueKey('quantity-$recovered'),
                   initialValue: _quantity.toString(),
-                  decoration: const InputDecoration(labelText: 'Quantidade'),
-                  keyboardType: TextInputType.number,
-                  onChanged: (v) => _quantity = int.tryParse(v) ?? 0,
-                  validator: (_) => BookRegistrationPolicy.validateQuantity(
-                    _quantity.toString(),
-                  ),
+                  onChanged: (value) => _quantity = int.tryParse(value) ?? 0,
                 ),
               const SizedBox(height: 12),
               if (widget.collections.isNotEmpty)
@@ -426,14 +422,10 @@ class _BookFormPageState extends State<BookFormPage> {
                   onChanged: (value) => _loadShelves(value),
                 ),
               const SizedBox(height: 10),
-              TextFormField(
+              BookRegistrationConditionField(
                 key: ValueKey('condition-$recovered'),
                 initialValue: _condition,
-                maxLength: 80,
-                decoration: const InputDecoration(
-                  labelText: 'Estado de conservação',
-                ),
-                onChanged: (v) => _condition = v,
+                onChanged: (value) => _condition = value,
               ),
               const SizedBox(height: 10),
               ShelfSelector(
