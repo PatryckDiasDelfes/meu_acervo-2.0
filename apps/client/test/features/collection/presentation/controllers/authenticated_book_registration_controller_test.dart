@@ -81,14 +81,18 @@ void main() {
     isbn: '9780000000000',
   );
 
-  BookRegistrationDraft draft({String destination = 'collection-1'}) =>
+  BookRegistrationDraft draft({
+    String destination = 'collection-1',
+    int quantity = 2,
+    String? editingCopyId,
+  }) =>
       BookRegistrationDraft(
         title: 'Livro',
         author: 'Autoria',
         isbn: '9780000000000',
         destinationId: destination,
         shelf: 'Estante A',
-        quantity: 2,
+        quantity: quantity,
         condition: 'Muito bom',
         inventory: const RegistrationInventory(
           series: 'Coleção',
@@ -102,6 +106,7 @@ void main() {
         ),
         operationId: 'registration-1',
         metadataOrigin: 'visitor-form',
+        editingCopyId: editingCopyId,
       );
 
   const saved = AuthenticatedRegistrationResult(
@@ -197,6 +202,32 @@ void main() {
     expect(executor.received!.collectionId, 'collection-2');
     expect(executor.received!.shelfId, 'shelf-2');
     expect(repository.copyLoads, 0);
+    controller.dispose();
+    library.dispose();
+  });
+
+  test('prepares an existing copy edit without changing its identity', () async {
+    final repository = _Repository();
+    final library = LibraryController(repository, accountId: 'account-1')
+      ..acervos = const [Acervo(id: 'collection-1', name: 'Meu Acervo')]
+      ..selected = const Acervo(id: 'collection-1', name: 'Meu Acervo');
+    final executor = _Executor(saved);
+    final controller = AuthenticatedBookRegistrationController(
+      library: library,
+      executor: executor,
+      loadShelves: (_) async => const {},
+    );
+
+    await controller.save(
+      draft: draft(quantity: 1, editingCopyId: 'copy-existing', shelf: ''),
+      edition: edition,
+      registrationId: 'edit-operation',
+    );
+
+    expect(executor.received!.isEditing, isTrue);
+    expect(executor.received!.copyMetadata.copyId, 'copy-existing');
+    expect(executor.received!.quantity, 1);
+    expect(repository.copyLoads, 1);
     controller.dispose();
     library.dispose();
   });
