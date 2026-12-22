@@ -489,4 +489,3 @@ class _BookFormPageState extends State<BookFormPage> {
     ),
   );
 }
-}
