@@ -141,8 +141,7 @@ class _AuthenticatedRegistrationFormDialogState
         builder: (dialogContext) => AlertDialog(
           title: const Text('Confirmar divergência bibliográfica'),
           content: const Text(
-            'Os dados digitados diferem da edição selecionada no catálogo. '
-            'Confirme se deseja manter esses dados associados ao cadastro.',
+            'Os dados digitados diferem da edição selecionada. O cadastro continuará vinculado à edição do catálogo; estes valores não substituirão os metadados compartilhados. Para corrigir a edição, use o fluxo de correção do catálogo. Deseja continuar?',
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Revisar')),
