@@ -59,6 +59,7 @@ class _AuthenticatedRegistrationFormDialogState
   bool _checkingDestination = false;
   bool _loadingShelves = false;
   Map<String, String> _shelves = const {};
+  int _shelfLoadVersion = 0;
 
   @override
   void initState() {
@@ -84,23 +85,27 @@ class _AuthenticatedRegistrationFormDialogState
       cents <= 0 ? '' : '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
 
   Future<void> _loadShelves(String collectionId) async {
+    final version = ++_shelfLoadVersion;
     if (collectionId.isEmpty) return;
     setState(() => _loadingShelves = true);
     try {
       final rows = await widget.registration.loadShelves(collectionId);
-      if (!mounted || _destinationId != collectionId) return;
+      if (!mounted || version != _shelfLoadVersion ||
+          _destinationId != collectionId) return;
       setState(() {
         _shelves = rows;
         if (_shelf.isNotEmpty && !rows.values.contains(_shelf)) _shelf = '';
       });
     } catch (_) {
-      if (mounted) {
+      if (mounted && version == _shelfLoadVersion) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Não foi possível carregar as estantes.')),
         );
       }
     } finally {
-      if (mounted) setState(() => _loadingShelves = false);
+      if (mounted && version == _shelfLoadVersion) {
+        setState(() => _loadingShelves = false);
+      }
     }
   }
 
