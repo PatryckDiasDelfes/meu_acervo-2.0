@@ -78,6 +78,7 @@ class OfflineLibrary extends ChangeNotifier
   var _copies = <String, _Row>{};
   var _shelves = <String, _Row>{};
   final _queue = <_Row>[];
+  int _queueHolds = 0;
   Future<void>? _opening;
   Future<void> _serial = Future.value();
   Timer? _timer;
@@ -286,6 +287,24 @@ class OfflineLibrary extends ChangeNotifier
   int? retrySeconds;
   static const root = 'collection/acervos';
   Future<void> open() => _opening ??= _load();
+
+  /// Defers replay while a multi-command workflow appends dependent operations.
+  /// Existing synchronization is allowed to finish before the batch begins.
+  Future<T> withQueuedCommands<T>(Future<T> Function() action) async {
+    await open();
+    _queueHolds++;
+    try {
+      final active = _inFlight;
+      if (active != null) await active;
+      if (_closed) throw const LibraryFailure('Conta desconectada.');
+      return await action();
+    } finally {
+      _queueHolds--;
+      if (!_closed && _queueHolds == 0 && pending > 0 && conflict == null) {
+        _schedule(1);
+      }
+    }
+  }
   Future<void> _load() async {
     final trace = developer.TimelineTask()..start('library.restore');
     try {
@@ -415,7 +434,7 @@ class OfflineLibrary extends ChangeNotifier
   }
 
   void _schedule(int seconds) {
-    if (_paused) return;
+    if (_paused || _queueHolds > 0) return;
     if (background) return;
     if (_closed) return;
     _timer?.cancel();
@@ -460,7 +479,7 @@ class OfflineLibrary extends ChangeNotifier
   Future<void>? _inFlight;
   @override
   Future<void> sync() {
-    if (_closed || _paused) return Future.value();
+    if (_closed || _paused || _queueHolds > 0) return Future.value();
     final current = _inFlight;
     if (current != null) return current;
     final completion = Completer<void>();
