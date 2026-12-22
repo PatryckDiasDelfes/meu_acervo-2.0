@@ -225,7 +225,8 @@ void main() {
             required operationId,
             required condition,
             required plan,
-          }) async => const AuthenticatedInventoryReceipt(historyPersisted: true),
+          }) async =>
+              const AuthenticatedInventoryReceipt(historyPersisted: true),
           saveCover: (_, _) async => throw StateError('cover unavailable'),
         );
 
