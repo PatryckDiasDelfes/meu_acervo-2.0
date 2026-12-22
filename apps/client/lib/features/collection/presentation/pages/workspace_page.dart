@@ -7,6 +7,7 @@ import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/external_edition.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_dialog.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
+import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/workspace_page_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/widgets/transfer_dialog.dart';
@@ -222,6 +223,41 @@ class _WorkspacePageState extends State<WorkspacePage>
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Não foi possível preparar o cadastro.')),
       );
+    }
+  }
+
+  Future<bool> _editCopy(
+    Copy copy,
+    Map<String, dynamic> inventory,
+  ) async {
+    final library = _controller.library;
+    final target = library.selected;
+    if (target == null) return false;
+    try {
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (_) => AuthenticatedRegistrationFormDialog(
+          edition: copy.edition,
+          library: library,
+          registration: _controller.registration,
+          initialInventory: inventory,
+          editingCopyId: copy.id,
+        ),
+      );
+      if (!mounted || saved != true) return false;
+      await library.loadCopies(preserveVisible: true);
+      if (!mounted) return false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Exemplar atualizado em ${target.name}.')),
+      );
+      return true;
+    } on LibraryFailure catch (failure) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(failure.message)),
+        );
+      }
+      return false;
     }
   }
 
@@ -446,6 +482,7 @@ class _WorkspacePageState extends State<WorkspacePage>
         register: _register,
         cover: _cover,
         editMetadata: _correct,
+        editCopy: _editCopy,
       );
 
   Future<void> _openCatalog(LibraryController library) async {
