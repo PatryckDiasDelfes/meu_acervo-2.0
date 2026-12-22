@@ -171,6 +171,36 @@ class _AuthenticatedRegistrationFormDialogState
         .where((acervo) => acervo.id == _destinationId)
         .firstOrNull;
     if (selected == null) return;
+    if (!widget.isEditing) {
+      final existing = await widget.library.editionCopies(
+        selected,
+        widget.edition,
+        firstOnly: true,
+      );
+      if (!mounted || _destinationId != selected.id) return;
+      if (existing.isNotEmpty) {
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Edição já cadastrada'),
+            content: Text(
+              'Já existem exemplares de ${widget.edition.title} em ${selected.name}. Deseja adicionar mais?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Adicionar exemplar'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || proceed != true) return;
+      }
+    }
     var reviewApproved = false;
     final changedBibliography =
         _different(_title.text, widget.edition.title) ||
