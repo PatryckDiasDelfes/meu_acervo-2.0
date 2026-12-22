@@ -4,9 +4,19 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:meu_acervo/features/epub/data/epub_checkpoint.dart';
+import 'package:meu_acervo/features/epub/data/epub_position_sync.dart';
 import 'package:meu_acervo/features/epub/data/epub_library_repository.dart';
 import 'package:meu_acervo/features/epub/engine/foliate_event.dart';
 import 'package:meu_acervo/features/epub/engine/foliate_store.dart';
+
+class _RemotePosition extends Fake implements EpubPositionSync {
+  @override
+  Future<Map<String, dynamic>> reconcile(Map<String, dynamic> local) async => {
+    'cfi': 'epubcfi(/6/8)',
+    'progress': .6,
+    'positionChangedAt': '2026-12-23T10:00:00Z',
+  };
+}
 
 void main() {
   test('descarta ações misturadas, mensagens inválidas e voz excessiva', () {
@@ -68,6 +78,26 @@ void main() {
       });
       await store().save(old, .2);
     });
+    test(
+      'oferece posição da conta sem substituir a local quando recusada',
+      () async {
+        final reader = FoliateStore(box, 'book', 'hash', _RemotePosition());
+        expect(await reader.resume(old, acceptRemote: (_) async => false), old);
+        expect(reader.latest['foliateCfi'], old);
+        expect(
+          await reader.resume(old, acceptRemote: (_) async => true),
+          'epubcfi(/6/8)',
+        );
+        expect(reader.latest['foliateProgress'], .6);
+      },
+    );
+
+    test('recupera capítulo junto com a posição após interrupção', () async {
+      await store().checkpoint(location, chapter: 'Capítulo dois');
+      expect(await store().resume(old), next);
+      expect(store().latest['foliateChapter'], 'Capítulo dois');
+    });
+
     tearDown(() async {
       await Hive.close();
       await dir.delete(recursive: true);

@@ -83,9 +83,52 @@ body:has(#appearance[open]) :is(nav,#panel){visibility:hidden}
 #tools :is(button,input,textarea):focus-visible,#selection button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 #selection:not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;gap:6px;background:var(--surface);color:var(--ink);border-top:1px solid var(--line);padding-bottom:max(10px,env(safe-area-inset-bottom))}
 #selection button{background:var(--wash);color:var(--ink);height:auto;min-height:44px;padding:6px 10px}
+/* Controls sit outside the book without changing the appearance sheet. */
+.reader-bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;box-sizing:border-box;padding:4px max(4px,env(safe-area-inset-right)) 4px max(4px,env(safe-area-inset-left));border-bottom:1px solid var(--line);box-shadow:none}
+.reader-bar button{display:flex;min-width:0;min-height:52px;align-items:center;justify-content:center;flex-direction:column;gap:3px;padding:4px 1px;font:500 11px/1.1 system-ui;color:var(--ink)}
+.reader-bar button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.reader-bar #theme{font:500 11px/1.1 system-ui}
+.reader-bar #theme b{font:700 21px/21px Georgia,serif}
+#panel{border-top:1px solid var(--line);box-shadow:none;padding:0 8px env(safe-area-inset-bottom)}
+#panel footer{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;padding:4px 0}
+#chapter{font:650 13px/1.35 system-ui;white-space:nowrap}
+#panel output{font:12px/1.4 system-ui;font-variant-numeric:tabular-nums}
+#tools #results button[data-primary]{background:var(--brand);color:var(--surface);border-color:transparent;font-weight:650}
+#tools .tool-section{margin:7px 0 0;color:var(--muted);font:650 12px system-ui}
+#tools .tool-group{display:grid;gap:6px;padding:0 0 6px}
+#tools .tool-empty{margin:4px 0;color:var(--muted);line-height:1.5}
+#tools .search-controls{display:flex;align-items:center;gap:8px}
+#tools .search-controls input{min-width:0;flex:1}
+#tools .annotation-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+#tools .annotation-item button:last-child{font-size:13px}
+.reader-bar button:focus-visible,footer button:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+/* Tool dialogs use compact list rows and keep the active entry readable. */
+#tools #results{gap:10px;padding:16px}
+#tools #results button{min-height:46px;padding-inline:12px}
+#tools #results button[data-navigation]{background:var(--surface);border-color:var(--line)}
+#tools #results button[aria-current=location]{border-inline-start:3px solid var(--brand);background:var(--wash);font-weight:650}
+#tools #results button[data-secondary]{background:var(--surface);color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+#tools .tool-section{margin-top:10px}
+#tools .search-controls{flex-wrap:wrap}
+#tools .search-controls input{min-width:min(100%,150px)}
+#tools .annotation-item{grid-template-columns:minmax(0,1fr)}
+#tools .annotation-item button:last-child{justify-self:start;min-height:44px}
+#tools .search-result mark{background:var(--wash);color:inherit;font-weight:750;text-decoration:underline;text-decoration-color:var(--brand);text-underline-offset:2px}
+@media(min-width:400px){#tools .annotation-item{grid-template-columns:minmax(0,1fr) auto}}
 </style>
 <script type="application/json" id="state"></script>
-<nav><button id="exit" aria-label="Voltar à biblioteca">←</button><button id="theme" aria-label="Aparência da leitura" aria-haspopup="dialog">Aa</button><button id="toc">Sumário</button><button id="find">Buscar</button><button id="notes">Notas</button><button id="bookmark">Marcar página</button><button id="meter">Paginômetro</button><button id="speak">Ouvir página</button><button id="stop">Parar</button></nav>
+<nav class="reader-bar" aria-label="Controles de leitura">
+<button id="exit" aria-label="Voltar à biblioteca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg><span>Voltar</span></button>
+<button id="toc" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Sumário</span></button>
+<button id="find" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/></svg><span>Buscar</span></button>
+<button id="markers" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4Z"/></svg><span>Marcadores</span></button>
+<button id="theme" aria-label="Aparência da leitura" aria-haspopup="dialog"><b aria-hidden="true">Aa</b><span>Aparência</span></button>
+<button id="more" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h1m5 0h1m5 0h1"/></svg><span>Mais</span></button>
+</nav>
+<template id="secondary-tools">
+<button id="notes">Destaques e notas</button><button id="meter">Paginômetro</button>
+<button id="speak">Ouvir página</button><button id="stop">Parar narração</button>
+</template>
 <dialog id="appearance" aria-label="Aparência da leitura">
 <header><button id="resetStyle">Restaurar padrão</button><button id="done">Concluir</button></header>
 <div role="tablist" aria-label="Ajustes">
@@ -133,5 +176,5 @@ body:has(#appearance[open]) :is(nav,#panel){visibility:hidden}
 <dialog id="tools" aria-labelledby="heading"><header><h2 id="heading"></h2><button id="close" aria-label="Fechar">×</button></header><div id="results"></div></dialog>
 <div id="selection" hidden><button id="mark">Destacar</button> <button id="dict">Dicionário</button> <button id="translate">Traduzir</button> <button id="dismiss" aria-label="Cancelar seleção">×</button></div>
 <foliate-view></foliate-view>
-<div id="panel"><div id="chapter"></div><output></output><footer><button id="back" aria-label="Anterior">‹</button><button id="forward" aria-label="Próxima">›</button></footer></div>
+<div id="panel"><footer><button id="back" aria-label="Página anterior">‹</button><div><div id="chapter"></div><output></output></div><button id="forward" aria-label="Próxima página">›</button></footer></div>
 <script>SOURCE</script></html>

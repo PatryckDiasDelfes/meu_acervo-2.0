@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:meu_acervo/features/epub/data/epub_library_repository.dart';
+import 'package:meu_acervo/features/epub/data/epub_checkpoint.dart';
 
 void main() {
   late Directory dir;
@@ -52,4 +54,39 @@ void main() {
       expect(await file.exists(), isFalse);
     },
   );
+
+  test('Home ignora o diário e troca de livro quando a leitura mais recente sai da lista', () async {
+    final library = EpubLibraryRepository('home');
+    final box = await library.library;
+    await box.putAll({
+      'a': {'id': 'a', 'progress': .4, 'addedAt': '2026-12-02'},
+      'b': {'id': 'b', 'progress': .2, 'addedAt': '2026-12-01'},
+    });
+
+    final readings = StreamIterator(library.watchReading());
+    try {
+      expect(await readings.moveNext(), isTrue);
+      expect(readings.current?.id, 'a');
+
+      final next = readings.moveNext();
+      await box.put(foliateCheckpointKey('a'), 'mudança parcial');
+      await library.setGrid(false);
+      await box.put('a', {...box.get('a') as Map, 'coverRevision': 2});
+      await library.toggleFinished('a');
+      expect(await next, isTrue);
+      expect(readings.current?.id, 'b');
+
+      final latest = readings.moveNext();
+      await box.put('c', {'id': 'c', 'progress': .8, 'addedAt': '2026-12-03'});
+      expect(await latest, isTrue);
+      expect(readings.current?.id, 'c');
+
+      final previous = readings.moveNext();
+      await box.delete('c');
+      expect(await previous, isTrue);
+      expect(readings.current?.id, 'b');
+    } finally {
+      await readings.cancel();
+    }
+  });
 }

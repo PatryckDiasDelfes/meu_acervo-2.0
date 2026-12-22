@@ -44,6 +44,19 @@ class BookListController implements Organizer {
   bool grid = false;
   bool busy = false;
   String? error;
+  List<GuestCopy>? _readingSource;
+  Map<String, String> _readingIds = {};
+  String readingId(GuestCopy copy) {
+    if (!identical(_readingSource, copies)) {
+      _readingSource = copies;
+      _readingIds = {};
+      for (final candidate in copies ?? const <GuestCopy>[]) {
+        _readingIds.putIfAbsent(candidate.editionKey, () => candidate.id);
+      }
+    }
+    return _readingIds[copy.editionKey] ?? copy.id;
+  }
+
   bool get canEdit => !busy && copies != null;
 
   @override
@@ -57,6 +70,32 @@ class BookListController implements Organizer {
   List<List<GuestCopy>> get visible {
     _refreshGroups();
     return _visible;
+  }
+
+  List<List<GuestCopy>>? _readingGroupsSource;
+  bool Function(String)? _lastReadingFilter;
+  List<List<GuestCopy>>? _readingGroups;
+
+  List<List<GuestCopy>> visibleWithReadingFilter(
+    bool Function(String)? filter,
+  ) {
+    final source = visible;
+    if (filter == null) {
+      _readingGroupsSource = null;
+      _lastReadingFilter = null;
+      _readingGroups = null;
+      return source;
+    }
+    if (!identical(_readingGroupsSource, source) ||
+        !identical(_lastReadingFilter, filter)) {
+      _readingGroupsSource = source;
+      _lastReadingFilter = filter;
+      _readingGroups = [
+        for (final group in source)
+          if (filter(readingId(group.first))) group,
+      ];
+    }
+    return _readingGroups!;
   }
 
   Map<String, List<GuestCopy>> get groups {

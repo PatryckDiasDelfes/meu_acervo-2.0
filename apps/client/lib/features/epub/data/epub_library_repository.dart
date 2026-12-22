@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:meu_acervo/core/storage/app_hive.dart';
 
 import 'epub_checkpoint.dart';
@@ -14,6 +16,16 @@ import 'epub_binary_store.dart';
 import 'epub_import_queue.dart';
 import '../domain/epub_status.dart';
 
+typedef EpubReadingSummary = ({
+  String id,
+  String title,
+  String? chapter,
+  double progress,
+  DateTime? savedAt,
+});
+
+typedef _Recency = ({dynamic key, Map book, String time});
+
 class EpubLibraryRepository {
   EpubLibraryRepository(this.accountId);
   final String accountId;
@@ -27,6 +39,110 @@ class EpubLibraryRepository {
       await EpubLegacyLibraryMigration.migrate(box);
     }
     return box;
+  }
+
+  Stream<EpubReadingSummary?> watchReading() => Stream.multi((listener) async {
+    StreamSubscription<BoxEvent>? subscription;
+    var cancelled = false;
+    listener.onCancel = () async {
+      cancelled = true;
+      await subscription?.cancel();
+    };
+
+    try {
+      final box = await AppHive.openBox<dynamic>('epub_library_$accountId');
+      if (cancelled) return;
+      var recent = _recentReading(box);
+      var summary = _summary(recent);
+      subscription = box.watch().listen(
+        (event) {
+          // Checkpoints and display settings are not committed reading positions.
+          final next = _candidate(
+            event.key,
+            event.deleted ? null : event.value,
+          );
+          final current = recent;
+          if (next == null && (current == null || event.key != current.key)) {
+            return;
+          }
+          if (current == null || event.key == current.key) {
+            recent =
+                current != null && (next == null || _compare(next, current) < 0)
+                ? _recentReading(box)
+                : next;
+          } else if (next != null && _compare(next, current) > 0) {
+            recent = next;
+          }
+          final updated = _summary(recent);
+          if (updated != summary) {
+            summary = updated;
+            listener.add(updated);
+          }
+        },
+        onError: listener.addError,
+        onDone: listener.close,
+      );
+      listener.add(summary);
+    } catch (error, stack) {
+      if (cancelled) return;
+      listener.addError(error, stack);
+      listener.close();
+    }
+  });
+
+  _Recency? _candidate(dynamic key, Object? value) {
+    if (value is! Map ||
+        value['id'] is! String ||
+        epubStatus(value) != EpubReadingStatus.reading) {
+      return null;
+    }
+    final at = _positionTime(value);
+    return (
+      key: key,
+      book: value,
+      time: (at ?? value['addedAt'])?.toString() ?? '',
+    );
+  }
+
+  static int _compare(_Recency a, _Recency b) {
+    final result = a.time.compareTo(b.time);
+    // Resolve equal timestamps consistently across incremental updates and rescans.
+    return result != 0
+        ? result
+        : (b.book['id'] as String).compareTo(a.book['id'] as String);
+  }
+
+  _Recency? _recentReading(Box<dynamic> box) {
+    _Recency? selected;
+    for (final key in box.keys) {
+      final candidate = _candidate(key, box.get(key));
+      if (candidate != null &&
+          (selected == null || _compare(candidate, selected) > 0)) {
+        selected = candidate;
+      }
+    }
+    return selected;
+  }
+
+  Object? _positionTime(Map book) =>
+      (book['foliateHash'] == book['sha256'] ? book['foliateTime'] : null) ??
+      book['positionChangedAt'];
+
+  EpubReadingSummary? _summary(_Recency? recent) {
+    if (recent == null) return null;
+    final book = recent.book;
+    final at = _positionTime(book);
+    final chapter =
+        book['foliateHash'] != null && book['foliateHash'] == book['sha256']
+        ? book['foliateChapter']
+        : null;
+    return (
+      id: book['id'] as String,
+      title: (book['title'] ?? book['name'] ?? 'EPUB').toString(),
+      chapter: chapter is String ? chapter : null,
+      progress: epubProgress(book),
+      savedAt: at is String ? DateTime.tryParse(at) : null,
+    );
   }
 
   Future<({String? id, String? error})> stage(XFile file) async =>

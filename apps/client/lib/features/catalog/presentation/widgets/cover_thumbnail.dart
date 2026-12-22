@@ -27,56 +27,92 @@ class CoverThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final controller = context.read<CoverPreviewsController>();
+    final controller = context.select((CoverPreviewsController value) => value);
     return ValueListenableBuilder<int>(
       valueListenable: controller.revisionFor(editionId),
-      builder: (context, _, _) {
-        final colors = Theme.of(context).colorScheme;
-        final placeholder = ColoredBox(
-          color: colors.secondaryContainer,
-          child: Center(
-            child: Icon(
-              LucideIcons.bookOpen,
-              color: colors.onSecondaryContainer,
-            ),
-          ),
-        );
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: FutureBuilder<Uint8List?>(
-            key: ValueKey((
-              editionId,
-              coverIsbn,
-              allowExternal,
-              title,
-              coverAuthor,
-              coverPublisher,
-            )),
-            future: controller.thumbnail(
-              editionId,
-              coverIsbn,
-              allowExternal: allowExternal,
-              title: title,
-              author: coverAuthor ?? '',
-              publisher: coverPublisher ?? '',
-            ),
-            builder: (context, snapshot) {
-              if (snapshot.data case final cover?) {
-                return SizedCover(
-                  (width) => Image.memory(
-                    cover,
-                    cacheWidth: width,
-                    fit: BoxFit.cover,
-                    semanticLabel: 'Capa de $title',
-                    errorBuilder: (_, _, _) => placeholder,
-                  ),
-                );
-              }
-              return placeholder;
-            },
-          ),
-        );
+      builder: (context, revision, _) => _ThumbnailImage(
+        key: ValueKey((
+          controller,
+          revision,
+          editionId,
+          coverIsbn,
+          allowExternal,
+          title,
+          coverAuthor,
+          coverPublisher,
+        )),
+        title: title,
+        read: () => controller.thumbnail(
+          editionId,
+          coverIsbn,
+          allowExternal: allowExternal,
+          title: title,
+          author: coverAuthor ?? '',
+          publisher: coverPublisher ?? '',
+        ),
+      ),
+    );
+  }
+}
+
+class _ThumbnailImage extends StatefulWidget {
+  const _ThumbnailImage({super.key, required this.title, required this.read});
+  final String title;
+  final Future<Uint8List?> Function() read;
+
+  @override
+  State<_ThumbnailImage> createState() => _ThumbnailImageState();
+}
+
+class _ThumbnailImageState extends State<_ThumbnailImage> {
+  Future<Uint8List?>? _cover;
+  DateTime? _retryAfter;
+
+  Future<Uint8List?> _readCover() {
+    _retryAfter = null;
+    return widget.read().then(
+      (cover) {
+        if (cover == null) {
+          _retryAfter = DateTime.now().add(const Duration(seconds: 30));
+        }
+        return cover;
       },
+      onError: (Object error, StackTrace stack) {
+        _retryAfter = DateTime.now().add(const Duration(seconds: 4));
+        Error.throwWithStackTrace(error, stack);
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_retryAfter?.isBefore(DateTime.now()) == true) _cover = null;
+    final colors = Theme.of(context).colorScheme;
+    final placeholder = ColoredBox(
+      color: colors.secondaryContainer,
+      child: Center(
+        child: Icon(LucideIcons.bookOpen, color: colors.onSecondaryContainer),
+      ),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: FutureBuilder<Uint8List?>(
+        future: _cover ??= _readCover(),
+        builder: (context, snapshot) {
+          if (snapshot.data case final cover?) {
+            return SizedCover(
+              (width) => Image.memory(
+                cover,
+                cacheWidth: width,
+                fit: BoxFit.cover,
+                semanticLabel: 'Capa de ${widget.title}',
+                errorBuilder: (_, _, _) => placeholder,
+              ),
+            );
+          }
+          return placeholder;
+        },
+      ),
     );
   }
 }

@@ -27,29 +27,10 @@ class HomeWelcomePanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'BEM-VINDO AO SEU UNIVERSO LITERÁRIO',
-                style: text.labelSmall?.copyWith(
-                  color: colors.onPrimaryContainer,
-                  letterSpacing: 1.2,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Toda grande história merece um lugar.',
-                style: text.headlineLarge?.copyWith(
+                'Sua biblioteca',
+                style: text.headlineMedium?.copyWith(
                   color: colors.onPrimaryContainer,
                   fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 10),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Text(
-                  'Organize sua coleção, acompanhe suas leituras e construa sua identidade literária em um só lugar.',
-                  style: text.bodyLarge?.copyWith(
-                    color: colors.onPrimaryContainer,
-                  ),
                 ),
               ),
               const SizedBox(height: 22),
@@ -78,10 +59,7 @@ class HomeWelcomePanel extends StatelessWidget {
             ),
           );
           return compact
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [artwork, const SizedBox(height: 22), intro],
-                )
+              ? intro
               : Row(
                   children: [
                     Expanded(child: intro),

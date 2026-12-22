@@ -1,15 +1,12 @@
-import '../../../catalog/presentation/widgets/manual_cover_actions.dart';
+import '../widgets/book_form_cover_section.dart';
 import '../controllers/form_cover.dart';
 
-import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
 import 'package:meu_acervo/shared/widgets/collection_selector.dart';
 
 import '../controllers/book_form_controller.dart';
 import '../widgets/book_identity_fields.dart';
 
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
-import 'package:flutter/foundation.dart'
-    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 
 import '../../data/cover_text.dart';
 
@@ -26,7 +23,6 @@ import '../controllers/inventory_controller.dart';
 import '../widgets/inventory_fields.dart';
 
 import '../../data/guest_library.dart';
-import '../widgets/book_cover.dart';
 
 class BookFormPage extends StatefulWidget {
   const BookFormPage({
@@ -39,9 +35,11 @@ class BookFormPage extends StatefulWidget {
     required this.selected,
     required this.locations,
     required this.collections,
+    this.shelvesFor,
   });
   final GuestCollection selected;
   final List<String> locations;
+  final Future<List<String>> Function(String)? shelvesFor;
   final List<GuestCollection> collections;
 
   final String? scan, position;
@@ -59,6 +57,7 @@ class _BookFormPageState extends State<BookFormPage> {
     widget.library,
     widget.selected.id,
     widget.locations,
+    shelvesFor: widget.shelvesFor,
   );
   late List<String> _names = widget.locations;
   bool _loadingShelves = false;
@@ -322,79 +321,6 @@ class _BookFormPageState extends State<BookFormPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (widget.position != null) Text(widget.position!),
-              Center(
-                child: BookCover(
-                  widget.library,
-                  (_cover.code == isbn13(widget.original?.isbn ?? "")
-                          ? widget.original
-                          : null) ??
-                      const GuestCopy(
-                        id: '',
-                        title: '',
-                        author: '',
-                        location: '',
-                      ),
-                  width: 88,
-                  preview: _cover.preview,
-                ),
-              ),
-              TextButton(onPressed: _pick, child: const Text('Alterar capa')),
-              ManualCoverActions(
-                maxBytes: 2000000,
-                enabled: !loading,
-                select: _choose,
-                identity: () => (
-                  isbn: code.text,
-                  title: _title.text,
-                  author: _author.text,
-                  publisher: '',
-                ),
-              ),
-              if (!kIsWeb &&
-                  [
-                    TargetPlatform.android,
-                    TargetPlatform.iOS,
-                  ].contains(defaultTargetPlatform))
-                TextButton.icon(
-                  onPressed: loading ? null : () => _pick(camera: true),
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: const Text('Fotografar capa'),
-                ),
-              ListenableBuilder(
-                listenable: Listenable.merge([_title, _author]),
-                builder: (context, _) {
-                  final (isbn, title, author) = (
-                    code.text,
-                    _title.text,
-                    _author.text,
-                  );
-                  return CoverOptions(
-                    key: ValueKey(_cover.code),
-                    isbn: isbn,
-                    selectManual: _choose,
-                    title: title,
-                    author: author,
-                    select: (bytes) {
-                      if ((code.text, _title.text, _author.text) ==
-                          (isbn, title, author)) {
-                        _choose(bytes, photo: false);
-                      }
-                    },
-                  );
-                },
-              ),
-              if (!kIsWeb &&
-                  widget.original == null &&
-                  [
-                    TargetPlatform.android,
-                    TargetPlatform.iOS,
-                  ].contains(defaultTargetPlatform))
-                TextButton.icon(
-                  onPressed: loading ? null : photograph,
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: const Text('Ler texto da capa'),
-                ),
-              if (widget.copy != null) const Text('Organização deste exemplar'),
               BookIdentityFields(
                 title: _title,
                 author: _author,
@@ -405,6 +331,21 @@ class _BookFormPageState extends State<BookFormPage> {
                 hint: hint,
                 search: search,
               ),
+              const SizedBox(height: 12),
+              BookFormCoverSection(
+                library: widget.library,
+                original: widget.original,
+                cover: _cover,
+                expanded: widget.copy != null,
+                loading: loading,
+                code: code,
+                title: _title,
+                author: _author,
+                pick: _pick,
+                choose: _choose,
+                photograph: photograph,
+              ),
+              if (widget.copy != null) const Text('Organização deste exemplar'),
               if (widget.copy == null)
                 TextFormField(
                   key: ValueKey('quantity-$recovered'),
@@ -442,15 +383,35 @@ class _BookFormPageState extends State<BookFormPage> {
                 loading: _loadingShelves,
                 onChanged: (value) => setState(() => _location.text = value),
               ),
-              InventoryFields(meta, key: ValueKey('inventory-$recovered')),
+              ExpansionTile(
+                title: const Text('Inventário'),
+                leading: const Icon(Icons.inventory_2_outlined),
+                initiallyExpanded: widget.copy != null,
+                maintainState: true,
+                children: [
+                  InventoryFields(meta, key: ValueKey('inventory-$recovered')),
+                ],
+              ),
               if (widget.copy != null)
                 const Text(
                   'A localização e a conservação valem apenas para este exemplar. A capa é compartilhada pela edição.',
                 ),
               const SizedBox(height: 14),
-              FilledButton(
-                onPressed: () {
-                  if (_loadingShelves || !_form.currentState!.validate()) {
+            ],
+          ),
+        ),
+      ),
+    ),
+    persistentFooterButtons: [
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: _loadingShelves || loading
+              ? null
+              : () {
+                  final invalid = _form.currentState!.validateGranularly();
+                  if (invalid.isNotEmpty) {
+                    Scrollable.ensureVisible(invalid.first.context);
                     return;
                   }
                   final warning = meta.validate();
@@ -478,14 +439,11 @@ class _BookFormPageState extends State<BookFormPage> {
                     ),
                   ));
                 },
-                child: Text(
-                  widget.copy == null ? 'Salvar livro' : 'Salvar alterações',
-                ),
-              ),
-            ],
+          child: Text(
+            widget.copy == null ? 'Salvar livro' : 'Salvar alterações',
           ),
         ),
       ),
-    ),
+    ],
   );
 }

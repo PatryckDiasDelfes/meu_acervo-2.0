@@ -20,6 +20,12 @@ sealed class FoliateEvent {
         final location = parsePosition(data);
         return location == null ? null : PositionEvent(location);
       }
+      if (data case {'chapter': final String chapter} when data.length == 3) {
+        final location = parsePosition(data);
+        if (location != null && chapter.length <= 250) {
+          return PositionEvent(location, chapter: chapter);
+        }
+      }
       if (data.length != 1) return null;
       final key = data.keys.single;
       final value = data[key];
@@ -81,8 +87,9 @@ final class ActionEvent extends FoliateEvent {
 }
 
 final class PositionEvent extends FoliateEvent {
-  const PositionEvent(this.location);
+  const PositionEvent(this.location, {this.chapter});
   final ReaderPosition location;
+  final String? chapter;
 }
 
 final class VisibilityEvent extends FoliateEvent {

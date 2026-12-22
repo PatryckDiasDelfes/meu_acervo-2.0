@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/guest_library/presentation/controllers/book_list_controller.dart';
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -11,6 +13,43 @@ import 'package:meu_acervo/features/guest_library/presentation/guest_library_pag
 import 'package:meu_acervo/features/guest_library/presentation/widgets/book_cover.dart';
 
 void main() {
+  test('reusa o filtro de leitura e recalcula quando a busca muda', () {
+    final controller =
+        BookListController(GuestLibrary(() async => throw UnimplementedError()))
+          ..copies = const [
+            GuestCopy(
+              id: 'a',
+              title: 'Aurora',
+              author: 'Ana',
+              location: 'Sala',
+            ),
+            GuestCopy(
+              id: 'b',
+              title: 'Horizonte',
+              author: 'Bia',
+              location: 'Quarto',
+            ),
+          ];
+    var calls = 0;
+    bool favorite(String id) {
+      calls++;
+      return id == 'b';
+    }
+
+    final first = controller.visibleWithReadingFilter(favorite);
+    expect(first.single.first.title, 'Horizonte');
+    for (var i = 0; i < 10; i++) {
+      expect(
+        identical(first, controller.visibleWithReadingFilter(favorite)),
+        isTrue,
+      );
+    }
+    expect(calls, 2);
+    controller.filter = 'Aurora';
+    expect(controller.visibleWithReadingFilter(favorite), isEmpty);
+    expect(calls, 3);
+  });
+
   testWidgets(
     'salva a capa manual quando a consulta de capas não encontra a edição',
     (tester) async {
@@ -50,10 +89,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Adicionar primeiro livro'));
       await tester.pumpAndSettle();
-      final title = find.byType(TextFormField).first;
+      final title = find.byType(TextFormField).at(1);
       await tester.enterText(title, 'Edição fictícia sem capa');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Buscar capas por ISBN, título e autor'));
+      final coverSection = find.text('Capa do livro');
+      await tester.ensureVisible(coverSection);
+      await tester.tap(coverSection);
+      await tester.pumpAndSettle();
+      final searchCover = find.text('Buscar capas por ISBN, título e autor');
+      await tester.ensureVisible(searchCover);
+      await tester.tap(searchCover);
       await tester.pumpAndSettle();
       // The widget test HTTP client returns failure for every external request.
       expect(
@@ -109,7 +154,7 @@ void main() {
       of: find.byType(Form),
       matching: find.byType(TextFormField),
     );
-    await tester.enterText(fields.first, 'Aurora');
+    await tester.enterText(fields.at(1), 'Aurora');
     await tester.enterText(fields.at(3), '7');
     await tester.enterText(fields.at(4), 'Usado');
     await tester.pageBack();
@@ -140,7 +185,7 @@ void main() {
         of: find.byType(Form),
         matching: find.byType(TextFormField),
       );
-      await tester.enterText(fields.first, 'Aurora');
+      await tester.enterText(fields.at(1), 'Aurora');
       await tester.enterText(fields.at(3), '2');
       await tester.ensureVisible(find.text('Salvar livro'));
       await tester.pumpAndSettle();
@@ -152,6 +197,7 @@ void main() {
       await tester.tap(find.text('Aurora'));
       await tester.pumpAndSettle();
       expect(find.text('Editar informações'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Exemplares (2)'), 120);
       expect(find.text('Exemplares (2)'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Exemplar 2'), 160);
       expect(find.text('Sem estante'), findsNWidgets(2));

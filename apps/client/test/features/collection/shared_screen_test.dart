@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/collection/data/offline_library.dart';
+import 'package:meu_acervo/features/contributions/domain/repositories/contributions_repository.dart';
 import 'package:mockito/mockito.dart' show when;
 
 import 'dart:typed_data';
@@ -30,6 +32,16 @@ import 'package:meu_acervo/shared/domain/library_page.dart';
 import '../../presentation/controllers/library_controller_test.mocks.dart';
 
 class _NoApi extends Fake implements AcervoApi {}
+
+class _OfflineStore extends OfflineLibrary {
+  _OfflineStore() : super(_NoApi(), 'test', browseByTitle: true);
+
+  @override
+  Future<({Acervo collection, List<Copy> items})?> firstRemotePage() async =>
+      null;
+}
+
+class _NoContributions extends Fake implements ContributionsRepository {}
 
 class _NoSession extends Fake implements SessionController {
   @override
@@ -90,11 +102,17 @@ void main() {
           );
         addTearDown(c.dispose);
         final positions = <String, Offset>{};
+        final store = _OfflineStore();
+        addTearDown(store.dispose);
         for (final screen in <Widget>[
           GuestLibraryPage(library: guest),
           MultiProvider(
             providers: [
               Provider<AcervoApi>.value(value: _NoApi()),
+              ChangeNotifierProvider<OfflineLibrary>.value(value: store),
+              Provider<ContributionsRepository>.value(
+                value: _NoContributions(),
+              ),
               ChangeNotifierProvider<SessionController>.value(
                 value: _NoSession(),
               ),
@@ -134,7 +152,9 @@ void main() {
             'Organizar',
             'Resumo',
             if (populated) ...[
-              'Título, autor, ISBN ou estante',
+              'Buscar no meu acervo',
+              'Status de leitura',
+              'Favoritos',
               'Estantes',
               'Título A–Z',
               'Aurora',

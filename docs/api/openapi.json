@@ -2955,6 +2955,178 @@
         ]
       }
     },
+    "/account/profile-photo": {
+      "get": {
+        "operationId": "AccountContentController_photo",
+        "parameters": [
+          {
+            "name": "owner",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Conta e privacidade"
+        ]
+      },
+      "put": {
+        "operationId": "AccountContentController_savePhoto",
+        "parameters": [
+          {
+            "name": "owner",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Conta e privacidade"
+        ]
+      }
+    },
+    "/account/reviews/{edition}": {
+      "get": {
+        "operationId": "AccountContentController_review",
+        "parameters": [
+          {
+            "name": "owner",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "edition",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Conta e privacidade"
+        ]
+      },
+      "put": {
+        "operationId": "AccountContentController_saveReview",
+        "parameters": [
+          {
+            "name": "owner",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "edition",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Conta e privacidade"
+        ]
+      }
+    },
     "/admin/access": {
       "get": {
         "operationId": "AdminController_access",
@@ -4626,6 +4798,19 @@
           "author": {
             "type": "string"
           },
+          "editionId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "externalCover": {
+            "type": "boolean",
+            "nullable": true
+          },
           "position": {
             "type": "number"
           }
@@ -4663,6 +4848,19 @@
           },
           "author": {
             "type": "string"
+          },
+          "editionId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "externalCover": {
+            "type": "boolean",
+            "nullable": true
           }
         },
         "required": [
@@ -4898,6 +5096,49 @@
         },
         "required": [
           "confirmation"
+        ]
+      },
+      "ContentResponse": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "nullable": true,
+            "description": "Nulo quando ainda não foi cadastrado, vazio quando foi removido."
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "PhotoInput": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "maxLength": 333336
+          },
+          "onlyIfAbsent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "ReviewInput": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "onlyIfAbsent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "value"
         ]
       },
       "AdminRoleDto": {

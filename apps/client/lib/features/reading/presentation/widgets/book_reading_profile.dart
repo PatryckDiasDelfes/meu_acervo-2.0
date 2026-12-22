@@ -2,15 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/book_reading_profile_store.dart';
 
-enum _ReadingStatus {
-  unread('Não lido'),
-  reading('Em leitura'),
-  finished('Lido');
-
-  const _ReadingStatus(this.label);
-  final String label;
-}
-
 /// Personal reading state for a catalog edition on this device.
 class BookReadingProfile extends StatefulWidget {
   const BookReadingProfile({super.key, required this.storageId, this.store});
@@ -23,7 +14,7 @@ class BookReadingProfile extends StatefulWidget {
 
 class _BookReadingProfileState extends State<BookReadingProfile> {
   late final _store = widget.store ?? BookReadingProfileStore();
-  _ReadingStatus _status = _ReadingStatus.unread;
+  BookReadingStatus _status = BookReadingStatus.unread;
   bool _favorite = false;
   int _rating = 0;
   bool _loading = true;
@@ -41,14 +32,10 @@ class _BookReadingProfileState extends State<BookReadingProfile> {
       final values = await _store.load(widget.storageId);
       if (!mounted) return;
       setState(() {
-        if (values != null && values.length == 3) {
-          _status = _ReadingStatus.values.firstWhere(
-            (status) => status.name == values[0],
-            orElse: () => _ReadingStatus.unread,
-          );
-          _favorite = values[1] == 'true';
-          _rating = (int.tryParse(values[2]) ?? 0).clamp(0, 5).toInt();
-        }
+        final profile = readBookReadingState(values);
+        _status = profile.status;
+        _favorite = profile.favorite;
+        _rating = profile.rating;
         _loading = false;
         _failed = false;
       });
@@ -63,7 +50,7 @@ class _BookReadingProfileState extends State<BookReadingProfile> {
   }
 
   Future<void> _save({
-    _ReadingStatus? status,
+    BookReadingStatus? status,
     bool? favorite,
     int? rating,
   }) async {
@@ -116,7 +103,7 @@ class _BookReadingProfileState extends State<BookReadingProfile> {
                 spacing: 8,
                 runSpacing: 4,
                 children: [
-                  for (final status in _ReadingStatus.values)
+                  for (final status in BookReadingStatus.values)
                     ChoiceChip(
                       label: Text(status.label),
                       selected: _status == status,
@@ -132,7 +119,7 @@ class _BookReadingProfileState extends State<BookReadingProfile> {
                 selected: _favorite,
                 onSelected: _saving ? null : (value) => _save(favorite: value),
               ),
-              if (_status == _ReadingStatus.finished) ...[
+              if (_status == BookReadingStatus.finished) ...[
                 const Text('Sua avaliação'),
                 Wrap(
                   children: [

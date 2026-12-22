@@ -1,3 +1,4 @@
+import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_filters.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
@@ -29,6 +30,7 @@ class WorkspaceLibraryView {
     required this.openLocal,
     required this.toggleGrid,
     required this.resizeColumns,
+    this.syncNotice,
   });
 
   final LibraryController library;
@@ -44,6 +46,7 @@ class WorkspaceLibraryView {
   final VoidCallback openLocal;
   final VoidCallback toggleGrid;
   final ValueChanged<int> resizeColumns;
+  final Widget? syncNotice;
 
   LibraryView build() {
     final items = library.collection?.items ?? const <Copy>[];
@@ -117,6 +120,24 @@ class WorkspaceLibraryView {
           columns: display.columns,
           resize: resizeColumns,
           messages: [
+            ?syncNotice,
+            if (browse != null &&
+                store!.browseByTitle &&
+                !empty &&
+                library.selected != null)
+              BookReadingFilters(
+                scope: 'account:${library.accountId}:',
+                count: groups.length,
+                clearSearchAndShelf: () {
+                  library.filter = '';
+                  browse.selectShelf(null);
+                },
+                more: library.collection?.nextOffset != null,
+                onFilter: (value) {
+                  browse.selectReading(value);
+                  library.loadCopies();
+                },
+              ),
             if (working || library.isLoadingAcervos && library.acervos.isEmpty)
               const LinearProgressIndicator(),
             if (library.collectionCategory case final Category category)

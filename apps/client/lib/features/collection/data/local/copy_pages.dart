@@ -64,6 +64,8 @@ class CopyPages {
 class LibraryBrowse {
   String? shelf;
   bool descending = false;
+  bool Function(String)? _reading;
+  bool get hasReadingFilter => _reading != null;
   String? _collection;
   final _pages = CopyPages();
   static final _worker = BurstWorker(_sort);
@@ -109,6 +111,7 @@ class LibraryBrowse {
       total++;
       if (selected != null && (row['shelf'] ?? '') != selected) continue;
       final edition = row['edition'] as Row;
+      if (_reading?.call(edition['id'] as String) == false) continue;
       if (category != null && edition['category'] != category) continue;
       if (term.isNotEmpty &&
           !CopyPages.matchesText(edition, row['shelf'], term)) {
@@ -151,6 +154,11 @@ class LibraryBrowse {
     _pages.clear();
   }
 
+  void selectReading(bool Function(String)? matches) {
+    _reading = matches;
+    _pages.clear();
+  }
+
   void selectShelf(String? value) {
     shelf = value;
     _pages.clear();
@@ -185,10 +193,17 @@ class LibraryBrowse {
     }
     final rows = descending ? _sorted!.reversed : _sorted!;
     final selected = shelf;
+    final reading = _reading;
+    final filtered = selected == null && reading == null
+        ? rows
+        : rows.where(
+            (row) =>
+                (selected == null || (row['shelf'] ?? '') == selected) &&
+                (reading == null ||
+                    reading((row['edition'] as Row)['id'] as String)),
+          );
     return _pages.read(
-      selected == null
-          ? rows
-          : rows.where((row) => (row['shelf'] ?? '') == selected),
+      filtered,
       collection,
       offset,
       limit,

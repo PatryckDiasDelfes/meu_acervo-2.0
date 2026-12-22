@@ -25,11 +25,6 @@ import 'package:meu_acervo/features/epub/pages/epub_library_statistics_page.dart
 
 import '../widgets/library/epub_library_header.dart';
 
-/// Biblioteca local de arquivos EPUB.
-///
-/// Os bytes e a posição de leitura ficam no armazenamento local do aplicativo.
-/// No navegador, o Hive CE usa IndexedDB; nos dispositivos, usa armazenamento
-/// persistente do aplicativo.
 class EpubLibraryPage extends StatefulWidget {
   const EpubLibraryPage({
     super.key,
@@ -38,13 +33,14 @@ class EpubLibraryPage extends StatefulWidget {
     this.readerViewOverride,
     this.readerPageOverride,
     this.filePicker,
+    this.resumeId,
   });
 
   final String accountId;
   final bool offlineMode;
+  final String? resumeId;
   final Widget? readerViewOverride;
 
-  /// Substitui a página de leitura em testes de navegação da biblioteca.
   final Widget? readerPageOverride;
   final Future<List<XFile>> Function()? filePicker;
 
@@ -85,7 +81,6 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
   Future<Box<dynamic>> _openLibrary() async {
     final box = await _repository.library;
     if (!mounted) return box;
-    // Migrações antigas não competem com o primeiro acesso à biblioteca.
     _legacyMigrationTimer?.cancel();
     _legacyMigrationTimer = Timer(
       const Duration(seconds: 2),
@@ -413,6 +408,29 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     super.dispose();
   }
 
+  String? _resuming;
+  void _resumeRequestedBook(Box<dynamic> box) {
+    final id = widget.resumeId;
+    if (id == null) {
+      _resuming = null;
+      return;
+    }
+    if (id == _resuming) return;
+    _resuming = id;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || widget.resumeId != id) return;
+      final book = box.get(id);
+      if (book is Map && book['id'] == id) {
+        await _openBook(box, Map<String, dynamic>.from(book));
+      }
+      if (mounted &&
+          widget.resumeId == id &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        context.replace('/leitura');
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -431,6 +449,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
             return const Center(child: CircularProgressIndicator());
           }
           final box = snapshot.data!;
+          _resumeRequestedBook(box);
           final grid = _pendingGrid ?? _repository.isGrid(box);
           final allBooks = _allBooks(box);
           final books = filterEpubBooks(allBooks, _filter);

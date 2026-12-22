@@ -1,3 +1,7 @@
+import 'package:meu_acervo/shared/widgets/book_details_header.dart';
+
+import '../../../reading/presentation/widgets/book_review.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_profile.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_thumbnail.dart';
@@ -30,85 +34,67 @@ class EditionDetailsPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Row(
-            children: [
-              SizedBox(
-                width: 96,
-                height: 140,
-                child: CoverThumbnail(
-                  editionId: edition.id,
-                  allowExternal: edition.allowsExternalCover,
-                  coverIsbn: edition.isbn,
-                  coverAuthor: edition.author,
-                  coverPublisher: edition.publisher,
-                  title: edition.title,
-                ),
+          BookDetailsHeader(
+            title: edition.title,
+            author: edition.author,
+            cover: SizedBox(
+              width: 92,
+              height: 129,
+              child: CoverThumbnail(
+                editionId: edition.id,
+                allowExternal: edition.allowsExternalCover,
+                coverIsbn: edition.isbn,
+                coverAuthor: edition.author,
+                coverPublisher: edition.publisher,
+                title: edition.title,
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(edition.title, style: text.headlineSmall),
-                    if (edition.author != null) Text(edition.author!),
-                    Text(edition.label),
-                    if (edition.publisher != null) Text(edition.publisher!),
-                    if (edition.isbn != null) Text('ISBN ${edition.isbn}'),
-                    TextButton(
-                      onPressed: () => choose(EditionAction.cover),
-                      child: const Text('Alterar capa'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
+            edit: () => choose(EditionAction.metadata),
+            editCover: () => choose(EditionAction.cover),
           ),
-          const SizedBox(height: 16),
-          FilledButton.tonalIcon(
-            onPressed: () => choose(EditionAction.metadata),
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('Editar informações'),
-          ),
-          const Text('Alterações no catálogo são enviadas para análise.'),
+          const SizedBox(height: 12),
           if (accountId case final owner?)
             BookReadingProfile(storageId: 'account:$owner:${edition.id}'),
-          const SizedBox(height: 12),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.info_outline),
-              title: const Text('Origem dos metadados'),
-              subtitle: Text(switch (edition.metadataOrigin) {
-                'external' when edition.metadataSources.isNotEmpty =>
-                  'Fontes que retornaram dados: ${edition.metadataSources.map(_metadataSourceLabel).join(', ')}',
-                'manual' => 'Cadastro preenchido manualmente.',
-                _ => 'Origem não registrada para esta edição.',
-              }),
+          if (accountId case final owner?)
+            BookReview(
+              key: ValueKey('account:$owner:${edition.id}'),
+              storageId: 'account:$owner:${edition.id}',
+              accountId: owner,
+              editionId: edition.id,
             ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => choose(EditionAction.reading),
+            icon: const Icon(Icons.menu_book_outlined),
+            label: const Text('Acompanhar leitura desta obra'),
           ),
           const SizedBox(height: 18),
+          const Divider(height: 16),
           Text('Exemplares (${copies.length})', style: text.titleLarge),
           for (final (i, copy) in copies.indexed)
             Card(
               child: ListTile(
                 title: Text('Exemplar ${i + 1}'),
                 subtitle: Text(copy.shelf ?? 'Sem estante'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Mover para a lixeira',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => choose(EditionAction.archive, copy),
+                trailing: PopupMenuButton<EditionAction>(
+                  tooltip: 'Ações do exemplar ${i + 1}',
+                  icon: Icon(
+                    Icons.more_horiz,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  onSelected: (action) => choose(action, copy),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: EditionAction.edit,
+                      child: Text('Organizar exemplar'),
                     ),
-                    IconButton(
-                      tooltip: 'Histórico e valores',
-                      icon: const Icon(Icons.history),
-                      onPressed: () => choose(EditionAction.history, copy),
+                    PopupMenuItem(
+                      value: EditionAction.history,
+                      child: Text('Histórico e valores'),
                     ),
-                    IconButton(
-                      tooltip: 'Organizar exemplar',
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => choose(EditionAction.edit, copy),
+                    PopupMenuItem(
+                      value: EditionAction.archive,
+                      child: Text('Mover para a lixeira'),
                     ),
                   ],
                 ),
@@ -116,15 +102,36 @@ class EditionDetailsPage extends StatelessWidget {
               ),
             ),
           OutlinedButton.icon(
-            onPressed: () => choose(EditionAction.reading),
-            icon: const Icon(Icons.menu_book_outlined),
-            label: const Text('Acompanhar leitura desta obra'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
             onPressed: () => choose(EditionAction.add),
             icon: const Icon(Icons.add),
             label: const Text('Adicionar exemplar'),
+          ),
+          const Divider(height: 24),
+          ExpansionTile(
+            title: const Text('Dados da edição'),
+            children: [
+              ListTile(title: Text(edition.label)),
+              if (edition.publisher != null)
+                ListTile(title: Text(edition.publisher!)),
+              if (edition.isbn != null)
+                ListTile(title: Text('ISBN ${edition.isbn}')),
+              ListTile(
+                title: const Text('Origem dos metadados'),
+                subtitle: Text(switch (edition.metadataOrigin) {
+                  'external' when edition.metadataSources.isNotEmpty =>
+                    edition.metadataSources
+                        .map(_metadataSourceLabel)
+                        .join(', '),
+                  'manual' => 'Cadastro preenchido manualmente.',
+                  _ => 'Origem não registrada para esta edição.',
+                }),
+              ),
+              const ListTile(
+                title: Text(
+                  'Alterações no catálogo são enviadas para análise.',
+                ),
+              ),
+            ],
           ),
         ],
       ),

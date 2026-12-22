@@ -1,0 +1,113 @@
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:material_ui/material_ui.dart';
+
+import '../../../catalog/data/book_lookup.dart';
+import '../../../catalog/presentation/widgets/cover_options.dart';
+import '../../../catalog/presentation/widgets/manual_cover_actions.dart';
+import '../../data/guest_library.dart';
+import '../controllers/form_cover.dart';
+import 'book_cover.dart';
+
+class BookFormCoverSection extends StatelessWidget {
+  const BookFormCoverSection({
+    super.key,
+    required this.library,
+    required this.original,
+    required this.cover,
+    required this.expanded,
+    required this.loading,
+    required this.code,
+    required this.title,
+    required this.author,
+    required this.pick,
+    required this.choose,
+    required this.photograph,
+  });
+
+  final GuestLibrary library;
+  final GuestCopy? original;
+  final FormCover cover;
+  final bool expanded, loading;
+  final TextEditingController code, title, author;
+  final Future<void> Function({bool camera}) pick;
+  final void Function(Uint8List bytes, {bool photo}) choose;
+  final VoidCallback photograph;
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    title: const Text('Capa do livro'),
+    leading: const Icon(Icons.image_outlined),
+    initiallyExpanded: expanded,
+    maintainState: true,
+    children: [
+      Center(
+        child: BookCover(
+          library,
+          (cover.code == isbn13(original?.isbn ?? "") ? original : null) ??
+              const GuestCopy(id: '', title: '', author: '', location: ''),
+          width: 88,
+          preview: cover.preview,
+        ),
+      ),
+      TextButton(onPressed: pick, child: const Text('Alterar capa')),
+      ManualCoverActions(
+        maxBytes: 2000000,
+        enabled: !loading,
+        select: choose,
+        identity: () => (
+          isbn: code.text,
+          title: title.text,
+          author: author.text,
+          publisher: '',
+        ),
+      ),
+      if (!kIsWeb &&
+          [
+            TargetPlatform.android,
+            TargetPlatform.iOS,
+          ].contains(defaultTargetPlatform))
+        TextButton.icon(
+          onPressed: loading ? null : () => pick(camera: true),
+          icon: const Icon(Icons.camera_alt_outlined),
+          label: const Text('Fotografar capa'),
+        ),
+      ListenableBuilder(
+        listenable: Listenable.merge([code, title, author]),
+        builder: (context, _) {
+          final (isbn, bookTitle, bookAuthor) = (
+            code.text,
+            title.text,
+            author.text,
+          );
+          return CoverOptions(
+            key: ValueKey(cover.code),
+            isbn: isbn,
+            selectManual: choose,
+            title: bookTitle,
+            author: bookAuthor,
+            select: (bytes) {
+              if ((code.text, title.text, author.text) ==
+                  (isbn, bookTitle, bookAuthor)) {
+                choose(bytes, photo: false);
+              }
+            },
+          );
+        },
+      ),
+      if (!kIsWeb &&
+          original == null &&
+          [
+            TargetPlatform.android,
+            TargetPlatform.iOS,
+          ].contains(defaultTargetPlatform))
+        TextButton.icon(
+          onPressed: loading ? null : photograph,
+          icon: const Icon(Icons.camera_alt_outlined),
+          label: const Text('Ler texto da capa'),
+        ),
+    ],
+  );
+}

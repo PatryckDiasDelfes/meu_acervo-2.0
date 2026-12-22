@@ -35,6 +35,19 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  String get profileBio =>
+      switch (session?.user.userMetadata?['meu_acervo_bio']) {
+        final String bio => bio,
+        _ => '',
+      };
+
+  Future<void> saveProfileBio(String owner, String bio) async {
+    if (session?.user.id != owner || bio.length > 280) {
+      throw StateError('Perfil ou bio inválida.');
+    }
+    await _auth.updateUser(UserAttributes(data: {'meu_acervo_bio': bio}));
+  }
+
   Session? get session => _auth.currentSession;
   bool get isPremiumAdmin =>
       session?.user.appMetadata['meu_acervo_premium_admin'] == true;

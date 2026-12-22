@@ -12,6 +12,11 @@ String bookSubtitle({
     (shelf == null || shelf.trim().isEmpty) ? 'Sem estante' : shelf,
 ].join(' · ');
 
+double libraryGridCaptionHeight(BuildContext context) {
+  final scale = MediaQuery.textScalerOf(context);
+  return scale.scale(14) * 1.25 * 2 + scale.scale(12) * 1.3 + 12;
+}
+
 class LibraryBookCard extends StatelessWidget {
   const LibraryBookCard({
     super.key,
@@ -30,44 +35,84 @@ class LibraryBookCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final heading = Text(
       title,
-      maxLines: grid ? 1 : 2,
+      maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.titleMedium,
+      style: grid
+          ? theme.textTheme.titleSmall?.copyWith(fontSize: 14, height: 1.25)
+          : theme.textTheme.titleMedium,
     );
     final detail = Text(
       subtitle,
       maxLines: grid ? 1 : 2,
       overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.bodySmall,
+      style: theme.textTheme.bodySmall?.copyWith(
+        fontSize: 12,
+        height: 1.3,
+        color: colors.onSurfaceVariant,
+      ),
+    );
+    final thumbnail = ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: cover,
     );
     if (!grid) {
       return ListTile(
-        contentPadding: const EdgeInsets.symmetric(vertical: 6),
-        leading: cover,
+        contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        minLeadingWidth: 40,
+        horizontalTitleGap: 14,
+        leading: thumbnail,
         title: heading,
         subtitle: detail,
-        trailing: menu ?? const Icon(Icons.chevron_right),
+        trailing:
+            menu ?? Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
         onTap: open,
       );
     }
-    return InkWell(
-      onTap: open,
-      borderRadius: BorderRadius.circular(8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: Center(child: cover)),
-          const SizedBox(height: 6),
-          Row(
+    return Material(
+      color: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: .55)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: heading),
-              ?menu,
+              Expanded(child: Center(child: thumbnail)),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: libraryGridCaptionHeight(context),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.topLeft,
+                              child: heading,
+                            ),
+                          ),
+                          ?menu,
+                        ],
+                      ),
+                    ),
+                    detail,
+                  ],
+                ),
+              ),
             ],
           ),
-          detail,
-        ],
+        ),
       ),
     );
   }

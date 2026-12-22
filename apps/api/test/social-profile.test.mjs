@@ -50,8 +50,7 @@ test('featuredCandidates limita a seleção aos exemplares dos acervos da conta'
   await social.featuredCandidates('account-a');
 
   assert.match(sql, /collection\.copies/);
-  assert.match(sql, /\) author\s+from collection\.copies/);
-  assert.doesNotMatch(sql, /\) author,\s*from collection\.copies/);
+  assert.match(sql, /author,\s*\(array_agg\(e.id order by e.id\)\)\[1\] "editionId"/);
   assert.match(sql, /select a\.id from collection\.acervos a/);
 });
 

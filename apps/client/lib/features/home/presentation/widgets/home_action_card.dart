@@ -9,12 +9,14 @@ class HomeActionCard extends StatelessWidget {
     required this.description,
     required this.actionLabel,
     required this.onTap,
+    this.detail,
   });
 
   final IconData icon;
   final String title;
   final String description;
   final String actionLabel;
+  final String? detail;
   final VoidCallback? onTap;
 
   @override
@@ -38,6 +40,14 @@ class HomeActionCard extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodyMedium
                     ?.copyWith(color: colors.onSurfaceVariant),
               ),
+              if (detail case final line?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    line,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               const SizedBox(height: 18),
               Row(
                 children: [

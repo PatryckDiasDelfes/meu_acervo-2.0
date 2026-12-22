@@ -25,22 +25,6 @@ class BookIdentityFields extends StatelessWidget {
     children: [
       const SizedBox(height: 10),
       TextFormField(
-        controller: title,
-        readOnly: readOnly,
-        decoration: const InputDecoration(labelText: 'Título'),
-        maxLength: 200,
-        validator: (value) =>
-            value == null || value.trim().isEmpty ? 'Informe o título.' : null,
-      ),
-      const SizedBox(height: 10),
-      TextFormField(
-        controller: author,
-        readOnly: readOnly,
-        maxLength: 200,
-        decoration: const InputDecoration(labelText: 'Autor'),
-      ),
-      const SizedBox(height: 10),
-      TextFormField(
         controller: code,
         readOnly: readOnly,
         decoration: InputDecoration(
@@ -77,6 +61,22 @@ class BookIdentityFields extends StatelessWidget {
         ),
         if (hint != null) Semantics(liveRegion: true, child: Text(hint!)),
       ],
+      const SizedBox(height: 10),
+      TextFormField(
+        controller: title,
+        readOnly: readOnly,
+        decoration: const InputDecoration(labelText: 'Título'),
+        maxLength: 200,
+        validator: (value) =>
+            value == null || value.trim().isEmpty ? 'Informe o título.' : null,
+      ),
+      const SizedBox(height: 10),
+      TextFormField(
+        controller: author,
+        readOnly: readOnly,
+        maxLength: 200,
+        decoration: const InputDecoration(labelText: 'Autor'),
+      ),
     ],
   );
 }

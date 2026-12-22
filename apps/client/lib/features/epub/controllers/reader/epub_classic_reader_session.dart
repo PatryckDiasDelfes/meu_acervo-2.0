@@ -277,10 +277,13 @@ class EpubClassicReaderSession {
   bool get hasAccountDefaults =>
       box.get(EpubReaderController.accountSettingsKey) is String;
 
-  Future<void> loadSettings(VoidCallback ready) async {
+  Future<void> loadSettings(
+    VoidCallback ready, {
+    Future<bool> Function(Map<String, dynamic>)? acceptRemote,
+  }) async {
     await (
       displayController.loadSettings(),
-      readerController.prepareInitialPosition(),
+      readerController.prepareInitialPosition(acceptRemote: acceptRemote),
     ).wait;
     if (!mounted()) return;
     lifecycleController.syncClock(

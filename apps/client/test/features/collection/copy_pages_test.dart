@@ -39,4 +39,40 @@ void main() {
       expect(pages.read([], 'b', 0, 50, term: 'sala'), isEmpty);
     },
   );
+
+  test(
+    'combina filtro de leitura com estante e busca antes de paginar',
+    () async {
+      final browse = LibraryBrowse();
+      final source = List<Row>.generate(
+        150,
+        (index) => {
+          'id': '$index',
+          'collection': 'a',
+          'shelf': index.isEven ? 'Sala' : 'Quarto',
+          'edition': {
+            'id': '$index',
+            'title': 'Livro ${index.toString().padLeft(3, '0')}',
+          },
+        },
+      );
+      await browse.read(source, 'a', 0, 51);
+      browse.selectShelf('Sala');
+      browse.selectReading((id) => int.parse(id) >= 100);
+      List<String> ids(List<Row> rows) =>
+          rows.map((row) => row['id'] as String).toList();
+      expect(ids(await browse.read(source, 'a', 0, 3, term: 'livro 1')), [
+        '100',
+        '102',
+        '104',
+      ]);
+      expect(ids(await browse.read(source, 'a', 3, 3, term: 'livro 1')), [
+        '106',
+        '108',
+        '110',
+      ]);
+      browse.selectReading(null);
+      expect(ids(await browse.read(source, 'a', 0, 2)), ['0', '2']);
+    },
+  );
 }

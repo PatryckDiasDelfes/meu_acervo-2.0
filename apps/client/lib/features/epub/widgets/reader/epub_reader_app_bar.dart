@@ -35,7 +35,7 @@ class EpubReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onOpenSettings;
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 48);
 
   @override
   Widget build(BuildContext context) {
@@ -43,94 +43,107 @@ class EpubReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
       backgroundColor: backgroundColor,
       foregroundColor: foregroundColor,
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      actions: [
-        PopupMenuButton<String>(
-          tooltip: 'Ferramentas do livro',
-          onSelected: onToolSelected,
-          itemBuilder: (_) => const [
-            PopupMenuItem(
-              value: 'contents',
-              child: ListTile(
-                leading: Icon(Icons.menu_book_outlined),
-                title: Text('Sumário'),
-                dense: true,
-              ),
-            ),
-            PopupMenuItem(
-              value: 'search',
-              child: ListTile(
-                leading: Icon(Icons.search),
-                title: Text('Buscar no livro'),
-                dense: true,
-              ),
-            ),
-            PopupMenuItem(
-              value: 'bookmarks',
-              child: ListTile(
-                leading: Icon(Icons.bookmarks_outlined),
-                title: Text('Marcadores'),
-                dense: true,
-              ),
-            ),
-            PopupMenuItem(
-              value: 'annotations',
-              child: ListTile(
-                leading: Icon(Icons.collections_bookmark_outlined),
-                title: Text('Anotações e destaques'),
-                dense: true,
-              ),
-            ),
-            PopupMenuItem(
-              value: 'export-annotations',
-              child: Text('Exportar notas e destaques (.md)'),
-            ),
-          ],
-        ),
-        if (selectedTextVisible) ...[
-          selectionActions,
-          for (final (color, label) in const <(int, String)>[
-            (0xFFFFD54F, 'Amarelo'),
-            (0xFF81C784, 'Verde'),
-            (0xFF64B5F6, 'Azul'),
-            (0xFFF06292, 'Rosa'),
-          ])
-            IconButton(
-              tooltip: 'Marcar em $label',
-              onPressed: () => onHighlight(color),
-              icon: Container(
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: Color(color),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: foregroundColor.withValues(alpha: 0.3),
+      scrolledUnderElevation: 0,
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(48),
+        child: SizedBox(
+          height: 48,
+          child: IconTheme(
+            data: IconThemeData(color: foregroundColor),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                if (!selectedTextVisible) ...[
+                  IconButton(
+                    tooltip: 'Sumário',
+                    icon: const Icon(Icons.format_list_bulleted),
+                    onPressed: failed ? null : () => onToolSelected('contents'),
                   ),
+                  IconButton(
+                    tooltip: 'Buscar no livro',
+                    icon: const Icon(Icons.search),
+                    onPressed: failed ? null : () => onToolSelected('search'),
+                  ),
+                  IconButton(
+                    tooltip: 'Marcadores',
+                    icon: const Icon(Icons.bookmarks_outlined),
+                    onPressed: failed
+                        ? null
+                        : () => onToolSelected('bookmarks'),
+                  ),
+                  IconButton(
+                    tooltip: 'Personalizar leitura',
+                    onPressed: failed ? null : onOpenSettings,
+                    icon: const Icon(Icons.text_fields),
+                  ),
+                ],
+                PopupMenuButton<String>(
+                  tooltip: 'Ferramentas do livro',
+                  enabled: !failed,
+                  onSelected: (tool) {
+                    if (tool == 'add-bookmark') {
+                      onAddBookmark();
+                    } else {
+                      onToolSelected(tool);
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'add-bookmark',
+                      child: Text('Adicionar marcador'),
+                    ),
+                    PopupMenuItem(
+                      value: 'annotations',
+                      child: ListTile(
+                        leading: Icon(Icons.collections_bookmark_outlined),
+                        title: Text('Anotações e destaques'),
+                        dense: true,
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'export-annotations',
+                      child: Text('Exportar notas e destaques (.md)'),
+                    ),
+                  ],
                 ),
-              ),
+                if (selectedTextVisible) ...[
+                  selectionActions,
+                  PopupMenuButton<int>(
+                    tooltip: 'Cor do destaque',
+                    icon: const Icon(Icons.highlight_outlined),
+                    onSelected: onHighlight,
+                    itemBuilder: (_) => [
+                      for (final (color, label) in const <(int, String)>[
+                        (0xFFFFD54F, 'Amarelo'),
+                        (0xFF81C784, 'Verde'),
+                        (0xFF64B5F6, 'Azul'),
+                        (0xFFF06292, 'Rosa'),
+                      ])
+                        PopupMenuItem(
+                          value: color,
+                          child: ListTile(
+                            leading: Icon(Icons.circle, color: Color(color)),
+                            title: Text(label),
+                          ),
+                        ),
+                    ],
+                  ),
+                  IconButton(
+                    tooltip: 'Sublinhar trecho selecionado',
+                    onPressed: onUnderline,
+                    icon: const Icon(Icons.format_underlined),
+                  ),
+                  IconButton(
+                    tooltip: 'Copiar trecho selecionado',
+                    onPressed: onCopySelection,
+                    icon: const Icon(Icons.copy),
+                  ),
+                ],
+              ],
             ),
-          IconButton(
-            tooltip: 'Sublinhar trecho selecionado',
-            onPressed: onUnderline,
-            icon: const Icon(Icons.format_underlined),
           ),
-          IconButton(
-            tooltip: 'Copiar trecho selecionado',
-            onPressed: onCopySelection,
-            icon: const Icon(Icons.copy),
-          ),
-        ],
-        IconButton(
-          tooltip: 'Adicionar marcador',
-          onPressed: failed ? null : onAddBookmark,
-          icon: const Icon(Icons.bookmark_add_outlined),
         ),
-        IconButton(
-          tooltip: 'Personalizar leitura',
-          onPressed: failed ? null : onOpenSettings,
-          icon: const Icon(Icons.tune),
-        ),
-      ],
+      ),
     );
   }
 }

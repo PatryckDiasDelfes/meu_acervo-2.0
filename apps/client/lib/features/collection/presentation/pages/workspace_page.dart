@@ -1,3 +1,6 @@
+import 'sync_page.dart';
+import '../widgets/connected_book_form.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -212,6 +215,13 @@ class _WorkspacePageState extends State<WorkspacePage>
     }
   }
 
+  void _openSync() {
+    final store = _controller.store;
+    if (store == null) return;
+    Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => SyncPage(store)));
+  }
+
   Future<void> _sync() async {
     try {
       await _controller.synchronize(
@@ -266,7 +276,13 @@ class _WorkspacePageState extends State<WorkspacePage>
     return LibraryScreen(
       name: preview?.collection.name ?? library.selected?.name ?? 'Meu Acervo',
       actions: [
-        if (store != null) WorkspaceSyncAction(store: store, onPressed: _sync),
+        IconButton(
+          tooltip: 'Consultar catálogo global',
+          onPressed: () => _openCatalog(library),
+          icon: const Icon(Icons.search),
+        ),
+        if (store != null)
+          WorkspaceSyncAction(store: store, onPressed: _openSync),
         if (_controller.display.shortcut case final route?)
           IconButton(
             tooltip: WorkspacePageController.shortcuts[route]!,
@@ -288,7 +304,7 @@ class _WorkspacePageState extends State<WorkspacePage>
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 12),
                   child: Text(
-                    'Prévia do acervo. A sincronização habilita a organização dos livros.',
+                    'Aguarde a sincronização inicial para adicionar ou organizar livros.',
                   ),
                 ),
                 if (store != null)
@@ -323,7 +339,13 @@ class _WorkspacePageState extends State<WorkspacePage>
       empty: preview == null && _controller.isEmpty,
       add: library.selected == null || preview != null
           ? null
-          : () => _openCatalog(library),
+          : () => openConnectedBookForm(
+              context: context,
+              api: context.read(),
+              library: library,
+              locations: store?.shelfNames(library.selected?.id) ?? const [],
+              refresh: () => _controller.refreshAfterTransfer(true),
+            ),
     );
   }
 
@@ -400,6 +422,14 @@ class _WorkspacePageState extends State<WorkspacePage>
     openLocal: () => context.push('/acervo-local'),
     toggleGrid: () => _controller.changeGrid(!_controller.display.grid),
     resizeColumns: _controller.changeColumns,
+    syncNotice: switch (_controller.store) {
+      final store? => WorkspaceSyncNotice(
+        store: store,
+        open: _openSync,
+        retry: _sync,
+      ),
+      null => null,
+    },
   ).build();
 
   Future<void> _details(LibraryController library, Edition edition) =>

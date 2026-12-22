@@ -11,15 +11,50 @@ export function controls(view, send) {
     let selected, current, revision = 0
     const bookmarks=new Set(initial.bookmarks??[])
     function bookmarkLabel(){
-        $('bookmark').textContent=bookmarks.has(current?.cfi)?'Remover marcador':'Marcar página'
+        const bookmark = $('bookmark')
+        if (bookmark) {
+            bookmark.textContent = bookmarks.has(current?.cfi)
+                ? 'Remover marcador' : 'Marcar página atual'
+            bookmark.disabled = !current?.cfi
+        }
     }
-    $('meter').onclick=()=>send({meter:true})
-    $('bookmark').onclick=()=>{
-        const cfi=current?.cfi
-        if(!cfi||cfi.length>4096)return
-        if(!bookmarks.delete(cfi))bookmarks.add(cfi)
+    $('markers').onclick=()=>{
+        show('Marcadores')
+        const bookmark = button('',()=>{
+            const cfi=current?.cfi
+            if(!cfi||cfi.length>4096)return
+            if(!bookmarks.delete(cfi))bookmarks.add(cfi)
+            send({bookmark:cfi})
+            $('markers').click()
+            $('bookmark')?.focus()
+        })
+        bookmark.id='bookmark'
+        bookmark.dataset.primary=''
         bookmarkLabel()
-        send({bookmark:cfi})
+        if (!bookmarks.size) empty('Nenhuma página marcada.')
+        for(const [i,cfi] of Array.from(bookmarks).entries()){
+            const entry=button('Marcador '+(i+1),()=>{dialog.close();view.goTo(cfi)})
+            entry.dataset.navigation=''
+            if(cfi===current?.cfi)entry.setAttribute('aria-current','location')
+        }
+    }
+    $('more').onclick=()=>{
+        show('Ferramentas da leitura')
+        const tools=$('secondary-tools').content.cloneNode(true)
+        const notes=tools.querySelector('#notes')
+        const meter=tools.querySelector('#meter')
+        const speak=tools.querySelector('#speak')
+        const stop=tools.querySelector('#stop')
+        addGroup('Leitura e registro',notes,meter)
+        addGroup('Áudio',speak,stop)
+        notes.onclick=openNotes
+        meter.onclick=()=>{dialog.close();send({meter:true})}
+        speak.onclick=()=>{
+            const text=current?.range?.toString().trim()
+            if(text){dialog.close();send({speak:text.slice(0,3500)})}
+            else show('Sem texto nesta página')
+        }
+        stop.onclick=()=>{dialog.close();send({stop:true})}
     }
     $('exit').onclick=()=>send({exit:true})
     function clearSelection(){
@@ -100,11 +135,28 @@ export function controls(view, send) {
         list.replaceChildren()
         if(!dialog.open)dialog.showModal()
     }
-    function button(label, action) {
+    function button(label, action, container=list) {
         const b=document.createElement('button')
+        b.type='button'
         b.textContent=label
         b.onclick=action
-        list.append(b)
+        container.append(b)
+        return b
+    }
+    function empty(message) {
+        const paragraph=document.createElement('p')
+        paragraph.className='tool-empty'
+        paragraph.textContent=message
+        list.append(paragraph)
+    }
+    function addGroup(title,...buttons) {
+        const heading=document.createElement('h3')
+        heading.className='tool-section'
+        heading.textContent=title
+        const group=document.createElement('div')
+        group.className='tool-group'
+        group.append(...buttons)
+        list.append(heading,group)
     }
     function edit(m) {
         show('Destaque e nota')
@@ -137,28 +189,38 @@ export function controls(view, send) {
         const m=marks.get(e.detail.value)
         if(m)edit(m)
     })
-    $('notes').onclick=()=>{
+    function openNotes(){
         show('Destaques e notas')
-        if(!marks.size&&!bookmarks.size)list.textContent='Selecione texto e toque em Destacar.'
-        if(marks.size)button('Exportar notas e destaques',()=>{dialog.close();send({export:true})})
-        for(const [i,cfi] of Array.from(bookmarks).entries()){
-            button('Marcador '+(i+1),()=>{dialog.close();view.goTo(cfi)})
-        }
+        if(!marks.size)empty('Selecione um trecho no livro para criar um destaque ou uma nota.')
+        if(marks.size)button('Exportar notas e destaques',()=>{dialog.close();send({export:true})}).dataset.primary=''
         for(const m of marks.values()){
-            button([m.text,m.note].filter(Boolean).join(' — '),()=>{dialog.close();view.goTo(m.value)})
-            button('Editar nota',()=>edit(m))
+            const row=document.createElement('div')
+            row.className='annotation-item'
+            button([m.text,m.note].filter(Boolean).join(' — '),()=>{dialog.close();view.goTo(m.value)},row)
+            const editButton=button('Editar nota',()=>edit(m),row)
+            editButton.setAttribute('aria-label','Editar nota: '+m.text)
+            editButton.dataset.secondary=''
+            list.append(row)
         }
     }
     $('toc').onclick=()=>{
         show('Sumário')
         function add(items){
             for(const item of items??[]){
-                if(item.href)button(item.label,()=>{dialog.close();view.goTo(item.href)})
+                if(item.href){
+                    const entry=button(item.label,()=>{dialog.close();view.goTo(item.href)})
+                    entry.dataset.navigation=''
+                    if(item.href===current?.tocItem?.href)entry.setAttribute('aria-current','location')
+                }
                 add(item.subitems)
             }
         }
         add(view.book.toc)
-        if(!list.childElementCount)view.book.sections.forEach((_,i)=>button('Seção '+(i+1),()=>{dialog.close();view.goTo(i)}))
+        if(!list.childElementCount)view.book.sections.forEach((_,i)=>{
+            const entry=button('Seção '+(i+1),()=>{dialog.close();view.goTo(i)})
+            entry.dataset.navigation=''
+            if(i===current?.section?.current)entry.setAttribute('aria-current','location')
+        })
     }
     $('find').onclick=()=>{
         show('Buscar no livro')
@@ -166,8 +228,15 @@ export function controls(view, send) {
         input.type='search'
         input.placeholder='Palavra ou expressão'
         input.maxLength=100
-        list.append(input)
-        button('Buscar',async()=>{
+        const form=document.createElement('div')
+        form.className='search-controls'
+        const submit=document.createElement('button')
+        submit.textContent='Buscar'
+        submit.dataset.primary=''
+        input.setAttribute('aria-label','Palavra ou expressão')
+        form.append(input,submit)
+        list.append(form)
+        const runSearch=async()=>{
             const query=input.value.trim()
             if(!query)return
             show('Buscando…')
@@ -177,7 +246,11 @@ export function controls(view, send) {
                 for await(const group of view.search({query})){
                     if(revision!==id)return
                     for(const {excerpt,cfi} of group.subitems??[]){
-                        button(excerpt.pre+excerpt.match+excerpt.post,()=>{dialog.close();view.goTo(cfi)})
+                        const entry=button('',()=>{dialog.close();view.goTo(cfi)})
+                        entry.className='search-result'
+                        const match=document.createElement('mark')
+                        match.textContent=excerpt.match
+                        entry.append(excerpt.pre,match,excerpt.post)
                         if(++count===80)break
                     }
                     if(count===80)break
@@ -185,16 +258,18 @@ export function controls(view, send) {
                 }
                 $('heading').textContent=count===80?'Primeiros 80 resultados':count+' resultado(s)'
             }catch{if(id===revision)$('heading').textContent='Falha na pesquisa'}
-        })
+            if(revision===id && count===0 && $('heading').textContent==='0 resultado(s)')empty('Nenhum trecho encontrado.')
+        }
+        submit.onclick=runSearch
+        input.onkeydown=event=>{
+            if(event.key==='Enter' && !event.isComposing){
+                event.preventDefault()
+                runSearch()
+            }
+        }
         input.focus()
     }
     dialog.onclose=()=>revision++
     $('close').onclick=()=>dialog.close()
-    $('speak').onclick=()=>{
-        const text=current?.range?.toString().trim()
-        if(text)send({speak:text.slice(0,3500)})
-        else {show('Sem texto nesta página')}
-    }
-    $('stop').onclick=()=>send({stop:true})
     return appearance
 }

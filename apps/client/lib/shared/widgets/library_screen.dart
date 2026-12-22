@@ -25,11 +25,13 @@ class LibraryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: LibraryAppBar(name: name, actions: actions),
-    floatingActionButton: FloatingActionButton.extended(
-      onPressed: add,
-      icon: const Icon(Icons.add),
-      label: Text(empty ? 'Adicionar primeiro livro' : 'Adicionar livro'),
-    ),
+    floatingActionButton: add == null
+        ? null
+        : FloatingActionButton.extended(
+            onPressed: add,
+            icon: const Icon(Icons.add),
+            label: Text(empty ? 'Adicionar primeiro livro' : 'Adicionar livro'),
+          ),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
@@ -113,10 +115,17 @@ class _LibraryHeaderState extends State<LibraryHeader> {
   @override
   Widget build(BuildContext context) {
     final w = widget;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(w.status),
+        Text(
+          w.status,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
+        ),
         if (w.batch != null || w.organize != null || w.summary != null)
           Wrap(
             children: [
@@ -171,15 +180,24 @@ class _LibraryHeaderState extends State<LibraryHeader> {
             ),
           ],
         ),
-        ...w.messages,
-        if (w.empty) const LibraryNotice(message: 'Seu acervo está vazio.'),
         if (w.searchable) ...[
           TextFormField(
             controller: field,
             textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(
-              labelText: 'Título, autor, ISBN ou estante',
-              prefixIcon: Icon(Icons.search),
+            decoration: InputDecoration(
+              labelText: 'Buscar no meu acervo',
+              hintText: 'Título, autor, ISBN ou estante',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: colors.surfaceContainerLow,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: colors.outlineVariant),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: colors.primary, width: 2),
+              ),
             ),
             onFieldSubmitted: submit,
             onChanged: (text) {
@@ -190,6 +208,11 @@ class _LibraryHeaderState extends State<LibraryHeader> {
               );
             },
           ),
+          const SizedBox(height: 8),
+        ],
+        ...w.messages,
+        if (w.empty) const LibraryNotice(message: 'Seu acervo está vazio.'),
+        if (w.searchable) ...[
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 6,
@@ -213,7 +236,18 @@ class _LibraryHeaderState extends State<LibraryHeader> {
                   label: Text(
                     w.shelf == '' ? 'Sem estante' : w.shelf ?? 'Estantes',
                   ),
-                  avatar: const Icon(Icons.filter_list),
+                  avatar: Icon(
+                    w.shelf == null ? Icons.filter_list : Icons.check,
+                  ),
+                  backgroundColor: w.shelf == null
+                      ? null
+                      : colors.primaryContainer,
+                  labelStyle: w.shelf == null
+                      ? null
+                      : TextStyle(color: colors.onPrimaryContainer),
+                  side: w.shelf == null
+                      ? null
+                      : BorderSide(color: colors.primary.withValues(alpha: .4)),
                 ),
               ),
               ActionChip(

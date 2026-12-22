@@ -19,6 +19,14 @@ const archivePreparationMs = 45_000;
 
 const cleanupActor = '00000000-0000-0000-0000-000000000000';
 
+async function personalContentTables(db: PoolClient) {
+  const { rows: [row] } = await db.query<{ photos: boolean; reviews: boolean }>(`
+    select to_regclass('system.account_profile_photos') is not null as photos,
+           to_regclass('reading.book_reviews') is not null as reviews
+  `);
+  return row;
+}
+
 @Injectable()
 export class AccountService {
   private activeArchives = 0;
@@ -39,6 +47,13 @@ export class AccountService {
       );
       if (activeLoans) {
         throw new ConflictException('Existem empréstimos ativos. Resolva-os antes de excluir a conta.');
+      }
+      const content = await personalContentTables(db);
+      if (content.photos) {
+        await db.query('delete from system.account_profile_photos where owner_id=$1', [req.accountId]);
+      }
+      if (content.reviews) {
+        await db.query('delete from reading.book_reviews where owner_id=$1', [req.accountId]);
       }
       await db.query('select system.erase_current_account()');
       await db.query('insert into system.account_cover_cleanup(owner_id) values ($1)', [req.accountId]);
@@ -146,6 +161,16 @@ export class AccountService {
   }
 
   private async exportData(db: PoolClient, req: AccountRequest) {
+    const content = await personalContentTables(db);
+    // Vercel and Supabase deploy independently. Existing data remains exportable
+    // while an older database schema waits for the account-content migration.
+    const photo = content.photos
+      ? "(select nullif(value, '') from system.account_profile_photos where owner_id=$1)"
+      : 'null';
+    const reviews = content.reviews
+      ? `(select coalesce(jsonb_agg(jsonb_build_object('editionId', edition_id, 'text', value) order by edition_id), '[]')
+          from reading.book_reviews where owner_id=$1 and value<>'')`
+      : "'[]'::jsonb";
     const { rows: [row] } = await db.query(`
       select jsonb_build_object(
         'acervos', (select coalesce(jsonb_agg(a), '[]') from collection.acervos a),
@@ -157,6 +182,8 @@ export class AccountService {
         'chapterMarks', (select coalesce(jsonb_agg(m), '[]') from reading.chapter_marks m),
         'manualPages', (select coalesce(jsonb_agg(p), '[]') from reading.manual_pages p),
         'readingNotes', (select coalesce(jsonb_agg(n), '[]') from reading.reading_notes n where n.owner_id=$1),
+        'profilePhoto', ${photo},
+        'bookReviews', ${reviews},
         'privacySettings', (select to_jsonb(p) - 'owner_id' from system.user_privacy_settings p where p.owner_id=$1),
         'interests', (select coalesce(jsonb_agg(i.genre order by i.genre), '[]') from system.user_interests i where i.owner_id=$1),
         'itemValuations', (select coalesce(jsonb_agg(v), '[]') from collection.item_valuations v where v.owner_id=$1),
