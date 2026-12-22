@@ -284,10 +284,10 @@ Invariantes obrigatórias:
 - A consulta individual, a listagem de inventário e `syncPage` devolvem o histórico. Para exemplares antigos, a leitura mantém fallback para `imported_copy_payloads`.
 - `RegistrationInput` aceita `initialShelf`; a API valida que a estante pertence ao acervo e cria as localizações dos exemplares no mesmo contexto autenticado.
 - `CoverRepository` agora define `save`; `RestCoverRepository` envia bytes em base64 ao endpoint privado existente e preserva o cache local como operação auxiliar.
-- `OfflineLibrary` aceita gravação de capa como comando da fila, mantém o payload dentro do cofre criptografado da conta e guarda uma cópia local quando ela cabe no limite do cache. A fila envia registration, lote opcional de estante, inventário por exemplar e capa em ordem.
+- `OfflineLibrary` aceita gravação de capa como comando da fila e mantém o payload na persistência local da conta. No Android, o cofre usa AES-GCM; no Web, permanece o fallback Hive já existente, que não oferece a mesma proteção criptográfica. Uma cópia de capa só é armazenada no cache do cofre quando cabe no limite local de 256 KiB. A fila envia registration, lote opcional de estante, inventário por exemplar e capa em ordem.
 - A criação offline retorna IDs locais para o coordenador. Após a confirmação remota da registration, a fila associa os IDs reais e resolve esses IDs nas operações dependentes.
 - `OfflineLibrary.withQueuedCommands` mantém a sincronização suspensa durante a execução do coordenador e aguarda uma sincronização anterior terminar. Isso impede que a fila seja esvaziada e o snapshot remoto substitua IDs locais entre registration e inventory.
-- Criado `AuthenticatedRegistrationGateway`, conectando o coordenador aos comandos de registration, inventory e cover. A confirmação de histórico offline só ocorre depois de a operação estar gravada na fila criptografada.
+- Criado `AuthenticatedRegistrationGateway`, conectando o coordenador aos comandos de registration, inventory e cover. A confirmação de histórico offline só ocorre depois de a operação estar gravada na fila local; a proteção criptográfica segue a diferença Android/Web descrita acima.
 
 #### Segurança e impacto no banco
 
@@ -302,7 +302,7 @@ Invariantes obrigatórias:
 - Criado teste Flutter para a sequência do gateway autenticado, envio do histórico por exemplar e gravação única da capa.
 - Os testes Flutter anteriores do adaptador/coordenador continuam presentes; não foi possível executá-los neste ambiente.
 - O gateway está implementado, mas ainda não foi conectado ao formulário/controller autenticado. Portanto, a paridade funcional integral entre visitante e autenticado ainda não está liberada.
-- A fila preserva operações em ordem e permite retomada, mas registration, inventários individuais e Storage continuam sendo operações remotas distintas; não há atomicidade global entre todas elas.
+- A fila preserva operações em ordem e permite retomada, mas registration, inventários individuais e Storage continuam sendo operações remotas distintas; não há atomicidade global entre todas elas. O payload de capa pode permanecer na persistência local do Web sem criptografia, conforme o fallback Hive atual.
 - Não foram executados `npm test`, `npm run lint`, `npm run typecheck`, `flutter test`, `flutter analyze`, `dart format` ou builds Android/Web nesta sessão. O CI não foi disparado porque a branch de feature não está entre os gatilhos de push configurados e não foi aberto PR.
 
 ## 10. Restrições desta implementação
