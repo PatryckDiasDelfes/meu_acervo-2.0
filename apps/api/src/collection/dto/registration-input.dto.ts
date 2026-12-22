@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsUUID, Max, Min } from 'class-validator';
+import { IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 
 export class RegistrationInput {
   @ApiProperty({ format: 'uuid' })
@@ -11,4 +11,9 @@ export class RegistrationInput {
   @Min(1)
   @Max(1000)
   quantity!: number;
+
+  @ApiProperty({ format: 'uuid', required: false })
+  @IsOptional()
+  @IsUUID()
+  initialShelf?: string;
 }
