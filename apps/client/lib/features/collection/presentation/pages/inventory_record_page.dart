@@ -7,9 +7,15 @@ import '../../../guest_library/presentation/widgets/inventory_fields.dart';
 import '../controllers/account_inventory.dart';
 
 class InventoryRecordPage extends StatefulWidget {
-  const InventoryRecordPage(this.record, this.data, {super.key});
+  const InventoryRecordPage(
+    this.record,
+    this.data, {
+    super.key,
+    this.onEdit,
+  });
   final InventoryRecord record;
   final Map<String, dynamic> data;
+  final Future<bool> Function()? onEdit;
   @override
   State<InventoryRecordPage> createState() => _InventoryRecordPageState();
 }
@@ -61,6 +67,17 @@ class _InventoryRecordPageState extends State<InventoryRecordPage> {
                 decoration: const InputDecoration(labelText: 'Conservação'),
                 onChanged: (v) => condition = v.trim(),
               ),
+              if (widget.onEdit != null)
+                OutlinedButton.icon(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          final saved = await widget.onEdit!();
+                          if (mounted && saved) Navigator.pop(context);
+                        },
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Editar cadastro completo'),
+                ),
               InventoryFields(editor),
               FilledButton(
                 onPressed: busy ? null : save,
