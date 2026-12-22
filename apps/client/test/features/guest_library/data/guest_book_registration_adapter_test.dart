@@ -29,7 +29,7 @@ void main() {
       final draft = GuestBookRegistrationAdapter.toDraft(
         book: original,
         destinationId: 'collection-1',
-        quantity: 2,
+        quantity: 1,
         operationId: 'operation-1',
         metadataOrigin: 'scan',
       );
@@ -39,7 +39,7 @@ void main() {
       expect(draft.isbn, original.isbn);
       expect(draft.destinationId, 'collection-1');
       expect(draft.shelf, original.location);
-      expect(draft.quantity, 2);
+      expect(draft.quantity, 1);
       expect(draft.condition, original.condition);
       expect(draft.editingCopyId, original.id);
       expect(draft.operationId, 'operation-1');
