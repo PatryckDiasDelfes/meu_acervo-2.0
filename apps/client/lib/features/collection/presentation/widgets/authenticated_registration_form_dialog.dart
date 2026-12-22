@@ -19,11 +19,17 @@ class AuthenticatedRegistrationFormDialog extends StatefulWidget {
     required this.edition,
     required this.library,
     required this.registration,
+    this.initialInventory,
+    this.editingCopyId,
   });
 
   final Edition edition;
   final LibraryController library;
   final AuthenticatedBookRegistrationController registration;
+  final Map<String, dynamic>? initialInventory;
+  final String? editingCopyId;
+
+  bool get isEditing => editingCopyId != null;
 
   @override
   State<AuthenticatedRegistrationFormDialog> createState() =>
@@ -43,10 +49,11 @@ class _AuthenticatedRegistrationFormDialogState
   late final _paid = TextEditingController();
   late final _value = TextEditingController();
   late final _history = TextEditingController();
-  String _condition = '';
-  String _shelf = '';
-  String _date = '';
+  late String _condition;
+  late String _shelf;
+  late String _date;
   int _quantity = 1;
+  late String _destinationId;
   Uint8List? _cover;
   bool _saving = false;
   bool _loadingShelves = false;
@@ -55,17 +62,36 @@ class _AuthenticatedRegistrationFormDialogState
   @override
   void initState() {
     super.initState();
-    _loadShelves();
+    final initial = widget.initialInventory ?? const <String, dynamic>{};
+    _condition = initial['condition'] as String? ?? '';
+    _shelf = initial['location'] as String? ?? '';
+    _date = initial['date'] as String? ?? '';
+    _destinationId = widget.library.selected?.id ?? '';
+    _source.text = initial['source'] as String? ?? '';
+    _series.text = initial['series'] as String? ?? '';
+    _volume.text = (initial['volume'] as num?)?.toInt().toString() ?? '';
+    _total.text = (initial['total'] as num?)?.toInt().toString() ?? '';
+    _paid.text = _moneyText((initial['paid'] as num?)?.toInt() ?? 0);
+    _value.text = _moneyText((initial['value'] as num?)?.toInt() ?? 0);
+    _history.text = ((initial['history'] as List?) ?? const [])
+        .whereType<String>()
+        .join(String.fromCharCode(10));
+    _loadShelves(_destinationId);
   }
 
-  Future<void> _loadShelves() async {
-    final selected = widget.library.selected;
-    if (selected == null) return;
+  String _moneyText(int cents) =>
+      cents <= 0 ? '' : '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
+
+  Future<void> _loadShelves(String collectionId) async {
+    if (collectionId.isEmpty) return;
     setState(() => _loadingShelves = true);
     try {
-      final rows = await widget.registration.loadShelves(selected.id);
-      if (!mounted || widget.library.selected?.id != selected.id) return;
-      setState(() => _shelves = rows);
+      final rows = await widget.registration.loadShelves(collectionId);
+      if (!mounted || _destinationId != collectionId) return;
+      setState(() {
+        _shelves = rows;
+        if (_shelf.isNotEmpty && !rows.values.contains(_shelf)) _shelf = '';
+      });
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -141,7 +167,9 @@ class _AuthenticatedRegistrationFormDialogState
       );
       return;
     }
-    final selected = widget.library.selected;
+    final selected = widget.library.acervos
+        .where((acervo) => acervo.id == _destinationId)
+        .firstOrNull;
     if (selected == null) return;
     var reviewApproved = false;
     final changedBibliography =
@@ -173,7 +201,7 @@ class _AuthenticatedRegistrationFormDialogState
         isbn: _isbn.text.trim(),
         destinationId: selected.id,
         shelf: _shelf,
-        quantity: _quantity,
+        quantity: widget.isEditing ? 1 : _quantity,
         condition: _condition.trim(),
         inventory: RegistrationInventory(
           series: _series.text.trim(),
@@ -189,6 +217,7 @@ class _AuthenticatedRegistrationFormDialogState
         operationId: const Uuid().v4(),
         metadataOrigin: 'authenticated-form',
         bibliographicReviewApproved: reviewApproved,
+        editingCopyId: widget.editingCopyId,
       );
       await widget.registration.save(
         draft: draft,
@@ -219,7 +248,9 @@ class _AuthenticatedRegistrationFormDialogState
 
   @override
   Widget build(BuildContext context) {
-    final selected = widget.library.selected;
+    final selected = widget.library.acervos
+        .where((acervo) => acervo.id == _destinationId)
+        .firstOrNull;
     return AlertDialog(
       title: const Text('Adicionar exemplar ao acervo'),
       content: SizedBox(
@@ -231,7 +262,29 @@ class _AuthenticatedRegistrationFormDialogState
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (selected != null) Text('Destino: ${selected.name}'),
+                DropdownButtonFormField<String>(
+                  key: ValueKey(_destinationId),
+                  initialValue: _destinationId.isEmpty ? null : _destinationId,
+                  decoration: const InputDecoration(labelText: 'Acervo de destino'),
+                  items: [
+                    for (final acervo in widget.library.acervos)
+                      DropdownMenuItem(value: acervo.id, child: Text(acervo.name)),
+                  ],
+                  onChanged: _saving || widget.isEditing
+                      ? null
+                      : (value) {
+                          if (value == null) return;
+                          setState(() {
+                            _destinationId = value;
+                            _shelf = '';
+                            _shelves = const {};
+                          });
+                          _loadShelves(value);
+                        },
+                  validator: (value) => value == null || value.isEmpty
+                      ? 'Escolha o acervo de destino.'
+                      : null,
+                ),
                 TextFormField(
                   controller: _title,
                   decoration: const InputDecoration(labelText: 'Título'),
@@ -245,7 +298,7 @@ class _AuthenticatedRegistrationFormDialogState
                   controller: _isbn,
                   decoration: const InputDecoration(labelText: 'ISBN'),
                 ),
-                TextFormField(
+                if (!widget.isEditing) TextFormField(
                   initialValue: '1',
                   decoration: const InputDecoration(labelText: 'Quantidade'),
                   keyboardType: TextInputType.number,
@@ -270,8 +323,8 @@ class _AuthenticatedRegistrationFormDialogState
                   onChanged: (value) => setState(() => _shelf = value),
                 ),
                 const SizedBox(height: 8),
-                const Text('Capa da edição'),
-                ManualCoverActions(
+                if (!widget.isEditing) const Text('Capa da edição'),
+                if (!widget.isEditing) ManualCoverActions(
                   maxBytes: 2000000,
                   enabled: !_saving,
                   select: (bytes) => setState(() => _cover = bytes),
@@ -341,7 +394,7 @@ class _AuthenticatedRegistrationFormDialogState
         ),
         FilledButton(
           onPressed: _saving || _loadingShelves ? null : _save,
-          child: Text(_saving ? 'Salvando...' : 'Salvar exemplar'),
+          child: Text(_saving ? 'Salvando...' : widget.isEditing ? 'Salvar alterações' : 'Salvar exemplar'),
         ),
       ],
     );
