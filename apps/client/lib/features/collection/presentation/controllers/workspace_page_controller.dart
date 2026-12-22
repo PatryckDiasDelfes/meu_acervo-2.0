@@ -11,6 +11,9 @@ import 'package:meu_acervo/features/catalog/domain/entities/external_edition.dar
 import 'package:meu_acervo/features/catalog/domain/isbn.dart';
 import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
 import 'package:meu_acervo/features/collection/data/offline_library.dart';
+import 'package:meu_acervo/features/collection/data/authenticated_registration_gateway.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/authenticated_book_registration_controller.dart';
+import 'package:meu_acervo/features/catalog/data/repositories/rest_cover_repository.dart';
 
 import '../../domain/entities/acervo.dart';
 import '../../domain/entities/copy.dart';
@@ -40,6 +43,24 @@ class WorkspacePageController extends ChangeNotifier {
       onRevisionChanged: _reloadAfterRevision,
     );
     _lifecycleController = WorkspaceLifecycleController(store);
+    final covers = RestCoverRepository(
+      api,
+      readCover: store?.readCover,
+      storeCover: store?.storeCover,
+    );
+    registration = AuthenticatedBookRegistrationController(
+      library: library,
+      executor: AuthenticatedRegistrationGateway(api: api, covers: covers),
+      loadShelves: (collectionId) async {
+        final rows = await api.request(
+          'collection/acervos/$collectionId/shelves',
+        ) as List;
+        return {
+          for (final row in rows)
+            row['id'] as String: row['name'] as String,
+        };
+      },
+    );
   }
 
   factory WorkspacePageController.fromContext(BuildContext context) {
@@ -66,6 +87,7 @@ class WorkspacePageController extends ChangeNotifier {
   final SessionController session;
   final CoverPreviewsController coverPreviews;
   final ContributionsRepository? contributions;
+  late final AuthenticatedBookRegistrationController registration;
 
   final TextEditingController query = TextEditingController();
   final ValueNotifier<bool> externalBusy = ValueNotifier(false);
@@ -245,6 +267,7 @@ class WorkspacePageController extends ChangeNotifier {
     _disposed = true;
     store?.removeListener(_onStoreChanged);
     externalBusy.dispose();
+    registration.dispose();
     query.dispose();
     super.dispose();
   }
