@@ -591,6 +591,20 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal(liked.liked,true);
     assert.equal((await request(comment+'/removal',one,{})).status,200);
     assert.equal((await request(interactions+'/comments',one)).body.items.length,1);
+    if (process.env.TEST_LIVE_AUTH === '1') {
+      const owner = decodeJwt(one).sub;
+      assert.equal((await request('/social/following/'+owner,two,{active:true})).status,200);
+      assert.equal((await request('/social/following',two)).body[0].id,owner);
+      const followed = (await request('/social/feed?scope=following',two)).body.items;
+      assert.ok(followed.some(item => item.id === interactionsId && item.following));
+      assert.equal((await request('/social/blocks/'+decodeJwt(two).sub,one,{active:true})).status,200);
+      assert.equal((await request(interactions+'/comments',two)).status,404);
+      assert.ok((await feed(two)).every(item => item.id !== interactionsId));
+      const authorView = (await feed(one)).find(item => item.id === interactionsId);
+      assert.equal(authorView.commentCount,0);
+      assert.equal(authorView.likeCount,0);
+    }
+
     const concurrentDestinations = [randomUUID(), randomUUID()];
     for (const id of concurrentDestinations) {
       assert.equal(
@@ -621,21 +635,6 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       memberships.find(item => item.id === winningDestination).containsCopy,
       true,
     );
-
-    if (process.env.TEST_LIVE_AUTH === '1') {
-      const owner = decodeJwt(one).sub;
-      assert.equal((await request('/social/following/'+owner,two,{active:true})).status,200);
-      assert.equal((await request('/social/following',two)).body[0].id,owner);
-      const followed = (await request('/social/feed?scope=following',two)).body.items;
-      assert.ok(followed.some(item => item.id === interactionsId && item.following));
-      assert.equal((await request('/social/blocks/'+decodeJwt(two).sub,one,{active:true})).status,200);
-      assert.equal((await request(interactions+'/comments',two)).status,404);
-      assert.ok((await feed(two)).every(item => item.id !== interactionsId));
-      const authorView = (await feed(one)).find(item => item.id === interactionsId);
-      assert.equal(authorView.commentCount,0);
-      assert.equal(authorView.likeCount,0);
-    }
-
 
 
   } finally {
