@@ -38,12 +38,15 @@ class AuthenticatedBookRegistrationController extends ChangeNotifier {
       throw const LibraryFailure('Já existe um cadastro em andamento.');
     }
 
-    final target = library.selected;
-    if (target == null || target.id != draft.destinationId) {
+    final target = library.acervos
+        .where((acervo) => acervo.id == draft.destinationId)
+        .firstOrNull;
+    if (target == null) {
       throw const LibraryFailure(
-        'O acervo de destino mudou. Revise o cadastro antes de salvar.',
+        'O acervo de destino não está disponível nesta conta.',
       );
     }
+    final refreshSelectedTarget = library.selected?.id == target.id;
 
     busy = true;
     error = null;
@@ -54,11 +57,10 @@ class AuthenticatedBookRegistrationController extends ChangeNotifier {
           ? const <String, String>{}
           : await loadShelves(target.id);
 
-      if (_disposed ||
-          library.isDisposed ||
-          library.selected?.id != target.id) {
+      if (_disposed || library.isDisposed ||
+          !library.acervos.any((acervo) => acervo.id == target.id)) {
         throw const LibraryFailure(
-          'O acervo selecionado mudou durante o cadastro.',
+          'O acervo de destino deixou de estar disponível durante o cadastro.',
         );
       }
 
@@ -75,6 +77,7 @@ class AuthenticatedBookRegistrationController extends ChangeNotifier {
       if (!result.queued &&
           !_disposed &&
           !library.isDisposed &&
+          refreshSelectedTarget &&
           library.selected?.id == target.id) {
         await library.loadCopies(preserveVisible: true);
       }
