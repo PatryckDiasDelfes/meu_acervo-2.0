@@ -219,6 +219,7 @@ class _WorkspacePageState extends State<WorkspacePage>
                 library: library,
                 registration: _controller.registration,
                 resolveEdition: _resolveRegistrationEdition,
+                loadCover: _loadRegistrationCover,
                 initialInventory: inventory,
                 editingCopyId: copy.id,
               ),
