@@ -152,8 +152,14 @@ class _AuthenticatedRegistrationFormDialogState
   String? _validateMoney(String? value) =>
       _money(value ?? '') == null ? 'Informe um valor válido, por exemplo 29,90.' : null;
 
-  String? _validateInteger(String? value) =>
-      _integer(value ?? '') == null ? 'Use um número inteiro.' : null;
+  String? _validateInteger(String? value) {
+    final number = _integer(value ?? '');
+    if (number == null) return 'Use um número inteiro.';
+    if (number < 0 || number > 10000) {
+      return 'Informe um número entre 0 e 10.000.';
+    }
+    return null;
+  }
 
   Future<void> _save() async {
     if (_saving || _checkingDestination || _loadingShelves ||
@@ -343,9 +349,6 @@ class _AuthenticatedRegistrationFormDialogState
 
   @override
   Widget build(BuildContext context) {
-    final selected = widget.library.acervos
-        .where((acervo) => acervo.id == _destinationId)
-        .firstOrNull;
     return AlertDialog(
       title: Text(widget.isEditing ? 'Editar exemplar' : 'Adicionar exemplar ao acervo'),
       content: SizedBox(
@@ -441,6 +444,7 @@ class _AuthenticatedRegistrationFormDialogState
                 const Text('Aquisição, valores e série'),
                 TextFormField(
                   controller: _source,
+                  maxLength: 120,
                   decoration: const InputDecoration(labelText: 'Origem da aquisição'),
                 ),
                 ListTile(
@@ -463,6 +467,7 @@ class _AuthenticatedRegistrationFormDialogState
                 ),
                 TextFormField(
                   controller: _series,
+                  maxLength: 120,
                   decoration: const InputDecoration(labelText: 'Série'),
                 ),
                 TextFormField(
