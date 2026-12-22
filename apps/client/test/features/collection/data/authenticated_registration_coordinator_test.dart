@@ -53,7 +53,9 @@ void main() {
   );
 
   group('AuthenticatedRegistrationCoordinator', () {
-    test('registers once and persists metadata for every physical copy', () async {
+    test(
+      'registers once and persists metadata for every physical copy',
+      () async {
       final calls = <String>[];
       final operationIds = <String>[];
       Uint8List? savedCover;
@@ -129,7 +131,9 @@ void main() {
       expect(result.copyIds, ['copy-existing']);
     });
 
-    test('rejects bibliography mismatch before any durable operation', () async {
+    test(
+      'rejects bibliography mismatch before any durable operation',
+      () async {
       var called = false;
       final coordinator = AuthenticatedRegistrationCoordinator(
         registerCopies: (_) async {
@@ -153,7 +157,9 @@ void main() {
       expect(called, isFalse);
     });
 
-    test('reports partial inventory progress and deterministic retry identity', () async {
+    test(
+      'reports partial inventory progress and deterministic retry identity',
+      () async {
       final firstAttemptIds = <String>[];
       var shouldFail = true;
       final coordinator = AuthenticatedRegistrationCoordinator(
@@ -207,7 +213,9 @@ void main() {
       expect(retryIds, firstAttemptIds);
     });
 
-    test('reports cover failure after all copies have durable inventory', () async {
+    test(
+      'reports cover failure after all copies have durable inventory',
+      () async {
       final coordinator = AuthenticatedRegistrationCoordinator(
         registerCopies: (_) async => ['copy-1', 'copy-2'],
         saveInventory: ({
@@ -224,13 +232,23 @@ void main() {
         coordinator.execute(makePlan(cover: Uint8List.fromList([9]))),
         throwsA(
           isA<AuthenticatedRegistrationFailure>()
-              .having((e) => e.stage, 'stage', AuthenticatedRegistrationStage.cover)
-              .having((e) => e.completedInventoryCopyIds, 'completed', ['copy-1', 'copy-2']),
+              .having(
+                (e) => e.stage,
+                'stage',
+                AuthenticatedRegistrationStage.cover,
+              )
+              .having(
+                (e) => e.completedInventoryCopyIds,
+                'completed',
+                ['copy-1', 'copy-2'],
+              ),
         ),
       );
     });
 
-    test('does not report inventory complete when legacy history was dropped', () async {
+    test(
+      'does not report inventory complete when legacy history was dropped',
+      () async {
       final coordinator = AuthenticatedRegistrationCoordinator(
         registerCopies: (_) async => ['copy-1', 'copy-2'],
         saveInventory: ({
@@ -239,7 +257,8 @@ void main() {
           required operationId,
           required condition,
           required plan,
-        }) async => const AuthenticatedInventoryReceipt(historyPersisted: false),
+        }) async =>
+            const AuthenticatedInventoryReceipt(historyPersisted: false),
         saveCover: (_, _) async {},
       );
 
@@ -247,7 +266,11 @@ void main() {
         coordinator.execute(makePlan()),
         throwsA(
           isA<AuthenticatedRegistrationFailure>()
-              .having((e) => e.stage, 'stage', AuthenticatedRegistrationStage.inventory)
+              .having(
+                (e) => e.stage,
+                'stage',
+                AuthenticatedRegistrationStage.inventory,
+              )
               .having((e) => e.completedInventoryCopyIds, 'completed', isEmpty)
               .having((e) => e.cause, 'cause', isA<LibraryFailure>()),
         ),
