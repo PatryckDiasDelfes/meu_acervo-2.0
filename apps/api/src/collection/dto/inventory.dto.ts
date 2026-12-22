@@ -28,6 +28,11 @@ export class InventoryInput {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   @IsDateString({ strict: true })
   date!: string;
+
+  @ApiProperty({ type: [String], required: false, maxItems: 100 })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) @MaxLength(500, { each: true })
+  history?: string[];
 }
 
 export class BatchInput {
