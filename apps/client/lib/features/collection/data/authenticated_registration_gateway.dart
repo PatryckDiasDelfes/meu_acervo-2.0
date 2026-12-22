@@ -28,7 +28,8 @@ class AuthenticatedRegistrationGateway {
           body: {
             'editionId': registration.edition.id,
             'quantity': registration.quantity,
-            'initialShelf': registration.shelfId,
+            if (registration.shelfId != null)
+              'initialShelf': registration.shelfId,
           },
         );
         if (response is! Map || response['copyIds'] is! List) {
