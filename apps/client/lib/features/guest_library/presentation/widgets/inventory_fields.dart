@@ -2,94 +2,94 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/inventory.dart';
 import '../controllers/inventory_controller.dart';
+import '../../../catalog/presentation/widgets/book_registration_inventory_fields.dart';
 
-class InventoryFields extends StatelessWidget {
+class InventoryFields extends StatefulWidget {
   const InventoryFields(this.editor, {super.key});
   final InventoryEditor editor;
+
   @override
-  Widget build(BuildContext context) {
-    Widget field(
-      String label,
-      String initial,
-      ValueChanged<String> change, {
-      bool money = false,
-      bool number = false,
-    }) => Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: TextFormField(
-        initialValue: initial,
-        decoration: InputDecoration(labelText: label, counterText: ''),
-        maxLength: number ? 5 : 120,
-        keyboardType: money || number
-            ? const TextInputType.numberWithOptions(decimal: true)
-            : null,
-        onChanged: (v) => change(v.trim()),
-        validator: (v) {
-          if (money && cents(v ?? '') == null) {
-            return 'Use 29,90, sem separador de milhar.';
-          }
-          if (number &&
-              v != null &&
-              v.isNotEmpty &&
-              !RegExp(r'^\d+$').hasMatch(v)) {
-            return 'Use números inteiros.';
-          }
-          return null;
-        },
-      ),
+  State<InventoryFields> createState() => _InventoryFieldsState();
+}
+
+class _InventoryFieldsState extends State<InventoryFields> {
+  late final TextEditingController _source;
+  late final TextEditingController _paid;
+  late final TextEditingController _value;
+  late final TextEditingController _series;
+  late final TextEditingController _volume;
+  late final TextEditingController _total;
+  late String _date;
+
+  @override
+  void initState() {
+    super.initState();
+    final editor = widget.editor;
+    _source = TextEditingController(text: editor.source);
+    _paid = TextEditingController(
+      text: editor.paid == 0 ? '' : reais(editor.paid).substring(3),
     );
-    return ExpansionTile(
-      maintainState: true,
-      tilePadding: EdgeInsets.zero,
-      title: const Text('Aquisição, valor e série'),
-      children: [
-        field('Origem da aquisição', editor.source, (s) => editor.source = s),
-        StatefulBuilder(
-          builder: (context, refresh) => ListTile(
-            title: Text(
-              editor.date.isEmpty ? 'Data da aquisição' : editor.date,
-            ),
-            leading: const Icon(Icons.event),
-            onTap: () async {
-              final picked = await showDatePicker(
-                context: context,
-                firstDate: DateTime(1800),
-                lastDate: DateTime.now(),
-              );
-              if (context.mounted && picked != null) {
-                refresh(
-                  () => editor.date = picked.toIso8601String().split('T').first,
-                );
-              }
-            },
-          ),
-        ),
-        field(
-          'Preço pago por exemplar (R\$)',
-          editor.paid == 0 ? '' : reais(editor.paid).substring(3),
-          (v) => editor.paid = cents(v) ?? 0,
-          money: true,
-        ),
-        field(
-          'Avaliação por exemplar (R\$)',
-          editor.value == 0 ? '' : reais(editor.value).substring(3),
-          (v) => editor.value = cents(v) ?? 0,
-          money: true,
-        ),
-        field('Série', editor.series, (s) => editor.series = s),
-        field(
-          'Volume',
-          editor.volume == 0 ? '' : '${editor.volume}',
-          (s) => editor.volume = int.tryParse(s) ?? 0,
-          number: true,
-        ),
-        field(
-          'Total de volumes (opcional)',
-          editor.total == 0 ? '' : '${editor.total}',
-          (s) => editor.total = int.tryParse(s) ?? 0,
-          number: true,
-        ),
-      ],
+    _value = TextEditingController(
+      text: editor.value == 0 ? '' : reais(editor.value).substring(3),
     );
+    _series = TextEditingController(text: editor.series);
+    _volume = TextEditingController(
+      text: editor.volume == 0 ? '' : '${editor.volume}',
+    );
+    _total = TextEditingController(
+      text: editor.total == 0 ? '' : '${editor.total}',
+    );
+    _date = editor.date;
   }
+
+  Future<void> _chooseDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      firstDate: DateTime(1800),
+      lastDate: DateTime.now(),
+      initialDate: DateTime.tryParse(_date) ?? DateTime.now(),
+    );
+    if (!mounted || picked == null) return;
+    setState(() {
+      _date = picked.toIso8601String().split('T').first;
+      widget.editor.date = _date;
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final controller in [
+      _source,
+      _paid,
+      _value,
+      _series,
+      _volume,
+      _total,
+    ]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => BookRegistrationInventoryFields(
+    source: _source,
+    paid: _paid,
+    value: _value,
+    series: _series,
+    volume: _volume,
+    total: _total,
+    dateLabel: _date.isEmpty ? 'Data da aquisição' : _date,
+    onChooseDate: _chooseDate,
+    onSourceChanged: (value) => widget.editor.source = value.trim(),
+    onPaidChanged: (value) =>
+        widget.editor.paid = cents(value) ?? 0,
+    onValueChanged: (value) =>
+        widget.editor.value = cents(value) ?? 0,
+    onSeriesChanged: (value) => widget.editor.series = value.trim(),
+    onVolumeChanged: (value) =>
+        widget.editor.volume = int.tryParse(value) ?? 0,
+    onTotalChanged: (value) =>
+        widget.editor.total = int.tryParse(value) ?? 0,
+  );
 }

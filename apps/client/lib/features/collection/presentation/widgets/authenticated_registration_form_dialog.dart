@@ -9,6 +9,7 @@ import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/catalog/data/isbn.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_identity_fields.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
+import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_inventory_fields.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/manual_cover_actions.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_form_layout.dart';
 import 'package:meu_acervo/shared/widgets/collection_selector.dart';
@@ -60,7 +61,6 @@ class _AuthenticatedRegistrationFormDialogState
   final _form = GlobalKey<FormState>();
   late Edition _edition = widget.edition;
   bool _lookupLoading = false;
-  bool _manualEntryAvailable = false;
   String? _identityHint;
   late final _title = TextEditingController(text: _edition.title);
   late final _author = TextEditingController(text: _edition.author ?? '');
@@ -150,7 +150,6 @@ class _AuthenticatedRegistrationFormDialogState
     setState(() {
       _lookupLoading = true;
       _identityHint = null;
-      _manualEntryAvailable = false;
     });
     try {
       final edition = await widget.resolveEdition(
@@ -164,7 +163,6 @@ class _AuthenticatedRegistrationFormDialogState
         setState(() {
           _identityHint =
               'ISBN não encontrado. Você pode preencher os dados manualmente.';
-          _manualEntryAvailable = true;
         });
       } else {
         _applyEdition(edition);
@@ -174,7 +172,6 @@ class _AuthenticatedRegistrationFormDialogState
         setState(() {
           _identityHint =
               'Não foi possível consultar o ISBN. Você ainda pode preencher manualmente.';
-          _manualEntryAvailable = true;
         });
       }
     } finally {
@@ -305,7 +302,7 @@ class _AuthenticatedRegistrationFormDialogState
       try {
         final existing = await widget.library.editionCopies(
           selected,
-          widget.edition,
+          _edition,
           firstOnly: true,
         );
         if (!mounted || _destinationId != selected.id) return;
@@ -533,7 +530,7 @@ class _AuthenticatedRegistrationFormDialogState
                   hint: _identityHint,
                   search: _searchIsbn,
                 ),
-                if (_manualEntryAvailable && !widget.isEditing)
+                if (!widget.isEditing)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
@@ -587,67 +584,16 @@ class _AuthenticatedRegistrationFormDialogState
                     loading: _loadingShelves,
                     onChanged: (value) => setState(() => _shelf = value),
                   ),
-                const Divider(),
-                const Text('Aquisição, valor e série'),
-                TextFormField(
-                  controller: _source,
-                  maxLength: 120,
-                  decoration: const InputDecoration(
-                    labelText: 'Origem da aquisição',
-                  ),
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.event),
-                  title: Text(_date.isEmpty ? 'Data da aquisição' : _date),
-                  onTap: _saving ? null : _chooseDate,
-                ),
-                TextFormField(
-                  controller: _paid,
-                  decoration: const InputDecoration(
-                    labelText: 'Preço pago por exemplar (R\$)',
-                  ),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  validator: _validateMoney,
-                ),
-                TextFormField(
-                  controller: _value,
-                  decoration: const InputDecoration(
-                    labelText: 'Avaliação por exemplar (R\$)',
-                  ),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  validator: _validateMoney,
-                ),
-                TextFormField(
-                  controller: _series,
-                  maxLength: 120,
-                  decoration: const InputDecoration(labelText: 'Série'),
-                ),
-                TextFormField(
-                  controller: _volume,
-                  decoration: const InputDecoration(labelText: 'Volume'),
-                  keyboardType: TextInputType.number,
-                  validator: _validateInteger,
-                ),
-                TextFormField(
-                  controller: _total,
-                  decoration: const InputDecoration(
-                    labelText: 'Total de volumes (opcional)',
-                  ),
-                  keyboardType: TextInputType.number,
-                  validator: _validateInteger,
-                ),
-                TextFormField(
-                  controller: _history,
-                  minLines: 2,
-                  maxLines: 5,
-                  decoration: const InputDecoration(
-                    labelText: 'Histórico de aquisição (uma entrada por linha)',
-                  ),
+                BookRegistrationInventoryFields(
+                  source: _source,
+                  paid: _paid,
+                  value: _value,
+                  series: _series,
+                  volume: _volume,
+                  total: _total,
+                  history: _history,
+                  dateLabel: _date.isEmpty ? 'Data da aquisição' : _date,
+                  onChooseDate: _saving ? () {} : _chooseDate,
                 ),
                 const SizedBox(height: 14),
                 Row(
