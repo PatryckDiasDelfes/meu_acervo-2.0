@@ -3517,11 +3517,11 @@
             "type": "string"
           },
           "history": {
+            "maxItems": 100,
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "maxItems": 100
+            }
           }
         },
         "required": [
@@ -3568,6 +3568,10 @@
             "type": "number",
             "minimum": 1,
             "maximum": 1000
+          },
+          "initialShelf": {
+            "type": "string",
+            "format": "uuid"
           },
           "copyIds": {
             "type": "array",
