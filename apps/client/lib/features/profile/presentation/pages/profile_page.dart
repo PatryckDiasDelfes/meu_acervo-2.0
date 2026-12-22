@@ -1,3 +1,4 @@
+import '../widgets/profile_roles.dart';
 import '../widgets/featured_work_card.dart';
 import '../widgets/profile_identity_editor.dart';
 import '../widgets/profile_cover_scope.dart';
@@ -98,6 +99,16 @@ class _ProfileContent extends StatelessWidget {
                         Text(
                           '${social.following.length} seguindo',
                           style: theme.textTheme.labelLarge,
+                        ),
+                      ],
+                      if (session.session?.user.id case final owner?) ...[
+                        const SizedBox(height: 12),
+                        ProfileRoles(
+                          key: ValueKey(('roles', owner, session.isAdmin)),
+                          isAdmin: session.isAdmin,
+                          isCatalogModerator: session.isCatalogModerator,
+                          isSocialModerator: session.isSocialModerator,
+                          isPremiumAdmin: session.isPremiumAdmin,
                         ),
                       ],
                       const SizedBox(height: 12),

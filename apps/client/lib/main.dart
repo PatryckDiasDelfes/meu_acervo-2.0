@@ -19,6 +19,8 @@ import 'package:meu_acervo/core/config/app_config.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/core/theme/app_theme.dart';
 import 'package:meu_acervo/core/theme/theme_controller.dart';
+import 'package:meu_acervo/features/admin/data/admin_repository.dart';
+import 'package:meu_acervo/features/admin/domain/repositories/admin_repository.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
 import 'package:meu_acervo/features/contributions/data/datasources/contributions_remote_datasource.dart';
 import 'package:meu_acervo/features/contributions/data/repositories/rest_contributions_repository.dart';
@@ -218,6 +220,7 @@ class _MeuAcervoAppState extends State<MeuAcervoApp> {
     child: MultiProvider(
       providers: [
         Provider<AcervoApi>.value(value: _api),
+        Provider<AdminRepository>(create: (_) => RestAdminRepository(_api)),
         Provider<WorkspaceCatalog>(
           create: (_) => WorkspaceCatalogDataSource(_api),
         ),

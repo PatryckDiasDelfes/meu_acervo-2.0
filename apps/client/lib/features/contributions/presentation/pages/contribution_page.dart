@@ -41,13 +41,9 @@ class _ContributionsPageState extends State<ContributionsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final moderator =
-        context
-            .read<SessionController>()
-            .session
-            ?.user
-            .appMetadata['meu_acervo_catalog_moderator'] ==
-        true;
+    final moderator = context.select<SessionController, bool>(
+      (session) => session.isCatalogModerator,
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Solicitações do catálogo')),

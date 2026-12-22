@@ -52,6 +52,10 @@ class SessionController extends ChangeNotifier {
   bool get isPremiumAdmin =>
       session?.user.appMetadata['meu_acervo_premium_admin'] == true;
   bool get isAdmin => session?.user.appMetadata['meu_acervo_admin'] == true;
+  bool get isCatalogModerator =>
+      session?.user.appMetadata['meu_acervo_catalog_moderator'] == true;
+  bool get isSocialModerator =>
+      session?.user.appMetadata['meu_acervo_social_moderator'] == true;
 
   Future<void> refreshSession() async {
     await _auth.refreshSession();
