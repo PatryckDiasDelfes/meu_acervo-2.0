@@ -186,22 +186,6 @@ class _WorkspacePageState extends State<WorkspacePage>
     final target = library.selected;
     if (target == null) return;
     try {
-      final existing = await library.editionCopies(target, edition, firstOnly: true);
-      if (!mounted || library.selected?.id != target.id) return;
-      if (existing.isNotEmpty) {
-        final proceed = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Edição já cadastrada'),
-            content: Text('Já existem exemplares de ${edition.title} neste acervo. Deseja adicionar mais?'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Adicionar exemplar')),
-            ],
-          ),
-        );
-        if (!mounted || proceed != true) return;
-      }
       final saved = await showDialog<bool>(
         context: context,
         builder: (_) => AuthenticatedRegistrationFormDialog(
@@ -213,7 +197,7 @@ class _WorkspacePageState extends State<WorkspacePage>
       if (!mounted || saved != true) return;
       if (_controller.catalogDialogOpen) Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${edition.title} salvo em ${target.name}.')),
+        const SnackBar(content: Text('Cadastro concluído. Confira o acervo de destino.')),
       );
     } on LibraryFailure catch (failure) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
