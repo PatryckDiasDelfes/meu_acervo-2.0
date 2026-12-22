@@ -1,5 +1,6 @@
 import '../isbn.dart';
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:meu_acervo/core/network/acervo_api.dart';
@@ -42,6 +43,22 @@ class RestCoverRepository implements CoverRepository, CatalogCoverRepository {
       // A full disk must not prevent displaying a successful response.
     }
     return result;
+  }
+
+  @override
+  Future<void> save(String editionId, Uint8List bytes) async {
+    if (bytes.isEmpty) {
+      throw const LibraryFailure('Escolha uma imagem de capa válida.');
+    }
+    await _api.request(
+      'catalog/editions/$editionId/cover',
+      body: {'data': base64Encode(bytes)},
+    );
+    try {
+      await storeCover?.call(editionId, bytes);
+    } catch (_) {
+      // A successful remote save must not fail because the local cache is full.
+    }
   }
 
   @override
