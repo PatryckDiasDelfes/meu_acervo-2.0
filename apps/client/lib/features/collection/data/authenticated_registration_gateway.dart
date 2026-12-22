@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/catalog/domain/repositories/cover_repository.dart';
 import 'offline_library.dart';
+import '../domain/authenticated_registration_executor.dart';
 
 import 'authenticated_book_registration_adapter.dart';
 import 'authenticated_registration_coordinator.dart';
@@ -11,7 +12,8 @@ import 'authenticated_registration_coordinator.dart';
 /// OfflineLibrary command queue. Android uses the encrypted vault; Web retains
 /// the existing Hive persistence fallback. Commands are issued in coordinator
 /// order: registration, each copy's inventory, then the edition cover.
-class AuthenticatedRegistrationGateway {
+class AuthenticatedRegistrationGateway
+    implements AuthenticatedRegistrationExecutor {
   const AuthenticatedRegistrationGateway({
     required this.api,
     required this.covers,
