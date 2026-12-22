@@ -23,6 +23,7 @@ class AuthenticatedRegistrationGateway
   final AcervoApi api;
   final CoverUploadRepository covers;
 
+  @override
   Future<AuthenticatedRegistrationResult> execute(
     AuthenticatedRegistrationPlan plan,
   ) async {
@@ -78,8 +79,9 @@ class AuthenticatedRegistrationGateway
       saveCover: (String editionId, Uint8List bytes) =>
           covers.save(editionId, bytes),
     );
-    if (api is OfflineLibrary) {
-      final result = await api.withQueuedCommands(
+    final offline = api;
+    if (offline is OfflineLibrary) {
+      final result = await offline.withQueuedCommands(
         () => coordinator.execute(plan),
       );
       return AuthenticatedRegistrationResult(
