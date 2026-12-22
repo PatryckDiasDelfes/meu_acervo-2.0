@@ -1,23 +1,15 @@
-/// Domain rules for registering physical copies in a collection.
+import 'package:meu_acervo/features/catalog/domain/book_registration_policy.dart';
+
+/// Backwards-compatible facade for authenticated registration callers.
 class RegistrationPolicy {
   const RegistrationPolicy._();
 
-  static const int minimumQuantity = 1;
-  static const int maximumQuantity = 1000;
+  static const int minimumQuantity = BookRegistrationPolicy.minimumQuantity;
+  static const int maximumQuantity = BookRegistrationPolicy.maximumQuantity;
 
-  static String? validateQuantity(String value) {
-    final quantity = int.tryParse(value);
-    if (quantity == null ||
-        quantity < minimumQuantity ||
-        quantity > maximumQuantity) {
-      return 'Informe uma quantidade entre 1 e 1.000.';
-    }
-    return null;
-  }
+  static String? validateQuantity(String value) =>
+      BookRegistrationPolicy.validateQuantity(value);
 
-  static int parseQuantity(String value) {
-    final error = validateQuantity(value);
-    if (error != null) throw FormatException(error, value);
-    return int.parse(value);
-  }
+  static int parseQuantity(String value) =>
+      BookRegistrationPolicy.parseQuantity(value);
 }
