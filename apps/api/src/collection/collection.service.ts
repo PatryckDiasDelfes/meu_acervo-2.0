@@ -12,6 +12,7 @@ import { PAGE_SIZE } from '../catalog/catalog.constants.js';
 import { CopiesQuery } from './dto/copies-query.dto.js';
 import { Registration } from './dto/registration.dto.js';
 import { RegistrationInput } from './dto/registration-input.dto.js';
+import { decodeInventoryHistory, encodeInventoryHistory } from './inventory-history.js';
 
 @Injectable()
 export class CollectionService {
@@ -58,7 +59,8 @@ export class CollectionService {
           coalesce(a.series,'') series,coalesce(a.volume,0) volume,coalesce(a.total,0) total,
           coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
           coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,
-          coalesce(h.condition,'') condition
+          coalesce(h.condition,'') condition,
+          coalesce(a.note,(select (payload->'inventory'->'history')::text from collection.imported_copy_payloads where copy_id=c.id and owner_id=c.owner_id),'') as "historyPayload"
 ) i) as inventory
            from collection.copies c
            join collection.registrations r on r.id = c.registration_id
@@ -82,8 +84,16 @@ export class CollectionService {
         from signed order by id`,
         [acervo, input.after ?? null, input.known],
       );
-      const items = rows.slice(0, 500).map(({ id, digest, payload }) =>
-        payload === null ? { id, digest } : { ...payload, digest });
+      const items = rows.slice(0, 500).map(({ id, digest, payload }) => {
+        if (payload?.inventory) {
+          const { historyPayload, ...inventory } = payload.inventory;
+          payload.inventory = {
+            ...inventory,
+            history: decodeInventoryHistory(historyPayload),
+          };
+        }
+        return payload === null ? { id, digest } : { ...payload, digest };
+      });
       return { items, next: rows.length > 500 ? rows[499].id : null };
     });
   }
@@ -173,7 +183,8 @@ export class CollectionService {
           coalesce(a.series,'') series,coalesce(a.volume,0) volume,coalesce(a.total,0) total,
           coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
           coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,
-          coalesce(h.condition,'') condition
+          coalesce(h.condition,'') condition,
+          coalesce(a.note,'') as "historyPayload"
           from collection.copies c join collection.registrations r on r.id=c.registration_id
           join catalog.editions e on e.id=r.edition_id join catalog.works w on w.id=e.work_id
           left join collection.copy_locations l on l.copy_id=c.id
@@ -185,7 +196,11 @@ export class CollectionService {
           order by w.title,c.id limit 200 offset $3`,
         [acervo, copy ?? null, offset],
       );
-      if (!copy) return rows;
+      const inventoryRows = rows.map(({ historyPayload, ...row }) => ({
+        ...row,
+        history: decodeInventoryHistory(historyPayload),
+      }));
+      if (!copy) return inventoryRows;
       if (!rows.length) throw new NotFoundException('Exemplar não encontrado.');
       const history = await db.query(
         `select recorded_at::date as day,origin,acquired_at::text as date,paid_value,h.condition,avg_value
@@ -202,15 +217,18 @@ export class CollectionService {
         [owner, copy],
       );
       return {
-        ...rows[0],
+        ...inventoryRows[0],
         events: history.rows,
-        history: imported.rows[0]?.history ?? [],
+        history: inventoryRows[0].history.length
+          ? inventoryRows[0].history
+          : imported.rows[0]?.history ?? [],
       };
     });
   }
 
   saveInventory(owner: string, acervo: string, copy: string, id: string, input: InventoryInput) {
     const { volume, total, paid, value, date, condition, source } = input;
+    const historyNote = encodeInventoryHistory(input.history);
     const series = input.series.trim();
     if (series ? !volume || (total && total < volume) : volume || total)
       throw new BadRequestException('Confira a série e o volume.');
@@ -221,15 +239,17 @@ export class CollectionService {
         [copy, acervo],
       );
       if (!found.rowCount) throw new NotFoundException('Exemplar não encontrado.');
-      const prior = await db.query('select copy_id from collection.acquisition_history where id=$1', [id]);
+      const prior = await db.query('select copy_id,note from collection.acquisition_history where id=$1', [id]);
       if (prior.rowCount) {
-        if (prior.rows[0].copy_id !== copy.toLowerCase()) throw new ConflictException('Registro em uso.');
+        if (prior.rows[0].copy_id !== copy.toLowerCase() || prior.rows[0].note !== historyNote) {
+          throw new ConflictException('Registro em uso com dados diferentes.');
+        }
         return { id };
       }
       await db.query(
-        `insert into collection.acquisition_history(id,owner_id,copy_id,series,volume,total,paid_value,origin,acquired_at)
-        values($1,$2,$3,$4,$5,$6,$7::numeric/100,$8,$9)`,
-        [id, owner, copy, series, volume, total, paid, source, date || null],
+        `insert into collection.acquisition_history(id,owner_id,copy_id,series,volume,total,paid_value,origin,acquired_at,note)
+        values($1,$2,$3,$4,$5,$6,$7::numeric/100,$8,$9,$10)`,
+        [id, owner, copy, series, volume, total, paid, source, date || null, historyNote],
       );
       await db.query(
         'insert into collection.item_condition_history(id,owner_id,copy_id,condition) values($1,$2,$3,$4)',
