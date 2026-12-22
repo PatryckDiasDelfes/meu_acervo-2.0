@@ -253,6 +253,7 @@ class OfflineLibrary extends ChangeNotifier
   DateTime? get lastRefresh => _lastRefresh;
   List<String> get actions => [for (final op in _queue) _action(op['path'])];
   String _action(String path) {
+    if (path.endsWith('/cover')) return 'Salvar capa';
     if (path.contains('contributions')) return 'Criar edição';
     if (path.contains('registrations')) return 'Cadastrar exemplares';
     if (path.contains('/revisions/')) return 'Atualizar exemplar';
@@ -490,6 +491,9 @@ class OfflineLibrary extends ChangeNotifier
 
     final collection =
         path.startsWith('$root/') && parts.length >= 3 && !parts.contains('');
+    final coverCommand = path.startsWith('catalog/editions/') &&
+        parts.length == 4 &&
+        parts[3] == 'cover';
     final copy = collection && parts.length == 6 && parts[3] == 'copies';
     if (body != null) {
       final validCommand =
@@ -511,6 +515,7 @@ class OfflineLibrary extends ChangeNotifier
             _ => false,
           };
       if (!validCommand &&
+          !coverCommand &&
           !(path.startsWith('catalog/contributions/') &&
               parts.length == 3 &&
               parts.last.isNotEmpty)) {
@@ -518,8 +523,20 @@ class OfflineLibrary extends ChangeNotifier
       }
       return _command(path, parts, body);
     }
+    if (body == null && coverCommand) {
+      if (!offline && pending == 0) {
+        return remote.request(
+          path,
+          bytes: bytes,
+          acceptMissing: acceptMissing,
+          timeout: timeout,
+        );
+      }
+      return _vault?.readCover(parts[2]);
+    }
     if (path != root &&
         path != 'catalog/editions' &&
+        !coverCommand &&
         !(collection &&
             parts.length == 4 &&
             const {'copies', 'inventory', 'shelves'}.contains(parts.last)) &&
