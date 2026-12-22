@@ -68,7 +68,7 @@ class _InventoryRecordPageState extends State<InventoryRecordPage> {
                       ? null
                       : () async {
                           final saved = await widget.onEdit!();
-                          if (!mounted) return;
+                          if (!context.mounted) return;
                           if (saved) Navigator.pop(context);
                         },
                   icon: const Icon(Icons.edit_outlined),
