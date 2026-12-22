@@ -21,6 +21,7 @@ import '../widgets/workspace_edition_flow.dart';
 import '../widgets/workspace_inventory_flow.dart';
 import '../widgets/workspace_library_view.dart';
 import '../widgets/workspace_registration_dialogs.dart';
+import '../widgets/authenticated_registration_form_dialog.dart';
 import '../widgets/workspace_sync_action.dart';
 
 class WorkspacePage extends StatefulWidget {
@@ -179,16 +180,50 @@ class _WorkspacePageState extends State<WorkspacePage>
     }
   }
 
-  Future<void> _register(Edition edition) =>
-      WorkspaceRegistrationDialogs.registerEdition(
+  Future<void> _register(Edition edition) async {
+    final library = _controller.library;
+    final target = library.selected;
+    if (target == null) return;
+    try {
+      final existing = await library.editionCopies(target, edition, firstOnly: true);
+      if (!mounted || library.selected?.id != target.id) return;
+      if (existing.isNotEmpty) {
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Edição já cadastrada'),
+            content: Text('Já existem exemplares de ${edition.title} neste acervo. Deseja adicionar mais?'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Adicionar exemplar')),
+            ],
+          ),
+        );
+        if (!mounted || proceed != true) return;
+      }
+      final saved = await showDialog<bool>(
         context: context,
-        edition: edition,
-        store: _controller.store,
-        catalogDialogOpen: _controller.catalogDialogOpen,
-        openCatalog: () {
-          if (mounted) _openCatalog(_controller.library);
-        },
+        builder: (_) => AuthenticatedRegistrationFormDialog(
+          edition: edition,
+          library: library,
+          registration: _controller.registration,
+        ),
       );
+      if (!mounted || saved != true) return;
+      if (_controller.catalogDialogOpen) Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${edition.title} salvo em ${target.name}.')),
+      );
+    } on LibraryFailure catch (failure) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failure.message)),
+      );
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível preparar o cadastro.')),
+      );
+    }
+  }
 
   Future<void> _transfer(Acervo acervo) async {
     final changed = await showDialog<bool>(
