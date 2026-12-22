@@ -60,7 +60,9 @@ export class CollectionService {
           coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
           coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,
           coalesce(h.condition,'') condition,
-          coalesce(a.history,(select payload->'inventory'->'history' from collection.imported_copy_payloads where copy_id=c.id and owner_id=c.owner_id),'[]'::jsonb) as "historyPayload"
+          case when a.history <> '[]'::jsonb then a.history
+            else coalesce((select payload->'inventory'->'history' from collection.imported_copy_payloads where copy_id=c.id and owner_id=c.owner_id),'[]'::jsonb)
+          end as "historyPayload"
 ) i) as inventory
            from collection.copies c
            join collection.registrations r on r.id = c.registration_id
@@ -211,7 +213,9 @@ export class CollectionService {
           coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
           coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,
           coalesce(h.condition,'') condition,
-          coalesce(a.history,(select payload->'inventory'->'history' from collection.imported_copy_payloads where copy_id=c.id and owner_id=c.owner_id),'[]'::jsonb) as "historyPayload"
+          case when a.history <> '[]'::jsonb then a.history
+            else coalesce((select payload->'inventory'->'history' from collection.imported_copy_payloads where copy_id=c.id and owner_id=c.owner_id),'[]'::jsonb)
+          end as "historyPayload"
           from collection.copies c join collection.registrations r on r.id=c.registration_id
           join catalog.editions e on e.id=r.edition_id join catalog.works w on w.id=e.work_id
           left join collection.copy_locations l on l.copy_id=c.id
