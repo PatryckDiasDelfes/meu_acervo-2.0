@@ -218,7 +218,7 @@ class _WorkspacePageState extends State<WorkspacePage>
     final target = library.selected;
     if (target == null) return false;
     try {
-      final saved = await showDialog<bool>(
+      final saved = await showDialog<AuthenticatedRegistrationDialogResult>(
         context: context,
         builder: (_) => AuthenticatedRegistrationFormDialog(
           edition: copy.edition,
