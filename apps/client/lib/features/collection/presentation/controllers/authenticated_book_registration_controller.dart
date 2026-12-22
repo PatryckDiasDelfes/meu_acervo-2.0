@@ -85,6 +85,9 @@ class AuthenticatedBookRegistrationController extends ChangeNotifier {
     } on LibraryFailure catch (failure) {
       error = failure.message;
       rethrow;
+    } on AuthenticatedRegistrationFailure catch (failure) {
+      error = 'Falha na etapa ${failure.stage}: ${failure.cause}';
+      rethrow;
     } catch (_) {
       error = 'Não foi possível concluir o cadastro do exemplar.';
       rethrow;
