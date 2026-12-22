@@ -394,6 +394,7 @@ class _WorkspacePageState extends State<WorkspacePage>
       }
     }
   }
+
   Future<void> _inventory(LibraryController library, bool organize) =>
       WorkspaceInventoryFlow.openInventory(
         context: context,
