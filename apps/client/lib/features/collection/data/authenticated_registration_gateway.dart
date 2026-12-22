@@ -18,7 +18,7 @@ class AuthenticatedRegistrationGateway {
   });
 
   final AcervoApi api;
-  final CoverRepository covers;
+  final CoverUploadRepository covers;
 
   Future<AuthenticatedRegistrationResult> execute(
     AuthenticatedRegistrationPlan plan,
