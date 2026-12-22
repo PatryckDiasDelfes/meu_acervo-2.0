@@ -97,14 +97,20 @@ void main() {
 
     final result = await gateway.execute(plan);
 
-    expect(events, [
+    expect(events, hasLength(4));
+    expect(
+      events[0],
       'collection/acervos/collection-1/registrations/registration-1',
-      'collection/acervos/collection-1/copies/copy-1/inventory/',
-      'collection/acervos/collection-1/copies/copy-2/inventory/',
-      'cover:edition-1',
-    ].map((event) => event.endsWith('/inventory/')
-        ? api.requests.firstWhere((request) => request.path.contains('/inventory/') && request.path.contains('copy-1')).path
-        : event).toList());
+    );
+    expect(
+      events[1],
+      startsWith('collection/acervos/collection-1/copies/copy-1/inventory/'),
+    );
+    expect(
+      events[2],
+      startsWith('collection/acervos/collection-1/copies/copy-2/inventory/'),
+    );
+    expect(events[3], 'cover:edition-1');
     expect(api.requests, hasLength(3));
     expect(api.requests[1].body?['history'], [
       'Compra registrada',
