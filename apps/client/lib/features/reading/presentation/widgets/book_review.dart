@@ -135,7 +135,7 @@ class _BookReviewState extends State<BookReview> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Sobre o livro', style: Theme.of(context).textTheme.titleMedium),
+          Text('Minha resenha', style: Theme.of(context).textTheme.titleMedium),
           if (_review.isNotEmpty) Text(_review),
           if (_loadFailed)
             TextButton(

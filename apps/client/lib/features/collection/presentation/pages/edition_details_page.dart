@@ -53,9 +53,6 @@ class EditionDetailsPage extends StatelessWidget {
                   children: [
                     Text(edition.title, style: text.headlineSmall),
                     if (edition.author != null) Text(edition.author!),
-                    Text(edition.label),
-                    if (edition.publisher != null) Text(edition.publisher!),
-                    if (edition.isbn != null) Text('ISBN ${edition.isbn}'),
                     TextButton(
                       onPressed: () => choose(EditionAction.cover),
                       child: const Text('Alterar capa'),
@@ -71,7 +68,7 @@ class EditionDetailsPage extends StatelessWidget {
             icon: const Icon(Icons.edit_outlined),
             label: const Text('Editar informações'),
           ),
-          const Text('Alterações no catálogo são enviadas para análise.'),
+          const SizedBox(height: 12),
           if (accountId case final owner?)
             BookReadingProfile(storageId: 'account:$owner:${edition.id}'),
           if (accountId case final owner?)
@@ -82,17 +79,10 @@ class EditionDetailsPage extends StatelessWidget {
               editionId: edition.id,
             ),
           const SizedBox(height: 12),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.info_outline),
-              title: const Text('Origem dos metadados'),
-              subtitle: Text(switch (edition.metadataOrigin) {
-                'external' when edition.metadataSources.isNotEmpty =>
-                  'Fontes que retornaram dados: ${edition.metadataSources.map(_metadataSourceLabel).join(', ')}',
-                'manual' => 'Cadastro preenchido manualmente.',
-                _ => 'Origem não registrada para esta edição.',
-              }),
-            ),
+          OutlinedButton.icon(
+            onPressed: () => choose(EditionAction.reading),
+            icon: const Icon(Icons.menu_book_outlined),
+            label: const Text('Acompanhar leitura desta obra'),
           ),
           const SizedBox(height: 18),
           Text('Exemplares (${copies.length})', style: text.titleLarge),
@@ -101,23 +91,21 @@ class EditionDetailsPage extends StatelessWidget {
               child: ListTile(
                 title: Text('Exemplar ${i + 1}'),
                 subtitle: Text(copy.shelf ?? 'Sem estante'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Mover para a lixeira',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => choose(EditionAction.archive, copy),
+                trailing: PopupMenuButton<EditionAction>(
+                  tooltip: 'Ações do exemplar ${i + 1}',
+                  onSelected: (action) => choose(action, copy),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: EditionAction.edit,
+                      child: Text('Organizar exemplar'),
                     ),
-                    IconButton(
-                      tooltip: 'Histórico e valores',
-                      icon: const Icon(Icons.history),
-                      onPressed: () => choose(EditionAction.history, copy),
+                    PopupMenuItem(
+                      value: EditionAction.history,
+                      child: Text('Histórico e valores'),
                     ),
-                    IconButton(
-                      tooltip: 'Organizar exemplar',
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => choose(EditionAction.edit, copy),
+                    PopupMenuItem(
+                      value: EditionAction.archive,
+                      child: Text('Mover para a lixeira'),
                     ),
                   ],
                 ),
@@ -125,15 +113,36 @@ class EditionDetailsPage extends StatelessWidget {
               ),
             ),
           OutlinedButton.icon(
-            onPressed: () => choose(EditionAction.reading),
-            icon: const Icon(Icons.menu_book_outlined),
-            label: const Text('Acompanhar leitura desta obra'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
             onPressed: () => choose(EditionAction.add),
             icon: const Icon(Icons.add),
             label: const Text('Adicionar exemplar'),
+          ),
+          const SizedBox(height: 12),
+          ExpansionTile(
+            title: const Text('Dados da edição'),
+            children: [
+              ListTile(title: Text(edition.label)),
+              if (edition.publisher != null)
+                ListTile(title: Text(edition.publisher!)),
+              if (edition.isbn != null)
+                ListTile(title: Text('ISBN ${edition.isbn}')),
+              ListTile(
+                title: const Text('Origem dos metadados'),
+                subtitle: Text(switch (edition.metadataOrigin) {
+                  'external' when edition.metadataSources.isNotEmpty =>
+                    edition.metadataSources
+                        .map(_metadataSourceLabel)
+                        .join(', '),
+                  'manual' => 'Cadastro preenchido manualmente.',
+                  _ => 'Origem não registrada para esta edição.',
+                }),
+              ),
+              const ListTile(
+                title: Text(
+                  'Alterações no catálogo são enviadas para análise.',
+                ),
+              ),
+            ],
           ),
         ],
       ),

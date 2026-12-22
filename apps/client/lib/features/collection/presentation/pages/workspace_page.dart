@@ -269,7 +269,7 @@ class _WorkspacePageState extends State<WorkspacePage>
       name: preview?.collection.name ?? library.selected?.name ?? 'Meu Acervo',
       actions: [
         IconButton(
-          tooltip: 'Consultar catálogo',
+          tooltip: 'Consultar catálogo global',
           onPressed: () => _openCatalog(library),
           icon: const Icon(Icons.search),
         ),
@@ -295,7 +295,7 @@ class _WorkspacePageState extends State<WorkspacePage>
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 12),
                   child: Text(
-                    'Prévia do acervo. A sincronização habilita a organização dos livros.',
+                    'Aguarde a sincronização inicial para adicionar ou organizar livros.',
                   ),
                 ),
                 if (store != null)

@@ -25,11 +25,13 @@ class LibraryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: LibraryAppBar(name: name, actions: actions),
-    floatingActionButton: FloatingActionButton.extended(
-      onPressed: add,
-      icon: const Icon(Icons.add),
-      label: Text(empty ? 'Adicionar primeiro livro' : 'Adicionar livro'),
-    ),
+    floatingActionButton: add == null
+        ? null
+        : FloatingActionButton.extended(
+            onPressed: add,
+            icon: const Icon(Icons.add),
+            label: Text(empty ? 'Adicionar primeiro livro' : 'Adicionar livro'),
+          ),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
@@ -116,6 +118,26 @@ class _LibraryHeaderState extends State<LibraryHeader> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (w.searchable) ...[
+          TextFormField(
+            controller: field,
+            textInputAction: TextInputAction.search,
+            decoration: const InputDecoration(
+              labelText: 'Buscar no meu acervo',
+              hintText: 'Título, autor, ISBN ou estante',
+              prefixIcon: Icon(Icons.search),
+            ),
+            onFieldSubmitted: submit,
+            onChanged: (text) {
+              timer?.cancel();
+              timer = Timer(
+                const Duration(milliseconds: 180),
+                () => submit(text),
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+        ],
         Text(w.status),
         if (w.batch != null || w.organize != null || w.summary != null)
           Wrap(
@@ -174,22 +196,6 @@ class _LibraryHeaderState extends State<LibraryHeader> {
         ...w.messages,
         if (w.empty) const LibraryNotice(message: 'Seu acervo está vazio.'),
         if (w.searchable) ...[
-          TextFormField(
-            controller: field,
-            textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(
-              labelText: 'Título, autor, ISBN ou estante',
-              prefixIcon: Icon(Icons.search),
-            ),
-            onFieldSubmitted: submit,
-            onChanged: (text) {
-              timer?.cancel();
-              timer = Timer(
-                const Duration(milliseconds: 180),
-                () => submit(text),
-              );
-            },
-          ),
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 6,

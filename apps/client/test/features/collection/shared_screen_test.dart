@@ -134,7 +134,7 @@ void main() {
             'Organizar',
             'Resumo',
             if (populated) ...[
-              'Título, autor, ISBN ou estante',
+              'Buscar no meu acervo',
               'Estantes',
               'Título A–Z',
               'Aurora',

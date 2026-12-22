@@ -35,7 +35,6 @@ class BookDetailsPage extends StatelessWidget {
                   children: [
                     Text(book.title, style: styles.headlineSmall),
                     Text(book.author),
-                    if (book.isbn.isNotEmpty) Text('ISBN ${book.isbn}'),
                   ],
                 ),
               ),
@@ -54,42 +53,65 @@ class BookDetailsPage extends StatelessWidget {
           Text('Exemplares (${group.length})', style: styles.titleLarge),
           for (final (i, copy) in group.indexed)
             Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    title: Text('Exemplar ${i + 1}'),
-                    subtitle: Text(
-                      [
-                        copy.location.isEmpty ? 'Sem estante' : copy.location,
-                        copy.condition,
-                      ].where((s) => s.isNotEmpty).join(' · '),
+              child: ListTile(
+                title: Text('Exemplar ${i + 1}'),
+                subtitle: Text(
+                  [
+                    copy.location.isEmpty ? 'Sem estante' : copy.location,
+                    copy.condition,
+                  ].where((s) => s.isNotEmpty).join(' · '),
+                ),
+                onTap: () => choose(CopyAction.edit, copy),
+                trailing: PopupMenuButton<String>(
+                  tooltip: 'Ações do exemplar ${i + 1}',
+                  onSelected: (action) {
+                    switch (action) {
+                      case 'edit':
+                        choose(CopyAction.edit, copy);
+                      case 'remove':
+                        choose(CopyAction.remove, copy);
+                      case 'history':
+                        showDialog<void>(
+                          context: context,
+                          builder: (_) => AlertDialog(
+                            title: const Text('Histórico do exemplar'),
+                            scrollable: true,
+                            content: Column(
+                              children: [
+                                for (final event
+                                    in copy.inventory.history.reversed)
+                                  ListTile(title: Text(event)),
+                              ],
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(
+                                  context,
+                                  rootNavigator: true,
+                                ).pop(),
+                                child: const Text('Fechar'),
+                              ),
+                            ],
+                          ),
+                        );
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: Text('Editar exemplar'),
                     ),
-                    onTap: () => choose(CopyAction.edit, copy),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'Editar exemplar',
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () => choose(CopyAction.edit, copy),
-                        ),
-                        IconButton(
-                          tooltip: 'Remover exemplar',
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => choose(CopyAction.remove, copy),
-                        ),
-                      ],
+                    if (copy.inventory.history.isNotEmpty)
+                      const PopupMenuItem(
+                        value: 'history',
+                        child: Text('Histórico'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'remove',
+                      child: Text('Remover exemplar'),
                     ),
-                  ),
-                  if (copy.inventory.history.isNotEmpty)
-                    ExpansionTile(
-                      title: const Text('Histórico'),
-                      children: [
-                        for (final event in copy.inventory.history.reversed)
-                          ListTile(title: Text(event)),
-                      ],
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           OutlinedButton.icon(
@@ -97,6 +119,11 @@ class BookDetailsPage extends StatelessWidget {
             icon: const Icon(Icons.add),
             label: const Text('Adicionar exemplar'),
           ),
+          if (book.isbn.isNotEmpty)
+            ExpansionTile(
+              title: const Text('Dados da edição'),
+              children: [ListTile(title: Text('ISBN ${book.isbn}'))],
+            ),
         ],
       ),
     );
