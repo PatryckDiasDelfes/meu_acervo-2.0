@@ -140,6 +140,24 @@ Invariantes obrigatórias:
 - [ ] Dados legados do visitante e da conta continuam legíveis.
 - [ ] Testes e builds Android/Web aprovados.
 
+## 10. Registro de implementação
+
+### Etapa 1 — contrato inicial e política compartilhada
+
+**Estado:** implementado na branch; validação automatizada ainda pendente.
+
+- Criado `catalog/domain/book_registration_policy.dart` como fonte única dos limites e da validação de quantidade.
+- `collection/domain/registration_policy.dart` permanece como fachada compatível, delegando à política compartilhada.
+- O formulário visitante passou a consumir diretamente a mesma política, preservando limites e mensagem de validação.
+- Criado `catalog/domain/entities/book_registration_draft.dart`, modelo neutro para transportar dados de cadastro/edição sem dependência de persistência ou sessão.
+- Criados testes unitários para limites inclusivos, valores inválidos e rejeição no parse.
+- Não houve alteração de migrations, RLS, grants, funções, tabelas ou dados Supabase.
+- Não houve substituição da tela visitante nem remoção do fluxo autenticado antigo.
+
+**Ainda não concluído nesta etapa:** o modelo neutro ainda não substituiu o record de retorno do formulário visitante nem está ligado aos adaptadores de persistência. Essa ligação exige mapear e testar todos os consumidores do retorno e os formatos de capa/inventário antes de mudar contratos existentes.
+
+**Validação:** os arquivos foram gravados na branch e precisam de execução local de `flutter test`, análise estática e builds Android/Web. Até esses comandos serem executados, a etapa não deve ser considerada aprovada.
+
 ## 9. Restrições desta implementação
 
 - Não alterar a `main` diretamente.
