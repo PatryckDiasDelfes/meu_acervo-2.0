@@ -101,6 +101,29 @@ void main() {
       expect(plan.requiresBibliographicReview, isTrue);
     });
 
+    test('allows an explicitly reviewed bibliography mismatch', () {
+      final plan = AuthenticatedBookRegistrationAdapter.prepare(
+        draft: BookRegistrationDraft(
+          title: 'Título digitado',
+          author: 'Autoria',
+          isbn: '9780000000000',
+          destinationId: 'collection-1',
+          shelf: '',
+          quantity: 1,
+          condition: '',
+          inventory: const RegistrationInventory(),
+          bibliographicReviewApproved: true,
+        ),
+        edition: edition,
+        shelfOptions: const {},
+        registrationId: 'registration-1',
+      );
+
+      expect(plan.requiresBibliographicReview, isFalse);
+      expect(plan.bibliographicReviewApproved, isTrue);
+      expect(plan.bibliography.title, 'Título digitado');
+    });
+
     test('allows registration without a shelf', () {
       final plan = AuthenticatedBookRegistrationAdapter.prepare(
         draft: draft(shelf: ''),
