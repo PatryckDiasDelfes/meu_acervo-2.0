@@ -128,6 +128,19 @@ class _AuthenticatedRegistrationFormDialogState
       return;
     }
 
+    final history = _history.text
+        .split(String.fromCharCode(10))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList(growable: false);
+    if (history.length > 100 || history.any((entry) => entry.length > 500)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('O histórico aceita até 100 entradas de 500 caracteres cada.'),
+        ),
+      );
+      return;
+    }
     final selected = widget.library.selected;
     if (selected == null) return;
     var reviewApproved = false;
@@ -170,7 +183,7 @@ class _AuthenticatedRegistrationFormDialogState
           value: _money(_value.text)!,
           date: _date,
           source: _source.text.trim(),
-          history: _history.text.split(String.fromCharCode(10)).map((line) => line.trim()).where((line) => line.isNotEmpty).toList(growable: false),
+          history: history,
         ),
         coverBytes: _cover,
         operationId: const Uuid().v4(),
