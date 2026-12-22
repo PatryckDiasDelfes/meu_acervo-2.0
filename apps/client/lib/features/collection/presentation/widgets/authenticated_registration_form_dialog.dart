@@ -140,10 +140,14 @@ class _AuthenticatedRegistrationFormDialogState
       setState(() {
         _shelves = rows;
         if (_shelf.isNotEmpty && !rows.containsKey(_shelf)) {
-          final match = rows.entries
-              .where((entry) => entry.value == _shelf)
-              .firstOrNull;
-          _shelf = match?.key ?? '';
+          String? matchingShelf;
+          for (final entry in rows.entries) {
+            if (entry.value == _shelf) {
+              matchingShelf = entry.key;
+              break;
+            }
+          }
+          _shelf = matchingShelf ?? '';
         }
       });
     } catch (_) {
@@ -188,6 +192,9 @@ class _AuthenticatedRegistrationFormDialogState
         _isbn.text = isbn;
         setState(() => _lookupLoading = false);
         await _searchIsbn();
+        if (mounted && photo.bytes != null) {
+          setState(() => _cover = photo.bytes);
+        }
       } else if (selected.trim().isNotEmpty) {
         _title.text = selected.trim();
       }

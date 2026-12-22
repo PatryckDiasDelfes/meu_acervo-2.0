@@ -223,7 +223,7 @@ class _WorkspacePageState extends State<WorkspacePage>
                 loadCover: _loadRegistrationCover,
                 initialInventory: inventory,
                 editingCopyId: copy.id,
-            initialShelf: copy.shelf,
+                initialShelf: copy.shelf,
               ),
             ),
           );
