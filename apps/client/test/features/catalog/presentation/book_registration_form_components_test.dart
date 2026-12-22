@@ -38,8 +38,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: Form(
-            child: BookRegistrationInventoryFields(
+          body: SingleChildScrollView(
+            child: Form(
+              child: BookRegistrationInventoryFields(
               source: source,
               paid: paid,
               value: value,
@@ -48,7 +49,8 @@ void main() {
               total: total,
               history: history,
               dateLabel: 'Data da aquisição',
-              onChooseDate: () {},
+                onChooseDate: () {},
+              ),
             ),
           ),
         ),

@@ -64,12 +64,10 @@ class BookRegistrationInventoryFields extends StatelessWidget {
       controller: controller,
       decoration: InputDecoration(labelText: label, counterText: ''),
       maxLength: number ? 5 : 120,
-      keyboardType: money
+      keyboardType: money || number
           ? const TextInputType.numberWithOptions(decimal: true)
-          : number
-          ? TextInputType.number
           : null,
-      onChanged: changed,
+      onChanged: (value) => changed?.call(value.trim()),
       validator: money
           ? _validateMoney
           : number

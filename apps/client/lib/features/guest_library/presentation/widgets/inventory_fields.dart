@@ -42,12 +42,34 @@ class _InventoryFieldsState extends State<InventoryFields> {
     _date = editor.date;
   }
 
+  @override
+  void didUpdateWidget(covariant InventoryFields oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.editor, widget.editor)) return;
+    final editor = widget.editor;
+    _source.text = editor.source;
+    _paid.text = editor.paid == 0 ? '' : reais(editor.paid).substring(3);
+    _value.text = editor.value == 0 ? '' : reais(editor.value).substring(3);
+    _series.text = editor.series;
+    _volume.text = editor.volume == 0 ? '' : '${editor.volume}';
+    _total.text = editor.total == 0 ? '' : '${editor.total}';
+    _date = editor.date;
+  }
+
   Future<void> _chooseDate() async {
+    final now = DateTime.now();
+    final parsed = DateTime.tryParse(_date);
+    final minimum = DateTime(1800);
+    final initial = parsed == null || parsed.isAfter(now)
+        ? now
+        : parsed.isBefore(minimum)
+        ? minimum
+        : parsed;
     final picked = await showDatePicker(
       context: context,
-      firstDate: DateTime(1800),
-      lastDate: DateTime.now(),
-      initialDate: DateTime.tryParse(_date) ?? DateTime.now(),
+      firstDate: minimum,
+      lastDate: now,
+      initialDate: initial,
     );
     if (!mounted || picked == null) return;
     setState(() {

@@ -3,7 +3,7 @@ import '../../../catalog/data/book_cover_resolver.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import '../../data/book_cover_picker.dart';
+import '../../../catalog/data/book_cover_picker.dart';
 
 import 'package:http/http.dart' as http;
 

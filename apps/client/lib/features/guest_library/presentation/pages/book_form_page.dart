@@ -14,14 +14,14 @@ import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 
-import '../../data/cover_text.dart';
+import '../../../catalog/data/cover_text.dart';
 
 import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../widgets/book_photo_review.dart';
+import '../../../catalog/presentation/widgets/book_photo_review.dart';
 
 import '../../../catalog/data/book_lookup.dart';
 import '../../data/inventory.dart';

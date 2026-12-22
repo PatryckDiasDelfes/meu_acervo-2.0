@@ -1,12 +1,17 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:meu_acervo/features/catalog/domain/entities/book_registration_draft.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/catalog/data/isbn.dart';
+import 'package:meu_acervo/features/catalog/data/book_cover_picker.dart';
+import 'package:meu_acervo/features/catalog/data/cover_text.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_identity_fields.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/cover_options.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_inventory_fields.dart';
@@ -14,6 +19,7 @@ import 'package:meu_acervo/features/catalog/presentation/widgets/book_registrati
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_form_sections.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/manual_cover_actions.dart';
 import 'package:meu_acervo/features/catalog/presentation/widgets/book_registration_form_layout.dart';
+import 'package:meu_acervo/features/catalog/presentation/widgets/book_photo_review.dart';
 import 'package:meu_acervo/shared/widgets/collection_selector.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/authenticated_book_registration_controller.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
@@ -37,6 +43,7 @@ class AuthenticatedRegistrationFormDialog extends StatefulWidget {
     required this.resolveEdition,
     required this.loadCover,
     this.initialInventory,
+    this.initialShelf,
     this.editingCopyId,
   });
 
@@ -52,6 +59,7 @@ class AuthenticatedRegistrationFormDialog extends StatefulWidget {
   resolveEdition;
   final Future<Uint8List?> Function(Edition) loadCover;
   final Map<String, dynamic>? initialInventory;
+  final String? initialShelf;
   final String? editingCopyId;
 
   bool get isEditing => editingCopyId != null;
@@ -64,6 +72,7 @@ class AuthenticatedRegistrationFormDialog extends StatefulWidget {
 class _AuthenticatedRegistrationFormDialogState
     extends State<AuthenticatedRegistrationFormDialog> {
   final _form = GlobalKey<FormState>();
+  final _coverPicker = BookCoverPicker();
   late Edition _edition = widget.edition;
   late Future<Uint8List?> _coverFuture;
   bool _lookupLoading = false;
@@ -98,7 +107,7 @@ class _AuthenticatedRegistrationFormDialogState
     _coverFuture = widget.loadCover(_edition);
     final initial = widget.initialInventory ?? const <String, dynamic>{};
     _condition = initial['condition'] as String? ?? '';
-    _shelf = '';
+    _shelf = widget.initialShelf ?? '';
     _date = initial['date'] as String? ?? '';
     _destinationId = widget.library.selected?.id ?? '';
     _source.text = initial['source'] as String? ?? '';
@@ -110,7 +119,7 @@ class _AuthenticatedRegistrationFormDialogState
     _history.text = ((initial['history'] as List?) ?? const [])
         .whereType<String>()
         .join(String.fromCharCode(10));
-    if (!widget.isEditing) _loadShelves(_destinationId);
+    _loadShelves(_destinationId);
   }
 
   String _moneyText(int cents) => cents <= 0
@@ -130,7 +139,12 @@ class _AuthenticatedRegistrationFormDialogState
       }
       setState(() {
         _shelves = rows;
-        if (_shelf.isNotEmpty && !rows.values.contains(_shelf)) _shelf = '';
+        if (_shelf.isNotEmpty && !rows.containsKey(_shelf)) {
+          final match = rows.entries
+              .where((entry) => entry.value == _shelf)
+              .firstOrNull;
+          _shelf = match?.key ?? '';
+        }
       });
     } catch (_) {
       if (mounted && version == _shelfLoadVersion) {
@@ -144,6 +158,48 @@ class _AuthenticatedRegistrationFormDialogState
       if (mounted && version == _shelfLoadVersion) {
         setState(() => _loadingShelves = false);
       }
+    }
+  }
+
+  Future<void> _pickCover({bool camera = false}) async {
+    try {
+      final bytes = await _coverPicker.image(camera: camera);
+      if (mounted && bytes != null) setState(() => _cover = bytes);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível carregar a capa.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _photographCover() async {
+    if (_lookupLoading || _saving) return;
+    setState(() => _lookupLoading = true);
+    try {
+      final photo = await _coverPicker.photograph();
+      if (!mounted || photo == null) return;
+      final selected = await reviewBookPhoto(context, photo);
+      if (!mounted || selected == null) return;
+      if (photo.bytes != null) setState(() => _cover = photo.bytes);
+      final isbn = printedCode(selected);
+      if (isbn != null) {
+        _isbn.text = isbn;
+        setState(() => _lookupLoading = false);
+        await _searchIsbn();
+      } else if (selected.trim().isNotEmpty) {
+        _title.text = selected.trim();
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _identityHint =
+              'Não foi possível ler a fotografia. Informe o título ou ISBN.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _lookupLoading = false);
     }
   }
 
@@ -497,6 +553,34 @@ class _AuthenticatedRegistrationFormDialogState
                     },
                   ),
                   const Text('Capa da edição'),
+                  TextButton(
+                    onPressed: _saving || _lookupLoading ? null : _pickCover,
+                    child: const Text('Alterar capa'),
+                  ),
+                  if (!kIsWeb &&
+                      [
+                        TargetPlatform.android,
+                        TargetPlatform.iOS,
+                      ].contains(defaultTargetPlatform))
+                    TextButton.icon(
+                      onPressed: _saving || _lookupLoading
+                          ? null
+                          : () => _pickCover(camera: true),
+                      icon: const Icon(Icons.camera_alt_outlined),
+                      label: const Text('Fotografar capa'),
+                    ),
+                  if (!kIsWeb &&
+                      [
+                        TargetPlatform.android,
+                        TargetPlatform.iOS,
+                      ].contains(defaultTargetPlatform))
+                    TextButton.icon(
+                      onPressed: _saving || _lookupLoading
+                          ? null
+                          : _photographCover,
+                      icon: const Icon(Icons.camera_alt_outlined),
+                      label: const Text('Ler texto da capa'),
+                    ),
                   ManualCoverActions(
                     maxBytes: 2000000,
                     enabled: !_saving,
@@ -587,14 +671,12 @@ class _AuthenticatedRegistrationFormDialogState
                 initialValue: _condition,
                 onChanged: (value) => _condition = value,
               ),
-              shelf: widget.isEditing
-                  ? null
-                  : ShelfSelector(
-                      options: _shelves,
-                      value: _shelf,
-                      loading: _loadingShelves,
-                      onChanged: (value) => setState(() => _shelf = value),
-                    ),
+              shelf: ShelfSelector(
+                options: _shelves,
+                value: _shelf,
+                loading: _loadingShelves,
+                onChanged: (value) => setState(() => _shelf = value),
+              ),
               inventory: BookRegistrationInventoryFields(
                 source: _source,
                 paid: _paid,
