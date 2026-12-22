@@ -370,7 +370,7 @@ Invariantes obrigatórias:
 - O histórico textual é enviado como lista de linhas no campo `RegistrationInventory.history`; o gateway e a API existentes são responsáveis por persistir esse conteúdo por exemplar.
 - A validação monetária usa centavos inteiros e aceita vírgula ou ponto decimal; validação de série/volume mantém os limites do formulário visitante.
 - O formulário consulta as estantes do acervo selecionado e o controller revalida o destino antes de executar.
-- Divergências entre título, autor ou ISBN digitados e a edição selecionada exigem confirmação explícita. Foi adicionado `bibliographicReviewApproved` ao draft e ao plano para distinguir divergência ainda não revisada de divergência confirmada; os dados catalogados compartilhados não são sobrescritos.
+- Divergências entre título, autor ou ISBN digitados e a edição selecionada exigem confirmação explícita. Foi adicionado `bibliographicReviewApproved` ao draft e ao plano para distinguir divergência ainda não revisada de divergência confirmada. A confirmação informa que o cadastro continua vinculado à Edition existente: o endpoint atual não persiste os valores digitados como metadados privados alternativos, e os metadados compartilhados não são sobrescritos.
 - O workspace passou a abrir o novo formulário no fluxo de registro. A confirmação de edição duplicada continua permitindo adicionar exemplares adicionais, preservando a regra anterior.
 - O ID de operação é UUID gerado no início do envio e reutilizado dentro do draft durante a execução, em vez de derivar uma identidade temporal frágil.
 
@@ -383,6 +383,7 @@ Invariantes obrigatórias:
 #### Limites conhecidos
 
 - O formulário autenticado trabalha com o acervo atualmente selecionado. A seleção de outro destino dentro do próprio formulário ainda não foi adicionada; o usuário pode selecionar o acervo antes de abrir o cadastro.
+- Os campos título/autor/ISBN permitem conferência, mas o endpoint atual de registration persiste somente o vínculo com `editionId`; quando há divergência confirmada, os valores alternativos não são gravados. A criação de Edition privada precisa de um fluxo de catálogo separado.
 - Edição de exemplar existente ainda não está ligada a este formulário. O adaptador/coordenador já suportam identidade de edição individual, mas a tela de detalhes autenticada precisa expor a ação e preencher o draft com os metadados existentes.
 - A busca/escaneamento e recuperação automática de rascunho do visitante não foram replicadas ainda.
 - A aprovação de divergência mantém os valores digitados no plano, mas não altera a Edition global. O endpoint de registro atual continua vinculando exemplares à Edition existente; se o usuário pretende criar uma edição bibliográfica privada diferente, isso exige o fluxo separado de criação de Edition e não pode ser inferido a partir deste cadastro.
