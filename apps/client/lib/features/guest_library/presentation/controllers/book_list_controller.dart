@@ -237,16 +237,7 @@ class BookListController implements Organizer {
         isbn: draft.isbn,
         location: draft.shelf,
         condition: draft.condition,
-        inventory: Inventory(
-          series: draft.inventory.series,
-          volume: draft.inventory.volume,
-          total: draft.inventory.total,
-          paid: draft.inventory.paid,
-          value: draft.inventory.value,
-          date: draft.inventory.date,
-          source: draft.inventory.source,
-          history: draft.inventory.history,
-        ),
+        inventory: GuestBookRegistrationAdapter.toInventory(draft.inventory),
       ),
     );
     if (clearDraft && id == null) {
