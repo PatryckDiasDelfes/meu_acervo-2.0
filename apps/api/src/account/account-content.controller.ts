@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Header,
-  NotFoundException, Param, ParseUUIDPipe, Put, Query, Req, UseGuards } from '@nestjs/common';
+  NotFoundException, Param, ParseUUIDPipe, Put, Query, Req, ServiceUnavailableException, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsBoolean, IsString, MaxLength, ValidateIf } from 'class-validator';
 import sharp from 'sharp';
@@ -96,23 +96,30 @@ export class AccountContentController {
     return this.content(this.owner(req, owner), edition, { ...input, value: input.value.trim() });
   }
 
-  private content(owner: string, edition: string | null, input?: ReviewInput) {
+  private async content(owner: string, edition: string | null, input?: ReviewInput) {
     const relation = edition === null ? 'system.account_profile_photos' : 'reading.book_reviews';
     const columns = edition === null ? 'owner_id' : 'owner_id, edition_id';
     const values = edition === null ? '$1, $2' : '$1, $2, $3';
     const key = edition === null ? [owner] : [owner, edition];
     const where = edition === null ? 'owner_id=$1' : 'owner_id=$1 and edition_id=$2';
-    return this.database.asUser(owner, async db => {
-      if (input !== undefined) {
-        if (edition !== null && !(await db.query('select 1 from catalog.editions where id=$1', [edition])).rowCount) {
-          throw new NotFoundException('Edição não encontrada.');
+    try {
+      return await this.database.asUser(owner, async db => {
+        if (input !== undefined) {
+          if (edition !== null && !(await db.query('select 1 from catalog.editions where id=$1', [edition])).rowCount) {
+            throw new NotFoundException('Edição não encontrada.');
+          }
+          await db.query(`insert into ${relation} (${columns}, value) values (${values})
+            on conflict (${columns}) do ${input.onlyIfAbsent ? 'nothing' : 'update set value=excluded.value'}`,
+          [...key, input.value]);
         }
-        await db.query(`insert into ${relation} (${columns}, value) values (${values})
-          on conflict (${columns}) do ${input.onlyIfAbsent ? 'nothing' : 'update set value=excluded.value'}`,
-        [...key, input.value]);
+        const { rows } = await db.query<{ value: string }>(`select value from ${relation} where ${where}`, key);
+        return { value: rows[0]?.value ?? null };
+      }, input === undefined ? undefined : { serialize: true });
+    } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === '42P01') {
+        throw new ServiceUnavailableException('A sincronização deste conteúdo está temporariamente indisponível.');
       }
-      const { rows } = await db.query<{ value: string }>(`select value from ${relation} where ${where}`, key);
-      return { value: rows[0]?.value ?? null };
-    }, input === undefined ? undefined : { serialize: true });
+      throw error;
+    }
   }
 }

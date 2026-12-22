@@ -36,3 +36,29 @@ test('coleta as capas fora da transação e verifica revogação antes de entreg
   await assert.rejects(service.exportArchive(req), { status: 401 });
   assert.equal(calls, 2);
 });
+
+test('preserva a exportação e exclusão enquanto a migração de foto e resenhas está pendente', async () => {
+  const req = { accountId: '00000000-0000-0000-0000-000000000001' };
+  const queries = [];
+  const database = {
+    async asUser(_, operation) {
+      return operation({
+        async query(sql) {
+          queries.push(sql);
+          if (sql.includes('to_regclass')) return { rows: [{ photos: false, reviews: false }] };
+          assert.doesNotMatch(sql, /(?:from|into) (?:system\.account_profile_photos|reading\.book_reviews)/);
+          if (sql.includes('jsonb_build_object')) {
+            assert.match(sql, /'profilePhoto', null/);
+            assert.match(sql, /'bookReviews', '\[\]'::jsonb/);
+            return { rows: [{ data: { profilePhoto: null, bookReviews: [] } }] };
+          }
+          return { rowCount: 0 };
+        },
+      });
+    },
+  };
+  const service = new AccountService(database, {});
+  assert.deepEqual((await service.export(req)).data, { profilePhoto: null, bookReviews: [] });
+  assert.deepEqual(await service.erase(req, { confirmation: 'EXCLUIR' }), { deleted: true });
+  assert.ok(queries.some(sql => sql.includes('system.erase_current_account()')));
+});

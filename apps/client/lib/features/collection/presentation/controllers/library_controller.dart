@@ -131,10 +131,12 @@ class LibraryController extends ChangeNotifier {
         query: filter,
       );
       if (version != _collectionVersion) return;
+      final canReuseGroups = append && identical(collection, _groupSource);
       collection = LibraryPage(
         items: [...?previous, ...page.items],
         nextOffset: page.nextOffset,
       );
+      if (canReuseGroups) _appendGroups(page.items);
     } on LibraryFailure catch (error) {
       if (version == _collectionVersion) collectionError = error.message;
     } finally {
@@ -156,6 +158,20 @@ class LibraryController extends ChangeNotifier {
   Map<String, List<Copy>> get groups {
     _refreshGroups();
     return _groups;
+  }
+
+  void _appendGroups(List<Copy> copies) {
+    _groupSource = collection;
+    if (copies.isEmpty) return;
+    final updated = Map<String, List<Copy>>.of(_groups);
+    final touched = <String>{};
+    for (final copy in copies) {
+      final id = copy.edition.id;
+      if (touched.add(id)) updated[id] = [...?updated[id]];
+      updated[id]!.add(copy);
+    }
+    _groups = updated;
+    _visible = updated.values.toList(growable: false);
   }
 
   void _refreshGroups() {

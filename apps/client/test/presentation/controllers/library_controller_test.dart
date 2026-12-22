@@ -1,3 +1,6 @@
+import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
+import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
+import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
@@ -44,5 +47,51 @@ void main() {
     expect(controller.selected, acervo);
     expect(controller.collection?.items, isEmpty);
     verify(repository.copies(acervo.id, null, 0)).called(1);
+  });
+
+  test('paginação reutiliza grupos intactos e acrescenta exemplares à edição certa', () async {
+    final repository = MockLibraryRepository();
+    final controller = LibraryController(repository, accountId: 'account');
+    addTearDown(controller.dispose);
+    const acervo = Acervo(id: 'a', name: 'Estante');
+    Copy copy(String edition, String id) => Copy(
+      id: id,
+      ordinal: 1,
+      quantity: 1,
+      edition: Edition(
+        id: edition,
+        title: edition,
+        category: Category.book,
+        label: '1ª',
+        workId: edition,
+      ),
+    );
+    when(repository.copies('a', null, 0)).thenAnswer(
+      (_) async => LibraryPage(
+        items: [copy('a', 'first'), copy('b', 'second')],
+        nextOffset: 2,
+      ),
+    );
+    when(repository.copies('a', null, 2)).thenAnswer(
+      (_) async =>
+          LibraryPage(items: [copy('a', 'third'), copy('c', 'fourth')]),
+    );
+
+    await controller.select(acervo);
+    final previous = controller.visibleGroups;
+    await controller.loadCopies(append: true);
+
+    expect(previous.first.map((copy) => copy.id), ['first']);
+    expect(controller.visibleGroups[1], same(previous[1]));
+    expect(
+      controller.visibleGroups.map(
+        (group) => group.map((copy) => copy.id).toList(),
+      ),
+      [
+        ['first', 'third'],
+        ['second'],
+        ['fourth'],
+      ],
+    );
   });
 }
