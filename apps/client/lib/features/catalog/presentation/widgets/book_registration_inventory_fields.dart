@@ -40,7 +40,7 @@ class BookRegistrationInventoryFields extends StatelessWidget {
 
   String? _validateMoney(String? value) {
     final raw = (value ?? '').trim();
-    if (raw.isEmpty || RegExp(r'^\d{1,8}([,.]\d{1,2})?
+    if (raw.isEmpty || RegExp(r'^\d{1,8}([,.]\d{1,2})?$').hasMatch(raw)) {
       return null;
     }
     return 'Use 29,90, sem separador de milhar.';
@@ -64,8 +64,10 @@ class BookRegistrationInventoryFields extends StatelessWidget {
       controller: controller,
       decoration: InputDecoration(labelText: label, counterText: ''),
       maxLength: number ? 5 : 120,
-      keyboardType: money || number
+      keyboardType: money
           ? const TextInputType.numberWithOptions(decimal: true)
+          : number
+          ? TextInputType.number
           : null,
       onChanged: changed,
       validator: money
@@ -89,89 +91,6 @@ class BookRegistrationInventoryFields extends StatelessWidget {
         onTap: onChooseDate,
       ),
       _field('Preço pago por exemplar (R\$)', paid, onPaidChanged, money: true),
-      _field(
-        'Avaliação por exemplar (R\$)',
-        value,
-        onValueChanged,
-        money: true,
-      ),
-      _field('Série', series, onSeriesChanged),
-      _field('Volume', volume, onVolumeChanged, number: true),
-      _field(
-        'Total de volumes (opcional)',
-        total,
-        onTotalChanged,
-        number: true,
-      ),
-      if (history case final controller?)
-        Padding(
-          padding: const EdgeInsets.only(top: 12, bottom: 12),
-          child: TextFormField(
-            controller: controller,
-            minLines: 2,
-            maxLines: 5,
-            decoration: const InputDecoration(
-              labelText: 'Histórico de aquisição (uma entrada por linha)',
-            ),
-          ),
-        ),
-    ],
-  );
-}
-).hasMatch(raw)) {
-      return null;
-    }
-    return 'Use 29,90, sem separador de milhar.';
-  }
-
-  String? _validateInteger(String? value) {
-    final raw = (value ?? '').trim();
-    if (raw.isEmpty || RegExp(r'^\d+$').hasMatch(raw)) return null;
-    return 'Use números inteiros.';
-  }
-
-  Widget _field(
-    String label,
-    TextEditingController controller,
-    ValueChanged<String>? changed, {
-    bool money = false,
-    bool number = false,
-  }) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: TextFormField(
-      controller: controller,
-      decoration: InputDecoration(labelText: label, counterText: ''),
-      maxLength: number ? 5 : 120,
-      keyboardType: money || number
-          ? const TextInputType.numberWithOptions(decimal: true)
-          : null,
-      onChanged: changed,
-      validator: money
-          ? _validateMoney
-          : number
-          ? _validateInteger
-          : null,
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) => ExpansionTile(
-    maintainState: true,
-    tilePadding: EdgeInsets.zero,
-    title: const Text('Aquisição, valor e série'),
-    children: [
-      _field('Origem da aquisição', source, onSourceChanged),
-      ListTile(
-        title: Text(dateLabel),
-        leading: const Icon(Icons.event),
-        onTap: onChooseDate,
-      ),
-      _field(
-        'Preço pago por exemplar (R\$)',
-        paid,
-        onPaidChanged,
-        money: true,
-      ),
       _field(
         'Avaliação por exemplar (R\$)',
         value,
