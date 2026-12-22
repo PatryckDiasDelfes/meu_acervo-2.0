@@ -125,5 +125,6 @@ void main() {
     expect(result.copyIds, ['copy-1', 'copy-2']);
     expect(result.inventoryCopyIds, ['copy-1', 'copy-2']);
     expect(result.coverSaved, isTrue);
+    expect(result.queued, isFalse);
   });
 }
