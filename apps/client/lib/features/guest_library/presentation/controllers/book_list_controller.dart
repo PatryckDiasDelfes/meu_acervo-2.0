@@ -6,7 +6,6 @@ import 'package:meu_acervo/core/performance/worker.dart';
 import '../../data/guest_book_registration_adapter.dart';
 import 'organizer.dart';
 import '../../data/guest_library.dart';
-import '../../data/inventory.dart';
 
 class BookListController implements Organizer {
   @override
