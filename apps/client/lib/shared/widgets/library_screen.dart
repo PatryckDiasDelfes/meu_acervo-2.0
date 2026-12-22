@@ -115,30 +115,17 @@ class _LibraryHeaderState extends State<LibraryHeader> {
   @override
   Widget build(BuildContext context) {
     final w = widget;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (w.searchable) ...[
-          TextFormField(
-            controller: field,
-            textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(
-              labelText: 'Buscar no meu acervo',
-              hintText: 'Título, autor, ISBN ou estante',
-              prefixIcon: Icon(Icons.search),
-            ),
-            onFieldSubmitted: submit,
-            onChanged: (text) {
-              timer?.cancel();
-              timer = Timer(
-                const Duration(milliseconds: 180),
-                () => submit(text),
-              );
-            },
+        Text(
+          w.status,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: colors.onSurfaceVariant,
           ),
-          const SizedBox(height: 8),
-        ],
-        Text(w.status),
+        ),
         if (w.batch != null || w.organize != null || w.summary != null)
           Wrap(
             children: [
@@ -193,6 +180,36 @@ class _LibraryHeaderState extends State<LibraryHeader> {
             ),
           ],
         ),
+        if (w.searchable) ...[
+          TextFormField(
+            controller: field,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              labelText: 'Buscar no meu acervo',
+              hintText: 'Título, autor, ISBN ou estante',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: colors.surfaceContainerLow,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: colors.outlineVariant),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: colors.primary, width: 2),
+              ),
+            ),
+            onFieldSubmitted: submit,
+            onChanged: (text) {
+              timer?.cancel();
+              timer = Timer(
+                const Duration(milliseconds: 180),
+                () => submit(text),
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+        ],
         ...w.messages,
         if (w.empty) const LibraryNotice(message: 'Seu acervo está vazio.'),
         if (w.searchable) ...[
@@ -219,7 +236,18 @@ class _LibraryHeaderState extends State<LibraryHeader> {
                   label: Text(
                     w.shelf == '' ? 'Sem estante' : w.shelf ?? 'Estantes',
                   ),
-                  avatar: const Icon(Icons.filter_list),
+                  avatar: Icon(
+                    w.shelf == null ? Icons.filter_list : Icons.check,
+                  ),
+                  backgroundColor: w.shelf == null
+                      ? null
+                      : colors.primaryContainer,
+                  labelStyle: w.shelf == null
+                      ? null
+                      : TextStyle(color: colors.onPrimaryContainer),
+                  side: w.shelf == null
+                      ? null
+                      : BorderSide(color: colors.primary.withValues(alpha: .4)),
                 ),
               ),
               ActionChip(

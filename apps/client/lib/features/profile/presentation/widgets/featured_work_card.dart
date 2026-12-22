@@ -7,6 +7,18 @@ class FeaturedWorkCard extends StatelessWidget {
   const FeaturedWorkCard(this.work, {super.key});
   final FeaturedWork work;
 
+  static SliverGridDelegate gridDelegate(BuildContext context, double width) {
+    const gap = 12.0;
+    final coverExtent = (width - gap) / 2;
+    final titleExtent = MediaQuery.textScalerOf(context).scale(14) * 1.25 * 2;
+    return SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 2,
+      crossAxisSpacing: gap,
+      mainAxisSpacing: 14,
+      mainAxisExtent: coverExtent + titleExtent + 8,
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -30,8 +42,14 @@ class FeaturedWorkCard extends StatelessWidget {
           },
         ),
       ),
-      const SizedBox(height: 6),
-      Text(work.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+      const SizedBox(height: 8),
+      Text(
+        work.title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.titleSmall
+            ?.copyWith(fontSize: 14, height: 1.25),
+      ),
     ],
   );
 }

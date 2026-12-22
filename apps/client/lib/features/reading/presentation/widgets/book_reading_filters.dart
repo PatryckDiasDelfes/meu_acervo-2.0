@@ -84,6 +84,27 @@ class _BookReadingFiltersState extends State<BookReadingFilters> {
     }
   }
 
+  Widget _filterChip(
+    BuildContext context,
+    String label, {
+    required bool active,
+    required IconData icon,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: active,
+      child: Chip(
+        avatar: Icon(active ? Icons.check : icon),
+        label: Text(label),
+        backgroundColor: active ? colors.primaryContainer : null,
+        labelStyle: active ? TextStyle(color: colors.onPrimaryContainer) : null,
+        side: active
+            ? BorderSide(color: colors.primary.withValues(alpha: .4))
+            : null,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,7 +127,12 @@ class _BookReadingFiltersState extends State<BookReadingFilters> {
               for (final status in BookReadingStatus.values)
                 PopupMenuItem(value: status.name, child: Text(status.label)),
             ],
-            child: Chip(label: Text(_status?.label ?? 'Status de leitura')),
+            child: _filterChip(
+              context,
+              _status?.label ?? 'Status de leitura',
+              active: _status != null,
+              icon: Icons.auto_stories_outlined,
+            ),
           ),
           FilterChip(
             label: const Text('Favoritos'),
@@ -134,9 +160,11 @@ class _BookReadingFiltersState extends State<BookReadingFilters> {
                   ),
                 ),
             ],
-            child: Chip(
-              avatar: const Icon(Icons.star_outline),
-              label: Text(_rating == null ? 'Avaliação' : '${_rating!}+'),
+            child: _filterChip(
+              context,
+              _rating == null ? 'Avaliação' : '${_rating!}+',
+              active: _rating != null,
+              icon: Icons.star_outline,
             ),
           ),
           if (_active)

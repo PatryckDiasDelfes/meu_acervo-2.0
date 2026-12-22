@@ -84,6 +84,7 @@ with sync_playwright() as pw:
     assert 'Nenhuma página marcada' in host.locator('#results').inner_text()
     host.locator('#bookmark').click()
     assert host.locator('#bookmark').inner_text()=='Remover marcador'
+    assert host.locator('#results [aria-current=location]').count()==1
     host.locator('#bookmark').click()
     host.locator('#close').click()
     host.locator('#more').click()
@@ -116,7 +117,7 @@ with sync_playwright() as pw:
     host.locator('#tools input[type=search]').fill('Capítulo')
     host.locator('#tools input[type=search]').press('Enter')
     host.locator('#results button').first.wait_for(timeout=3000)
-    assert 'Capítulo' in host.locator('#results').inner_text()
+    assert 'Capítulo' in host.locator('#results mark').first.inner_text()
     print('Voz solicitada, nota e pesquisa confirmadas')
     import json
     mark=p.evaluate("events.map(e=>JSON.parse(e).mark).find(Boolean)")

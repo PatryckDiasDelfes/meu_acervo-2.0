@@ -1,3 +1,5 @@
+import 'package:meu_acervo/shared/widgets/book_details_header.dart';
+
 import '../../../reading/presentation/widgets/book_review.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -32,41 +34,23 @@ class EditionDetailsPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Row(
-            children: [
-              SizedBox(
-                width: 96,
-                height: 140,
-                child: CoverThumbnail(
-                  editionId: edition.id,
-                  allowExternal: edition.allowsExternalCover,
-                  coverIsbn: edition.isbn,
-                  coverAuthor: edition.author,
-                  coverPublisher: edition.publisher,
-                  title: edition.title,
-                ),
+          BookDetailsHeader(
+            title: edition.title,
+            author: edition.author,
+            cover: SizedBox(
+              width: 92,
+              height: 129,
+              child: CoverThumbnail(
+                editionId: edition.id,
+                allowExternal: edition.allowsExternalCover,
+                coverIsbn: edition.isbn,
+                coverAuthor: edition.author,
+                coverPublisher: edition.publisher,
+                title: edition.title,
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(edition.title, style: text.headlineSmall),
-                    if (edition.author != null) Text(edition.author!),
-                    TextButton(
-                      onPressed: () => choose(EditionAction.cover),
-                      child: const Text('Alterar capa'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          FilledButton.tonalIcon(
-            onPressed: () => choose(EditionAction.metadata),
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('Editar informações'),
+            ),
+            edit: () => choose(EditionAction.metadata),
+            editCover: () => choose(EditionAction.cover),
           ),
           const SizedBox(height: 12),
           if (accountId case final owner?)
@@ -85,6 +69,7 @@ class EditionDetailsPage extends StatelessWidget {
             label: const Text('Acompanhar leitura desta obra'),
           ),
           const SizedBox(height: 18),
+          const Divider(height: 16),
           Text('Exemplares (${copies.length})', style: text.titleLarge),
           for (final (i, copy) in copies.indexed)
             Card(
@@ -93,6 +78,10 @@ class EditionDetailsPage extends StatelessWidget {
                 subtitle: Text(copy.shelf ?? 'Sem estante'),
                 trailing: PopupMenuButton<EditionAction>(
                   tooltip: 'Ações do exemplar ${i + 1}',
+                  icon: Icon(
+                    Icons.more_horiz,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   onSelected: (action) => choose(action, copy),
                   itemBuilder: (_) => const [
                     PopupMenuItem(
@@ -117,7 +106,7 @@ class EditionDetailsPage extends StatelessWidget {
             icon: const Icon(Icons.add),
             label: const Text('Adicionar exemplar'),
           ),
-          const SizedBox(height: 12),
+          const Divider(height: 24),
           ExpansionTile(
             title: const Text('Dados da edição'),
             children: [

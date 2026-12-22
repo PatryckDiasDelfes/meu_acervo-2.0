@@ -53,8 +53,8 @@ class _FeaturedWorksDialogState extends State<FeaturedWorksDialog> {
           ),
           const SizedBox(height: 12),
           Expanded(
-            child: Builder(
-              builder: (context) {
+            child: LayoutBuilder(
+              builder: (context, constraints) {
                 final results = widget.candidates
                     .where(
                       (work) =>
@@ -67,11 +67,9 @@ class _FeaturedWorksDialogState extends State<FeaturedWorksDialog> {
                   return const Center(child: Text('Nenhum livro encontrado.'));
                 }
                 return GridView.builder(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: .68,
+                  gridDelegate: FeaturedWorkCard.gridDelegate(
+                    context,
+                    constraints.maxWidth,
                   ),
                   itemCount: results.length,
                   itemBuilder: (context, index) {
@@ -88,9 +86,13 @@ class _FeaturedWorksDialogState extends State<FeaturedWorksDialog> {
                             Positioned(
                               top: 4,
                               right: 4,
-                              child: Checkbox(
-                                value: selected,
-                                onChanged: (_) => _toggle(work.id),
+                              child: Material(
+                                color: Theme.of(context).colorScheme.surface,
+                                shape: const CircleBorder(),
+                                child: Checkbox(
+                                  value: selected,
+                                  onChanged: (_) => _toggle(work.id),
+                                ),
                               ),
                             ),
                           ],

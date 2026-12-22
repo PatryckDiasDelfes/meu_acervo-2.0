@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/shared/widgets/library_book_card.dart';
+import 'package:meu_acervo/shared/widgets/book_details_header.dart';
 import 'package:meu_acervo/shared/widgets/library_view.dart';
 import 'package:meu_acervo/shared/widgets/library_notice.dart';
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
@@ -56,6 +57,41 @@ void main() {
       expect(retries, 1);
     },
   );
+  testWidgets(
+    'detalhes mantêm ações visíveis com textos longos em tela estreita',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      var edits = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: Scaffold(
+              body: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  BookDetailsHeader(
+                    title: 'Um título longo com várias palavras',
+                    author: 'Nome do autor da edição',
+                    cover: const SizedBox(width: 92, height: 129),
+                    edit: () => edits++,
+                    editCover: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.scrollUntilVisible(find.text('Editar informações'), 120);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Editar informações'));
+      expect(edits, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   for (final grid in [false, true]) {
     testWidgets('cartões com fonte ampliada em 320px, grade $grid', (
       tester,

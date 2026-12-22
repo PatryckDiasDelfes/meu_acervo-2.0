@@ -153,22 +153,38 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
         Row(
           children: [
             CircleAvatar(
-              radius: 32,
+              radius: 34,
               backgroundColor: theme.colorScheme.secondary,
               foregroundColor: theme.colorScheme.onSecondary,
               foregroundImage: _avatar == null ? null : MemoryImage(_avatar!),
-              child: Text(widget.initials),
+              child: Text(
+                widget.initials,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.onSecondary,
+                ),
+              ),
             ),
             const SizedBox(width: 16),
             Expanded(
-              child: Text(widget.name, style: theme.textTheme.headlineSmall),
+              child: Text(
+                widget.name,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ],
         ),
         if (widget.session.profileBio.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Text(widget.session.profileBio),
+            child: Text(
+              widget.session.profileBio,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.45,
+              ),
+            ),
           ),
         if (_loadFailed)
           TextButton(
@@ -180,21 +196,25 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
                   },
             child: const Text('Tentar sincronizar a foto'),
           ),
+        const SizedBox(height: 6),
         Wrap(
           spacing: 8,
+          runSpacing: 4,
           children: [
-            TextButton(
+            TextButton.icon(
               onPressed: _busy ? null : _photo,
-              child: const Text('Trocar foto'),
+              icon: const Icon(Icons.photo_camera_outlined),
+              label: const Text('Trocar foto'),
             ),
             if (_avatar != null)
               TextButton(
                 onPressed: _busy ? null : () => _photo(remove: true),
                 child: const Text('Remover foto'),
               ),
-            TextButton(
+            TextButton.icon(
               onPressed: _busy ? null : _editBio,
-              child: const Text('Editar bio'),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Editar bio'),
             ),
           ],
         ),

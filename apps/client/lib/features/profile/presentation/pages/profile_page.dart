@@ -13,7 +13,6 @@ import 'package:provider/provider.dart';
 import 'package:meu_acervo/features/auth/presentation/controllers/session_controller.dart';
 import 'package:meu_acervo/features/social/domain/repositories/social_repository.dart';
 import 'package:meu_acervo/features/social/presentation/controllers/social_controller.dart';
-import 'package:meu_acervo/shared/widgets/page_intro.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -78,12 +77,6 @@ class _ProfileContent extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              PageIntro(
-                eyebrow: 'Identidade literária',
-                title: 'Seu perfil',
-                description: 'Apresente sua trajetória de leitura e acompanhe suas publicações na comunidade.',
-                icon: LucideIcons.userRound,
-              ),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -102,10 +95,13 @@ class _ProfileContent extends StatelessWidget {
                         Text(display, style: theme.textTheme.headlineSmall),
                       if (social.preferences != null) ...[
                         const SizedBox(height: 12),
-                        Text('${social.following.length} seguindo'),
+                        Text(
+                          '${social.following.length} seguindo',
+                          style: theme.textTheme.labelLarge,
+                        ),
                       ],
                       const SizedBox(height: 12),
-                      FilledButton.icon(
+                      FilledButton.tonalIcon(
                         onPressed: () => context.push('/conta'),
                         icon: const Icon(LucideIcons.userRound),
                         label: const Text('Gerenciar perfil e conta'),
@@ -160,17 +156,18 @@ class _ProfileContent extends StatelessWidget {
                   ),
                 )
               else
-                GridView.count(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: .68,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: [
-                    for (final work in social.featuredWorks)
-                      FeaturedWorkCard(work),
-                  ],
+                LayoutBuilder(
+                  builder: (context, constraints) => GridView.builder(
+                    gridDelegate: FeaturedWorkCard.gridDelegate(
+                      context,
+                      constraints.maxWidth,
+                    ),
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: social.featuredWorks.length,
+                    itemBuilder: (_, index) =>
+                        FeaturedWorkCard(social.featuredWorks[index]),
+                  ),
                 ),
               const SizedBox(height: 24),
               Text('Minhas publicações', style: theme.textTheme.titleLarge),

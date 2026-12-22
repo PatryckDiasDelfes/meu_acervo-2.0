@@ -1,3 +1,5 @@
+import 'package:meu_acervo/shared/widgets/book_details_header.dart';
+
 import '../../../reading/presentation/widgets/book_review.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -26,31 +28,17 @@ class BookDetailsPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Row(
-            children: [
-              BookCover(library, book, width: 104),
-              const SizedBox(width: 18),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(book.title, style: styles.headlineSmall),
-                    Text(book.author),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          FilledButton.tonalIcon(
-            onPressed: () => choose(CopyAction.edit, book),
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('Editar informações'),
+          BookDetailsHeader(
+            title: book.title,
+            author: book.author,
+            cover: BookCover(library, book, width: 92),
+            edit: () => choose(CopyAction.edit, book),
           ),
           const SizedBox(height: 12),
           BookReadingProfile(storageId: 'guest:${readingId ?? book.id}'),
           BookReview(storageId: 'guest:${book.id}'),
           const SizedBox(height: 24),
+          const Divider(height: 16),
           Text('Exemplares (${group.length})', style: styles.titleLarge),
           for (final (i, copy) in group.indexed)
             Card(
@@ -65,6 +53,10 @@ class BookDetailsPage extends StatelessWidget {
                 onTap: () => choose(CopyAction.edit, copy),
                 trailing: PopupMenuButton<String>(
                   tooltip: 'Ações do exemplar ${i + 1}',
+                  icon: Icon(
+                    Icons.more_horiz,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   onSelected: (action) {
                     switch (action) {
                       case 'edit':

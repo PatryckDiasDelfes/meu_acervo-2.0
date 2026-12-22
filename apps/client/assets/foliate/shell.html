@@ -102,6 +102,19 @@ body:has(#appearance[open]) :is(nav,#panel){visibility:hidden}
 #tools .annotation-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
 #tools .annotation-item button:last-child{font-size:13px}
 .reader-bar button:focus-visible,footer button:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+/* Tool dialogs use compact list rows and keep the active entry readable. */
+#tools #results{gap:10px;padding:16px}
+#tools #results button{min-height:46px;padding-inline:12px}
+#tools #results button[data-navigation]{background:var(--surface);border-color:var(--line)}
+#tools #results button[aria-current=location]{border-inline-start:3px solid var(--brand);background:var(--wash);font-weight:650}
+#tools #results button[data-secondary]{background:var(--surface);color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+#tools .tool-section{margin-top:10px}
+#tools .search-controls{flex-wrap:wrap}
+#tools .search-controls input{min-width:min(100%,150px)}
+#tools .annotation-item{grid-template-columns:minmax(0,1fr)}
+#tools .annotation-item button:last-child{justify-self:start;min-height:44px}
+#tools .search-result mark{background:var(--wash);color:inherit;font-weight:750;text-decoration:underline;text-decoration-color:var(--brand);text-underline-offset:2px}
+@media(min-width:400px){#tools .annotation-item{grid-template-columns:minmax(0,1fr) auto}}
 </style>
 <script type="application/json" id="state"></script>
 <nav class="reader-bar" aria-label="Controles de leitura">

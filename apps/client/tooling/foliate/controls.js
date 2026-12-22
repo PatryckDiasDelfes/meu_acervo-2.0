@@ -33,7 +33,9 @@ export function controls(view, send) {
         bookmarkLabel()
         if (!bookmarks.size) empty('Nenhuma página marcada.')
         for(const [i,cfi] of Array.from(bookmarks).entries()){
-            button('Marcador '+(i+1),()=>{dialog.close();view.goTo(cfi)})
+            const entry=button('Marcador '+(i+1),()=>{dialog.close();view.goTo(cfi)})
+            entry.dataset.navigation=''
+            if(cfi===current?.cfi)entry.setAttribute('aria-current','location')
         }
     }
     $('more').onclick=()=>{
@@ -195,7 +197,9 @@ export function controls(view, send) {
             const row=document.createElement('div')
             row.className='annotation-item'
             button([m.text,m.note].filter(Boolean).join(' — '),()=>{dialog.close();view.goTo(m.value)},row)
-            button('Editar nota',()=>edit(m),row).setAttribute('aria-label','Editar nota: '+m.text)
+            const editButton=button('Editar nota',()=>edit(m),row)
+            editButton.setAttribute('aria-label','Editar nota: '+m.text)
+            editButton.dataset.secondary=''
             list.append(row)
         }
     }
@@ -203,12 +207,20 @@ export function controls(view, send) {
         show('Sumário')
         function add(items){
             for(const item of items??[]){
-                if(item.href)button(item.label,()=>{dialog.close();view.goTo(item.href)})
+                if(item.href){
+                    const entry=button(item.label,()=>{dialog.close();view.goTo(item.href)})
+                    entry.dataset.navigation=''
+                    if(item.href===current?.tocItem?.href)entry.setAttribute('aria-current','location')
+                }
                 add(item.subitems)
             }
         }
         add(view.book.toc)
-        if(!list.childElementCount)view.book.sections.forEach((_,i)=>button('Seção '+(i+1),()=>{dialog.close();view.goTo(i)}))
+        if(!list.childElementCount)view.book.sections.forEach((_,i)=>{
+            const entry=button('Seção '+(i+1),()=>{dialog.close();view.goTo(i)})
+            entry.dataset.navigation=''
+            if(i===current?.section?.current)entry.setAttribute('aria-current','location')
+        })
     }
     $('find').onclick=()=>{
         show('Buscar no livro')
@@ -234,7 +246,11 @@ export function controls(view, send) {
                 for await(const group of view.search({query})){
                     if(revision!==id)return
                     for(const {excerpt,cfi} of group.subitems??[]){
-                        button(excerpt.pre+excerpt.match+excerpt.post,()=>{dialog.close();view.goTo(cfi)})
+                        const entry=button('',()=>{dialog.close();view.goTo(cfi)})
+                        entry.className='search-result'
+                        const match=document.createElement('mark')
+                        match.textContent=excerpt.match
+                        entry.append(excerpt.pre,match,excerpt.post)
                         if(++count===80)break
                     }
                     if(count===80)break

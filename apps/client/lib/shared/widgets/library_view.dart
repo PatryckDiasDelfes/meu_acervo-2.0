@@ -25,10 +25,10 @@ class LibraryView extends StatelessWidget {
   final Widget Function(int, double) cover;
   final VoidCallback? Function(int) open;
   final Widget Function(int)? menu;
-  Widget _card(int i) => LibraryBookCard(
+  Widget _card(int i, double coverWidth) => LibraryBookCard(
     title: title(i),
     subtitle: subtitle(i),
-    cover: cover(i, grid ? 92 : 40),
+    cover: cover(i, coverWidth),
     open: open(i),
     menu: menu?.call(i),
     grid: grid,
@@ -49,23 +49,27 @@ class LibraryView extends StatelessWidget {
                     2,
                     columns ?? 6,
                   );
+                  const gap = 10.0;
+                  final tileWidth =
+                      (constraints.crossAxisExtent - (n - 1) * gap) / n;
+                  final coverWidth = (tileWidth - 22).clamp(1.0, 132.0);
                   return SliverGrid.builder(
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: n,
                       mainAxisExtent:
-                          162 + MediaQuery.textScalerOf(ctx).scale(56),
-                      crossAxisSpacing: 8,
+                          coverWidth * 1.4 + libraryGridCaptionHeight(ctx) + 24,
+                      crossAxisSpacing: gap,
                       mainAxisSpacing: 12,
                     ),
                     itemCount: count,
-                    itemBuilder: (_, i) => _card(i),
+                    itemBuilder: (_, i) => _card(i, coverWidth),
                   );
                 },
               )
             : SliverList.separated(
                 itemCount: count,
                 separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (_, i) => _card(i),
+                itemBuilder: (_, i) => _card(i, 40),
               ),
       ),
       SliverPadding(
