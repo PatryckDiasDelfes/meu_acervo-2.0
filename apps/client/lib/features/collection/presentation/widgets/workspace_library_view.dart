@@ -29,6 +29,7 @@ class WorkspaceLibraryView {
     required this.openLocal,
     required this.toggleGrid,
     required this.resizeColumns,
+    this.syncNotice,
   });
 
   final LibraryController library;
@@ -44,6 +45,7 @@ class WorkspaceLibraryView {
   final VoidCallback openLocal;
   final VoidCallback toggleGrid;
   final ValueChanged<int> resizeColumns;
+  final Widget? syncNotice;
 
   LibraryView build() {
     final items = library.collection?.items ?? const <Copy>[];
@@ -117,6 +119,7 @@ class WorkspaceLibraryView {
           columns: display.columns,
           resize: resizeColumns,
           messages: [
+            ?syncNotice,
             if (working || library.isLoadingAcervos && library.acervos.isEmpty)
               const LinearProgressIndicator(),
             if (library.collectionCategory case final Category category)

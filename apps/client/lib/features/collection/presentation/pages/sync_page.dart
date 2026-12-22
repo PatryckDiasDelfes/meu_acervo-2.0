@@ -97,7 +97,11 @@ class SyncPage extends StatelessWidget {
           itemCount: items.length + 1,
           itemBuilder: (context, i) {
             if (i > 0) {
-              return ListTile(leading: Text('$i'), title: Text(items[i - 1]));
+              return ListTile(
+                leading: const Icon(Icons.cloud_upload_outlined),
+                title: Text(items[i - 1]),
+                subtitle: const Text('Salvo neste aparelho'),
+              );
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -116,10 +120,12 @@ class SyncPage extends StatelessWidget {
                 Text(
                   store.syncing
                       ? 'Sincronizando…'
+                      : store.conflict != null || store.syncError != null
+                      ? 'Sincronização precisa de atenção'
                       : store.offline
-                      ? 'Sincronização interrompida'
+                      ? 'Aguardando conexão'
                       : store.pending > 0
-                      ? 'Salvo no aparelho'
+                      ? 'Aguardando envio'
                       : last == null
                       ? 'Aguardando conexão'
                       : 'Acervo atualizado',
@@ -158,7 +164,11 @@ class SyncPage extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: store.syncing ? null : store.sync,
                   icon: const Icon(Icons.sync),
-                  label: const Text('Sincronizar agora'),
+                  label: Text(
+                    store.syncError != null || store.offline
+                        ? 'Tentar novamente'
+                        : 'Sincronizar agora',
+                  ),
                 ),
                 if (store.syncing)
                   const LinearProgressIndicator(

@@ -1,3 +1,4 @@
+import 'sync_page.dart';
 import '../widgets/connected_book_form.dart';
 
 import 'package:go_router/go_router.dart';
@@ -214,6 +215,13 @@ class _WorkspacePageState extends State<WorkspacePage>
     }
   }
 
+  void _openSync() {
+    final store = _controller.store;
+    if (store == null) return;
+    Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => SyncPage(store)));
+  }
+
   Future<void> _sync() async {
     try {
       await _controller.synchronize(
@@ -273,7 +281,8 @@ class _WorkspacePageState extends State<WorkspacePage>
           onPressed: () => _openCatalog(library),
           icon: const Icon(Icons.search),
         ),
-        if (store != null) WorkspaceSyncAction(store: store, onPressed: _sync),
+        if (store != null)
+          WorkspaceSyncAction(store: store, onPressed: _openSync),
         if (_controller.display.shortcut case final route?)
           IconButton(
             tooltip: WorkspacePageController.shortcuts[route]!,
@@ -413,6 +422,14 @@ class _WorkspacePageState extends State<WorkspacePage>
     openLocal: () => context.push('/acervo-local'),
     toggleGrid: () => _controller.changeGrid(!_controller.display.grid),
     resizeColumns: _controller.changeColumns,
+    syncNotice: switch (_controller.store) {
+      final store? => WorkspaceSyncNotice(
+        store: store,
+        open: _openSync,
+        retry: _sync,
+      ),
+      null => null,
+    },
   ).build();
 
   Future<void> _details(LibraryController library, Edition edition) =>
