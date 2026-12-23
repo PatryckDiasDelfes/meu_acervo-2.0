@@ -37,6 +37,7 @@ void main() {
           'brasilapi.com.br' => http.Response(
             '{"isbn":"9788595084742","title":"Teste","authors":["A"],"publisher":"Cais Editorial","edition":"2ª edição"}',
             200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
           ),
 
           _ => throw StateError('Fonte inesperada'),

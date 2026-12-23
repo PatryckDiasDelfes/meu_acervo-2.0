@@ -129,7 +129,7 @@ class _SummaryPageState extends State<SummaryPage> {
           if (_loading) const LinearProgressIndicator(),
           ListTile(title: Text('$count exemplares')),
           ListTile(
-            title: const Text('Valor pago'),
+            title: const Text('Investimento registrado'),
             subtitle: Text(
               '${totals.paid.display}\nSem preço informado: $withoutPaid',
             ),

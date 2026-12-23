@@ -250,6 +250,8 @@ class _BookFormPageState extends State<BookFormPage> {
   int _quantity = 1;
   late final _title = TextEditingController(text: widget.original?.title);
   String? _reviewedIsbn;
+  bool get _hasReview =>
+      _reviewedIsbn != null && _reviewedIsbn == validIsbn(code.text);
   late final _publisher = TextEditingController(
     text: widget.original?.publisher,
   );
@@ -344,9 +346,7 @@ class _BookFormPageState extends State<BookFormPage> {
                 author: _author,
                 publisher: _publisher,
                 editionLabel: _editionLabel,
-                review:
-                    _reviewedIsbn != null &&
-                    _reviewedIsbn == validIsbn(code.text),
+                review: _hasReview,
                 code: code,
                 readOnly: widget.seed != null,
                 originalIsbn: widget.copy?.isbn,
@@ -407,6 +407,17 @@ class _BookFormPageState extends State<BookFormPage> {
                 loading: _loadingShelves,
                 onChanged: (value) => setState(() => _location.text = value),
               ),
+              if (widget.seed == null && !_hasReview)
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: const Text('Edição e editora'),
+                  children: [
+                    BookEditorialFields(
+                      editionLabel: _editionLabel,
+                      publisher: _publisher,
+                    ),
+                  ],
+                ),
               ExpansionTile(
                 title: const Text('Inventário'),
                 leading: const Icon(Icons.inventory_2_outlined),

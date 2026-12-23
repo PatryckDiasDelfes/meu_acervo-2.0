@@ -89,20 +89,34 @@ class BookIdentityFields extends StatelessWidget {
         maxLength: 200,
         decoration: const InputDecoration(labelText: 'Autor'),
       ),
-      if (!readOnly) ...[
-        TextFormField(
-          controller: editionLabel,
-          maxLength: 120,
-          decoration: const InputDecoration(
-            labelText: 'Identificação da edição',
-          ),
-        ),
-        TextFormField(
-          controller: publisher,
-          maxLength: 160,
-          decoration: const InputDecoration(labelText: 'Editora'),
-        ),
-      ],
+      if (!readOnly && review)
+        BookEditorialFields(editionLabel: editionLabel, publisher: publisher),
+    ],
+  );
+}
+
+class BookEditorialFields extends StatelessWidget {
+  const BookEditorialFields({
+    super.key,
+    required this.editionLabel,
+    required this.publisher,
+  });
+
+  final TextEditingController editionLabel, publisher;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      TextFormField(
+        controller: editionLabel,
+        maxLength: 120,
+        decoration: const InputDecoration(labelText: 'Identificação da edição'),
+      ),
+      TextFormField(
+        controller: publisher,
+        maxLength: 160,
+        decoration: const InputDecoration(labelText: 'Editora'),
+      ),
     ],
   );
 }
