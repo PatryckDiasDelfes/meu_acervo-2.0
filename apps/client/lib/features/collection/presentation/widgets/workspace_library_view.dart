@@ -1,3 +1,4 @@
+import 'package:meu_acervo/shared/widgets/book_cover_placeholder.dart';
 import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_filters.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -71,7 +72,7 @@ class WorkspaceLibraryView {
         final edition = at(i).edition;
         return SizedBox(
           width: width,
-          height: width * 1.4,
+          height: width * bookCoverHeightFactor,
           child: CoverThumbnail(
             editionId: edition.id,
             allowExternal: edition.allowsExternalCover,

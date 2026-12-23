@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/shared/widgets/library_book_card.dart';
 import 'package:meu_acervo/shared/widgets/book_details_header.dart';
+import 'package:meu_acervo/shared/widgets/book_cover_placeholder.dart';
 import 'package:meu_acervo/shared/widgets/library_view.dart';
 import 'package:meu_acervo/shared/widgets/library_notice.dart';
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
@@ -77,6 +78,7 @@ void main() {
                     cover: const SizedBox(width: 92, height: 129),
                     edit: () => edits++,
                     editCover: () {},
+                    coverStatus: const Text('Em revisão'),
                   ),
                 ],
               ),
@@ -110,8 +112,13 @@ void main() {
                 count: 1000,
                 title: (i) => 'Uma longa história sobre livros e leituras $i',
                 subtitle: (_) => 'Autor e estante com nomes longos',
-                cover: (_, width) =>
-                    SizedBox(width: width, height: width * 1.4),
+                cover: (_, width) => SizedBox(
+                  width: width,
+                  height: width * bookCoverHeightFactor,
+                  child: const BookCoverPlaceholder(
+                    title: 'Título muito longo',
+                  ),
+                ),
                 open: (i) =>
                     () => opened = i,
               ),

@@ -1,4 +1,5 @@
-import 'dart:typed_data';
+import 'catalog_cover_request_card.dart';
+import 'catalog_cover_review_dialog.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
@@ -41,63 +42,13 @@ class _CatalogCoverRequestsState extends State<CatalogCoverRequests> {
     );
     final decision = await showDialog<String>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(row['title'] as String),
-        scrollable: true,
-        content: FutureBuilder<Object?>(
-          future: preview,
-          builder: (_, snapshot) {
-            final bytes = snapshot.data;
-            if (bytes is Uint8List) {
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  InteractiveViewer(
-                    child: Image.memory(
-                      bytes,
-                      height: 280,
-                      fit: BoxFit.contain,
-                      semanticLabel: 'Capa para revisão',
-                    ),
-                  ),
-                  Text(
-                    [
-                      row['label'],
-                      row['publisher'],
-                      row['isbn'],
-                    ].whereType<String>().join(' · '),
-                  ),
-                  const Text(
-                    'Confira a edição e a autorização antes de publicar.',
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: row['own'] == true
-                        ? null
-                        : () => Navigator.pop(dialog, 'approved'),
-                    child: const Text('Aprovar e publicar'),
-                  ),
-                ],
-              );
-            }
-            if (snapshot.hasError) {
-              return const Text('Não foi possível abrir a capa.');
-            }
-            return const LinearProgressIndicator();
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: const Text('Fechar'),
-          ),
-          TextButton(
-            onPressed: row['own'] == true
-                ? null
-                : () => Navigator.pop(dialog, 'rejected'),
-            child: const Text('Recusar'),
-          ),
-        ],
+      builder: (_) => CatalogCoverReviewDialog(
+        title: row['title'] as String,
+        edition: row['label'] as String?,
+        publisher: row['publisher'] as String?,
+        isbn: row['isbn'] as String?,
+        own: row['own'] == true,
+        preview: preview,
       ),
     );
     if (decision == null || !mounted) return;
@@ -194,23 +145,19 @@ class _CatalogCoverRequestsState extends State<CatalogCoverRequests> {
     }
   }
 
-  String _status(Object? status) => switch (status) {
-    'approved' => 'Aprovada',
-    'rejected' => 'Recusada',
-    _ => 'Em revisão',
-  };
-
   @override
   Widget build(BuildContext context) => FutureBuilder<List<dynamic>>(
     future: _items,
     builder: (context, snapshot) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListTile(
-          title: Text(
+        Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 4),
+          child: Text(
             widget.editionId == null
                 ? 'Contribuições de capa'
                 : 'Compartilhamento da capa',
+            style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
         if (snapshot.connectionState != ConnectionState.done || _busy)
@@ -221,37 +168,33 @@ class _CatalogCoverRequestsState extends State<CatalogCoverRequests> {
             child: const Text('Tentar carregar as capas'),
           )
         else if (snapshot.data?.isEmpty == true)
-          ListTile(
-            title: Text(
-              widget.editionId == null
-                  ? 'Nenhuma contribuição de capa.'
-                  : 'Privada',
-            ),
-          ),
+          if (widget.editionId == null)
+            const ListTile(title: Text('Nenhuma contribuição de capa.'))
+          else
+            const CatalogCoverRequestCard(status: 'private'),
         for (final row in (snapshot.data ?? const []).whereType<Map>())
-          ListTile(
-            title: Text(
-              widget.editionId == null
-                  ? row['title'] as String
-                  : _status(row['status']),
-            ),
-            subtitle: widget.editionId != null && row['status'] != 'rejected'
-                ? null
-                : Text(
-                    [
-                      if (widget.editionId == null) _status(row['status']),
-                      if (row['status'] == 'rejected')
-                        row['rejectionReason'] as String? ??
-                            'Motivo não registrado.',
-                    ].join(' · '),
-                  ),
-            trailing: TextButton(
+          CatalogCoverRequestCard(
+            title: widget.editionId == null ? row['title'] as String : null,
+            edition: widget.editionId == null
+                ? [row['label'], row['publisher'], row['isbn']]
+                      .whereType<String>()
+                      .where((value) => value.trim().isNotEmpty)
+                      .join(' · ')
+                : null,
+            status: row['status'] as String,
+            reason: row['status'] == 'rejected'
+                ? row['rejectionReason'] as String? ?? 'Motivo não registrado.'
+                : null,
+            action: TextButton.icon(
               onPressed: _busy
                   ? null
                   : () => widget.moderating
                         ? _review(row)
                         : _withdraw(row['id'] as String),
-              child: Text(widget.moderating ? 'Revisar' : 'Retirar'),
+              icon: Icon(
+                widget.moderating ? Icons.visibility_outlined : Icons.undo,
+              ),
+              label: Text(widget.moderating ? 'Revisar' : 'Retirar'),
             ),
           ),
       ],

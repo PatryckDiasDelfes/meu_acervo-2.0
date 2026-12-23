@@ -42,8 +42,12 @@ class LibraryBookCard extends StatelessWidget {
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: grid
-          ? theme.textTheme.titleSmall?.copyWith(fontSize: 14, height: 1.25)
-          : theme.textTheme.titleMedium,
+          ? theme.textTheme.titleSmall?.copyWith(
+              fontSize: 14,
+              height: 1.25,
+              fontWeight: FontWeight.w700,
+            )
+          : theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
     );
     final detail = Text(
       subtitle,
@@ -56,12 +60,12 @@ class LibraryBookCard extends StatelessWidget {
       ),
     );
     final thumbnail = ClipRRect(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(8),
       child: cover,
     );
     if (!grid) {
       return ListTile(
-        contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
         minLeadingWidth: 40,
         horizontalTitleGap: 14,
         leading: thumbnail,
@@ -87,7 +91,7 @@ class LibraryBookCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(child: Center(child: thumbnail)),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               SizedBox(
                 height: libraryGridCaptionHeight(context),
                 child: Column(

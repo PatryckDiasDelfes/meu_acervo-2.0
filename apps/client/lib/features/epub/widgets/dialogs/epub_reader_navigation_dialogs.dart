@@ -1,3 +1,5 @@
+import 'epub_reader_sheet_header.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 
@@ -59,42 +61,60 @@ class EpubReaderNavigationDialogs {
       return;
     }
 
-    Widget chapterTile(EpubChapter chapter, int depth) => Padding(
-      padding: EdgeInsets.only(left: depth * 16.0),
-      child: Column(
-        children: [
-          ListTile(
-            dense: true,
-            title: Text(
-              chapter.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            onTap: () {
-              Navigator.pop(context);
-              onChapterSelected(chapter.href);
-            },
+    Widget chapterTile(BuildContext sheet, EpubChapter chapter, int depth) =>
+        Padding(
+          padding: EdgeInsets.only(left: depth.clamp(0, 5) * 12.0),
+          child: Column(
+            children: [
+              ListTile(
+                dense: true,
+                leading: Icon(
+                  depth == 0
+                      ? Icons.article_outlined
+                      : Icons.subdirectory_arrow_right,
+                  size: 20,
+                ),
+                title: Text(
+                  chapter.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  onChapterSelected(chapter.href);
+                },
+              ),
+              for (final child in chapter.subitems)
+                chapterTile(sheet, child, depth + 1),
+            ],
           ),
-          for (final child in chapter.subitems) chapterTile(child, depth + 1),
-        ],
-      ),
-    );
+        );
 
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: SizedBox(
-          height: MediaQuery.sizeOf(sheetContext).height * 0.7,
-          child: ListView(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.68,
+          child: Column(
             children: [
-              const ListTile(
-                title: Text(
-                  'Sumário',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+              const EpubReaderSheetHeader(
+                title: 'Sumário',
+                icon: Icons.format_list_bulleted,
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
+                  ),
+                  itemCount: chapters.length,
+                  itemBuilder: (_, index) =>
+                      chapterTile(sheetContext, chapters[index], 0),
                 ),
               ),
-              for (final chapter in chapters) chapterTile(chapter, 0),
             ],
           ),
         ),
@@ -145,6 +165,7 @@ class EpubReaderNavigationDialogs {
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
             title: const Text('Buscar no livro'),
+            scrollable: true,
             content: SizedBox(
               width: 480,
               child: Column(

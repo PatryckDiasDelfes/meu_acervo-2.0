@@ -31,7 +31,7 @@ class BookDetailsPage extends StatelessWidget {
           BookDetailsHeader(
             title: book.title,
             author: book.author,
-            cover: BookCover(library, book, width: 92),
+            cover: BookCover(library, book, width: 104),
             edit: () => choose(CopyAction.edit, book),
           ),
           const SizedBox(height: 12),
