@@ -24,13 +24,19 @@ extension _OfflineSync on OfflineLibrary {
       restore: (seq) async {
         _Row? page;
         await _locked(() async {
-          if (_canPull) page = await _vault?.stagedPage(download.scope, seq);
+          if (_canPull) {
+            _syncStage = _SyncStage.localStorage;
+            page = await _vault?.stagedPage(download.scope, seq);
+            _syncStage = _SyncStage.remoteRefresh;
+          }
         });
         return page;
       },
       save: (seq, page) => _locked(() async {
         if (_canPull && identical(download, _download)) {
+          _syncStage = _SyncStage.localStorage;
           await _vault?.stagePage(download.scope, seq, page);
+          _syncStage = _SyncStage.remoteRefresh;
         }
       }),
     )) {
@@ -113,7 +119,9 @@ extension _OfflineSync on OfflineLibrary {
           );
           if (item.fields.isNotEmpty) _review = item;
           final merged = mergeRevision(item.base, item.local, current);
+          _syncStage = _SyncStage.localStorage;
           await _replaceRevision(op, merged, current);
+          _syncStage = _SyncStage.queue;
           continue;
         }
         if (_closed) return;
@@ -184,6 +192,8 @@ extension _OfflineSync on OfflineLibrary {
       );
       if (!_canPull) return;
       if (snapshot == null) {
+        _syncStage = _SyncStage.queue;
+        _activeSyncOperation = null;
         await _recordSuccessfulSync();
         _failures = 0;
         offline = false;
