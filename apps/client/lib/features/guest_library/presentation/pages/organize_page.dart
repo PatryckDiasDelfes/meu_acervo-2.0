@@ -3,7 +3,6 @@ import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/guest_library.dart';
-import '../../data/inventory.dart';
 import '../controllers/inventory_controller.dart';
 import '../controllers/organizer.dart';
 
@@ -26,11 +25,11 @@ class SummaryPage extends StatelessWidget {
           ),
           ListTile(
             title: const Text('Investimento registrado'),
-            subtitle: Text(reais(report.paid)),
+            subtitle: Text(report.paid.display),
           ),
           ListTile(
             title: Text('Avaliação de ${report.valued} exemplares'),
-            subtitle: Text(reais(report.value)),
+            subtitle: Text(report.value.display),
           ),
           const Divider(),
           Text(

@@ -58,6 +58,7 @@ export class CollectionService {
           coalesce(a.series,'') series,coalesce(a.volume,0) volume,coalesce(a.total,0) total,
           coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
           coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,
+          a.currency as "paidCurrency", v.currency as "valueCurrency",
           coalesce(h.condition,'') condition
 ) i) as inventory
            from collection.copies c
@@ -173,6 +174,7 @@ export class CollectionService {
           coalesce(a.series,'') series,coalesce(a.volume,0) volume,coalesce(a.total,0) total,
           coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
           coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,
+          a.currency as "paidCurrency", v.currency as "valueCurrency",
           coalesce(h.condition,'') condition
           from collection.copies c join collection.registrations r on r.id=c.registration_id
           join catalog.editions e on e.id=r.edition_id join catalog.works w on w.id=e.work_id
@@ -188,7 +190,7 @@ export class CollectionService {
       if (!copy) return rows;
       if (!rows.length) throw new NotFoundException('Exemplar não encontrado.');
       const history = await db.query(
-        `select recorded_at::date as day,origin,acquired_at::text as date,paid_value,h.condition,avg_value
+        `select recorded_at::date as day,origin,acquired_at::text as date,paid_value,h.condition,avg_value,a.currency as "paidCurrency",v.currency as "valueCurrency"
          from collection.acquisition_history a
          left join collection.item_condition_history h using(id,copy_id,owner_id,recorded_at)
          left join collection.item_valuations v using(id,copy_id,owner_id)
@@ -210,7 +212,7 @@ export class CollectionService {
   }
 
   saveInventory(owner: string, acervo: string, copy: string, id: string, input: InventoryInput) {
-    const { volume, total, paid, value, date, condition, source } = input;
+    const { volume, total, paid, value, date, condition, source, paidCurrency, valueCurrency } = input;
     const series = input.series.trim();
     if (series ? !volume || (total && total < volume) : volume || total)
       throw new BadRequestException('Confira a série e o volume.');
@@ -227,17 +229,22 @@ export class CollectionService {
         return { id };
       }
       await db.query(
-        `insert into collection.acquisition_history(id,owner_id,copy_id,series,volume,total,paid_value,origin,acquired_at)
-        values($1,$2,$3,$4,$5,$6,$7::numeric/100,$8,$9)`,
-        [id, owner, copy, series, volume, total, paid, source, date || null],
+        `insert into collection.acquisition_history(id,owner_id,copy_id,series,volume,total,paid_value,origin,acquired_at,currency)
+        values($1,$2,$3,$4,$5,$6,$7::numeric/100,$8,$9,
+          coalesce($10,(select currency from collection.acquisition_history
+            where copy_id=$3 order by recorded_at desc limit 1),'BRL'))`,
+        [id, owner, copy, series, volume, total, paid, source, date || null, paidCurrency],
       );
       await db.query(
         'insert into collection.item_condition_history(id,owner_id,copy_id,condition) values($1,$2,$3,$4)',
         [id, owner, copy, condition],
       );
       await db.query(
-        "insert into collection.item_valuations(id,owner_id,copy_id,avg_value,source) values($1,$2,$3,$4::numeric/100,'manual')",
-        [id, owner, copy, value],
+        `insert into collection.item_valuations(id,owner_id,copy_id,avg_value,source,currency)
+        values($1,$2,$3,$4::numeric/100,'manual',
+          coalesce($5,(select currency from collection.item_valuations
+            where copy_id=$3 and status='ok' order by queried_at desc limit 1),'BRL'))`,
+        [id, owner, copy, value, valueCurrency],
       );
       return { id };
     });

@@ -1,7 +1,7 @@
+import 'package:meu_acervo/core/money/book_currency.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/guest_library.dart';
-import '../../data/inventory.dart';
 import '../../application/controllers/collector_controller.dart';
 
 class VirtualShelf extends StatelessWidget {
@@ -81,7 +81,7 @@ class VirtualShelf extends StatelessWidget {
                                                 .join(' • '),
                                           ),
                                           Text(
-                                            'Valor pago ${reais(b.inventory.paid)}',
+                                            'Valor pago ${b.inventory.paidCurrency.format(b.inventory.paid)}',
                                           ),
                                         ],
                                       ),
@@ -133,17 +133,20 @@ class AcquisitionReview extends StatelessWidget {
   final List<GuestCopy> books;
   @override
   Widget build(BuildContext context) {
-    final months = <String, ({int count, int paid, int value})>{};
+    final months =
+        <String, ({int count, BookMoneyTotals paid, BookMoneyTotals value})>{};
     for (final b in books) {
       final v = b.inventory;
       final key = v.date.length < 7 || DateTime.tryParse(v.date) == null
           ? 'Sem data'
           : v.date.substring(0, 7);
-      final old = months[key] ?? (count: 0, paid: 0, value: 0);
+      final old =
+          months[key] ??
+          (count: 0, paid: BookMoneyTotals(), value: BookMoneyTotals());
       months[key] = (
         count: old.count + 1,
-        paid: old.paid + v.paid,
-        value: old.value + v.value,
+        paid: old.paid..add(v.paidCurrency, v.paid),
+        value: old.value..add(v.valueCurrency, v.value),
       );
     }
     final keys = months.keys.toList()..sort((a, b) => b.compareTo(a));
@@ -173,8 +176,8 @@ class AcquisitionReview extends StatelessWidget {
                   semanticsLabel: '${item.count} exemplares',
                 ),
                 const SizedBox(height: 8),
-                Text('${item.count} exemplares • Pago ${reais(item.paid)}'),
-                Text('Avaliação informada ${reais(item.value)}'),
+                Text('${item.count} exemplares • Pago ${item.paid.display}'),
+                Text('Avaliação informada ${item.value.display}'),
               ],
             ),
           ),

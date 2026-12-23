@@ -1,3 +1,5 @@
+import 'package:meu_acervo/core/money/book_currency.dart';
+
 import '../widgets/collector_results.dart';
 
 import 'dart:async';
@@ -9,7 +11,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../catalog/presentation/pages/scan_page.dart';
 import '../../data/guest_library.dart';
-import '../../data/inventory.dart';
 import '../../data/sheet.dart';
 import '../../application/controllers/collector_controller.dart';
 import '../../application/guest_library_import_coordinator.dart';
@@ -40,7 +41,7 @@ class _CollectorPageState extends State<CollectorPage> {
   bool cancelled = false;
   List<GuestCopy> visible = [];
   Timer? _typing;
-  int total = 0, paid = 0;
+  var total = BookMoneyTotals(), paid = BookMoneyTotals();
   Widget? _review;
 
   @override
@@ -63,10 +64,10 @@ class _CollectorPageState extends State<CollectorPage> {
     _typing?.cancel();
     if (!mounted) return;
     final rows = c.matches(query.text, mode);
-    int value = 0, cost = 0;
+    final value = BookMoneyTotals(), cost = BookMoneyTotals();
     for (final b in rows) {
-      value += b.inventory.value;
-      cost += b.inventory.paid;
+      value.add(b.inventory.valueCurrency, b.inventory.value);
+      cost.add(b.inventory.paidCurrency, b.inventory.paid);
     }
     setState(() {
       visible = rows;
@@ -154,7 +155,7 @@ class _CollectorPageState extends State<CollectorPage> {
               ListTile(
                 title: Text(b.title),
                 subtitle: Text(
-                  '${b.location} • ${c.position(b)}\nPago ${reais(b.inventory.paid)}',
+                  '${b.location} • ${c.position(b)}\nPago ${b.inventory.paidCurrency.format(b.inventory.paid)}',
                 ),
                 trailing: Icon(
                   c.checked(b)
@@ -432,7 +433,7 @@ class _CollectorPageState extends State<CollectorPage> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Text(
-                  '${visible.length} exemplares • Pago ${reais(paid)}\nAvaliação informada ${reais(total)}',
+                  '${visible.length} exemplares • Pago ${paid.display}\nAvaliação informada ${total.display}',
                   textAlign: TextAlign.center,
                 ),
               ),

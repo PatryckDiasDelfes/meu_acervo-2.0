@@ -39,6 +39,10 @@ Uint8List? _serialize((List<GuestCopy>, int) input) {
         v.date,
         v.source,
         v.history,
+        if (v.paidCurrency.code != 'BRL' || v.valueCurrency.code != 'BRL') ...[
+          v.paidCurrency.code,
+          v.valueCurrency.code,
+        ],
       ];
     }).toList();
     final payload = jsonEncode(rows);
@@ -85,7 +89,7 @@ ImportPreview decodeBlocks(Map<String, dynamic> doc) {
       throw invalid;
     }
     for (final r in rows) {
-      if (r is! List || r.length != 14) throw invalid;
+      if (r is! List || (r.length != 14 && r.length != 16)) throw invalid;
       final b = GuestCopy.fromJson({
         'id': r[0],
         'title': r[1],
@@ -102,6 +106,8 @@ ImportPreview decodeBlocks(Map<String, dynamic> doc) {
           'date': r[11],
           'source': r[12],
           'history': r[13],
+          if (r.length == 16) 'paidCurrency': r[14],
+          if (r.length == 16) 'valueCurrency': r[15],
         },
       });
       if (b.id.trim().isEmpty || b.title.trim().isEmpty || !ids.add(b.id)) {

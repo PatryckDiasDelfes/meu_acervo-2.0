@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
+import 'package:meu_acervo/core/money/book_currency.dart';
+import 'package:meu_acervo/features/guest_library/data/inventory.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_transfer.dart';
 
@@ -15,6 +17,7 @@ void main() {
       title: 'Livro',
       author: 'Autora',
       location: 'Estante',
+      inventory: Inventory(paid: 2499, paidCurrency: BookCurrency.usd),
     );
     final httpClient = MockClient((request) async {
       expect(request.method, 'PUT');
@@ -33,8 +36,10 @@ void main() {
               'series': '',
               'volume': 0,
               'total': 0,
-              'paid': 0,
+              'paid': 2499,
               'value': 0,
+              'paidCurrency': 'USD',
+              'valueCurrency': 'BRL',
               'date': '',
               'source': '',
               'history': [],

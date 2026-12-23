@@ -159,6 +159,8 @@ extension _OfflineCommands on OfflineLibrary {
               'date': body['date'],
               'paid_value': body['paid'] / 100,
               'avg_value': body['value'] / 100,
+              'paidCurrency': body['paidCurrency'],
+              'valueCurrency': body['valueCurrency'],
             },
             ...?copy['events'] as List?,
           ],

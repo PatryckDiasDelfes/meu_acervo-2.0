@@ -1,3 +1,6 @@
+import 'package:meu_acervo/core/money/book_currency.dart';
+import 'package:meu_acervo/features/guest_library/data/inventory.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +11,27 @@ import 'package:meu_acervo/features/guest_library/data/backup_files.dart';
 import 'package:meu_acervo/features/guest_library/data/sheet.dart';
 
 void main() {
+  test(
+    'backup preserva moedas por valor e restaura registros em BRL',
+    () async {
+      final bytes = await exportBackup(const [
+        GuestCopy(id: 'old', title: 'Real', author: '', location: ''),
+        GuestCopy(
+          id: 'new',
+          title: 'Dólar',
+          author: '',
+          location: '',
+          inventory: Inventory(paid: 123450, paidCurrency: BookCurrency.usd),
+        ),
+      ]);
+      final restored = parseSheet(('acervo.json', bytes));
+      expect(restored[0].inventory.paidCurrency, BookCurrency.brl);
+      expect(restored[1].inventory.paidCurrency, BookCurrency.usd);
+      expect(restored[1].inventory.valueCurrency, BookCurrency.brl);
+      expect(restored[1].inventory.paid, 123450);
+    },
+  );
+
   test(
     'acervo acumulado de 50001 exemplares volta sem duplicação em duas partes',
     () async {
