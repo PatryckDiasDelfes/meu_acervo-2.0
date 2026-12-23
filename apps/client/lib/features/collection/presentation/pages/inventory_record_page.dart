@@ -1,3 +1,4 @@
+import 'package:meu_acervo/core/money/book_currency.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
 
@@ -61,7 +62,13 @@ class _InventoryRecordPageState extends State<InventoryRecordPage> {
                 decoration: const InputDecoration(labelText: 'Conservação'),
                 onChanged: (v) => condition = v.trim(),
               ),
-              InventoryFields(editor),
+              InventoryFields(
+                editor,
+                defaultPaid:
+                    widget.data['paidCurrency'] == null && editor.paid == 0,
+                defaultValue:
+                    widget.data['valueCurrency'] == null && editor.value == 0,
+              ),
               FilledButton(
                 onPressed: busy ? null : save,
                 child: const Text('Registrar atualização'),
@@ -86,7 +93,7 @@ class _InventoryRecordPageState extends State<InventoryRecordPage> {
                     '${row["day"].toString().split("T").first} · ${row["condition"]}',
                   ),
                   subtitle: Text(
-                    '${row["origin"]} ${row["date"] ?? ""}\nPago R\$ ${row["paid_value"]} · Avaliado R\$ ${row["avg_value"]}',
+                    '${row["origin"]} ${row["date"] ?? ""}\nPago ${BookCurrency.fromCode(row["paidCurrency"]).formatDatabaseValue(row["paid_value"])} · Avaliado ${BookCurrency.fromCode(row["valueCurrency"]).formatDatabaseValue(row["avg_value"])}',
                   ),
                 ),
             ],

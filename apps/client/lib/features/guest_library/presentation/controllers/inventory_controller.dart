@@ -1,3 +1,5 @@
+import 'package:meu_acervo/core/money/book_currency.dart';
+
 import '../../data/inventory.dart';
 import '../../data/guest_library.dart';
 
@@ -9,10 +11,13 @@ class InventoryEditor {
       source = original.source,
       date = original.date,
       paid = original.paid,
-      value = original.value;
+      value = original.value,
+      paidCurrency = original.paidCurrency,
+      valueCurrency = original.valueCurrency;
   final Inventory original;
   String series, source, date;
   int volume, total, paid, value;
+  BookCurrency paidCurrency, valueCurrency;
   Inventory get result => Inventory(
     series: series,
     volume: volume,
@@ -21,6 +26,8 @@ class InventoryEditor {
     date: date,
     paid: paid,
     value: value,
+    paidCurrency: paidCurrency,
+    valueCurrency: valueCurrency,
     history: original.history,
   );
   String? validate() {
@@ -40,15 +47,17 @@ class InventoryEditor {
 }
 
 class InventoryReport {
-  int paid = 0, value = 0, valued = 0;
+  final paid = BookMoneyTotals();
+  final value = BookMoneyTotals();
+  int valued = 0;
   final missing = <String, String>{};
   InventoryReport(List<GuestCopy> copies) {
     final entries = <String, Set<int>>{};
     final limits = <String, int>{};
     for (final copy in copies) {
       final m = copy.inventory;
-      paid += m.paid;
-      value += m.value;
+      paid.add(m.paidCurrency, m.paid);
+      value.add(m.valueCurrency, m.value);
       if (m.value > 0) valued++;
       if (m.series.isEmpty || m.volume < 1) continue;
       final key = m.series.trim().toLowerCase();

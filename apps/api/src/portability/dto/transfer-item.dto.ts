@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsInt,
+  IsIn,
   IsDateString,
   IsOptional,
   IsString,
@@ -31,6 +32,14 @@ export class TransferInventory {
 
   @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(0) @Max(9999999999)
   value?: number;
+
+  @ApiProperty({ required: false, enum: ['BRL','USD'] })
+  @ValidateIf((_, value) => value !== undefined) @IsIn(['BRL','USD'])
+  paidCurrency?: 'BRL' | 'USD';
+
+  @ApiProperty({ required: false, enum: ['BRL','USD'] })
+  @ValidateIf((_, value) => value !== undefined) @IsIn(['BRL','USD'])
+  valueCurrency?: 'BRL' | 'USD';
 
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(120)
   source?: string;

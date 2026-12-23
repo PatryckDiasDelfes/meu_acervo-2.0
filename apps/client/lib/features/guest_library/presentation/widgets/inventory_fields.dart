@@ -1,18 +1,55 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/inventory.dart';
+import 'package:meu_acervo/features/settings/data/book_currency_preference.dart';
+
+import 'inventory_money_field.dart';
 import '../controllers/inventory_controller.dart';
 
-class InventoryFields extends StatelessWidget {
-  const InventoryFields(this.editor, {super.key});
+class InventoryFields extends StatefulWidget {
+  const InventoryFields(
+    this.editor, {
+    super.key,
+    this.defaultPaid = false,
+    this.defaultValue = false,
+  });
   final InventoryEditor editor;
+  final bool defaultPaid, defaultValue;
+
+  @override
+  State<InventoryFields> createState() => _InventoryFieldsState();
+}
+
+class _InventoryFieldsState extends State<InventoryFields> {
+  InventoryEditor get editor => widget.editor;
+  bool _paidTouched = false, _valueTouched = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.defaultPaid || widget.defaultValue) _restoreDefault();
+  }
+
+  Future<void> _restoreDefault() async {
+    try {
+      final currency = await const BookCurrencyPreference().load();
+      if (!mounted) return;
+      setState(() {
+        if (widget.defaultPaid && !_paidTouched) editor.paidCurrency = currency;
+        if (widget.defaultValue && !_valueTouched) {
+          editor.valueCurrency = currency;
+        }
+      });
+    } catch (_) {
+      // BRL is used if the preference cannot be read.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     Widget field(
       String label,
       String initial,
       ValueChanged<String> change, {
-      bool money = false,
       bool number = false,
     }) => Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -20,14 +57,9 @@ class InventoryFields extends StatelessWidget {
         initialValue: initial,
         decoration: InputDecoration(labelText: label, counterText: ''),
         maxLength: number ? 5 : 120,
-        keyboardType: money || number
-            ? const TextInputType.numberWithOptions(decimal: true)
-            : null,
+        keyboardType: number ? TextInputType.number : null,
         onChanged: (v) => change(v.trim()),
         validator: (v) {
-          if (money && cents(v ?? '') == null) {
-            return 'Use 29,90, sem separador de milhar.';
-          }
           if (number &&
               v != null &&
               v.isNotEmpty &&
@@ -64,17 +96,33 @@ class InventoryFields extends StatelessWidget {
             },
           ),
         ),
-        field(
-          'Preço pago por exemplar (R\$)',
-          editor.paid == 0 ? '' : reais(editor.paid).substring(3),
-          (v) => editor.paid = cents(v) ?? 0,
-          money: true,
+        InventoryMoneyField(
+          key: const ValueKey('paid'),
+          label: 'Preço pago por exemplar',
+          currency: editor.paidCurrency,
+          amount: editor.paid,
+          onAmount: (amount) {
+            _paidTouched = true;
+            if (amount != null) editor.paid = amount;
+          },
+          onCurrency: (currency) => setState(() {
+            _paidTouched = true;
+            editor.paidCurrency = currency;
+          }),
         ),
-        field(
-          'Avaliação por exemplar (R\$)',
-          editor.value == 0 ? '' : reais(editor.value).substring(3),
-          (v) => editor.value = cents(v) ?? 0,
-          money: true,
+        InventoryMoneyField(
+          key: const ValueKey('value'),
+          label: 'Avaliação por exemplar',
+          currency: editor.valueCurrency,
+          amount: editor.value,
+          onAmount: (amount) {
+            _valueTouched = true;
+            if (amount != null) editor.value = amount;
+          },
+          onCurrency: (currency) => setState(() {
+            _valueTouched = true;
+            editor.valueCurrency = currency;
+          }),
         ),
         field('Série', editor.series, (s) => editor.series = s),
         field(

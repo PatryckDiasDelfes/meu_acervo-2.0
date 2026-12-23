@@ -203,15 +203,17 @@ class GuestLibrary {
     final changes = [
       if (previous == null ||
           previous.inventory.paid != meta.paid ||
+          previous.inventory.paidCurrency != meta.paidCurrency ||
           previous.inventory.date != meta.date ||
           previous.inventory.source != meta.source)
-        'Aquisição: ${meta.date} ${meta.source} · ${reais(meta.paid)}',
+        'Aquisição: ${meta.date} ${meta.source} · ${meta.paidCurrency.format(meta.paid)}',
       if (previous?.condition != condition.trim() &&
           (previous != null || condition.trim().isNotEmpty))
         'Conservação: ${condition.trim().isEmpty ? "não informada" : condition.trim()}',
-      if (previous?.inventory.value != meta.value &&
+      if ((previous?.inventory.value != meta.value ||
+              previous?.inventory.valueCurrency != meta.valueCurrency) &&
           (previous != null || meta.value > 0))
-        'Avaliação: ${reais(meta.value)}',
+        'Avaliação: ${meta.valueCurrency.format(meta.value)}',
       if (previous?.location != location.trim() || target != collectionId)
         'Local: ${_collections(box).firstWhere((c) => c.id == target).name} · ${location.trim().isEmpty ? "Sem estante" : location.trim()}',
     ];

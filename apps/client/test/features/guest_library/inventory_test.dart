@@ -1,3 +1,5 @@
+import 'package:meu_acervo/core/money/book_currency.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -47,10 +49,13 @@ void main() {
     lookup.close();
   });
   test('centavos exatos, lacunas de série e cópias duplicadas', () {
-    expect(cents('12,50'), 1250);
-    expect(cents('3.2'), 320);
-    expect(cents('-2'), isNull);
-    expect(cents('2.222'), isNull);
+    expect(BookCurrency.brl.parse('12,50'), 1250);
+    expect(BookCurrency.brl.parse('R\$ 1.234,56'), 123456);
+    expect(BookCurrency.usd.parse('US\$ 1,234.56'), 123456);
+    expect(BookCurrency.usd.format(123456), 'US\$ 1,234.56');
+    expect(BookCurrency.brl.parse('3.2'), 320);
+    expect(BookCurrency.brl.parse('-2'), isNull);
+    expect(BookCurrency.brl.parse('2,222'), isNull);
     final report = InventoryReport([
       for (final i in [1, 1, 4])
         GuestCopy(
@@ -63,12 +68,13 @@ void main() {
             volume: i,
             total: 5,
             paid: 1999,
+            paidCurrency: i == 4 ? BookCurrency.usd : BookCurrency.brl,
             value: 3000,
           ),
         ),
     ]);
-    expect(report.paid, 5997);
-    expect(report.value, 9000);
+    expect(report.paid.display, r'R$ 39,98 · US$ 19.99');
+    expect(report.value.display, r'R$ 90,00');
     expect(report.missing['obra'], '2–3, 5');
   });
   test(

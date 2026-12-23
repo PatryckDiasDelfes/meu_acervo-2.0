@@ -55,6 +55,8 @@ export class Portability {
                   'date',coalesce(a.acquired_at::text,''),
                   'paid',coalesce((a.paid_value*100)::bigint,0),
                   'value',coalesce((v.avg_value*100)::bigint,0),
+                  'paidCurrency',coalesce(a.currency,'BRL'),
+                  'valueCurrency',coalesce(v.currency,'BRL'),
                   'history',coalesce(p.payload->'inventory'->'history','[]'::jsonb)
                 ) inventory
            from collection.copies c
@@ -290,11 +292,11 @@ export class Portability {
         );
       }
 
-      if (series || volume || total || paid || source || date) {
+      if (series || volume || total || paid || source || date || inventory.paidCurrency === 'USD') {
         await db.query(
           `insert into collection.acquisition_history
-            (id,owner_id,copy_id,series,volume,total,paid_value,origin,acquired_at)
-           values ($1,$2,$3,$4,$5,$6,$7::numeric/100,$8,$9)`,
+            (id,owner_id,copy_id,series,volume,total,paid_value,origin,acquired_at,currency)
+           values ($1,$2,$3,$4,$5,$6,$7::numeric/100,$8,$9,$10)`,
           [
             randomUUID(),
             owner,
@@ -305,15 +307,16 @@ export class Portability {
             paid,
             source,
             date,
+            inventory.paidCurrency ?? 'BRL',
           ],
         );
       }
 
-      if (value > 0) {
+      if (value > 0 || inventory.valueCurrency === 'USD') {
         await db.query(
           `insert into collection.item_valuations
-            (id,owner_id,copy_id,avg_value,condition,source,status)
-           values ($1,$2,$3,$4::numeric/100,$5,$6,'ok')`,
+            (id,owner_id,copy_id,avg_value,condition,source,status,currency)
+           values ($1,$2,$3,$4::numeric/100,$5,$6,'ok',$7)`,
           [
             randomUUID(),
             owner,
@@ -321,6 +324,7 @@ export class Portability {
             value,
             item.condition ?? '',
             'Importação do acervo local',
+            inventory.valueCurrency ?? 'BRL',
           ],
         );
       }

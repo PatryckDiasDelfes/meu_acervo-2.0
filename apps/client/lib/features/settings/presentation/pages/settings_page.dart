@@ -1,3 +1,4 @@
+import '../widgets/book_currency_settings_card.dart';
 import '../widgets/account_settings_card.dart';
 import '../widgets/appearance_settings_card.dart';
 
@@ -32,6 +33,10 @@ class SettingsPage extends StatelessWidget {
               Text('Aparência', style: text.titleLarge),
               const SizedBox(height: 8),
               const AppearanceSettingsCard(),
+              const SizedBox(height: 24),
+              Text('Acervo', style: text.titleLarge),
+              const SizedBox(height: 8),
+              const BookCurrencySettingsCard(),
               const SizedBox(height: 24),
               if (!offlineMode) Text('Leitura', style: text.titleLarge),
               if (!offlineMode) ...[

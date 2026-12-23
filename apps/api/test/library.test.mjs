@@ -210,6 +210,18 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal(saved.body.events.length,1);
     assert.equal(saved.body.paid,2999);
     assert.equal(saved.body.value,4500);
+    assert.equal(saved.body.paidCurrency,'BRL');
+    const USDRecord = { ...record, paidCurrency:'USD', valueCurrency:'BRL' };
+    assert.equal((await request(`${inventory}/${randomUUID()}`,one,{...USDRecord,paidCurrency:'EUR'})).status,400);
+    assert.equal((await request(`${inventory}/${randomUUID()}`,one,USDRecord)).status,200);
+    const withCurrency = (await request(inventory,one)).body;
+    assert.equal(withCurrency.paidCurrency,'USD');
+    assert.equal(withCurrency.valueCurrency,'BRL');
+    assert.equal(withCurrency.paid,2999);
+    assert.ok(withCurrency.events.some(event => event.paidCurrency === 'USD'));
+    assert.ok(withCurrency.events.some(event => event.paidCurrency === 'BRL'));
+    assert.equal((await request(`${inventory}/${randomUUID()}`,one,{...record,condition:'Ótimo'})).status,200);
+    assert.equal((await request(inventory,one)).body.paidCurrency,'USD');
     assert.equal((await request(inventory,two)).status,404);
     assert.equal((await request(`${acervo}/batch`,one,{ids:[copies.body.items[1].id],destination,shelf:null,operationId:randomUUID(),expectedShelves:[randomUUID()]})).status,409);
     const batch = {operationId:randomUUID(),ids:copies.body.items.slice(1).map(item=>item.id),destination,shelf:null};
@@ -318,7 +330,11 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
 
     const file = await request(`${acervo}/transfer/json`, one);
     assert.equal(file.body.items.length, 3);
-    file.body.items[0].inventory.history = ['2026-12-01 · Compra original'];
+    assert.equal(file.body.items.find(item => item.id === copy).inventory.paidCurrency, 'USD');
+    Object.assign(file.body.items[0].inventory, {
+      paid: 123450, paidCurrency: 'USD', value: 2200, valueCurrency: 'BRL',
+      history: ['2026-12-01 · Compra original'],
+    });
     assert.equal((await request(`${acervo}/transfer/json`, two)).status, 404);
     assert.match((await request(`${acervo}/transfer/csv`, one)).body, /^exemplar_id,edicao_id/);
     assert.deepEqual((await request(`${acervo}/transfer/preview`, one, file.body)).body, {
@@ -377,6 +393,9 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       }
     }
     assert.ok(importedInventory);
+    assert.equal(importedInventory.body.paid, 123450);
+    assert.equal(importedInventory.body.paidCurrency, 'USD');
+    assert.equal(importedInventory.body.valueCurrency, 'BRL');
     assert.deepEqual(importedInventory.body.history, ['2026-12-01 · Compra original']);
     const movedAcervoId = randomUUID();
     assert.equal((await request(`/collection/acervos/${movedAcervoId}`, two, { name: 'Após mudança' })).status, 200);

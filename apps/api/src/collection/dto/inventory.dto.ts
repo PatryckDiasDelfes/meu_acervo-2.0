@@ -5,6 +5,7 @@ import {
   ArrayUnique,
   IsArray,
   IsInt,
+  IsIn,
   IsString,
   IsUUID,
   Max,
@@ -21,6 +22,10 @@ export class InventoryInput {
   @ApiProperty() @IsInt() @Min(0) @Max(10000) total!: number;
   @ApiProperty() @IsInt() @Min(0) @Max(9999999999) paid!: number;
   @ApiProperty() @IsInt() @Min(0) @Max(9999999999) value!: number;
+  @ApiProperty({ required: false, enum: ['BRL','USD'] })
+  @ValidateIf((_, value) => value !== undefined) @IsIn(['BRL','USD']) paidCurrency?: 'BRL' | 'USD';
+  @ApiProperty({ required: false, enum: ['BRL','USD'] })
+  @ValidateIf((_, value) => value !== undefined) @IsIn(['BRL','USD']) valueCurrency?: 'BRL' | 'USD';
   @ApiProperty() @IsString() @MaxLength(120) source!: string;
   @ApiProperty() @IsString() @MaxLength(80) condition!: string;
   @ApiProperty()

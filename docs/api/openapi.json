@@ -3901,6 +3901,20 @@
           "value": {
             "type": "number"
           },
+          "paidCurrency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ]
+          },
+          "valueCurrency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ]
+          },
           "source": {
             "type": "string"
           },
@@ -4548,6 +4562,20 @@
           },
           "value": {
             "type": "number"
+          },
+          "paidCurrency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ]
+          },
+          "valueCurrency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ]
           },
           "source": {
             "type": "string"

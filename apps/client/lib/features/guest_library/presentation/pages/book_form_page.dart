@@ -391,7 +391,12 @@ class _BookFormPageState extends State<BookFormPage> {
                 initiallyExpanded: widget.copy != null,
                 maintainState: true,
                 children: [
-                  InventoryFields(meta, key: ValueKey('inventory-$recovered')),
+                  InventoryFields(
+                    meta,
+                    key: ValueKey('inventory-$recovered'),
+                    defaultPaid: widget.copy == null && !recovered,
+                    defaultValue: widget.copy == null && !recovered,
+                  ),
                 ],
               ),
               if (widget.copy != null)
