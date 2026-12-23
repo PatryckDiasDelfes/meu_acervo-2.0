@@ -112,8 +112,16 @@ class WorkspacePageController extends ChangeNotifier {
 
   Future<void> _loadPreview() async {
     try {
-      final page = await store?.firstRemotePage();
-      if (_disposed || page == null || store?.revision != 0) return;
+      final (page, preferred) = await (
+        store?.firstRemotePage() ?? Future.value(null),
+        display.initialCollection(),
+      ).wait;
+      if (_disposed ||
+          page == null ||
+          store?.revision != 0 ||
+          (preferred != null && preferred != page.collection.id)) {
+        return;
+      }
       _selectionBeforePreview = library.selected?.id;
       _preview = page;
       notifyListeners();
@@ -138,7 +146,7 @@ class WorkspacePageController extends ChangeNotifier {
         library.selected?.id == _selectionBeforePreview &&
         library.collection?.items.isEmpty != false &&
         library.selected?.id != match.id) {
-      await library.select(match);
+      await library.select(match, remember: false);
     } else {
       await library.loadCopies(preserveVisible: true);
     }
@@ -154,6 +162,12 @@ class WorkspacePageController extends ChangeNotifier {
 
   Future<void> restoreDisplay() async {
     final changed = await display.restore(shortcuts.keys.toSet());
+    if (_disposed) return;
+    if (store case final cached?
+        when cached.browse.descending != display.descending) {
+      cached.browse.selectOrder(display.descending);
+      await library.loadCopies();
+    }
     if (changed && !_disposed) notifyListeners();
   }
 

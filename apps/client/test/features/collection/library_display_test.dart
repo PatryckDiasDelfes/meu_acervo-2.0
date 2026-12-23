@@ -1,4 +1,5 @@
 import 'package:meu_acervo/features/collection/data/local/display_preferences.dart';
+import 'package:meu_acervo/features/collection/data/local/sync_history.dart';
 
 import 'dart:async';
 
@@ -10,11 +11,16 @@ class _Preferences extends Fake implements SharedPreferencesAsync {
   final grid = Completer<bool?>();
   final writes = <String, Object>{};
   @override
-  Future<bool?> getBool(String key) => grid.future;
+  Future<bool?> getBool(String key) async =>
+      writes[key] as bool? ?? await grid.future;
   @override
-  Future<int?> getInt(String key) async => 99;
+  Future<int?> getInt(String key) async =>
+      writes[key] as int? ??
+      (key.startsWith('collection_last_sync_') ? null : 99);
   @override
-  Future<String?> getString(String key) async => '/perfil';
+  Future<String?> getString(String key) async =>
+      writes[key] as String? ??
+      (key.startsWith('shortcut_') ? '/perfil' : null);
   @override
   Future<void> setBool(String key, bool value) async {
     writes[key] = value;
@@ -43,8 +49,10 @@ void main() {
       await display.changeGrid(true);
       await display.changeColumns(2);
       await display.changeShortcut('/conta');
+      await display.changeDescending(true);
       prefs.grid.complete(false);
       expect(await restore, isFalse);
+      expect(display.descending, isTrue);
       expect(
         (display.grid, display.columns, display.shortcut),
         (true, 2, '/conta'),
@@ -53,6 +61,7 @@ void main() {
         'collection_grid_a': true,
         'collection_grid_a_columns': 2,
         'shortcut_a': '/conta',
+        'collection_descending_a': true,
       });
     },
   );
@@ -63,5 +72,40 @@ void main() {
     );
     expect(await display.restore({'/conta'}), isTrue);
     expect((display.grid, display.columns, display.shortcut), (true, 4, null));
+  });
+
+  test('reabre o acervo e as preferências apenas no perfil salvo', () async {
+    final prefs = _Preferences()..grid.complete(false);
+    final saved = LibraryDisplayController(
+      DisplayPreferences('a', preferences: prefs),
+    );
+    await saved.changeGrid(true);
+    await saved.changeColumns(4);
+    await saved.changeDescending(true);
+    await saved.rememberCollection('outro-acervo');
+
+    final restored = LibraryDisplayController(
+      DisplayPreferences('a', preferences: prefs),
+    );
+    await restored.restore(const {});
+    expect(
+      (restored.grid, restored.columns, restored.descending),
+      (true, 4, true),
+    );
+    expect(await restored.initialCollection(), 'outro-acervo');
+    expect(
+      await LibraryDisplayController(
+        DisplayPreferences('b', preferences: prefs),
+      ).initialCollection(),
+      isNull,
+    );
+  });
+
+  test('última sincronização permanece no mesmo perfil após reabrir', () async {
+    final prefs = _Preferences();
+    final date = DateTime(2026, 12, 23, 13, 45);
+    await SyncHistory('a', preferences: prefs).write(date);
+    expect(await SyncHistory('a', preferences: prefs).read(), date);
+    expect(await SyncHistory('b', preferences: prefs).read(), isNull);
   });
 }

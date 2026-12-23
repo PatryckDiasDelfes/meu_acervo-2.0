@@ -1,3 +1,4 @@
+import '../widgets/sync_timestamp.dart';
 import '../controllers/workspace_sync_controller.dart';
 import '../widgets/rejected_move_dialog.dart';
 import '../../../../core/errors/library_failure.dart';
@@ -107,16 +108,24 @@ class SyncPage extends StatelessWidget {
       listenable: store,
       builder: (context, _) {
         final items = store.actions;
-        final last = store.lastRefresh;
+        final last = store.lastSyncedAt;
         return ListView.builder(
           padding: const EdgeInsets.all(16),
           itemCount: items.length + 1,
           itemBuilder: (context, i) {
             if (i > 0) {
               return ListTile(
-                leading: const Icon(Icons.cloud_upload_outlined),
+                leading: Icon(
+                  i == 1 && store.syncError != null
+                      ? Icons.error_outline
+                      : Icons.cloud_upload_outlined,
+                ),
                 title: Text(items[i - 1]),
-                subtitle: const Text('Salvo neste aparelho'),
+                subtitle: Text(
+                  i == 1 && store.syncError != null
+                      ? 'Envio interrompido · ${store.syncError}'
+                      : 'Salvo neste aparelho · aguardando envio',
+                ),
               );
             }
             return Column(
@@ -148,12 +157,8 @@ class SyncPage extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
-                if (last != null)
-                  Text(
-                    'Última atualização nesta sessão • ${TimeOfDay.fromDateTime(last).format(context)}',
-                    textAlign: TextAlign.center,
-                  ),
-                if (store.syncError != null)
+                SyncTimestamp(last, textAlign: TextAlign.center),
+                if (store.syncError != null && items.isEmpty)
                   Semantics(
                     liveRegion: true,
                     child: Padding(

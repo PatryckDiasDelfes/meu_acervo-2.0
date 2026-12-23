@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import '../../../collection/data/local/display_preferences.dart';
+import '../../../collection/presentation/controllers/library_display_controller.dart';
+
 import 'dart:typed_data';
 import 'dart:developer' as developer;
 
@@ -30,7 +35,22 @@ class BookListController implements Organizer {
     await load();
   }
 
-  BookListController(this.library);
+  BookListController(this.library, {LibraryDisplayController? display})
+    : display =
+          display ?? LibraryDisplayController(DisplayPreferences('guest'));
+  final LibraryDisplayController display;
+  bool _initialized = false;
+
+  void toggleSort() {
+    descending = !descending;
+    unawaited(display.changeDescending(descending));
+  }
+
+  void toggleGrid() {
+    grid = !grid;
+    unawaited(display.changeGrid(grid));
+  }
+
   final GuestLibrary library;
   @override
   List<GuestCopy>? copies;
@@ -210,7 +230,22 @@ class BookListController implements Organizer {
   Future<void> load() async {
     final trace = developer.TimelineTask()..start('guest-library.load');
     try {
-      collections = await library.collections();
+      if (!_initialized) {
+        _initialized = true;
+        final (available, preferred, _) = await (
+          library.collections(),
+          display.initialCollection(),
+          display.restore(const {}),
+        ).wait;
+        collections = available;
+        selected =
+            collections.where((item) => item.id == preferred).firstOrNull ??
+            selected;
+        grid = display.grid;
+        descending = display.descending;
+      } else {
+        collections = await library.collections();
+      }
       final rows = await library.load(collectionId: selected.id);
       final (_, loadedLocations) = await (
         _replace(rows),
@@ -224,6 +259,7 @@ class BookListController implements Organizer {
 
   Future<void> select(GuestCollection item) async {
     selected = item;
+    unawaited(display.rememberCollection(item.id));
     copies = null;
     filter = '';
     shelf = null;

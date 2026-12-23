@@ -1,3 +1,5 @@
+import 'sync_timestamp.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:meu_acervo/features/collection/data/offline_library.dart';
@@ -55,9 +57,14 @@ class WorkspaceSyncNotice extends StatelessWidget {
     builder: (context, _) {
       final pending = store.pending;
       final needsAttention = store.conflict != null || store.syncError != null;
-      if (pending == 0 && !needsAttention && !store.offline) {
+      if (pending == 0 &&
+          !needsAttention &&
+          !store.offline &&
+          !store.syncing &&
+          store.lastSyncedAt == null) {
         return const SizedBox.shrink();
       }
+
       final theme = Theme.of(context);
       return Card(
         color: theme.colorScheme.surfaceContainerLow,
@@ -75,7 +82,9 @@ class WorkspaceSyncNotice extends StatelessWidget {
                         ? Icons.info_outline
                         : store.offline
                         ? Icons.cloud_off_outlined
-                        : Icons.cloud_upload_outlined,
+                        : pending > 0
+                        ? Icons.cloud_upload_outlined
+                        : Icons.cloud_done_outlined,
                   ),
                   title: Text(switch ((
                     needsAttention,
@@ -83,16 +92,25 @@ class WorkspaceSyncNotice extends StatelessWidget {
                     pending,
                   )) {
                     (true, _, _) => 'Sincronização precisa de atenção',
-                    (_, true, _) => 'Enviando alterações',
+                    (_, true, _) => 'Sincronizando acervo',
                     (_, _, > 0) => 'Alterações salvas neste aparelho',
-                    _ => 'Aguardando conexão',
+                    _ =>
+                      store.offline
+                          ? 'Aguardando conexão'
+                          : store.lastSyncedAt == null
+                          ? 'Sincronização do acervo'
+                          : 'Acervo atualizado',
                   }),
-                  subtitle: Text(
-                    pending > 0
-                        ? '$pending ${pending == 1 ? 'alteração pendente' : 'alterações pendentes'}'
-                        : store.offline
-                        ? 'O acervo local está disponível.'
-                        : 'Consulte os detalhes do envio.',
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        pending == 1
+                            ? '1 alteração pendente'
+                            : '$pending alterações pendentes',
+                      ),
+                      SyncTimestamp(store.lastSyncedAt),
+                    ],
                   ),
                 ),
               ),
@@ -104,7 +122,8 @@ class WorkspaceSyncNotice extends StatelessWidget {
                     onPressed: open,
                     child: const Text('Ver sincronização'),
                   ),
-                  if (!store.syncing && pending > 0)
+                  if (!store.syncing &&
+                      (pending > 0 || needsAttention || store.offline))
                     TextButton(
                       onPressed: retry,
                       child: const Text('Tentar novamente'),

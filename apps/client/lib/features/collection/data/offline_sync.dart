@@ -169,7 +169,7 @@ extension _OfflineSync on OfflineLibrary {
       );
       if (!_canPull) return;
       if (snapshot == null) {
-        _lastRefresh = DateTime.now();
+        await _recordSuccessfulSync();
         _failures = 0;
         offline = false;
         return;
@@ -212,7 +212,7 @@ extension _OfflineSync on OfflineLibrary {
         _checkpointPending = false;
       });
       if (!_canPull) return;
-      _lastRefresh = DateTime.now();
+      await _recordSuccessfulSync();
       _failures = 0;
       offline = false;
       conflict = null;

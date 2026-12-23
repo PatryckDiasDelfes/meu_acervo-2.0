@@ -40,7 +40,7 @@ class GuestLibraryPage extends StatefulWidget {
 
 class _GuestLibraryPageState extends State<GuestLibraryPage> {
   late final c = BookListController(widget.library);
-  int columns = 3;
+  int get columns => c.display.columns;
   ReadingFilter? _readingFilter;
   void _refresh() {
     if (mounted) setState(() {});
@@ -377,11 +377,11 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
             shelf: c.shelf,
             filter: (v) => setState(() => c.shelf = v),
             descending: c.descending,
-            sort: () => setState(() => c.descending = !c.descending),
+            sort: () => setState(c.toggleSort),
             grid: c.grid,
-            toggle: () => setState(() => c.grid = !c.grid),
+            toggle: () => setState(c.toggleGrid),
             columns: columns,
-            resize: (n) => setState(() => columns = n),
+            resize: (n) => setState(() => c.display.changeColumns(n)),
             messages: [
               if (c.copies?.isNotEmpty == true)
                 BookReadingFilters(

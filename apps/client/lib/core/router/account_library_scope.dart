@@ -55,18 +55,19 @@ class AccountLibraryScope extends StatelessWidget {
           OrganizationRemoteDataSource(scope.read<OfflineLibrary>()),
         ),
       ),
+      Provider<LibraryDisplayController>(
+        create: (_) => LibraryDisplayController(DisplayPreferences(id)),
+      ),
       ChangeNotifierProvider(
         create: (scope) {
           final controller = LibraryController(
             RestLibraryRepository(scope.read<OfflineLibrary>()),
             accountId: id,
+            display: scope.read<LibraryDisplayController>(),
           );
           unawaited(controller.initialize());
           return controller;
         },
-      ),
-      Provider<LibraryDisplayController>(
-        create: (_) => LibraryDisplayController(DisplayPreferences(id)),
       ),
       ChangeNotifierProvider(
         create: (scope) {

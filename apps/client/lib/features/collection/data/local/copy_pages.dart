@@ -164,10 +164,13 @@ class LibraryBrowse {
     _pages.clear();
   }
 
-  void reverse() {
-    descending = !descending;
+  void selectOrder(bool value) {
+    if (descending == value) return;
+    descending = value;
     _pages.clear();
   }
+
+  void reverse() => selectOrder(!descending);
 
   Future<List<Row>> read(
     Iterable<Row> source,
