@@ -4,10 +4,14 @@ import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/features/collection/data/synchronization/sync_diagnostic.dart';
 
 void main() {
-  test('histórico persiste tentativa e conclusão separadamente por conta', () async {
+  test(
+    'histórico persiste tentativa e conclusão separadamente por conta',
+    () async {
     final values = <String, int>{};
     Future<int?> read(String key) async => values[key];
-    Future<void> write(String key, int value) async => values[key] = value;
+    Future<void> write(String key, int value) async {
+      values[key] = value;
+    }
     final attempted = DateTime.utc(2026, 12, 23, 12);
     final completed = attempted.subtract(const Duration(days: 2));
     SyncHistory history(String account) => SyncHistory(
@@ -20,15 +24,22 @@ void main() {
     await accountA.writeAttempt(attempted);
 
     final reopened = history('account-a');
-    expect((await reopened.readAttempt())?.millisecondsSinceEpoch,
-        attempted.millisecondsSinceEpoch);
-    expect((await reopened.read())?.millisecondsSinceEpoch,
-        completed.millisecondsSinceEpoch);
-    expect(await history('account-b').readAttempt(), isNull);
-    expect(await history('account-b').read(), isNull);
-  });
+      expect(
+        (await reopened.readAttempt())?.millisecondsSinceEpoch,
+        attempted.millisecondsSinceEpoch,
+      );
+      expect(
+        (await reopened.read())?.millisecondsSinceEpoch,
+        completed.millisecondsSinceEpoch,
+      );
+      expect(await history('account-b').readAttempt(), isNull);
+      expect(await history('account-b').read(), isNull);
+    },
+  );
 
-  test('diagnóstico usa apenas categorias e rótulos operacionais controlados', () {
+  test(
+    'diagnóstico usa apenas categorias e rótulos operacionais controlados',
+    () {
     final now = DateTime.utc(2026, 12, 23);
     final failure = SyncFailureDetails.fromError(
       const LibraryFailure(
@@ -53,7 +64,9 @@ void main() {
     expect(text, isNot(contains('Falha para leitor')));
   });
 
-  test('falha durante atualização remota tem operação e motivo explícitos', () {
+  test(
+    'falha durante atualização remota tem operação e motivo explícitos',
+    () {
     final failure = SyncFailureDetails.fromError(
       const LibraryFailure(
         'resposta privada do servidor',
@@ -68,7 +81,9 @@ void main() {
     expect(failure.reason, 'Falha ao consultar o servidor');
   });
 
-  test('falha de persistência é classificada sem expor mensagem original', () {
+  test(
+    'falha de persistência é classificada sem expor mensagem original',
+    () {
     final failure = SyncFailureDetails.fromError(
       Exception('email@example.com token=private'),
       operation: SyncOperation.saveLocal,

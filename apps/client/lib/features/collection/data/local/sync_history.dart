@@ -21,7 +21,8 @@ class SyncHistory {
 
   Future<DateTime?> read() async {
     try {
-      final value = await (_readOverride?.call(_key) ?? _preferences.getInt(_key));
+      final value = await (_readOverride?.call(_key) ??
+          _preferences.getInt(_key));
       return value == null ? null : DateTime.fromMillisecondsSinceEpoch(value);
     } catch (_) {
       return null;
@@ -32,7 +33,8 @@ class SyncHistory {
 
   Future<DateTime?> _read(String key) async {
     try {
-      final value = await (_readOverride?.call(key) ?? _preferences.getInt(key));
+      final value = await (_readOverride?.call(key) ??
+          _preferences.getInt(key));
       return value == null ? null : DateTime.fromMillisecondsSinceEpoch(value);
     } catch (_) {
       return null;

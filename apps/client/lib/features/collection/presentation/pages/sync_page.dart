@@ -176,7 +176,9 @@ class SyncPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Operação interrompida: ${store.syncBlockedOperation}'),
+                          Text(
+                            'Operação interrompida: ${store.syncBlockedOperation}',
+                          ),
                           const SizedBox(height: 4),
                           Text('Motivo: ${store.syncBlockedReason}'),
                           if (store.syncFailureCategory != null)
@@ -224,7 +226,9 @@ class SyncPage extends StatelessWidget {
                       ? null
                       : () async {
                           await Clipboard.setData(
-                            ClipboardData(text: store.syncDiagnostic.toSafeText()),
+                            ClipboardData(
+                              text: store.syncDiagnostic.toSafeText(),
+                            ),
                           );
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
