@@ -1,19 +1,27 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SyncHistory {
-  SyncHistory(String account, {SharedPreferencesAsync? preferences})
-    : _key = 'collection_last_sync_$account',
-      _attemptKey = 'collection_sync_attempt_$account',
-      _injected = preferences;
+  SyncHistory(
+    String account, {
+    SharedPreferencesAsync? preferences,
+    Future<int?> Function(String key)? readInt,
+    Future<void> Function(String key, int value)? writeInt,
+  }) : _key = 'collection_last_sync_$account',
+       _attemptKey = 'collection_sync_attempt_$account',
+       _injected = preferences,
+       _readOverride = readInt,
+       _writeOverride = writeInt;
 
   final String _key;
   final String _attemptKey;
   final SharedPreferencesAsync? _injected;
+  final Future<int?> Function(String key)? _readOverride;
+  final Future<void> Function(String key, int value)? _writeOverride;
   late final _preferences = _injected ?? SharedPreferencesAsync();
 
   Future<DateTime?> read() async {
     try {
-      final value = await _preferences.getInt(_key);
+      final value = await (_readOverride?.call(_key) ?? _preferences.getInt(_key));
       return value == null ? null : DateTime.fromMillisecondsSinceEpoch(value);
     } catch (_) {
       return null;
@@ -24,7 +32,7 @@ class SyncHistory {
 
   Future<DateTime?> _read(String key) async {
     try {
-      final value = await _preferences.getInt(key);
+      final value = await (_readOverride?.call(key) ?? _preferences.getInt(key));
       return value == null ? null : DateTime.fromMillisecondsSinceEpoch(value);
     } catch (_) {
       return null;
@@ -38,7 +46,12 @@ class SyncHistory {
 
   Future<void> _write(String key, DateTime value) async {
     try {
-      await _preferences.setInt(key, value.millisecondsSinceEpoch);
+      final milliseconds = value.millisecondsSinceEpoch;
+      if (_writeOverride != null) {
+        await _writeOverride(key, milliseconds);
+      } else {
+        await _preferences.setInt(key, milliseconds);
+      }
     } catch (_) {
       // The last sync time is informative. Queue durability uses the vault.
     }
