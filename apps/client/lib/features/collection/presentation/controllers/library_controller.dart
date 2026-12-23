@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:uuid/uuid.dart';
+
+import 'library_display_controller.dart';
+
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
@@ -10,7 +15,8 @@ import 'package:meu_acervo/features/collection/domain/repositories/library_repos
 import 'package:meu_acervo/shared/domain/library_page.dart';
 
 class LibraryController extends ChangeNotifier {
-  LibraryController(this.repository, {required this.accountId});
+  LibraryController(this.repository, {required this.accountId, this.display});
+  final LibraryDisplayController? display;
   final String accountId;
   String filter = '';
 
@@ -46,6 +52,7 @@ class LibraryController extends ChangeNotifier {
     acervoError = null;
     _notify();
     try {
+      final preferred = selected == null ? display?.initialCollection() : null;
       acervos = await repository.acervos();
       if (_disposed) return;
       if (acervos.isEmpty) {
@@ -54,12 +61,19 @@ class LibraryController extends ChangeNotifier {
           const Uuid().v5(Namespace.url.value, 'meu-acervo/default/$accountId'),
           'Meu Acervo',
         );
-      } else if (selected == null) {
+      } else if (selected == null ||
+          !acervos.any((item) => item.id == selected?.id)) {
+        final preferredId = await preferred;
+        if (_disposed) return;
         await select(
           acervos.firstWhere(
-            (item) => item.name == 'Meu Acervo',
-            orElse: () => acervos.first,
+            (item) => item.id == preferredId,
+            orElse: () => acervos.firstWhere(
+              (item) => item.name == 'Meu Acervo',
+              orElse: () => acervos.first,
+            ),
           ),
+          remember: false,
         );
       }
     } on LibraryFailure catch (error) {
@@ -70,7 +84,8 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
-  Future<void> select(Acervo acervo) async {
+  Future<void> select(Acervo acervo, {bool remember = true}) async {
+    if (remember) unawaited(display?.rememberCollection(acervo.id));
     collectionCategory = null;
     filter = '';
     selected = acervo;

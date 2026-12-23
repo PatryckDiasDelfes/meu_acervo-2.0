@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:meu_acervo/shared/widgets/book_cover_placeholder.dart';
 import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_filters.dart';
 import 'package:material_ui/material_ui.dart';
@@ -113,7 +115,8 @@ class WorkspaceLibraryView {
           },
           descending: browse?.descending ?? false,
           sort: () {
-            browse?.reverse();
+            unawaited(display.changeDescending(!display.descending));
+            browse?.selectOrder(display.descending);
             library.loadCopies();
           },
           grid: display.grid,

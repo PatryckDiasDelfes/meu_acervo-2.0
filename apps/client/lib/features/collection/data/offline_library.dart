@@ -1,6 +1,7 @@
 import 'dart:developer' as developer;
 
 import 'local/library_storage.dart';
+import 'local/sync_history.dart';
 import 'repositories/rest_library_repository.dart';
 import '../domain/entities/acervo.dart';
 import '../domain/entities/copy.dart';
@@ -81,6 +82,23 @@ class OfflineLibrary extends ChangeNotifier
   Future<void> _serial = Future.value();
   Timer? _timer;
   DateTime? _lastRefresh;
+  DateTime? _lastSyncedAt;
+  late final _syncHistory = SyncHistory(owner);
+
+  Future<void> _restoreSyncHistory() async {
+    final saved = await _syncHistory.read();
+    if (_closed || saved == null || _lastSyncedAt != null) return;
+    _lastSyncedAt = saved;
+    _signal();
+  }
+
+  Future<void> _recordSuccessfulSync() async {
+    final now = DateTime.now();
+    _lastRefresh = now;
+    _lastSyncedAt = now;
+    await _syncHistory.write(now);
+  }
+
   bool _paused = false;
   @override
   void pause() {
@@ -251,6 +269,7 @@ class OfflineLibrary extends ChangeNotifier
       revision == 0 &&
       _copies.isEmpty;
   DateTime? get lastRefresh => _lastRefresh;
+  DateTime? get lastSyncedAt => _lastSyncedAt ?? lastRefresh;
   List<String> get actions => [for (final op in _queue) _action(op['path'])];
   String _action(String path) {
     if (path.contains('contributions')) return 'Criar edição';
@@ -286,6 +305,7 @@ class OfflineLibrary extends ChangeNotifier
   Future<void> open() => _opening ??= _load();
   Future<void> _load() async {
     final trace = developer.TimelineTask()..start('library.restore');
+    if (!background) unawaited(_restoreSyncHistory());
     try {
       _vault =
           await (vaultFactory?.call() ??

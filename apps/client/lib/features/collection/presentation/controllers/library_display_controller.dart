@@ -4,18 +4,21 @@ import '../../domain/library_display_store.dart';
 class LibraryDisplayController {
   LibraryDisplayController(this._preferences);
   final LibraryDisplayStore _preferences;
-  bool grid = false;
+  bool grid = false, descending = false;
+  bool _sortEdited = false;
   int columns = 3;
   String? shortcut;
   bool _gridEdited = false, _columnsEdited = false, _shortcutEdited = false;
 
   Future<bool> restore(Set<String> allowed) async {
-    final (savedGrid, savedColumns, savedShortcut) = await (
+    final (savedGrid, savedColumns, savedShortcut, savedDescending) = await (
       _read(() => _preferences.readGrid()),
       _read(() => _preferences.readColumns()),
       _read(() => _preferences.readShortcut()),
+      _read(() => _preferences.readDescending()),
     ).wait;
-    final before = (grid, columns, shortcut);
+    final before = (grid, columns, shortcut, descending);
+    if (!_sortEdited && savedDescending != null) descending = savedDescending;
     if (!_gridEdited && savedGrid != null) grid = savedGrid;
     if (!_columnsEdited && savedColumns != null) {
       columns = savedColumns.clamp(2, 4);
@@ -23,7 +26,7 @@ class LibraryDisplayController {
     if (!_shortcutEdited && allowed.contains(savedShortcut)) {
       shortcut = savedShortcut;
     }
-    return before != (grid, columns, shortcut);
+    return before != (grid, columns, shortcut, descending);
   }
 
   Future<T?> _read<T>(Future<T?> Function() read) async {
@@ -31,6 +34,25 @@ class LibraryDisplayController {
       return await read();
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<String?> initialCollection() => _read(_preferences.readCollection);
+
+  Future<void> rememberCollection(String id) =>
+      _save(() => _preferences.writeCollection(id));
+
+  Future<void> changeDescending(bool value) async {
+    _sortEdited = true;
+    descending = value;
+    await _save(() => _preferences.writeDescending(value));
+  }
+
+  Future<void> _save(Future<void> Function() save) async {
+    try {
+      await save();
+    } catch (_) {
+      // Local storage is optional for browse preferences.
     }
   }
 
