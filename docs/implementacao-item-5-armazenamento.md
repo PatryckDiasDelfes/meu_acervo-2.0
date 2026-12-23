@@ -1,15 +1,15 @@
-# Guia de implementação · Itens 5 a 10
+# Guia de implementação · Itens 5 a 11
 
 ## Prompt pronto para copiar
 
 ```text
 Você vai implementar melhorias no Meu Acervo, no repositório PatryckDiasDelfes/meu_acervo-2.0.
 
-O guia completo dos itens 5 a 10 está na branch feature/isbn-relatorio-financeiro, no arquivo docs/implementacao-item-5-armazenamento.md. Atualize as referências remotas e leia o arquivo inteiro. Você pode consultá-lo com:
+O guia completo dos itens 5 a 11 está na branch feature/isbn-relatorio-financeiro, no arquivo docs/implementacao-item-5-armazenamento.md. Atualize as referências remotas e leia o arquivo inteiro. Você pode consultá-lo com:
 git fetch origin feature/isbn-relatorio-financeiro
 git show FETCH_HEAD:docs/implementacao-item-5-armazenamento.md
 
-Execute um item por vez. Comece pelo item 6 (diagnóstico da sincronização) e depois faça o item 8 (revisão de duplicatas). Para os demais, use a ordem 5, 7, 9 e 10, respeitando as dependências indicadas no guia. Use a base indicada em “Como trabalhar” para cada item. A branch do guia serve de referência e pode ser diferente da base do item.
+Execute um item por vez. Comece pelo item 6 (diagnóstico da sincronização) e depois faça o item 8 (revisão de duplicatas) e o item 11 (câmera em todas as consultas por ISBN). Para os demais, use a ordem 5, 7, 9 e 10, respeitando as dependências indicadas no guia. Use a base indicada em “Como trabalhar” para cada item. A branch do guia serve de referência e pode ser diferente da base do item.
 
 Para cada item:
 1. Leia AGENTS.md e as regras aplicáveis de docs/architecture/. Crie uma branch de trabalho a partir da base indicada e confira os arquivos listados no guia.
@@ -26,6 +26,7 @@ Se receber a tarefa de um item específico, faça somente esse item. Se o acesso
 - Priorize os itens 6 e 8. Os itens 5 e 9 são independentes, mas compartilham o armazenamento de EPUBs. Ao combinar os dois, verifique se a limpeza ignora os arquivos de uma importação pendente.
 - Para o item 6, parta de `feature/sincronizacao-preferencias-acervo` enquanto o PR #51 estiver aberto. Quando ele for integrado, use a `main` atualizada. Para o item 8, use `feature/isbn-relatorio-financeiro` enquanto o PR #52 estiver aberto. As duas branches têm histórias independentes.
 - Para os itens 5, 7, 9 e 10, use a `main` atualizada ou a branch que a pessoa proprietária indicar. Encontre este guia na branch `feature/isbn-relatorio-financeiro`. Se a base escolhida não contiver o arquivo, consulte-o por `git show origin/feature/isbn-relatorio-financeiro:docs/implementacao-item-5-armazenamento.md`.
+- Para o item 11, use `feature/isbn-relatorio-financeiro` enquanto o PR #52 estiver aberto. Depois da integração, use a `main` atualizada.
 - Crie uma branch de trabalho para cada item. Abra um PR em rascunho apontando para a mesma base usada no desenvolvimento. Na descrição, liste as mudanças, o passo a passo de validação, os resultados dos testes e eventuais limitações. Mantenha o PR sem merge e sem deploy.
 - Os caminhos nas tabelas partem de `apps/client/lib/`. Use dados fictícios nos testes e as interfaces existentes da aplicação. Mantenha persistência e I/O na camada de dados, decisões no controller ou serviço de aplicação e apresentação nos widgets. Preserve os formatos antigos de dados e a separação por conta e modo visitante.
 - Use os comandos de validação do fim do item 5 em cada entrega. Rode primeiro os testes focados para corrigir regressões rapidamente e depois rode a suíte completa.
@@ -194,3 +195,15 @@ No PR, registre o que mudou, como testar a tela e o resultado dos comandos. Mant
 4. Descreva o conteúdo do formato usado. O backup JSON local inclui dados dos exemplares e inventário, incluindo moedas e os metadados persistidos pelo item 3. Capas, EPUBs e posições de leitura só devem constar como incluídos se o formato usado realmente os exportar e restaurar. Mantenha a compatibilidade com arquivos já criados e com os backups divididos em partes.
 
 **Aceite.** Teste backup antigo, backup atualizado com BRL/USD, dois exemplares do mesmo ISBN, restauração repetida, arquivo parcialmente inválido, arquivo totalmente inválido, cancelamento e falha na segunda parte. Confira que a prévia não grava, que as contagens correspondem ao resultado real da restauração e que a data só avança após uma exportação completa.
+
+
+## Item 11 · Câmera em todas as consultas por ISBN
+
+**Fluxo esperado.** Coloque um ícone de câmera visível junto de cada campo que dispara uma consulta por ISBN, tanto no modo visitante quanto no acervo conectado. Ao tocar em **Ler ISBN com a câmera**, abra o scanner existente. Um ISBN válido preenche o campo e inicia a mesma consulta usada na busca manual, uma única vez. Mostre o resultado no fluxo de confirmação existente, preservando os dados já digitados conforme as regras desse fluxo.
+
+1. Mapeie todas as entradas de consulta por ISBN, incluindo cadastro, edição, catálogo, contribuições e busca avulsa de capa quando oferecerem consulta por ISBN. Comece por `features/guest_library/presentation/widgets/book_identity_fields.dart`, `features/guest_library/presentation/pages/collector_page.dart` e `features/collection/presentation/widgets/catalog_panel.dart`. Confira os ícones existentes para evitar duplicação. Campos de exibição e formulários que apenas armazenam o ISBN ficam fora desse escopo. Liste as telas verificadas na descrição do PR.
+2. Reaproveite `scanBooks` de `features/catalog/presentation/pages/scan_page.dart` e a validação e normalização de ISBN do projeto. Use a leitura individual para preencher um campo. Mantenha os fluxos existentes de leitura em lote e de QR de estante em seus próprios contextos.
+3. Use um componente compartilhado de apresentação para o botão quando os campos tiverem o mesmo comportamento. Encaminhe o resultado ao controller ou à ação de consulta existente. Bloqueie aberturas simultâneas do scanner, evite disparos duplicados e ignore resultados quando a tela já tiver sido fechada. Use tooltip e rótulo de acessibilidade **Ler ISBN com a câmera**.
+4. Continue aceitando digitação e colagem. Ao cancelar, negar a permissão ou ler um código inválido, preserve o ISBN digitado e os demais dados e não envie consulta. Se a rede ou a busca falhar depois da leitura, mantenha o ISBN no campo e ofereça as ações habituais de tentar novamente ou continuar manualmente.
+
+**Aceite.** Confira o botão em cada tela inventariada. Teste, com scanner e consulta simulados, que uma leitura válida preenche o ISBN e aciona a busca uma vez, que cancelar, negar a permissão ou receber um código inválido preserva o formulário e que a busca manual continua funcionando. No Android, valide em modo visitante e com conta a abertura da câmera, a leitura de um código de livro e a recuperação quando a permissão é negada. Registre as verificações de câmera física que ficarem pendentes.
