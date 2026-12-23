@@ -11,6 +11,7 @@ import 'synchronization/library_pull.dart';
 import 'local/copy_pages.dart' show CopyPages, LibraryBrowse;
 import 'synchronization/revision_merge.dart';
 import 'synchronization/copy_download.dart';
+import 'synchronization/sync_diagnostic.dart';
 import 'local/stub.dart' if (dart.library.io) 'local/native.dart';
 import 'local/vault.dart';
 
@@ -36,6 +37,8 @@ part 'offline_queries.dart';
 part 'offline_sync.dart';
 
 typedef _Row = Map<String, dynamic>;
+
+enum _SyncStage { queue, remoteRefresh, localStorage }
 
 // Only allow replay of explicitly supported operations with stable identities.
 class OfflineLibrary extends ChangeNotifier
@@ -83,13 +86,25 @@ class OfflineLibrary extends ChangeNotifier
   Timer? _timer;
   DateTime? _lastRefresh;
   DateTime? _lastSyncedAt;
+  DateTime? _lastAttemptAt;
+  SyncFailureDetails? _syncFailure;
+  SyncOperation? _activeSyncOperation;
+  _SyncStage _syncStage = _SyncStage.queue;
   late final _syncHistory = SyncHistory(owner);
 
   Future<void> _restoreSyncHistory() async {
     final saved = await _syncHistory.read();
-    if (_closed || saved == null || _lastSyncedAt != null) return;
-    _lastSyncedAt = saved;
+    final attempted = await _syncHistory.readAttempt();
+    if (_closed) return;
+    _lastSyncedAt ??= saved;
+    _lastAttemptAt ??= attempted;
     _signal();
+  }
+
+  Future<void> _recordSyncAttempt() async {
+    final now = DateTime.now();
+    _lastAttemptAt = now;
+    await _syncHistory.writeAttempt(now);
   }
 
   Future<void> _recordSuccessfulSync() async {
@@ -98,6 +113,17 @@ class OfflineLibrary extends ChangeNotifier
     _lastSyncedAt = now;
     await _syncHistory.write(now);
   }
+
+  SyncDiagnostic get syncDiagnostic => SyncDiagnostic(
+    lastAttemptAt: _lastAttemptAt,
+    lastCompletedAt: lastSyncedAt,
+    pending: pending,
+    failure: _syncFailure,
+  );
+
+  String? get syncBlockedOperation => _syncFailure?.operation.label;
+  String? get syncBlockedReason => _syncFailure?.reason;
+  SyncFailureCategory? get syncFailureCategory => _syncFailure?.category;
 
   bool _paused = false;
   @override
@@ -269,6 +295,7 @@ class OfflineLibrary extends ChangeNotifier
       revision == 0 &&
       _copies.isEmpty;
   DateTime? get lastRefresh => _lastRefresh;
+  DateTime? get lastAttemptAt => _lastAttemptAt;
   DateTime? get lastSyncedAt => _lastSyncedAt ?? lastRefresh;
   List<String> get actions => [for (final op in _queue) _action(op['path'])];
   String _action(String path) {

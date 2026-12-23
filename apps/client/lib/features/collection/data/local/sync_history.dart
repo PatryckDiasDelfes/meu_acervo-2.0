@@ -6,6 +6,7 @@ class SyncHistory {
       _injected = preferences;
 
   final String _key;
+  final String _attemptKey;
   final SharedPreferencesAsync? _injected;
   late final _preferences = _injected ?? SharedPreferencesAsync();
 
@@ -18,9 +19,25 @@ class SyncHistory {
     }
   }
 
-  Future<void> write(DateTime completedAt) async {
+  Future<DateTime?> readAttempt() => _read(_attemptKey);
+
+  Future<DateTime?> _read(String key) async {
     try {
-      await _preferences.setInt(_key, completedAt.millisecondsSinceEpoch);
+      final value = await _preferences.getInt(key);
+      return value == null ? null : DateTime.fromMillisecondsSinceEpoch(value);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> writeAttempt(DateTime attemptedAt) =>
+      _write(_attemptKey, attemptedAt);
+
+  Future<void> write(DateTime completedAt) => _write(_key, completedAt);
+
+  Future<void> _write(String key, DateTime value) async {
+    try {
+      await _preferences.setInt(key, value.millisecondsSinceEpoch);
     } catch (_) {
       // The last sync time is informative. Queue durability uses the vault.
     }
