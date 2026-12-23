@@ -173,6 +173,24 @@ class OfflineLibrary extends ChangeNotifier
     return jsonEncode(data);
   }
 
+  Future<Map<String, String>> setCopyTags(
+    String collection,
+    Map<String, String> tags, {
+    String? expected,
+  }) async {
+    await open();
+    late Map<String, String> previous;
+    await _locked(() async {
+      previous = await _tagCopies(collection, tags, expected);
+    });
+    _signal();
+    if (conflict == null) {
+      unawaited(schedule?.call(owner));
+      _schedule(1);
+    }
+    return previous;
+  }
+
   Future<void> revise(
     String logicalId, {
     bool? archived,

@@ -54,7 +54,7 @@ export class CollectionService {
                   'editorialFormatLabel', e.editorial_format_label, 'volumeNumber', e.volume_number,
                   'originalVolumeStart', e.original_volume_start, 'originalVolumeEnd', e.original_volume_end, 'metadataSources', e.metadata_sources,
                   'metadataOrigin', e.metadata_origin) as edition,
-                (select row_to_json(i) from (select c.id,w.title,e.author,s.name as location,
+                (select row_to_json(i) from (select c.id,w.title,e.author,s.name as location,l.shelf_id as "shelfId",
           coalesce(a.series,'') series,coalesce(a.volume,0) volume,coalesce(a.total,0) total,
           coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
           coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,

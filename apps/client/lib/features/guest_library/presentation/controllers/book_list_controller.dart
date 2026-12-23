@@ -20,14 +20,43 @@ class BookListController implements Organizer {
   }
 
   @override
-  Future<void> moveSelected(
+  Future<UndoOrganization> moveSelected(
     String target,
     Set<String> ids,
     String destination,
   ) async {
-    await library.moveMany(selected.id, target, ids, destination);
+    final source = selected.id;
+    final locations = {
+      for (final copy in copies!)
+        if (ids.contains(copy.id)) copy.id: copy.location,
+    };
+    await _replace(await library.moveMany(source, target, ids, destination));
     shelf = null;
-    await load();
+    return () async {
+      await library.moveMany(
+        target,
+        source,
+        ids,
+        '',
+        restoreShelves: locations,
+        expectedShelf: destination,
+      );
+      if (selected.id == source) await load();
+    };
+  }
+
+  @override
+  bool get canTag => true;
+
+  @override
+  Future<UndoOrganization> tagSelected(Set<String> ids, String tag) async {
+    final collection = selected.id;
+    final previous = await library.setCopyTags(collection, {
+      for (final id in ids) id: tag,
+    });
+    return () async {
+      await library.setCopyTags(collection, previous, expected: tag);
+    };
   }
 
   BookListController(this.library);

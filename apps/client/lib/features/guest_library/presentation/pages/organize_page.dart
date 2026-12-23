@@ -58,6 +58,7 @@ class OrganizePage extends StatefulWidget {
 
 class _OrganizePageState extends State<OrganizePage> {
   Organizer get c => widget.controller;
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
   final selected = <String>{};
   late String target = c.selected.id;
   String shelf = '';
@@ -74,7 +75,7 @@ class _OrganizePageState extends State<OrganizePage> {
       _matches = null;
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        _messenger.currentState?.showSnackBar(
           SnackBar(
             content: Text(
               error is LibraryFailure
@@ -98,6 +99,7 @@ class _OrganizePageState extends State<OrganizePage> {
         content: TextFormField(
           initialValue: name,
           maxLength: 120,
+          decoration: const InputDecoration(labelText: 'Nome da estante'),
           onChanged: (v) => name = v.trim(),
         ),
         actions: [
@@ -120,6 +122,38 @@ class _OrganizePageState extends State<OrganizePage> {
     });
   }
 
+  Future<void> tagSelected() => run(() async {
+    var tag = '';
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Etiquetar ${selected.length} exemplares?'),
+        scrollable: true,
+        content: TextFormField(
+          autofocus: true,
+          maxLength: 120,
+          decoration: const InputDecoration(labelText: 'Etiqueta'),
+          onChanged: (text) => tag = text.trim(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (tag.isNotEmpty) Navigator.pop(context, tag);
+            },
+            child: const Text('Aplicar'),
+          ),
+        ],
+      ),
+    );
+    if (value == null || !mounted) return;
+    final undo = await c.tagSelected(Set.of(selected), value);
+    if (mounted) Navigator.pop(context, (undo: undo, tagged: true));
+  });
+
   @override
   Widget build(BuildContext context) {
     if (_matches == null || filter != _query) {
@@ -134,7 +168,13 @@ class _OrganizePageState extends State<OrganizePage> {
                 )
                 .toList();
     }
-    final items = _matches!;
+    return ScaffoldMessenger(
+      key: _messenger,
+      child: _buildOrganizer(context, _matches!),
+    );
+  }
+
+  Widget _buildOrganizer(BuildContext context, List<GuestCopy> items) {
     return PopScope(
       canPop: !busy,
       child: Scaffold(
@@ -182,6 +222,14 @@ class _OrganizePageState extends State<OrganizePage> {
                           ),
                       ],
                     ),
+                    if (c.canTag)
+                      TextButton.icon(
+                        onPressed: selected.isEmpty || busy
+                            ? null
+                            : tagSelected,
+                        icon: const Icon(Icons.label_outline),
+                        label: const Text('Aplicar etiqueta'),
+                      ),
                     if (c.limit != null)
                       Text('Até ${c.limit} exemplares por operação.'),
                     TextField(
@@ -190,6 +238,10 @@ class _OrganizePageState extends State<OrganizePage> {
                       ),
                       onChanged: (s) =>
                           setState(() => filter = s.toLowerCase()),
+                    ),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text('${selected.length} exemplares selecionados'),
                     ),
                     TextButton(
                       onPressed: () => setState(() {
@@ -214,9 +266,10 @@ class _OrganizePageState extends State<OrganizePage> {
               }
               final copy = items[index - 1];
               return CheckboxListTile(
+                key: ValueKey(copy.id),
                 title: Text(copy.title),
                 subtitle: Text(
-                  '${copy.location.isEmpty ? "Sem estante" : copy.location} · ${copy.id.substring(0, 6)}',
+                  '${copy.location.isEmpty ? "Sem estante" : copy.location} · ${copy.id.length > 6 ? copy.id.substring(0, 6) : copy.id}',
                 ),
                 value: selected.contains(copy.id),
                 onChanged:
@@ -260,9 +313,15 @@ class _OrganizePageState extends State<OrganizePage> {
                         ),
                       );
                       if (yes != true) return;
-                      await c.moveSelected(target, selected, shelf);
+                      final undo = await c.moveSelected(
+                        target,
+                        Set.of(selected),
+                        shelf,
+                      );
                       selected.clear();
-                      if (context.mounted) Navigator.pop(context);
+                      if (context.mounted) {
+                        Navigator.pop(context, (undo: undo, tagged: false));
+                      }
                     }),
               child: Text('Mover selecionados (${selected.length})'),
             ),

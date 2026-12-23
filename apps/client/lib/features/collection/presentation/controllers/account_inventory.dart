@@ -1,3 +1,6 @@
+import '../../data/offline_library.dart';
+
+import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:uuid/uuid.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
@@ -61,23 +64,77 @@ class AccountInventory implements Organizer {
   }
 
   @override
-  Future<void> moveSelected(
+  Future<UndoOrganization> moveSelected(
     String target,
     Set<String> ids,
     String shelf,
   ) async {
+    final previous = <String?, List<String>>{};
+    for (final copy in copies) {
+      if (!ids.contains(copy.id)) continue;
+      final shelfId = _copyShelves[copy.id];
+      if (copy.location.isNotEmpty && shelfId == null) {
+        throw const LibraryFailure('Atualize as estantes antes de mover.');
+      }
+      (previous[shelfId] ??= []).add(copy.id);
+    }
+    final destination = shelf.isEmpty ? null : _ids[target]![shelf]!;
+    await _move(selected.id, target, ids.toList(), destination, [
+      for (final id in ids) _copyShelves[id] ?? '-',
+    ]);
+    return () async {
+      while (previous.isNotEmpty) {
+        final group = previous.entries.first;
+        await _move(
+          target,
+          selected.id,
+          group.value,
+          group.key,
+          List.filled(group.value.length, destination ?? '-'),
+        );
+        previous.remove(group.key);
+      }
+    };
+  }
+
+  Future<void> _move(
+    String source,
+    String destination,
+    List<String> ids,
+    String? shelf,
+    List<String> expected,
+  ) async {
     await api.request(
-      '$path/batch',
+      'collection/acervos/$source/batch',
       body: {
-        'destination': target,
-        'ids': ids.toList(),
-        'shelf': shelf.isEmpty ? null : _ids[target]![shelf]!,
+        'destination': destination,
+        'ids': ids,
+        'shelf': shelf,
+        'expectedShelves': expected,
       },
     );
   }
 
+  @override
+  bool get canTag => api is OfflineLibrary;
+
+  @override
+  Future<UndoOrganization> tagSelected(Set<String> ids, String tag) async {
+    final store = api as OfflineLibrary;
+    final previous = await store.setCopyTags(selected.id, {
+      for (final id in ids) id: tag,
+    });
+    return () async {
+      await store.setCopyTags(selected.id, previous, expected: tag);
+    };
+  }
+
+  final _copyShelves = <String, String?>{};
+
   Future<void> load(bool organize) async {
     final results = <GuestCopy>[];
+    if (organize) locations = await shelves(selected.id);
+    _copyShelves.clear();
     final slice = Stopwatch()..start();
     while (true) {
       final rows = await api.request(
@@ -85,6 +142,8 @@ class AccountInventory implements Organizer {
         query: {'offset': '${results.length}'},
       ) as List;
       for (final row in rows) {
+        _copyShelves[row['id'] as String] =
+            row['shelfId'] as String? ?? _ids[selected.id]?[row['location']];
         results.add(
           GuestCopy(
             id: row['id'],
@@ -104,6 +163,5 @@ class AccountInventory implements Organizer {
     copies
       ..clear()
       ..addAll(results);
-    if (organize) locations = await shelves(selected.id);
   }
 }

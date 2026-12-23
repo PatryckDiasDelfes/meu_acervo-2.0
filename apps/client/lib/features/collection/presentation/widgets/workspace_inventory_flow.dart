@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/guest_library/presentation/controllers/organizer.dart';
+import 'package:meu_acervo/features/guest_library/presentation/widgets/organization_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -36,15 +38,23 @@ class WorkspaceInventoryFlow {
       if (!context.mounted || account.selected.id != library.selected?.id) {
         return;
       }
-      await Navigator.push(
+      final result = await Navigator.push<OrganizationResult>(
         context,
         MaterialPageRoute(
           builder: (_) =>
               organize ? OrganizePage(account) : SummaryPage(account.copies),
         ),
       );
-      if (context.mounted && organize) store?.sync();
-      if (context.mounted) await library.loadCopies();
+      if (!context.mounted) return;
+      Future<void> refresh() async {
+        if (organize) store?.sync();
+        await library.loadCopies();
+      }
+
+      if (result != null) {
+        showOrganizationUndo(context, result, refresh: refresh);
+      }
+      await refresh();
     } on LibraryFailure catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)

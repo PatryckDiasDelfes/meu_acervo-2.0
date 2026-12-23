@@ -91,9 +91,11 @@ class WorkspaceLibraryView {
           collections: {for (final item in library.acervos) item.id: item.name},
           selected: library.selected?.id,
           count: browse?.count ?? items.length,
-          select: (id) => library.select(
-            library.acervos.firstWhere((item) => item.id == id),
-          ),
+          select: (id) {
+            browse?.selectShelf(null);
+            browse?.selectReading(null);
+            library.select(library.acervos.firstWhere((item) => item.id == id));
+          },
           create: createAcervo,
           batch: scanBatch,
           organize: organize,
@@ -127,7 +129,15 @@ class WorkspaceLibraryView {
                 !empty &&
                 library.selected != null)
               BookReadingFilters(
+                key: ValueKey((library.accountId, library.selected!.id)),
                 scope: 'account:${library.accountId}:',
+                collectionId: library.selected!.id,
+                query: library.filter,
+                shelf: browse.shelf,
+                onRestoreSearchAndShelf: (query, shelf) {
+                  library.filter = query;
+                  browse.selectShelf(shelf);
+                },
                 count: groups.length,
                 clearSearchAndShelf: () {
                   library.filter = '';
