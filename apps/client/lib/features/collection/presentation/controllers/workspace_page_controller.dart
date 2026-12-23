@@ -49,7 +49,7 @@ class WorkspacePageController extends ChangeNotifier {
       library: context.read<LibraryController>(),
       display: context.read<LibraryDisplayController>(),
       catalog: context.read<WorkspaceCatalog>(),
-      api: store ?? context.read<AcervoApi>(),
+      api: context.read<AcervoApi>(),
       session: context.read<SessionController>(),
       coverPreviews: context.read<CoverPreviewsController>(),
       contributions: store == null
@@ -234,6 +234,18 @@ class WorkspacePageController extends ChangeNotifier {
     if (currentStore == null) return;
     await WorkspaceSyncController(currentStore)
         .synchronize(confirmCancellation: confirmCancellation);
+  }
+
+  Future<void> prepareTransfer() async {
+    final current = store;
+    if (current == null || current.pending == 0) return;
+    await current.sync();
+    if (current.pending > 0) {
+      throw LibraryFailure(
+        current.syncError ??
+            'Conclua a sincronização do acervo antes de importar ou exportar.',
+      );
+    }
   }
 
   Future<void> refreshAfterTransfer(bool changed) async {

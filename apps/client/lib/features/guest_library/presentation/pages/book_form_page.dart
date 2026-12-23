@@ -293,12 +293,14 @@ class _BookFormPageState extends State<BookFormPage> {
     try {
       final bytes = await controller.pickCover(camera: camera);
       if (mounted && bytes != null) _choose(bytes);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Não foi possível abrir a capa. Escolha uma imagem de até 2 MB.',
+              error is FormatException && error.message.isNotEmpty
+                  ? error.message
+                  : 'Não foi possível abrir a capa. Tente importar o arquivo.',
             ),
           ),
         );

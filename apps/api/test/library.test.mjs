@@ -562,6 +562,40 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       assert.equal(image.status,200);
       assert.equal((await sharp(Buffer.from(image.body)).metadata()).format,'webp');
       assert.equal((await request(cover,two)).status,404);
+      if (process.env.TEST_LIVE_AUTH === '1') {
+        const shared = `/catalog/shared-covers/${manual.editionId}`;
+        assert.equal((await request(shared, two)).status, 404);
+        assert.equal((await request(shared, one, { consent: false })).status, 400);
+        const proposal = await request(shared, one, { consent: true });
+        assert.equal(proposal.status, 200);
+        const draft = `/catalog/cover-requests/${proposal.body.id}`;
+        assert.equal((await request(shared, two)).status, 404);
+        assert.deepEqual((await request('/catalog/cover-requests', two)).body, []);
+        assert.equal((await request(draft + '/image', two)).status, 403);
+        assert.equal((await request(draft + '/review', two, { status: 'approved' })).status, 403);
+        const ownCoverRequests = '/catalog/cover-requests?editionId=' + manual.editionId;
+        assert.equal((await request(ownCoverRequests, one)).body[0].status, 'pending');
+        assert.equal((await request(draft + '/review', moderator, { status: 'rejected', reason: '   ' })).status, 400);
+        const reason = 'A imagem é de outra edição.';
+        assert.equal((await request(draft + '/review', moderator, { status: 'rejected', reason })).status, 200);
+        const rejected = (await request(ownCoverRequests, one)).body[0];
+        assert.equal(rejected.status, 'rejected');
+        assert.equal(rejected.rejectionReason, reason);
+        assert.deepEqual((await request(ownCoverRequests, two)).body, []);
+        assert.equal((await request(cover, one)).status, 200);
+        assert.equal((await request(shared, two)).status, 404);
+        const resubmitted = await request(shared, one, { consent: true });
+        assert.equal(resubmitted.status, 200);
+        const accepted = '/catalog/cover-requests/' + resubmitted.body.id;
+        assert.equal((await request(accepted + '/image', moderator)).status, 200);
+        assert.equal((await request(accepted + '/review', moderator, { status: 'approved' })).status, 200);
+        assert.deepEqual((await request(shared, two)).body, image.body);
+        assert.equal((await request(cover, two)).status, 404);
+        assert.equal((await request(accepted + '/withdraw', one, {})).status, 200);
+        assert.equal((await request(shared, two)).status, 404);
+        assert.equal((await request(cover, one)).status, 200);
+      }
+
       const oldLimit = process.env.COVER_MAX_BYTES;
       process.env.COVER_MAX_BYTES='65536';
       try {

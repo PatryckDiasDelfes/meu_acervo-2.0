@@ -1,3 +1,5 @@
+import 'book_cover_placeholder.dart';
+
 import 'package:meu_acervo/shared/widgets/library_book_card.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,7 +51,7 @@ class LibraryView extends StatelessWidget {
                     2,
                     columns ?? 6,
                   );
-                  const gap = 10.0;
+                  const gap = 12.0;
                   final tileWidth =
                       (constraints.crossAxisExtent - (n - 1) * gap) / n;
                   final coverWidth = (tileWidth - 22).clamp(1.0, 132.0);
@@ -57,7 +59,9 @@ class LibraryView extends StatelessWidget {
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: n,
                       mainAxisExtent:
-                          coverWidth * 1.4 + libraryGridCaptionHeight(ctx) + 24,
+                          coverWidth * bookCoverHeightFactor +
+                          libraryGridCaptionHeight(ctx) +
+                          24,
                       crossAxisSpacing: gap,
                       mainAxisSpacing: 12,
                     ),

@@ -1,3 +1,5 @@
+import 'epub_reader_sheet_header.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 
@@ -26,12 +28,11 @@ class EpubReaderAnnotationDialogs {
           height: MediaQuery.sizeOf(context).height * 0.55,
           child: Column(
             children: [
-              const ListTile(
-                title: Text(
-                  'Marcadores',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
+              const EpubReaderSheetHeader(
+                title: 'Marcadores',
+                icon: Icons.bookmarks_outlined,
               ),
+              const Divider(height: 1),
               Expanded(
                 child: bookmarks.isEmpty
                     ? const Center(
@@ -174,14 +175,9 @@ class EpubReaderAnnotationDialogs {
               height: MediaQuery.sizeOf(context).height * 0.78,
               child: Column(
                 children: [
-                  const ListTile(
-                    title: Text(
-                      'Anotações e destaques',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: Text(
-                      'Pesquise, filtre e organize os trechos salvos neste livro.',
-                    ),
+                  const EpubReaderSheetHeader(
+                    title: 'Anotações e destaques',
+                    icon: Icons.collections_bookmark_outlined,
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),

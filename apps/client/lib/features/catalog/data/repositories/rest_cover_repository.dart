@@ -7,7 +7,8 @@ import 'package:meu_acervo/features/catalog/domain/repositories/cover_repository
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
 
-class RestCoverRepository implements CoverRepository, CatalogCoverRepository {
+class RestCoverRepository
+    implements SharedEditionCoverRepository, CatalogCoverRepository {
   RestCoverRepository(this._api, {this.readCover, this.storeCover});
   final Future<Uint8List?> Function(String)? readCover;
   final Future<void> Function(String, Uint8List?)? storeCover;
@@ -15,7 +16,11 @@ class RestCoverRepository implements CoverRepository, CatalogCoverRepository {
   final AcervoApi _api;
 
   @override
-  Future<Uint8List?> load(String editionId) async {
+  Future<Uint8List?> load(String editionId) async =>
+      await loadPrivate(editionId) ?? await loadShared(editionId);
+
+  @override
+  Future<Uint8List?> loadPrivate(String editionId) async {
     Uint8List? result;
     try {
       result = await _api.request(
@@ -43,6 +48,13 @@ class RestCoverRepository implements CoverRepository, CatalogCoverRepository {
     }
     return result;
   }
+
+  @override
+  Future<Uint8List?> loadShared(String editionId) async => await _api.request(
+    'catalog/shared-covers/$editionId',
+    bytes: true,
+    acceptMissing: true,
+  ) as Uint8List?;
 
   @override
   Future<Uint8List?> matchingCover(String isbn, String exclude) async {

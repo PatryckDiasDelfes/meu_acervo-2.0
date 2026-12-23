@@ -8,11 +8,13 @@ class BookDetailsHeader extends StatelessWidget {
     required this.cover,
     required this.edit,
     this.editCover,
+    this.coverStatus,
   });
 
   final String title;
   final String? author;
   final Widget cover;
+  final Widget? coverStatus;
   final VoidCallback edit;
   final VoidCallback? editCover;
 
@@ -21,7 +23,7 @@ class BookDetailsHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final thumbnail = ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(10),
       child: cover,
     );
     final identity = Column(
@@ -29,7 +31,7 @@ class BookDetailsHeader extends StatelessWidget {
       children: [
         Text(
           title,
-          style: theme.textTheme.headlineSmall?.copyWith(
+          style: theme.textTheme.headlineMedium?.copyWith(
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -60,7 +62,7 @@ class BookDetailsHeader extends StatelessWidget {
               builder: (context, constraints) {
                 final largeText =
                     MediaQuery.textScalerOf(context).scale(16) >= 24;
-                if (largeText && constraints.maxWidth < 320) {
+                if (largeText && constraints.maxWidth < 360) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [thumbnail, const SizedBox(height: 12), identity],
@@ -77,23 +79,30 @@ class BookDetailsHeader extends StatelessWidget {
               },
             ),
             const SizedBox(height: 14),
-            FilledButton.icon(
-              onPressed: edit,
-              icon: const Icon(Icons.edit_outlined),
-              label: const Text(
-                'Editar informações',
-                textAlign: TextAlign.center,
-              ),
-            ),
-            if (editCover != null)
-              Align(
-                alignment: Alignment.center,
-                child: TextButton.icon(
-                  onPressed: editCover,
-                  icon: const Icon(Icons.image_outlined),
-                  label: const Text('Alterar capa'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                FilledButton.icon(
+                  onPressed: edit,
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text(
+                    'Editar informações',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-              ),
+                if (editCover != null)
+                  TextButton.icon(
+                    onPressed: editCover,
+                    icon: const Icon(Icons.image_outlined),
+                    label: const Text('Alterar capa'),
+                  ),
+              ],
+            ),
+            if (coverStatus case final status?) ...[
+              const SizedBox(height: 14),
+              status,
+            ],
           ],
         ),
       ),

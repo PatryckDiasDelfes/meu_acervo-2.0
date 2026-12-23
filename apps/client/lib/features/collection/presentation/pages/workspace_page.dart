@@ -1,3 +1,4 @@
+import '../widgets/rejected_move_dialog.dart';
 import 'sync_page.dart';
 import '../widgets/connected_book_form.dart';
 
@@ -196,7 +197,11 @@ class _WorkspacePageState extends State<WorkspacePage>
   Future<void> _transfer(Acervo acervo) async {
     final changed = await showDialog<bool>(
       context: context,
-      builder: (_) => TransferDialog(api: _controller.api, acervo: acervo),
+      builder: (_) => TransferDialog(
+        api: _controller.api,
+        acervo: acervo,
+        beforeTransfer: _controller.prepareTransfer,
+      ),
     );
     if (mounted) await _controller.refreshAfterTransfer(changed == true);
   }
@@ -225,25 +230,8 @@ class _WorkspacePageState extends State<WorkspacePage>
   Future<void> _sync() async {
     try {
       await _controller.synchronize(
-        confirmCancellation: (conflict) => showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Alteração recusada'),
-            content: Text(
-              '${conflict ?? 'A alteração foi recusada.'}\nCancelar remove somente esta alteração da fila. A lista será atualizada ao sincronizar.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Tentar de novo'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Cancelar alteração'),
-              ),
-            ],
-          ),
-        ),
+        confirmCancellation: (conflict) =>
+            confirmRejectedMove(context, conflict),
       );
     } on LibraryFailure catch (error) {
       if (mounted) {

@@ -2880,6 +2880,228 @@
         ]
       }
     },
+    "/catalog/shared-covers/{edition}": {
+      "put": {
+        "operationId": "CatalogCoversController_submit",
+        "parameters": [
+          {
+            "name": "edition",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareCoverConsent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas do catálogo"
+        ]
+      },
+      "get": {
+        "operationId": "CatalogCoversController_lookup",
+        "parameters": [
+          {
+            "name": "edition",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas do catálogo"
+        ]
+      }
+    },
+    "/catalog/cover-requests": {
+      "get": {
+        "operationId": "CatalogCoversController_own",
+        "parameters": [
+          {
+            "name": "editionId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas do catálogo"
+        ]
+      }
+    },
+    "/catalog/cover-requests/moderation": {
+      "get": {
+        "operationId": "CatalogCoversController_queue",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas do catálogo"
+        ]
+      }
+    },
+    "/catalog/cover-requests/{id}/image": {
+      "get": {
+        "operationId": "CatalogCoversController_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas do catálogo"
+        ]
+      }
+    },
+    "/catalog/cover-requests/{id}/review": {
+      "put": {
+        "operationId": "CatalogCoversController_review",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverReview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas do catálogo"
+        ]
+      }
+    },
+    "/catalog/cover-requests/{id}/withdraw": {
+      "put": {
+        "operationId": "CatalogCoversController_withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas do catálogo"
+        ]
+      }
+    },
     "/account/deletion": {
       "put": {
         "operationId": "AccountController_erase",
@@ -5082,6 +5304,40 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "ShareCoverConsent": {
+        "type": "object",
+        "properties": {
+          "consent": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "consent"
+        ]
+      },
+      "CoverReview": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Obrigatório ao recusar uma capa."
+          }
+        },
+        "required": [
+          "status"
         ]
       },
       "DeletionConfirmation": {

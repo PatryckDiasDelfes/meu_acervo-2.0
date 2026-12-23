@@ -70,7 +70,8 @@ class EpubReaderFooter extends StatelessWidget {
               if (progressDisplay != EpubReaderProgressDisplay.hidden)
                 LinearProgressIndicator(
                   value: locationReady ? safeProgress : null,
-                  minHeight: 2,
+                  borderRadius: const BorderRadius.all(Radius.circular(4)),
+                  minHeight: 3,
                   color: foregroundColor,
                   backgroundColor: foregroundColor.withValues(alpha: 0.12),
                 ),
@@ -99,6 +100,7 @@ class EpubReaderFooter extends StatelessWidget {
                           style: TextStyle(
                             color: foregroundColor,
                             fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         if (pageLabel != null)
@@ -107,7 +109,7 @@ class EpubReaderFooter extends StatelessWidget {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: foregroundColor.withValues(alpha: 0.72),
-                              fontSize: 10,
+                              fontSize: 11,
                             ),
                           ),
                       ],

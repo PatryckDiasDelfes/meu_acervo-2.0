@@ -2,7 +2,9 @@ import 'package:meu_acervo/features/collection/data/offline_library.dart';
 import 'package:meu_acervo/features/contributions/domain/repositories/contributions_repository.dart';
 import 'package:mockito/mockito.dart' show when;
 
-import 'dart:typed_data';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 
 import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
@@ -31,10 +33,47 @@ import 'package:meu_acervo/shared/domain/library_page.dart';
 
 import '../../presentation/controllers/library_controller_test.mocks.dart';
 
-class _NoApi extends Fake implements AcervoApi {}
+class _WorkspaceApi extends Fake implements AcervoApi {
+  final paths = <String>[];
+
+  @override
+  Future<Object?> request(
+    String path, {
+    Map<String, String>? query,
+    Map<String, Object?>? body,
+    bool text = false,
+    bool bytes = false,
+    bool acceptMissing = false,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    paths.add(path);
+    if (path == 'catalog/covers/settings') return {'maxBytes': 2000000};
+    if (path.endsWith('/transfer/preview') ||
+        path.endsWith('/transfer/merge')) {
+      expect(body, {'version': 1, 'items': []});
+      return {'newItems': 1, 'existingItems': 0};
+    }
+    return null;
+  }
+}
 
 class _OfflineStore extends OfflineLibrary {
-  _OfflineStore() : super(_NoApi(), 'test', browseByTitle: true);
+  _OfflineStore(AcervoApi remote) : super(remote, 'test', browseByTitle: true);
+
+  bool rejected = false;
+  int cancelledMoves = 0;
+
+  @override
+  bool get canCancelMove => rejected;
+
+  @override
+  Future<void> sync() async {}
+
+  @override
+  Future<void> cancelRejectedMove() async {
+    cancelledMoves++;
+    rejected = false;
+  }
 
   @override
   Future<({Acervo collection, List<Copy> items})?> firstRemotePage() async =>
@@ -44,6 +83,11 @@ class _OfflineStore extends OfflineLibrary {
 class _NoContributions extends Fake implements ContributionsRepository {}
 
 class _NoSession extends Fake implements SessionController {
+  @override
+  String? get account => 'conta@example.test';
+  @override
+  bool get isPremiumAdmin => false;
+
   @override
   void addListener(void Function() listener) {}
 
@@ -102,13 +146,14 @@ void main() {
           );
         addTearDown(c.dispose);
         final positions = <String, Offset>{};
-        final store = _OfflineStore();
+        final workspaceApi = _WorkspaceApi();
+        final store = _OfflineStore(workspaceApi);
         addTearDown(store.dispose);
         for (final screen in <Widget>[
           GuestLibraryPage(library: guest),
           MultiProvider(
             providers: [
-              Provider<AcervoApi>.value(value: _NoApi()),
+              Provider<AcervoApi>.value(value: workspaceApi),
               ChangeNotifierProvider<OfflineLibrary>.value(value: store),
               Provider<ContributionsRepository>.value(
                 value: _NoContributions(),
@@ -172,6 +217,77 @@ void main() {
               positions.putIfAbsent(label, () => point),
               reason: label,
             );
+          }
+          if (populated && screen is! GuestLibraryPage) {
+            when(repo.copies('account', null, 0, editionId: 'edition'))
+                .thenAnswer((_) async => c.collection!);
+            await tester.tap(find.text('Aurora'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Alterar capa'));
+            await tester.pumpAndSettle();
+            expect(workspaceApi.paths, [
+              'catalog/covers/settings',
+              'catalog/editions/edition/cover',
+            ]);
+            expect(find.text('Capa privada da edição'), findsOneWidget);
+            await tester.tap(find.text('Fechar'));
+            await tester.pumpAndSettle();
+
+            final directory = Directory.systemTemp.createTempSync(
+              'acervo-transfer',
+            );
+            addTearDown(() => directory.delete(recursive: true));
+            final file = File('${directory.path}/acervo.json')
+              ..writeAsStringSync('{"version":1,"items":[]}');
+            const selector = MethodChannel('plugins.flutter.io/file_selector');
+            final messenger = tester.binding.defaultBinaryMessenger;
+            messenger.setMockMethodCallHandler(
+              selector,
+              (_) async => [file.path],
+            );
+            addTearDown(
+              () => messenger.setMockMethodCallHandler(selector, null),
+            );
+            final collectionBefore = c.collection!;
+            when(repo.copies('account', null, 0))
+                .thenAnswer((_) async => collectionBefore);
+
+            await tester.tap(find.byTooltip('Configurações'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Importar e exportar'));
+            await tester.pumpAndSettle();
+            await tester.runAsync(() async {
+              await tester.tap(find.text('Selecionar JSON'));
+              for (
+                var i = 0;
+                i < 40 && find.text('Confirmar mesclagem').evaluate().isEmpty;
+                i++
+              ) {
+                await Future<void>.delayed(const Duration(milliseconds: 15));
+                await tester.pump(const Duration(milliseconds: 16));
+              }
+            });
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Confirmar mesclagem'));
+            await tester.pumpAndSettle();
+            expect(
+              workspaceApi.paths,
+              containsAllInOrder([
+                'collection/acervos/account/transfer/preview',
+                'collection/acervos/account/transfer/merge',
+              ]),
+            );
+            await tester.tap(find.text('Fechar'));
+            await tester.pumpAndSettle();
+
+            store.rejected = true;
+            await tester.tap(find.byTooltip('Status da sincronização'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Sincronizar agora'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Cancelar alteração'));
+            await tester.pumpAndSettle();
+            expect(store.cancelledMoves, 1);
           }
         }
       },

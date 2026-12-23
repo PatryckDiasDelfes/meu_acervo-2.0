@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -16,38 +17,76 @@ Future<Uint8List?> pickManualCoverFile(int maxBytes) async {
   return readManualCoverFile(file, maxBytes);
 }
 
+const defaultCoverMaxBytes = 2000000;
+const _maxInputBytes = 32 * 1024 * 1024;
+const _maxInputPixels = 50000000;
+const _maxOriginalPixels = 12000000;
+
 Future<Uint8List> readManualCoverFile(XFile file, int maxBytes) async {
-  if (await file.length() > maxBytes) throw const FormatException('Tamanho');
+  if (await file.length() > _maxInputBytes) {
+    throw const FormatException('O arquivo excede 32 MB.');
+  }
   final bytes = await file.readAsBytes();
-  if (bytes.length > maxBytes || !_supportedImage(bytes)) {
-    throw const FormatException('Formato');
+  if (bytes.length > _maxInputBytes) {
+    throw const FormatException('O arquivo excede 32 MB.');
+  }
+  if (!_supportedImage(bytes)) {
+    throw const FormatException('Escolha uma imagem JPG, PNG ou WebP.');
   }
   final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
   try {
     final descriptor = await ui.ImageDescriptor.encoded(buffer);
     try {
-      if (descriptor.width * descriptor.height > 12000000) {
-        throw const FormatException('Resolução');
+      final pixels = descriptor.width * descriptor.height;
+      if (pixels > _maxInputPixels) {
+        throw const FormatException('A imagem excede 50 megapixels.');
       }
       final landscape = descriptor.width > descriptor.height;
-      final codec = await descriptor.instantiateCodec(
-        targetWidth: landscape ? 96 : null,
-        targetHeight: landscape ? null : 96,
-      );
-      try {
-        if (codec.frameCount != 1) throw const FormatException('Animação');
-        final frame = await codec.getNextFrame();
-        frame.image.dispose();
-      } finally {
-        codec.dispose();
+      final longest = math.max(descriptor.width, descriptor.height);
+      final keepOriginal =
+          bytes.length <= maxBytes && pixels <= _maxOriginalPixels;
+      final sizes = keepOriginal
+          ? [96]
+          : [1400, 1050, 800, 560, 360, 240, 160, 96];
+      for (final size in sizes) {
+        final target = math.min(size, longest);
+        if (!keepOriginal && size != sizes.first && target == longest) continue;
+        final codec = await descriptor.instantiateCodec(
+          targetWidth: landscape ? target : null,
+          targetHeight: landscape ? null : target,
+        );
+        try {
+          if (codec.frameCount != 1) {
+            throw const FormatException('Escolha uma imagem sem animação.');
+          }
+          final frame = await codec.getNextFrame();
+          try {
+            if (keepOriginal) return bytes;
+            final png = await frame.image.toByteData(
+              format: ui.ImageByteFormat.png,
+            );
+            if (png != null && png.lengthInBytes <= maxBytes) {
+              return png.buffer.asUint8List(
+                png.offsetInBytes,
+                png.lengthInBytes,
+              );
+            }
+          } finally {
+            frame.image.dispose();
+          }
+        } finally {
+          codec.dispose();
+        }
       }
+      throw const FormatException(
+        'Não foi possível reduzir a imagem ao tamanho aceito.',
+      );
     } finally {
       descriptor.dispose();
     }
   } finally {
     buffer.dispose();
   }
-  return bytes;
 }
 
 bool _supportedImage(Uint8List bytes) {

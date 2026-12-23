@@ -4,9 +4,15 @@ import '../../data/book_reading_profile_store.dart';
 
 /// Personal reading state for a catalog edition on this device.
 class BookReadingProfile extends StatefulWidget {
-  const BookReadingProfile({super.key, required this.storageId, this.store});
+  const BookReadingProfile({
+    super.key,
+    required this.storageId,
+    this.store,
+    this.openReading,
+  });
   final BookReadingProfileStore? store;
   final String storageId;
+  final VoidCallback? openReading;
 
   @override
   State<BookReadingProfile> createState() => _BookReadingProfileState();
@@ -94,6 +100,7 @@ class _BookReadingProfileState extends State<BookReadingProfile> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Minha leitura', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 10),
             if (_loading)
               const LinearProgressIndicator()
             else if (_failed)
@@ -109,18 +116,21 @@ class _BookReadingProfileState extends State<BookReadingProfile> {
                       selected: _status == status,
                       onSelected: _saving ? null : (_) => _save(status: status),
                     ),
+                  FilterChip(
+                    avatar: Icon(
+                      _favorite ? Icons.favorite : Icons.favorite_border,
+                    ),
+                    label: const Text('Favorito'),
+                    selected: _favorite,
+                    onSelected: _saving
+                        ? null
+                        : (value) => _save(favorite: value),
+                  ),
                 ],
               ),
-              FilterChip(
-                avatar: Icon(
-                  _favorite ? Icons.favorite : Icons.favorite_border,
-                ),
-                label: const Text('Favorito'),
-                selected: _favorite,
-                onSelected: _saving ? null : (value) => _save(favorite: value),
-              ),
               if (_status == BookReadingStatus.finished) ...[
-                const Text('Sua avaliação'),
+                const SizedBox(height: 8),
+                Text('Sua avaliação', style: theme.textTheme.labelLarge),
                 Wrap(
                   children: [
                     for (var star = 1; star <= 5; star++)
@@ -137,6 +147,14 @@ class _BookReadingProfileState extends State<BookReadingProfile> {
                   ],
                 ),
               ],
+            ],
+            if (widget.openReading case final open?) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: open,
+                icon: const Icon(Icons.menu_book_outlined),
+                label: const Text('Acompanhar leitura desta obra'),
+              ),
             ],
           ],
         ),

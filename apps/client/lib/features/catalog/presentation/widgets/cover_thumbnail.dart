@@ -1,8 +1,8 @@
+import 'package:meu_acervo/shared/widgets/book_cover_placeholder.dart';
 import 'package:meu_acervo/core/performance/thumbnail.dart';
 
 import 'dart:typed_data';
 
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -87,13 +87,7 @@ class _ThumbnailImageState extends State<_ThumbnailImage> {
   @override
   Widget build(BuildContext context) {
     if (_retryAfter?.isBefore(DateTime.now()) == true) _cover = null;
-    final colors = Theme.of(context).colorScheme;
-    final placeholder = ColoredBox(
-      color: colors.secondaryContainer,
-      child: Center(
-        child: Icon(LucideIcons.bookOpen, color: colors.onSecondaryContainer),
-      ),
-    );
+    final placeholder = BookCoverPlaceholder(title: widget.title);
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: FutureBuilder<Uint8List?>(

@@ -6,7 +6,7 @@ import { CoversModule } from './covers.module.js';
 
 test('CoversModule registra os controllers e serviços', () => {
   const controllers: Array<{ name: string }> = Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, CoversModule);
-  assert.deepEqual(controllers.map(controller => controller.name), ['CoversController', 'CoverSettingsController']);
+  assert.deepEqual(controllers.map(controller => controller.name), ['CoversController', 'CoverSettingsController', 'CatalogCoversController']);
   const providers: Array<{ name: string }> = Reflect.getMetadata(MODULE_METADATA.PROVIDERS, CoversModule);
   assert.deepEqual(providers.map(provider => provider.name).sort(), ['Covers']);
 });

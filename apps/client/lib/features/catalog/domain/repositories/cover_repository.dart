@@ -7,3 +7,9 @@ abstract interface class CoverRepository {
 abstract interface class CatalogCoverRepository {
   Future<Uint8List?> matchingCover(String isbn, String exclude);
 }
+
+abstract interface class SharedEditionCoverRepository
+    implements CoverRepository {
+  Future<Uint8List?> loadPrivate(String editionId);
+  Future<Uint8List?> loadShared(String editionId);
+}
