@@ -1,8 +1,25 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:meu_acervo/features/collection/data/local/sync_history.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/features/collection/data/synchronization/sync_diagnostic.dart';
 
 void main() {
+  test('histórico persiste tentativa e conclusão separadamente por conta', () async {
+    SharedPreferences.setMockInitialValues({});
+    final attempted = DateTime.utc(2026, 12, 23, 12);
+    final completed = attempted.subtract(const Duration(days: 2));
+    final accountA = SyncHistory('account-a');
+    await accountA.write(completed);
+    await accountA.writeAttempt(attempted);
+
+    final reopened = SyncHistory('account-a');
+    expect(await reopened.readAttempt(), attempted);
+    expect(await reopened.read(), completed);
+    expect(await SyncHistory('account-b').readAttempt(), isNull);
+    expect(await SyncHistory('account-b').read(), isNull);
+  });
+
   test('diagnóstico usa apenas categorias e rótulos operacionais controlados', () {
     final now = DateTime.utc(2026, 12, 23);
     final failure = SyncFailureDetails.fromError(

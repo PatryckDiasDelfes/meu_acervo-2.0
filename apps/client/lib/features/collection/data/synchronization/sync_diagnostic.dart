@@ -122,6 +122,6 @@ class SyncDiagnostic {
       if (details != null) 'Categoria: ${details.category.label}',
       if (details != null) 'Operação bloqueada: ${details.operation.label}',
       if (details != null) 'Motivo: ${details.reason}',
-    ].join('\\n');
+    ].join('\n');
   }
 }
