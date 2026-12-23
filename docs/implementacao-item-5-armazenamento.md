@@ -14,7 +14,7 @@ Execute um item por vez. Comece pelo item 6 (diagnóstico da sincronização) e 
 Para cada item:
 1. Leia AGENTS.md e as regras aplicáveis de docs/architecture/. Crie uma branch de trabalho a partir da base indicada e confira os arquivos listados no guia.
 2. Implemente o fluxo completo e seus critérios de aceite. Reutilize a arquitetura, os componentes e a identidade visual existentes. Separe dados, lógica e interface conforme as convenções do projeto. Use dados fictícios nos testes.
-3. Rode os testes focados, a verificação de arquitetura, a formatação, a análise estática e a suíte Flutter completa conforme os comandos do guia. Corrija regressões da alteração. Se alguma checagem ficar bloqueada, informe o comando e a causa.
+3. Para mudanças de desempenho, siga a seção “Guia rápido de otimização”. Rode os testes focados, a verificação de arquitetura, a formatação, a análise estática e a suíte Flutter completa conforme os comandos do guia. Corrija regressões da alteração. Se alguma checagem ficar bloqueada, informe o comando e a causa.
 4. Abra um PR separado em rascunho, com destino à base daquele item. Na descrição, informe o que mudou, como testar e os resultados das verificações. Mantenha todos os PRs sem merge e sem deploy.
 
 Se receber a tarefa de um item específico, faça somente esse item. Se o acesso ou uma dependência impedir a execução, informe o bloqueio concreto.
@@ -30,6 +30,13 @@ Se receber a tarefa de um item específico, faça somente esse item. Se o acesso
 - Crie uma branch de trabalho para cada item. Abra um PR em rascunho apontando para a mesma base usada no desenvolvimento. Na descrição, liste as mudanças, o passo a passo de validação, os resultados dos testes e eventuais limitações. Mantenha o PR sem merge e sem deploy.
 - Os caminhos nas tabelas partem de `apps/client/lib/`. Use dados fictícios nos testes e as interfaces existentes da aplicação. Mantenha persistência e I/O na camada de dados, decisões no controller ou serviço de aplicação e apresentação nos widgets. Preserve os formatos antigos de dados e a separação por conta e modo visitante.
 - Use os comandos de validação do fim do item 5 em cada entrega. Rode primeiro os testes focados para corrigir regressões rapidamente e depois rode a suíte completa.
+
+## Guia rápido de otimização
+
+1. **Meça antes de editar.** Use Flutter em modo `profile` no Android e o DevTools para investigar. Priorize a abertura a frio até a primeira tela utilizável, a primeira lista do acervo conectado sem cache local e a fluidez da navegação. Meça separadamente o tempo até a primeira lista com cache e o tempo de atualização pela rede.
+2. **Corrija o gargalo medido.** Separe custo de rede, leitura local, decodificação de capas e renderização. Se a abertura estiver bloqueada por trabalho secundário, adie esse trabalho. Se a lista estiver lenta, investigue consultas repetidas, renderização dos itens fora da área visível e imagens maiores que as miniaturas. Faça primeiro a menor alteração que resolva a causa.
+3. **Preserve a arquitetura e os dados.** Siga `AGENTS.md` e `docs/architecture/`. Mantenha o acervo disponível offline, preserve operações pendentes de sincronização e valide os fluxos de visitante e conta conectada.
+4. **Comprove e entregue.** Repita cada cenário ao menos cinco vezes antes e depois usando o mesmo aparelho, volume de dados, estado do cache e condições de rede. Informe a mediana dos tempos e, para travamentos, a quantidade de quadros lentos no mesmo percurso. Rode os testes focados e as verificações completas do guia. Abra um PR em rascunho, sem merge, com os números, o cenário e qualquer medição que tenha ficado pendente. Testes automatizados em modo debug validam comportamento, enquanto os números de desempenho vêm do modo `profile`.
 
 ## Item 5 · Configurações de armazenamento
 
