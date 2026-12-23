@@ -1,5 +1,25 @@
 # Guia de implementação · Itens 5 a 10
 
+## Prompt pronto para copiar
+
+```text
+Você vai implementar melhorias no Meu Acervo, no repositório PatryckDiasDelfes/meu_acervo-2.0.
+
+O guia completo dos itens 5 a 10 está na branch feature/isbn-relatorio-financeiro, no arquivo docs/implementacao-item-5-armazenamento.md. Atualize as referências remotas e leia o arquivo inteiro. Você pode consultá-lo com:
+git fetch origin feature/isbn-relatorio-financeiro
+git show FETCH_HEAD:docs/implementacao-item-5-armazenamento.md
+
+Execute um item por vez. Comece pelo item 6 (diagnóstico da sincronização) e depois faça o item 8 (revisão de duplicatas). Para os demais, use a ordem 5, 7, 9 e 10, respeitando as dependências indicadas no guia. Use a base indicada em “Como trabalhar” para cada item. A branch do guia serve de referência e pode ser diferente da base do item.
+
+Para cada item:
+1. Leia AGENTS.md e as regras aplicáveis de docs/architecture/. Crie uma branch de trabalho a partir da base indicada e confira os arquivos listados no guia.
+2. Implemente o fluxo completo e seus critérios de aceite. Reutilize a arquitetura, os componentes e a identidade visual existentes. Separe dados, lógica e interface conforme as convenções do projeto. Use dados fictícios nos testes.
+3. Rode os testes focados, a verificação de arquitetura, a formatação, a análise estática e a suíte Flutter completa conforme os comandos do guia. Corrija regressões da alteração. Se alguma checagem ficar bloqueada, informe o comando e a causa.
+4. Abra um PR separado em rascunho, com destino à base daquele item. Na descrição, informe o que mudou, como testar e os resultados das verificações. Mantenha todos os PRs sem merge e sem deploy.
+
+Se receber a tarefa de um item específico, faça somente esse item. Se o acesso ou uma dependência impedir a execução, informe o bloqueio concreto.
+```
+
 ## Como trabalhar
 
 - Execute um item por vez. Use os caminhos e critérios deste guia e leia `AGENTS.md` e `docs/architecture/` antes de editar.
