@@ -57,6 +57,14 @@ class WorkspaceSyncNotice extends StatelessWidget {
     builder: (context, _) {
       final pending = store.pending;
       final needsAttention = store.conflict != null || store.syncError != null;
+      if (pending == 0 &&
+          !needsAttention &&
+          !store.offline &&
+          !store.syncing &&
+          store.lastSyncedAt == null) {
+        return const SizedBox.shrink();
+      }
+
       final theme = Theme.of(context);
       return Card(
         color: theme.colorScheme.surfaceContainerLow,

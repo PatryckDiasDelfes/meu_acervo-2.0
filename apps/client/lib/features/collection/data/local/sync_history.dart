@@ -3,10 +3,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 class SyncHistory {
   SyncHistory(String account, {SharedPreferencesAsync? preferences})
     : _key = 'collection_last_sync_$account',
-      _preferences = preferences ?? SharedPreferencesAsync();
+      _injected = preferences;
 
   final String _key;
-  final SharedPreferencesAsync _preferences;
+  final SharedPreferencesAsync? _injected;
+  late final _preferences = _injected ?? SharedPreferencesAsync();
 
   Future<DateTime?> read() async {
     try {
