@@ -22,6 +22,7 @@ class BookFormCoverSection extends StatelessWidget {
     required this.code,
     required this.title,
     required this.author,
+    required this.publisher,
     required this.pick,
     required this.choose,
     required this.photograph,
@@ -31,7 +32,7 @@ class BookFormCoverSection extends StatelessWidget {
   final GuestCopy? original;
   final FormCover cover;
   final bool expanded, loading;
-  final TextEditingController code, title, author;
+  final TextEditingController code, title, author, publisher;
   final Future<void> Function({bool camera}) pick;
   final void Function(Uint8List bytes, {bool photo}) choose;
   final VoidCallback photograph;
@@ -61,7 +62,7 @@ class BookFormCoverSection extends StatelessWidget {
           isbn: code.text,
           title: title.text,
           author: author.text,
-          publisher: '',
+          publisher: publisher.text,
         ),
       ),
       if (!kIsWeb &&
@@ -75,12 +76,13 @@ class BookFormCoverSection extends StatelessWidget {
           label: const Text('Fotografar capa'),
         ),
       ListenableBuilder(
-        listenable: Listenable.merge([code, title, author]),
+        listenable: Listenable.merge([code, title, author, publisher]),
         builder: (context, _) {
-          final (isbn, bookTitle, bookAuthor) = (
+          final (isbn, bookTitle, bookAuthor, bookPublisher) = (
             code.text,
             title.text,
             author.text,
+            publisher.text,
           );
           return CoverOptions(
             key: ValueKey(cover.code),
@@ -88,9 +90,10 @@ class BookFormCoverSection extends StatelessWidget {
             selectManual: choose,
             title: bookTitle,
             author: bookAuthor,
+            publisher: bookPublisher,
             select: (bytes) {
-              if ((code.text, title.text, author.text) ==
-                  (isbn, bookTitle, bookAuthor)) {
+              if ((code.text, title.text, author.text, publisher.text) ==
+                  (isbn, bookTitle, bookAuthor, bookPublisher)) {
                 choose(bytes, photo: false);
               }
             },

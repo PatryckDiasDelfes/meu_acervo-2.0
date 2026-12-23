@@ -6,7 +6,12 @@ import 'package:http/http.dart' as http;
 import 'isbn.dart';
 export 'isbn.dart';
 
-typedef BookSuggestion = ({String title, String author});
+typedef BookSuggestion = ({
+  String title,
+  String author,
+  String publisher,
+  String editionLabel,
+});
 
 class BookLookup {
   BookLookup(this.client);
@@ -31,7 +36,7 @@ class BookLookup {
   Future<BookSuggestion?> lookup(String raw) async {
     final isbn = isbn13(raw);
     if (isbn == null) throw const FormatException();
-    String title = '', author = '';
+    String title = '', author = '', publisher = '', editionLabel = '';
     final key = 'ISBN:$isbn';
     final providers = [
       Uri.https('openlibrary.org', '/api/books', {
@@ -64,11 +69,30 @@ class BookLookup {
         final found = (book['title'] as String).trim();
         if (found.isEmpty) continue;
         if (title.isEmpty) title = found;
-        author = (book['authors'] as List? ?? [])
+        final sourceAuthor = (book['authors'] as List? ?? [])
             .map((a) => a is Map ? a['name'] : a)
             .whereType<String>()
             .join(', ');
-        if (author.isNotEmpty) break;
+        if (author.isEmpty) author = sourceAuthor;
+        if (publisher.isEmpty) {
+          final source = book['publisher'];
+          final publishers = book['publishers'];
+          if (source is String) {
+            publisher = source.trim();
+          } else if (publishers is List) {
+            publisher = publishers
+                .map((value) => value is Map ? value['name'] : value)
+                .whereType<String>()
+                .map((value) => value.trim())
+                .where((value) => value.isNotEmpty)
+                .join(', ');
+          }
+        }
+        final edition = book['edition_name'] ?? book['edition'];
+        if (editionLabel.isEmpty && edition is String) {
+          editionLabel = edition.trim();
+        }
+        if (author.isNotEmpty && publisher.isNotEmpty) break;
       } catch (_) {
         continue;
       }
@@ -77,6 +101,11 @@ class BookLookup {
     return (
       title: title.substring(0, title.length.clamp(0, 200)),
       author: author.substring(0, author.length.clamp(0, 200)),
+      publisher: publisher.substring(0, publisher.length.clamp(0, 160)),
+      editionLabel: editionLabel.substring(
+        0,
+        editionLabel.length.clamp(0, 120),
+      ),
     );
   }
 }

@@ -39,9 +39,16 @@ Uint8List? _serialize((List<GuestCopy>, int) input) {
         v.date,
         v.source,
         v.history,
-        if (v.paidCurrency.code != 'BRL' || v.valueCurrency.code != 'BRL') ...[
+        if (v.paidCurrency.code != 'BRL' ||
+            v.valueCurrency.code != 'BRL' ||
+            b.publisher.isNotEmpty ||
+            b.editionLabel.isNotEmpty) ...[
           v.paidCurrency.code,
           v.valueCurrency.code,
+        ],
+        if (b.publisher.isNotEmpty || b.editionLabel.isNotEmpty) ...[
+          b.publisher,
+          b.editionLabel,
         ],
       ];
     }).toList();
@@ -89,7 +96,9 @@ ImportPreview decodeBlocks(Map<String, dynamic> doc) {
       throw invalid;
     }
     for (final r in rows) {
-      if (r is! List || (r.length != 14 && r.length != 16)) throw invalid;
+      if (r is! List || (r.length != 14 && r.length != 16 && r.length != 18)) {
+        throw invalid;
+      }
       final b = GuestCopy.fromJson({
         'id': r[0],
         'title': r[1],
@@ -97,6 +106,8 @@ ImportPreview decodeBlocks(Map<String, dynamic> doc) {
         'location': r[3],
         'isbn': r[4],
         'condition': r[5],
+        if (r.length == 18) 'publisher': r[16],
+        if (r.length == 18) 'editionLabel': r[17],
         'inventory': {
           'series': r[6],
           'volume': r[7],
@@ -106,8 +117,8 @@ ImportPreview decodeBlocks(Map<String, dynamic> doc) {
           'date': r[11],
           'source': r[12],
           'history': r[13],
-          if (r.length == 16) 'paidCurrency': r[14],
-          if (r.length == 16) 'valueCurrency': r[15],
+          if (r.length >= 16) 'paidCurrency': r[14],
+          if (r.length >= 16) 'valueCurrency': r[15],
         },
       });
       if (b.id.trim().isEmpty || b.title.trim().isEmpty || !ids.add(b.id)) {
