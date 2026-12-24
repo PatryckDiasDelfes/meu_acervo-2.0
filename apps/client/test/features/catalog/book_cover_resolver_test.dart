@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
 import 'package:meu_acervo/features/catalog/domain/repositories/cover_repository.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
@@ -415,5 +416,4 @@ void main() {
       expect(await resolver.cachedBytes(), 0);
     },
   );
-
 }
