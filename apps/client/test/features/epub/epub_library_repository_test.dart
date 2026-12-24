@@ -43,7 +43,13 @@ void main() {
     'arquivo compartilhado só é apagado depois do último registro',
     () async {
       final file = await File('${dir.path}/teste.epub').create();
-      final repo = EpubLibraryRepository('a');
+      final repo = EpubLibraryRepository(
+        'a',
+        isManagedFile: (path) async => path == file.path,
+        deleteFile: (path) async {
+          await File(path).delete();
+        },
+      );
       final box = await repo.library;
       for (final id in ['1', '2']) {
         await box.put(id, {'storagePath': file.path});
