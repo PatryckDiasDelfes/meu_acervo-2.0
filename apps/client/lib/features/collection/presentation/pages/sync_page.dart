@@ -1,4 +1,3 @@
-
 import '../widgets/sync_timestamp.dart';
 import '../controllers/workspace_sync_controller.dart';
 import '../widgets/rejected_move_dialog.dart';
