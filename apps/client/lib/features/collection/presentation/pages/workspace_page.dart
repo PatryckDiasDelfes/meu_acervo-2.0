@@ -399,7 +399,7 @@ class _WorkspacePageState extends State<WorkspacePage>
         addManual: _addManual,
       );
 
-  LibraryView _acervoPanel(LibraryController library) => WorkspaceLibraryView(
+  Widget _acervoPanel(LibraryController library) => WorkspaceLibraryView(
     library: library,
     store: _controller.store,
     display: _controller.display,

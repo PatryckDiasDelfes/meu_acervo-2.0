@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+double libraryListCoverWidth(bool detailed) => detailed ? 56 : 40;
+
 String bookSubtitle({
   required String? author,
   required int copies,
@@ -26,11 +28,12 @@ class LibraryBookCard extends StatelessWidget {
     required this.open,
     required this.grid,
     this.menu,
+    this.detailed = false,
   });
   final String title, subtitle;
   final Widget cover;
   final VoidCallback? open;
-  final bool grid;
+  final bool grid, detailed;
   final Widget? menu;
 
   @override
@@ -51,7 +54,7 @@ class LibraryBookCard extends StatelessWidget {
     );
     final detail = Text(
       subtitle,
-      maxLines: grid ? 1 : 2,
+      maxLines: grid ? 1 : null,
       overflow: TextOverflow.ellipsis,
       style: theme.textTheme.bodySmall?.copyWith(
         fontSize: 12,
@@ -63,6 +66,36 @@ class LibraryBookCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       child: cover,
     );
+    final action =
+        menu ?? Icon(Icons.chevron_right, color: colors.onSurfaceVariant);
+    if (!grid && detailed) {
+      return InkWell(
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+          child: Row(
+            children: [
+              thumbnail,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    heading,
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      detail,
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              action,
+            ],
+          ),
+        ),
+      );
+    }
     if (!grid) {
       return ListTile(
         contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
@@ -70,9 +103,8 @@ class LibraryBookCard extends StatelessWidget {
         horizontalTitleGap: 14,
         leading: thumbnail,
         title: heading,
-        subtitle: detail,
-        trailing:
-            menu ?? Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+        subtitle: subtitle.isEmpty ? null : detail,
+        trailing: action,
         onTap: open,
       );
     }

@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import '../controllers/library_list_appearance_controller.dart';
+import 'library_list_appearance_scope.dart';
+
 import 'package:meu_acervo/shared/widgets/book_cover_placeholder.dart';
 import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_filters.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,7 +53,16 @@ class WorkspaceLibraryView {
   final ValueChanged<int> resizeColumns;
   final Widget? syncNotice;
 
-  LibraryView build() {
+  Widget build() => LibraryListAppearanceScope(
+    scope: 'account:${library.accountId}:',
+    collection: library.selected?.id,
+    builder: _buildView,
+  );
+
+  Widget _buildView(
+    LibraryListAppearanceController? appearance,
+    VoidCallback? editAppearance,
+  ) {
     final items = library.collection?.items ?? const <Copy>[];
     final groups = library.visibleGroups;
     Copy at(int i) => groups[i].first;
@@ -58,11 +70,20 @@ class WorkspaceLibraryView {
 
     return LibraryView(
       grid: display.grid,
+      detailed: appearance?.appearance.detailed ?? false,
       columns: display.columns,
       count: groups.length,
       title: (i) => at(i).edition.title,
       subtitle: (i) {
         final copy = at(i);
+        if (!display.grid && appearance != null) {
+          return appearance.caption(
+            readingId: copy.edition.id,
+            author: copy.edition.author,
+            copies: groups[i].length,
+            shelf: copy.shelf,
+          );
+        }
         return bookSubtitle(
           author: copy.edition.author,
           copies: groups[i].length,
@@ -89,6 +110,7 @@ class WorkspaceLibraryView {
       header: [
         LibraryHeader(
           status: 'Salvo neste dispositivo',
+          editAppearance: editAppearance,
           collections: {for (final item in library.acervos) item.id: item.name},
           selected: library.selected?.id,
           count: browse?.count ?? items.length,
