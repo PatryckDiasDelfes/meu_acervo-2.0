@@ -1,9 +1,12 @@
 import 'package:meu_acervo/shared/widgets/collection_selector.dart';
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../data/guest_library.dart';
 import '../controllers/organizer.dart';
+
 import 'package:meu_acervo/core/errors/library_failure.dart';
+
 import '../controllers/inventory_controller.dart';
 
 export 'summary_page.dart';
@@ -233,8 +236,8 @@ class _OrganizePageState extends State<OrganizePage> {
                 value: selected.contains(copy.id),
                 onChanged:
                     !selected.contains(copy.id) && selected.length == c.limit
-                        ? null
-                        : (v) => setState(() {
+                    ? null
+                    : (v) => setState(() {
                         if (v == true) {
                           selected.add(copy.id);
                         } else {

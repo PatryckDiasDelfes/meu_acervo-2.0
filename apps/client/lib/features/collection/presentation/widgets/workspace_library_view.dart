@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:meu_acervo/shared/widgets/book_cover_placeholder.dart';
 import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_filters.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,7 +84,8 @@ class WorkspaceLibraryView {
           ),
         );
       },
-      open: (i) => () => openDetails(at(i).edition),
+      open: (i) =>
+          () => openDetails(at(i).edition),
       header: [
         LibraryHeader(
           status: 'Salvo neste dispositivo',

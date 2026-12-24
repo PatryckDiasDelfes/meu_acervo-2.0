@@ -4,14 +4,17 @@ import 'package:meu_acervo/shared/widgets/library_notice.dart';
 import 'package:meu_acervo/shared/widgets/library_book_card.dart';
 import 'package:meu_acervo/shared/widgets/library_screen.dart';
 import 'package:meu_acervo/shared/widgets/library_view.dart';
+
 import 'pages/collector_page.dart';
 import 'controllers/collector.dart';
 import 'pages/organize_page.dart';
 import '../../catalog/presentation/pages/scan_page.dart';
 import '../../catalog/data/book_lookup.dart';
 import '../data/backup_files.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+
 import 'controllers/book_list_controller.dart';
 import 'pages/book_details_page.dart';
 import 'pages/book_form_page.dart';
