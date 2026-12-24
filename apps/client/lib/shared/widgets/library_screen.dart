@@ -86,6 +86,7 @@ class LibraryHeader extends StatefulWidget {
 }
 
 class _LibraryHeaderState extends State<LibraryHeader> {
+  static const _searchDebounce = Duration(milliseconds: 300);
   Timer? timer;
   late final field = TextEditingController(text: widget.query);
   @override
@@ -209,7 +210,7 @@ class _LibraryHeaderState extends State<LibraryHeader> {
             onChanged: (text) {
               timer?.cancel();
               timer = Timer(
-                const Duration(milliseconds: 180),
+                _searchDebounce,
                 () => submit(text),
               );
             },
