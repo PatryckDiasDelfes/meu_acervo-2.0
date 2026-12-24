@@ -7,7 +7,6 @@ import '../controllers/organizer.dart';
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
 
-import '../controllers/inventory_controller.dart';
 
 export 'summary_page.dart';
 
