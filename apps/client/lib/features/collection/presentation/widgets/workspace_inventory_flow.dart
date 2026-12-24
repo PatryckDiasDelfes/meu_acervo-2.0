@@ -1,3 +1,4 @@
+import 'package:meu_acervo/features/guest_library/presentation/controllers/financial_report_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -39,8 +40,16 @@ class WorkspaceInventoryFlow {
       await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) =>
-              organize ? OrganizePage(account) : SummaryPage(account.copies),
+          builder: (_) => organize
+              ? OrganizePage(account)
+              : SummaryPage(
+                  FinancialReportController(
+                    account.copies,
+                    collections: account.collections,
+                    selected: account.selected.id,
+                    load: account.copiesFor,
+                  ),
+                ),
         ),
       );
       if (context.mounted && organize) store?.sync();

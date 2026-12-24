@@ -18,6 +18,8 @@ typedef BookDraft = ({
   Inventory inventory,
   String title,
   String author,
+  String publisher,
+  String editionLabel,
   String location,
   String isbn,
 });
@@ -68,6 +70,8 @@ class BookFormController {
       ),
       title: data['title'] as String? ?? '',
       author: data['author'] as String? ?? '',
+      publisher: data['publisher'] as String? ?? '',
+      editionLabel: data['editionLabel'] as String? ?? '',
       location: data['location'] as String? ?? '',
       isbn: data['isbn'] as String? ?? '',
     );
@@ -82,6 +86,8 @@ class BookFormController {
       'inventory': draft.inventory.toJson(),
       'title': draft.title,
       'author': draft.author,
+      'publisher': draft.publisher,
+      'editionLabel': draft.editionLabel,
       'location': draft.location,
       'isbn': draft.isbn,
     }),

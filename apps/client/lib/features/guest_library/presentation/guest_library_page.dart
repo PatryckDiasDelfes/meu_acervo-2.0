@@ -1,3 +1,4 @@
+import 'package:meu_acervo/features/guest_library/presentation/controllers/financial_report_controller.dart';
 import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_filters.dart';
 import 'package:meu_acervo/shared/widgets/library_notice.dart';
 import 'package:meu_acervo/shared/widgets/library_book_card.dart';
@@ -366,7 +367,16 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
             summary: canEdit
                 ? () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => SummaryPage(c.copies!)),
+                    MaterialPageRoute(
+                      builder: (_) => SummaryPage(
+                        FinancialReportController(
+                          c.copies!,
+                          collections: c.collections,
+                          selected: c.selected.id,
+                          load: (id) => widget.library.load(collectionId: id),
+                        ),
+                      ),
+                    ),
                   )
                 : null,
             empty: !c.busy && c.error == null && c.copies?.isEmpty == true,

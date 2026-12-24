@@ -76,12 +76,12 @@ class AccountInventory implements Organizer {
     );
   }
 
-  Future<void> load(bool organize) async {
+  Future<List<GuestCopy>> copiesFor(String collection) async {
     final results = <GuestCopy>[];
     final slice = Stopwatch()..start();
     while (true) {
       final rows = await api.request(
-        '$path/inventory',
+        'collection/acervos/$collection/inventory',
         query: {'offset': '${results.length}'},
       ) as List;
       for (final row in rows) {
@@ -101,6 +101,11 @@ class AccountInventory implements Organizer {
         slice.reset();
       }
     }
+    return results;
+  }
+
+  Future<void> load(bool organize) async {
+    final results = await copiesFor(selected.id);
     copies
       ..clear()
       ..addAll(results);

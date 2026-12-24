@@ -1,3 +1,8 @@
+import 'dart:typed_data';
+
+import '../../../catalog/presentation/widgets/isbn_review.dart';
+import '../../../catalog/presentation/widgets/manual_cover_actions.dart';
+
 import 'package:meu_acervo/shared/widgets/page_intro.dart';
 import 'package:meu_acervo/shared/widgets/form_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,9 +33,11 @@ class ManualEditionDialog extends StatefulWidget {
     this.initialIsbn,
     this.suggestion,
     this.initialCategory,
+    this.saveCover,
   });
 
   final Edition? correction;
+  final Future<void> Function(Edition, Uint8List)? saveCover;
   final String? initialTitle, initialIsbn;
   final ExternalEdition? suggestion;
   final Category? initialCategory;
@@ -47,12 +54,7 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
         widget.suggestion?.title ??
         widget.initialTitle,
   );
-  late final _label = TextEditingController(
-    text:
-        widget.correction?.label ??
-        widget.suggestion?.isbn ??
-        'Edição não informada',
-  );
+  late final _label = TextEditingController(text: widget.correction?.label);
   late final _publisher = TextEditingController(
     text: widget.correction?.publisher ?? widget.suggestion?.publisher,
   );
@@ -83,6 +85,34 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
   late Category _category =
       widget.correction?.category ?? widget.initialCategory ?? Category.book;
   bool _attempted = false;
+  bool _savingCover = false;
+  Edition? _saved;
+  Uint8List? _cover;
+  String? _coverError;
+
+  Future<void> _finishEdition(Edition edition) async {
+    final bytes = _cover;
+    final save = widget.saveCover;
+    if (bytes != null && save != null) {
+      setState(() {
+        _savingCover = true;
+        _coverError = null;
+      });
+      try {
+        await save(edition, bytes);
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _savingCover = false;
+            _coverError =
+                'Título salvo. Não foi possível gravar a capa privada.';
+          });
+        }
+        return;
+      }
+    }
+    if (mounted) Navigator.of(context).pop(edition);
+  }
 
   late final ContributionsController _controller;
 
@@ -144,7 +174,9 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
         author: _author.text.trim(),
         externalCover: _automaticCover,
         category: _category,
-        label: _label.text.trim(),
+        label: _label.text.trim().isEmpty
+            ? 'Edição não informada'
+            : _label.text.trim(),
         publisher: _publisher.text.trim(),
         isbn: _isbn.text.trim(),
         editorialFormat: _editorialFormat,
@@ -154,7 +186,8 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
         originalVolumeEnd: range.end,
       );
       if (mounted && edition != null) {
-        Navigator.of(context).pop(edition);
+        _saved = edition;
+        await _finishEdition(edition);
       }
     } else {
       final ok = await _controller.submitCorrection(
@@ -196,7 +229,7 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
   Widget build(BuildContext context) {
     final c = _controller;
     return PopScope(
-      canPop: !c.busy,
+      canPop: !c.busy && !_savingCover,
       child: FormScreen(
         busy: c.busy,
         title: Text(
@@ -228,9 +261,11 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
                       : 'O catálogo é atualizado após aprovação. Alterações no título ou na categoria afetam todas as edições desta obra.',
                 ),
                 if (widget.suggestion != null) ...[
-                  const Text(
-                    'Sugestão externa. Confira os dados da edição antes de salvar.',
-                  ),
+                  IsbnReview({
+                    'Autor': _author,
+                    'Editora': _publisher,
+                    'Edição': _label,
+                  }),
                   if (widget.suggestion!.metadataSources.isNotEmpty)
                     Text(
                       'Fontes que retornaram dados: ${widget.suggestion!.metadataSources.map(_metadataSourceLabel).join(', ')}',
@@ -261,7 +296,12 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
                           },
                   ),
                 ),
-                _field(_label, 'Identificação da edição', 120, required: true),
+                _field(
+                  _label,
+                  'Identificação da edição',
+                  120,
+                  required: widget.correction != null,
+                ),
                 _field(_publisher, 'Editora', 160),
                 _field(_isbn, 'ISBN, se houver', 32),
                 if (widget.correction == null) ...[
@@ -343,6 +383,23 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
                         : (v) => setState(() => _automaticCover = v),
                   ),
                 ],
+                if (widget.saveCover != null &&
+                    widget.correction == null &&
+                    !_attempted) ...[
+                  if (_cover case final preview?)
+                    Image.memory(preview, height: 110, fit: BoxFit.contain),
+                  ManualCoverActions(
+                    maxBytes: 2000000,
+                    select: (bytes) => setState(() => _cover = bytes),
+                    identity: () => (
+                      isbn: _isbn.text,
+                      title: _title.text,
+                      author: _author.text,
+                      publisher: _publisher.text,
+                    ),
+                  ),
+                ],
+                if (_coverError case final error?) Text(error),
                 if (c.error case final error?)
                   Semantics(liveRegion: true, child: Text(error)),
               ],
@@ -351,14 +408,20 @@ class _ManualEditionDialogState extends State<ManualEditionDialog> {
         ),
         actions: [
           TextButton(
-            onPressed: c.busy ? null : () => Navigator.pop(context),
-            child: const Text('Fechar'),
+            onPressed: c.busy || _savingCover
+                ? null
+                : () => Navigator.pop(context, _saved),
+            child: Text(_saved == null ? 'Fechar' : 'Continuar sem capa'),
           ),
           FilledButton(
-            onPressed: c.busy ? null : _save,
+            onPressed: c.busy || _savingCover
+                ? null
+                : () => _saved == null ? _save() : _finishEdition(_saved!),
             child: Text(
-              c.busy
+              c.busy || _savingCover
                   ? 'Salvando…'
+                  : _saved != null
+                  ? 'Tentar salvar capa'
                   : widget.correction == null
                   ? 'Salvar título privado'
                   : 'Enviar sugestão',

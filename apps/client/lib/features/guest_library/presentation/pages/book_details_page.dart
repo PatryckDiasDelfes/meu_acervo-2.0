@@ -112,10 +112,19 @@ class BookDetailsPage extends StatelessWidget {
             icon: const Icon(Icons.add),
             label: const Text('Adicionar exemplar'),
           ),
-          if (book.isbn.isNotEmpty)
+          if (book.isbn.isNotEmpty ||
+              book.publisher.isNotEmpty ||
+              book.editionLabel.isNotEmpty)
             ExpansionTile(
               title: const Text('Dados da edição'),
-              children: [ListTile(title: Text('ISBN ${book.isbn}'))],
+              children: [
+                if (book.editionLabel.isNotEmpty)
+                  ListTile(title: Text(book.editionLabel)),
+                if (book.publisher.isNotEmpty)
+                  ListTile(title: Text(book.publisher)),
+                if (book.isbn.isNotEmpty)
+                  ListTile(title: Text('ISBN ${book.isbn}')),
+              ],
             ),
         ],
       ),

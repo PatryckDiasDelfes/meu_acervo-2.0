@@ -302,6 +302,8 @@ class BookListController implements Organizer {
         title: book.title,
         author: book.author,
         isbn: book.isbn,
+        publisher: book.publisher,
+        editionLabel: book.editionLabel,
         location: book.location,
         condition: book.condition,
         inventory: book.inventory,
