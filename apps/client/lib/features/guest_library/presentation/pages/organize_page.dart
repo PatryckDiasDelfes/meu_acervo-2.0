@@ -233,8 +233,8 @@ class _OrganizePageState extends State<OrganizePage> {
                 value: selected.contains(copy.id),
                 onChanged:
                     !selected.contains(copy.id) && selected.length == c.limit
-                    ? null
-                    : (v) => setState(() {
+                        ? null
+                        : (v) => setState(() {
                         if (v == true) {
                           selected.add(copy.id);
                         } else {

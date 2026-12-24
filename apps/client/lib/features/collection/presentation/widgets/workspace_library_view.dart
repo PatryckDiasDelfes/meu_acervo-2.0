@@ -83,8 +83,7 @@ class WorkspaceLibraryView {
           ),
         );
       },
-      open: (i) =>
-          () => openDetails(at(i).edition),
+      open: (i) => () => openDetails(at(i).edition),
       header: [
         LibraryHeader(
           status: 'Salvo neste dispositivo',

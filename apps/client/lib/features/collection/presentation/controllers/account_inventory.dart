@@ -78,7 +78,8 @@ class AccountInventory implements Organizer {
       }
       (previous[shelfId] ??= []).add(copy.id);
     }
-    if (previous.values.fold<int>(0, (sum, group) => sum + group.length) != ids.length) {
+    if (previous.values.fold<int>(0, (sum, group) => sum + group.length) !=
+        ids.length) {
       throw const LibraryFailure('A seleção mudou. Atualize os exemplares.');
     }
     final destination = shelf.isEmpty ? null : _ids[target]![shelf]!;
