@@ -6,6 +6,7 @@ import '../../data/synchronization/revision_merge.dart';
 import 'recovery_page.dart';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/offline_library.dart';
 
@@ -158,6 +159,37 @@ class SyncPage extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 SyncTimestamp(last, textAlign: TextAlign.center),
+                const SizedBox(height: 6),
+                Text(
+                  'Última tentativa · ${_formatSyncDate(context, store.lastAttemptAt)}',
+                  textAlign: TextAlign.center,
+                ),
+                Text(
+                  'Operações pendentes · ${store.pending}',
+                  textAlign: TextAlign.center,
+                ),
+                if (store.syncBlockedOperation != null) ...[
+                  const SizedBox(height: 12),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Operação interrompida: ${store.syncBlockedOperation}',
+                          ),
+                          const SizedBox(height: 4),
+                          Text('Motivo: ${store.syncBlockedReason}'),
+                          if (store.syncFailureCategory != null)
+                            Text(
+                              'Categoria: ${store.syncFailureCategory!.label}',
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 if (store.syncError != null && items.isEmpty)
                   Semantics(
                     liveRegion: true,
@@ -190,6 +222,28 @@ class SyncPage extends StatelessWidget {
                         ? 'Tentar novamente'
                         : 'Sincronizar agora',
                   ),
+                ),
+                TextButton.icon(
+                  onPressed: store.syncing
+                      ? null
+                      : () async {
+                          await Clipboard.setData(
+                            ClipboardData(
+                              text: store.syncDiagnostic.toSafeText(),
+                            ),
+                          );
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Diagnóstico copiado com segurança.',
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                  icon: const Icon(Icons.copy_outlined),
+                  label: const Text('Copiar diagnóstico'),
                 ),
                 if (store.syncing)
                   const LinearProgressIndicator(
@@ -236,4 +290,12 @@ class SyncPage extends StatelessWidget {
       },
     ),
   );
+}
+
+String _formatSyncDate(BuildContext context, DateTime? value) {
+  if (value == null) return 'Não registrada';
+  final local = value.toLocal();
+  final date = MaterialLocalizations.of(context).formatShortDate(local);
+  final time = TimeOfDay.fromDateTime(local).format(context);
+  return '$date, $time';
 }

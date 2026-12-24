@@ -24,13 +24,19 @@ extension _OfflineSync on OfflineLibrary {
       restore: (seq) async {
         _Row? page;
         await _locked(() async {
-          if (_canPull) page = await _vault?.stagedPage(download.scope, seq);
+          if (_canPull) {
+            _syncStage = _SyncStage.localStorage;
+            page = await _vault?.stagedPage(download.scope, seq);
+            _syncStage = _SyncStage.remoteRefresh;
+          }
         });
         return page;
       },
       save: (seq, page) => _locked(() async {
         if (_canPull && identical(download, _download)) {
+          _syncStage = _SyncStage.localStorage;
           await _vault?.stagePage(download.scope, seq, page);
+          _syncStage = _SyncStage.remoteRefresh;
         }
       }),
     )) {
@@ -44,6 +50,9 @@ extension _OfflineSync on OfflineLibrary {
   Future<void> _synchronize() async {
     if (_closed || syncing) return;
     syncing = true;
+    _syncFailure = null;
+    _activeSyncOperation = null;
+    _syncStage = _SyncStage.localStorage;
     _review = null;
     downloaded = 0;
     retrySeconds = null;
@@ -51,14 +60,19 @@ extension _OfflineSync on OfflineLibrary {
     _rejectedMove = false;
     conflict = null;
     _timer?.cancel();
+    await _recordSyncAttempt();
     _signal();
     try {
+      _syncStage = _SyncStage.localStorage;
       await open();
+      _syncStage = _SyncStage.queue;
       if (_closed) return;
       await _locked(() async {
         if (_closed || !_checkpointPending) return;
+        _syncStage = _SyncStage.localStorage;
         await _vault?.checkpoint(discardDownloadPages: true);
         _checkpointPending = false;
+        _syncStage = _SyncStage.queue;
       });
       final elapsed = Stopwatch()..start();
       final rebased = <String>{};
@@ -68,6 +82,8 @@ extension _OfflineSync on OfflineLibrary {
         final path = op['path'] as String;
         final body = op['body'] as _Row;
         final parts = path.split('/');
+        _activeSyncOperation = SyncOperation.fromPath(path);
+        _syncStage = _SyncStage.queue;
         if (parts.length >= 6 && parts[3] == 'copies') {
           parts[4] = _resolve(parts[4]);
         }
@@ -103,7 +119,9 @@ extension _OfflineSync on OfflineLibrary {
           );
           if (item.fields.isNotEmpty) _review = item;
           final merged = mergeRevision(item.base, item.local, current);
+          _syncStage = _SyncStage.localStorage;
           await _replaceRevision(op, merged, current);
+          _syncStage = _SyncStage.queue;
           continue;
         }
         if (_closed) return;
@@ -147,6 +165,7 @@ extension _OfflineSync on OfflineLibrary {
           }
           _queue.removeAt(0);
           try {
+            _syncStage = _SyncStage.localStorage;
             await _save(patch);
             if (previous.isNotEmpty) revision++;
           } catch (_) {
@@ -156,10 +175,14 @@ extension _OfflineSync on OfflineLibrary {
             rethrow;
           }
         });
+        _syncStage = _SyncStage.queue;
+        _activeSyncOperation = null;
       }
       if (background || !_canPull) return;
       unawaited(cancel?.call(owner));
 
+      _syncStage = _SyncStage.remoteRefresh;
+      _activeSyncOperation = SyncOperation.refreshServer;
       final snapshot = await LibraryPull(remote, OfflineLibrary.root).fetch(
         collections: _collections,
         copies: _copies,
@@ -169,6 +192,8 @@ extension _OfflineSync on OfflineLibrary {
       );
       if (!_canPull) return;
       if (snapshot == null) {
+        _syncStage = _SyncStage.queue;
+        _activeSyncOperation = null;
         await _recordSuccessfulSync();
         _failures = 0;
         offline = false;
@@ -176,6 +201,7 @@ extension _OfflineSync on OfflineLibrary {
       }
 
       final list = snapshot.manifest;
+      _syncStage = _SyncStage.localStorage;
       final fresh = snapshot.copies;
       final shelves = snapshot.shelves;
       await _locked(() async {
@@ -212,11 +238,14 @@ extension _OfflineSync on OfflineLibrary {
         _checkpointPending = false;
       });
       if (!_canPull) return;
+      _syncStage = _SyncStage.queue;
+      _activeSyncOperation = null;
       await _recordSuccessfulSync();
       _failures = 0;
       offline = false;
       conflict = null;
     } on LibraryFailure catch (e) {
+      _recordSyncFailure(e);
       syncError = e.message;
       if ([400, 401, 403, 404, 409].contains(e.statusCode) ||
           e.kind == LibraryFailureKind.auth) {
@@ -231,7 +260,8 @@ extension _OfflineSync on OfflineLibrary {
         }
       }
       offline = true;
-    } catch (_) {
+    } catch (error) {
+      _recordSyncFailure(error);
       syncError = 'Falha ao atualizar os dados. Tente sincronizar novamente.';
       offline = true;
     } finally {
@@ -248,5 +278,21 @@ extension _OfflineSync on OfflineLibrary {
         }
       }
     }
+  }
+
+  void _recordSyncFailure(Object error) {
+    final refreshing = _syncStage == _SyncStage.remoteRefresh;
+    final storage = _syncStage == _SyncStage.localStorage;
+    final operation = refreshing
+        ? SyncOperation.refreshServer
+        : storage && _activeSyncOperation == null
+        ? SyncOperation.saveLocal
+        : _activeSyncOperation ?? SyncOperation.unknown;
+    _syncFailure = SyncFailureDetails.fromError(
+      error,
+      operation: operation,
+      storageFailure: storage,
+      remoteRefresh: refreshing,
+    );
   }
 }
