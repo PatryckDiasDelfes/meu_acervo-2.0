@@ -81,7 +81,7 @@ class WorkspaceLibraryView {
             readingId: copy.edition.id,
             author: copy.edition.author,
             copies: groups[i].length,
-            shelf: copy.shelf,
+            shelves: groups[i].map((copy) => copy.shelf),
           );
         }
         return bookSubtitle(
