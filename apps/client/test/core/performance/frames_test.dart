@@ -3,10 +3,13 @@ import 'package:meu_acervo/core/performance/frames.dart';
 
 void main() {
   test('resume média, percentis e frames acima do orçamento', () {
-    final summary = summarizeFrameWindow(
-      [8000, 12000, 17000, 18000, 40000],
-      budgetUs: 16667,
-    );
+    final summary = summarizeFrameWindow([
+      8000,
+      12000,
+      17000,
+      18000,
+      40000,
+    ], budgetUs: 16667);
 
     expect(summary.frames, 5);
     expect(summary.slowFrames, 3);
