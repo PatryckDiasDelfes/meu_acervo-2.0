@@ -21,8 +21,13 @@ class _Organization extends Fake implements OrganizationRepository {
   ];
 
   @override
-  Future<CopyLocation> loadCopyLocation(String acervoId, String copyId) async =>
-      CopyLocation(shelf: (await loadShelves(acervoId)).single, loaned: false);
+  Future<CopyLocation> loadCopyLocation(
+    String acervoId,
+    String copyId,
+  ) async => CopyLocation(
+    shelf: (await loadShelves(acervoId)).single,
+    loaned: false,
+  );
 }
 
 void main() {
