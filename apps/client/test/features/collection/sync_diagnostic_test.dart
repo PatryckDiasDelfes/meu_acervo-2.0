@@ -95,6 +95,14 @@ void main() {
       SyncOperation.unknown,
     );
     expect(
+      SyncOperation.fromPath('catalog/private/path'),
+      SyncOperation.unknown,
+    );
+    expect(
+      SyncOperation.fromPath('collection/acervos/local-id'),
+      SyncOperation.createCollection,
+    );
+    expect(
       SyncOperation.fromPath('collection/acervos/id/batch'),
       SyncOperation.moveCopies,
     );
