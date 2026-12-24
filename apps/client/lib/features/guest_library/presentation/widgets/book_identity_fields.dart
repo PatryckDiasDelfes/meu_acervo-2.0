@@ -100,20 +100,24 @@ class BookEditorialFields extends StatelessWidget {
     super.key,
     required this.editionLabel,
     required this.publisher,
+    this.readOnly = false,
   });
 
   final TextEditingController editionLabel, publisher;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) => Column(
     children: [
       TextFormField(
         controller: editionLabel,
+        readOnly: readOnly,
         maxLength: 120,
         decoration: const InputDecoration(labelText: 'Identificação da edição'),
       ),
       TextFormField(
         controller: publisher,
+        readOnly: readOnly,
         maxLength: 160,
         decoration: const InputDecoration(labelText: 'Editora'),
       ),

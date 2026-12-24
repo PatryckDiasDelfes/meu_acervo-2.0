@@ -11,9 +11,10 @@ class InventoryFields extends StatefulWidget {
     super.key,
     this.defaultPaid = false,
     this.defaultValue = false,
+    this.expanded = false,
   });
   final InventoryEditor editor;
-  final bool defaultPaid, defaultValue;
+  final bool defaultPaid, defaultValue, expanded;
 
   @override
   State<InventoryFields> createState() => _InventoryFieldsState();
@@ -71,6 +72,7 @@ class _InventoryFieldsState extends State<InventoryFields> {
       ),
     );
     return ExpansionTile(
+      initiallyExpanded: widget.expanded,
       maintainState: true,
       tilePadding: EdgeInsets.zero,
       title: const Text('Aquisição, valor e série'),

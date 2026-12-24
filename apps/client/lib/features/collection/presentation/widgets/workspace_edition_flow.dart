@@ -1,3 +1,12 @@
+import 'package:meu_acervo/features/catalog/presentation/widgets/cover_thumbnail.dart';
+import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+import 'package:meu_acervo/features/guest_library/presentation/controllers/book_list_controller.dart'
+    show BookEdit;
+import 'package:meu_acervo/features/guest_library/presentation/pages/book_form_page.dart';
+import 'package:meu_acervo/shared/widgets/book_cover_placeholder.dart';
+
+import '../controllers/connected_book_edit_controller.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -75,8 +84,6 @@ class WorkspaceEditionFlow {
           await library.loadCopies();
         case EditionAction.add:
           await register(edition);
-        case EditionAction.metadata:
-          await editMetadata(edition);
         case EditionAction.cover:
           await cover(edition);
         case EditionAction.history:
@@ -95,6 +102,15 @@ class WorkspaceEditionFlow {
             );
           }
         case EditionAction.edit:
+          await _editCopy(
+            context: context,
+            library: library,
+            store: store,
+            collection: acervo,
+            copy: choice.copy,
+            editMetadata: () => editMetadata(edition),
+          );
+        case EditionAction.organize:
           await openCopy(
             context: context,
             library: library,
@@ -114,6 +130,66 @@ class WorkspaceEditionFlow {
             .showSnackBar(SnackBar(content: Text(error.message)));
       }
     }
+  }
+
+  static Future<void> _editCopy({
+    required BuildContext context,
+    required LibraryController library,
+    required OfflineLibrary? store,
+    required Acervo collection,
+    required Copy copy,
+    required VoidCallback editMetadata,
+  }) async {
+    final previews = context.read<CoverPreviewsController>();
+    final controller = ConnectedBookEditController(
+      api: store ?? context.read<AcervoApi>(),
+      organization: context.read<OrganizationRepository>(),
+      collection: collection.id,
+      copy: copy,
+    );
+    final initial = await controller.load();
+    if (!context.mounted || library.selected?.id != collection.id) return;
+    final edition = copy.edition;
+    final result = await Navigator.push<BookEdit>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider.value(
+          value: previews,
+          child: BookFormPage(
+            library: GuestLibrary.accountDrafts(library.accountId),
+            selected: (id: collection.id, name: collection.name),
+            locations: initial.shelves,
+            collections: [
+              for (final item in library.acervos)
+                (id: item.id, name: item.name),
+            ],
+            shelvesFor: controller.shelves,
+            copy: initial.book,
+            locationLocked: controller.locationLocked,
+            editMetadata: editMetadata,
+            saveConnected: controller.save,
+            currentCover: SizedBox(
+              width: 88,
+              height: 88 * bookCoverHeightFactor,
+              child: CoverThumbnail(
+                editionId: edition.id,
+                allowExternal: edition.allowsExternalCover,
+                coverIsbn: edition.isbn,
+                coverAuthor: edition.author,
+                coverPublisher: edition.publisher,
+                title: edition.title,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!context.mounted || result == null) return;
+    previews.invalidate(edition.id);
+    await library.loadCopies();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Alterações salvas.')));
   }
 
   static Future<void> openCopy({

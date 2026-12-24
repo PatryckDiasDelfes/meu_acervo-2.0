@@ -26,6 +26,8 @@ class BookFormCoverSection extends StatelessWidget {
     required this.pick,
     required this.choose,
     required this.photograph,
+    this.currentCover,
+    this.editor = false,
   });
 
   final GuestLibrary library;
@@ -36,24 +38,35 @@ class BookFormCoverSection extends StatelessWidget {
   final Future<void> Function({bool camera}) pick;
   final void Function(Uint8List bytes, {bool photo}) choose;
   final VoidCallback photograph;
+  final Widget? currentCover;
+  final bool editor;
 
   @override
-  Widget build(BuildContext context) => ExpansionTile(
-    title: const Text('Capa do livro'),
-    leading: const Icon(Icons.image_outlined),
-    initiallyExpanded: expanded,
-    maintainState: true,
-    children: [
+  Widget build(BuildContext context) {
+    final content = <Widget>[
       Center(
-        child: BookCover(
-          library,
-          (cover.code == isbn13(original?.isbn ?? "") ? original : null) ??
-              const GuestCopy(id: '', title: '', author: '', location: ''),
-          width: 88,
-          preview: cover.preview,
-        ),
+        child: cover.preview == null && currentCover != null
+            ? currentCover!
+            : BookCover(
+                library,
+                (cover.code == isbn13(original?.isbn ?? "")
+                        ? original
+                        : null) ??
+                    const GuestCopy(
+                      id: '',
+                      title: '',
+                      author: '',
+                      location: '',
+                    ),
+                width: 88,
+                preview: cover.preview,
+              ),
       ),
-      TextButton(onPressed: pick, child: const Text('Alterar capa')),
+      OutlinedButton.icon(
+        onPressed: loading ? null : pick,
+        icon: const Icon(Icons.photo_library_outlined),
+        label: const Text('Alterar capa'),
+      ),
       ManualCoverActions(
         maxBytes: 2000000,
         enabled: !loading,
@@ -111,6 +124,14 @@ class BookFormCoverSection extends StatelessWidget {
           icon: const Icon(Icons.camera_alt_outlined),
           label: const Text('Ler texto da capa'),
         ),
-    ],
-  );
+    ];
+    if (editor) return Column(children: content);
+    return ExpansionTile(
+      title: const Text('Capa do livro'),
+      leading: const Icon(Icons.image_outlined),
+      initiallyExpanded: expanded,
+      maintainState: true,
+      children: content,
+    );
+  }
 }
