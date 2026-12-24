@@ -37,7 +37,7 @@ class BookIdentityFields extends StatelessWidget {
           suffixIcon: readOnly
               ? null
               : IconButton(
-                  tooltip: 'Ler ISBN',
+                  tooltip: 'Ler ISBN com a câmera',
                   icon: const Icon(Icons.qr_code_scanner),
                   onPressed: loading
                       ? null
