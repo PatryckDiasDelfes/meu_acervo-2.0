@@ -1,3 +1,4 @@
+
 import '../widgets/sync_timestamp.dart';
 import '../controllers/workspace_sync_controller.dart';
 import '../widgets/rejected_move_dialog.dart';
@@ -235,7 +236,9 @@ class SyncPage extends StatelessWidget {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Diagnóstico copiado com segurança.'),
+                                content: Text(
+                                  'Diagnóstico copiado com segurança.',
+                                ),
                               ),
                             );
                           }
@@ -279,9 +282,7 @@ class SyncPage extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 Text(
-                  items.isEmpty
-                      ? 'Nenhum envio pendente.'
-                      : 'Os dados estão neste aparelho. Evite desinstalar ou limpar o app antes de concluir os envios.',
+                  items.isEmpty ? 'Nenhum envio pendente.' : 'Os dados estão neste aparelho. Evite desinstalar ou limpar o app antes de concluir os envios.',
                 ),
               ],
             );

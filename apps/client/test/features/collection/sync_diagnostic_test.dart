@@ -1,3 +1,4 @@
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/features/collection/data/local/sync_history.dart';
@@ -15,11 +16,8 @@ void main() {
 
       final attempted = DateTime.utc(2026, 12, 23, 12);
       final completed = attempted.subtract(const Duration(days: 2));
-      SyncHistory history(String account) => SyncHistory(
-        account,
-        readInt: read,
-        writeInt: write,
-      );
+      SyncHistory history(String account) =>
+          SyncHistory(account, readInt: read, writeInt: write);
       final accountA = history('account-a');
       await accountA.write(completed);
       await accountA.writeAttempt(attempted);
@@ -66,37 +64,31 @@ void main() {
     },
   );
 
-  test(
-    'falha durante atualização remota tem operação e motivo explícitos',
-    () {
-      final failure = SyncFailureDetails.fromError(
-        const LibraryFailure(
-          'resposta privada do servidor',
-          kind: LibraryFailureKind.network,
-        ),
-        operation: SyncOperation.refreshServer,
-        remoteRefresh: true,
-      );
+  test('falha durante atualização remota tem operação e motivo explícitos', () {
+    final failure = SyncFailureDetails.fromError(
+      const LibraryFailure(
+        'resposta privada do servidor',
+        kind: LibraryFailureKind.network,
+      ),
+      operation: SyncOperation.refreshServer,
+      remoteRefresh: true,
+    );
 
-      expect(failure.category, SyncFailureCategory.network);
-      expect(failure.operation, SyncOperation.refreshServer);
-      expect(failure.reason, 'Falha ao consultar o servidor');
-    },
-  );
+    expect(failure.category, SyncFailureCategory.network);
+    expect(failure.operation, SyncOperation.refreshServer);
+    expect(failure.reason, 'Falha ao consultar o servidor');
+  });
 
-  test(
-    'falha de persistência é classificada sem expor mensagem original',
-    () {
-      final failure = SyncFailureDetails.fromError(
-        Exception('email@example.com token=private'),
-        operation: SyncOperation.saveLocal,
-        storageFailure: true,
-      );
+  test('falha de persistência é classificada sem expor mensagem original', () {
+    final failure = SyncFailureDetails.fromError(
+      Exception('email@example.com token=private'),
+      operation: SyncOperation.saveLocal,
+      storageFailure: true,
+    );
 
-      expect(failure.category, SyncFailureCategory.storage);
-      expect(failure.reason, 'Falha ao gravar dados no dispositivo');
-    },
-  );
+    expect(failure.category, SyncFailureCategory.storage);
+    expect(failure.reason, 'Falha ao gravar dados no dispositivo');
+  });
 
   test('rotas não reconhecidas não são rotuladas como movimentação', () {
     expect(
