@@ -110,8 +110,9 @@ class _StoragePageState extends State<StoragePage> {
       final message = error is StateError
           ? error.message.toString()
           : 'Não foi possível remover o arquivo. Tente novamente.';
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
       _reload();
     } finally {
       if (mounted) setState(() => _busyBooks.remove(item.id));
@@ -185,7 +186,9 @@ class _StoragePageState extends State<StoragePage> {
                               Expanded(
                                 child: Text(
                                   'Capas baixadas de fontes externas',
-                                  style: TextStyle(fontWeight: FontWeight.w600),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ],
