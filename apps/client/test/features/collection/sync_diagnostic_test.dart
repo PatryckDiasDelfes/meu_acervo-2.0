@@ -62,7 +62,7 @@ void main() {
       expect(text, isNot(contains('leitor@example.com')));
       expect(text, isNot(contains('secret-token')));
       expect(text, isNot(contains('/private/books')));
-      expect(text, isNot(contains('Falha para leitor'));
+      expect(text, isNot(contains('Falha para leitor')));
     },
   );
 
