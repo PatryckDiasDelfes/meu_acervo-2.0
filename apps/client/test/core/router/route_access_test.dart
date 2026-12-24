@@ -50,4 +50,20 @@ void main() {
       '/recuperar-senha',
     );
   });
+  test(
+    'armazenamento permanece acessível para visitante e no roteador local',
+    () {
+      const path = '/configuracoes/armazenamento';
+      expect(offlineRedirect(path), isNull);
+      expect(
+        accessRedirect(
+          authenticated: false,
+          recoveryPending: false,
+          matchedPath: path,
+          uri: Uri.parse(path),
+        ),
+        isNull,
+      );
+    },
+  );
 }

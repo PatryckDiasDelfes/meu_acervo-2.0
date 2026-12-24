@@ -91,30 +91,35 @@ class EpubLibraryOperationsController {
         ],
       );
     }
-    final failures = <String>[];
-    var imported = 0;
-    var duplicates = 0;
+    _repository.beginImport();
+    try {
+      final failures = <String>[];
+      var imported = 0;
+      var duplicates = 0;
 
-    for (var index = 0; index < files.length; index++) {
-      if (cancelled()) break;
-      preparing(index, files.length, files[index].name);
+      for (var index = 0; index < files.length; index++) {
+        if (cancelled()) break;
+        preparing(index, files.length, files[index].name);
 
-      final staged = await _repository.stage(files[index]);
-      if (staged.error != null) {
-        failures.add(staged.error!);
-        continue;
+        final staged = await _repository.stage(files[index]);
+        if (staged.error != null) {
+          failures.add(staged.error!);
+          continue;
+        }
+        final key = staged.id;
+        if (key == null) continue;
+
+        if (cancelled()) break;
+        final result = await process(key);
+        imported += result.imported;
+        duplicates += result.duplicates;
+        failures.addAll(result.failures);
       }
-      final key = staged.id;
-      if (key == null) continue;
 
-      if (cancelled()) break;
-      final result = await process(key);
-      imported += result.imported;
-      duplicates += result.duplicates;
-      failures.addAll(result.failures);
+      return (imported: imported, duplicates: duplicates, failures: failures);
+    } finally {
+      _repository.endImport();
     }
-
-    return (imported: imported, duplicates: duplicates, failures: failures);
   }
 
   Future<bool> restore(
@@ -123,16 +128,22 @@ class EpubLibraryOperationsController {
     required bool Function() active,
   }) async {
     if (!active()) return false;
-    if (await file.length() > epubImportLimit) {
-      throw const FormatException('EPUB acima do limite de importação.');
+    final id = book['id'] as String;
+    _repository.beginRestore(id);
+    try {
+      if (await file.length() > epubImportLimit) {
+        throw const FormatException('EPUB acima do limite de importação.');
+      }
+      final data = await file.readAsBytes();
+      if (data.length > epubImportLimit) {
+        throw const FormatException('EPUB acima do limite de importação.');
+      }
+      if (!active()) return false;
+      await _repository.restore(book, data);
+      return true;
+    } finally {
+      _repository.endRestore(id);
     }
-    final data = await file.readAsBytes();
-    if (data.length > epubImportLimit) {
-      throw const FormatException('EPUB acima do limite de importação.');
-    }
-    if (!active()) return false;
-    await _repository.restore(book, data);
-    return true;
   }
 
   Future<void> export(Map<String, dynamic> book) async {

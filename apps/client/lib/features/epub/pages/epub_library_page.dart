@@ -162,10 +162,6 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     }
   }
 
-  void _cancelImport() {
-    _cancelImportRequested = true;
-  }
-
   Future<void> _importBook() async {
     if (_importing) return;
     final trace = developer.TimelineTask()..start('epub.import.batch');
@@ -314,6 +310,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
     OpenedEpub? opened;
     final trace = developer.TimelineTask()..start('epub.open');
     _openingBook = true;
+    _repository.beginReading(book['id'] as String);
     if (mounted) setState(() {});
     try {
       final useFoliate =
@@ -359,6 +356,7 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
         _error = 'Falha ao fechar o arquivo.';
       }
       trace.finish();
+      _repository.endReading(book['id'] as String);
       _openingBook = false;
       _cachedBooks = null;
       if (mounted) setState(() {});
@@ -470,7 +468,9 @@ class _EpubLibraryPageState extends State<EpubLibraryPage> {
                     progress: _importProgress,
                     progressLabel: _importProgressLabel,
                     importBooks: _importBook,
-                    pauseImport: _cancelImport,
+                    pauseImport: () {
+                      _cancelImportRequested = true;
+                    },
                     openMeter: () => context.push('/paginometro'),
                     openChapters: () => context.push('/leitura/capitulos'),
                     openStatistics: () => Navigator.of(context).push<void>(

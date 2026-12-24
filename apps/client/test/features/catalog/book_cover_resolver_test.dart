@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
 import 'package:meu_acervo/features/catalog/domain/repositories/cover_repository.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
@@ -398,6 +400,20 @@ void main() {
       expect(peak, 3);
       expect(active, 0);
       expect(await resolver.resolve(code), isNull);
+    },
+  );
+  test(
+    'limpeza invalida gravações de consultas iniciadas anteriormente',
+    () async {
+      final response = Completer<http.Response>();
+      final bytes = await picture();
+      final resolver = BookCoverResolver(MockClient((_) => response.future));
+      final lookup = resolver.resolve(code);
+      await Future<void>.delayed(Duration.zero);
+      await resolver.clearPublicCache();
+      response.complete(http.Response.bytes(bytes, 200));
+      expect(await lookup, bytes);
+      expect(await resolver.cachedBytes(), 0);
     },
   );
 }

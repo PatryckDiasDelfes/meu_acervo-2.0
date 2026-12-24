@@ -1,4 +1,11 @@
-const _localPages = {'/', '/acervo', '/leitura', '/perfil', '/configuracoes'};
+const _localPages = {
+  '/',
+  '/acervo',
+  '/leitura',
+  '/perfil',
+  '/configuracoes',
+  '/configuracoes/armazenamento',
+};
 const _signIn = '/entrar';
 const _recovery = '/recuperar-senha';
 
