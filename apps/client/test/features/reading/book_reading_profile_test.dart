@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/reading/data/book_reading_profile_store.dart';
+import 'package:meu_acervo/features/reading/data/saved_acervo_filters.dart';
 import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_profile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,6 +28,25 @@ class _Preferences extends Fake implements SharedPreferencesAsync {
 }
 
 void main() {
+  test('persiste filtros nomeados sem misturar acervos nem perfis', () async {
+    final preferences = _Preferences();
+    SavedAcervoFilters filters(String scope) =>
+        SavedAcervoFilters(scope, preferences: preferences);
+    const favorite = (
+      query: 'Aurora',
+      shelf: '',
+      status: BookReadingStatus.unread,
+      favorites: true,
+      rating: null,
+    );
+    await filters('guest:snapshot').write({'Favoritos': favorite});
+    expect(await filters('guest:snapshot').read(), {'Favoritos': favorite});
+    expect(await filters('guest:outro').read(), isEmpty);
+    expect(await filters('account:ana:snapshot').read(), isEmpty);
+    await filters('guest:snapshot').write({});
+    expect(await filters('guest:snapshot').read(), isEmpty);
+  });
+
   test('lê perfis do acervo sem misturar contas ou modo visitante', () async {
     final store = BookReadingProfileStore(preferences: _Preferences());
     await store.save('account:ana:livro', ['finished', 'true', '5']);

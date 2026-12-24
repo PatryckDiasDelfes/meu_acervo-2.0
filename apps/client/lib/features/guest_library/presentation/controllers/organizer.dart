@@ -9,5 +9,15 @@ abstract interface class Organizer {
   int? get limit;
   Future<List<String>> shelves(String target);
   Future<void> customize(String target, String? old, String name);
-  Future<void> moveSelected(String target, Set<String> ids, String shelf);
+  bool get canTag;
+  Future<UndoOrganization> tagSelected(Set<String> ids, String tag);
+  Future<UndoOrganization> moveSelected(
+    String target,
+    Set<String> ids,
+    String shelf,
+  );
 }
+
+typedef UndoOrganization = Future<void> Function();
+
+typedef OrganizationResult = ({UndoOrganization undo, bool tagged});

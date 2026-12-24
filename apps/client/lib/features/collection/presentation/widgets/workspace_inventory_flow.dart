@@ -1,7 +1,6 @@
 import 'package:meu_acervo/features/guest_library/presentation/controllers/financial_report_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-
 import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/catalog/data/external_edition.dart';
@@ -13,6 +12,8 @@ import 'package:meu_acervo/features/collection/presentation/controllers/library_
 import 'package:meu_acervo/features/collection/presentation/controllers/registration_controller.dart';
 import 'package:meu_acervo/features/guest_library/presentation/pages/organize_page.dart';
 import 'package:meu_acervo/features/loans/domain/repositories/organization_repository.dart';
+import 'package:meu_acervo/features/guest_library/presentation/controllers/organizer.dart';
+import 'package:meu_acervo/features/guest_library/presentation/widgets/organization_feedback.dart';
 
 /// Presentation-level navigation flows for inventory and batch ISBN capture.
 class WorkspaceInventoryFlow {
@@ -37,7 +38,7 @@ class WorkspaceInventoryFlow {
       if (!context.mounted || account.selected.id != library.selected?.id) {
         return;
       }
-      await Navigator.push(
+      final result = await Navigator.push<OrganizationResult>(
         context,
         MaterialPageRoute(
           builder: (_) => organize
@@ -52,8 +53,16 @@ class WorkspaceInventoryFlow {
                 ),
         ),
       );
-      if (context.mounted && organize) store?.sync();
-      if (context.mounted) await library.loadCopies();
+      if (!context.mounted) return;
+      Future<void> refresh() async {
+        if (organize) store?.sync();
+        await library.loadCopies();
+      }
+
+      if (result != null) {
+        showOrganizationUndo(context, result, refresh: refresh);
+      }
+      await refresh();
     } on LibraryFailure catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)

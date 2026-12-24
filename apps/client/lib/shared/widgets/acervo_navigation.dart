@@ -36,6 +36,7 @@ class AcervoNavigation extends StatelessWidget {
     }
 
     final colors = Theme.of(context).colorScheme;
+    final largeText = MediaQuery.textScalerOf(context).scale(14) >= 21;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -165,32 +166,58 @@ class AcervoNavigation extends StatelessWidget {
                       heightFactor: 1,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 760),
-                        child: NavigationBar(
-                          animationDuration:
-                              MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 160),
-                          selectedIndex: selectedIndex,
-                          onDestinationSelected: select,
-                          destinations: [
-                            for (final item in destinations)
-                              NavigationDestination(
-                                label: item.label,
-                                icon: Icon(item.icon),
-                                selectedIcon: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: colors.primaryContainer,
-                                    shape: BoxShape.circle,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (largeText)
+                              ExcludeSemantics(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    8,
+                                    8,
+                                    8,
+                                    0,
                                   ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(8),
-                                    child: Icon(
-                                      item.icon,
-                                      color: colors.onPrimaryContainer,
-                                    ),
+                                  child: Text(
+                                    destinations[selectedIndex].label,
+                                    textAlign: TextAlign.center,
                                   ),
                                 ),
                               ),
+                            NavigationBar(
+                              height: largeText ? 64 : null,
+                              labelBehavior: largeText
+                                  ? NavigationDestinationLabelBehavior
+                                        .onlyShowSelected
+                                  : null,
+                              animationDuration:
+                                  MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 160),
+                              selectedIndex: selectedIndex,
+                              onDestinationSelected: select,
+                              destinations: [
+                                for (final item in destinations)
+                                  NavigationDestination(
+                                    label: item.label,
+                                    tooltip: item.label,
+                                    icon: Icon(item.icon),
+                                    selectedIcon: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: colors.primaryContainer,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(8),
+                                        child: Icon(
+                                          item.icon,
+                                          color: colors.onPrimaryContainer,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ],
                         ),
                       ),

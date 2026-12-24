@@ -1,6 +1,78 @@
 part of 'offline_library.dart';
 
 extension _OfflineCommands on OfflineLibrary {
+  Future<Map<String, String>> _tagCopies(
+    String collection,
+    Map<String, String> tags,
+    String? expected,
+  ) async {
+    if (_closed) throw const LibraryFailure('Conta desconectada.');
+    final previous = <String, _Row>{};
+    final updates = <String, _Row>{};
+    final operations = <_Row>[];
+    for (final entry in tags.entries) {
+      final row = _copies[entry.key];
+      if (row == null ||
+          row['collection'] != collection ||
+          row['archived'] == true ||
+          (expected != null && (row['tag'] ?? '') != expected)) {
+        throw const LibraryFailure('Atualize a seleção e as etiquetas.');
+      }
+      if (entry.value.length > 120) {
+        throw const LibraryFailure('Use até 120 caracteres na etiqueta.');
+      }
+      previous[entry.key] = row;
+      if ((row['tag'] ?? '') == entry.value) continue;
+      final version = (row['copyVersion'] as int?) ?? 0;
+      updates[entry.key] = {
+        ...row,
+        'copyVersion': version + 1,
+        'tag': entry.value,
+      }..remove('digest');
+      operations.add({
+        'base': revisionBase(row),
+        'path':
+            '${OfflineLibrary.root}/$collection/copies/${entry.key}/revisions/${const Uuid().v4()}',
+        'body': {
+          'version': version,
+          'tag': entry.value,
+          'device': device,
+          'archived': false,
+          'position': row['position'] ?? '',
+        },
+      });
+    }
+    if (updates.isNotEmpty) {
+      _download = null;
+      final queueLength = _queue.length;
+      final oldCollection = _collections[collection];
+      _copies.addAll(updates);
+      if (oldCollection != null) {
+        _collections[collection] = Map.of(oldCollection)..remove('revision');
+      }
+      _queue.addAll(operations);
+      try {
+        await _save({
+          for (final entry in updates.entries)
+            'copies:${entry.key}': entry.value,
+          if (oldCollection != null)
+            'collections:$collection': _collections[collection],
+        });
+        revision++;
+      } catch (_) {
+        _copies.addAll(previous);
+        if (oldCollection != null) _collections[collection] = oldCollection;
+        _queue.removeRange(queueLength, _queue.length);
+        _index.invalidate();
+        rethrow;
+      }
+    }
+    return {
+      for (final row in previous.entries)
+        row.key: (row.value['tag'] as String?) ?? '',
+    };
+  }
+
   Future<Object?> _command(String path, List<String> parts, _Row body) async {
     if (parts.length == 4 &&
         parts.last == 'batch' &&
@@ -111,6 +183,15 @@ extension _OfflineCommands on OfflineLibrary {
         result = {'shelf': target, 'loaned': false};
       } else if (parts.length == 4 && parts.last == 'batch') {
         final ids = body['ids'] as List;
+        final expected = body['expectedShelves'];
+        if (expected != null &&
+            (expected is! List ||
+                expected.length != ids.length ||
+                Iterable<int>.generate(ids.length).any(
+                  (i) => (_copies[ids[i]]?['shelfId'] ?? '-') != expected[i],
+                ))) {
+          throw const LibraryFailure('A estante mudou. Atualize a seleção.');
+        }
         if (ids.any(
           (id) =>
               _copies[id]?['collection'] != parts[2] ||

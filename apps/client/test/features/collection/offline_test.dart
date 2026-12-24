@@ -439,6 +439,29 @@ void main() {
       },
     );
   }
+  test('etiqueta lote offline e desfaz usando a fila de revisões', () async {
+    final db = OfflineLibrary(api, 'a');
+    addTearDown(db.dispose);
+    await fill(db);
+    final id = db.books.single['id'] as String;
+    final count = db.pending;
+    final previous = await db.setCopyTags(collection, {id: 'Favoritos'});
+    expect(previous, {id: ''});
+    expect(db.books.single['tag'], 'Favoritos');
+    expect(db.pending, count + 1);
+    await expectLater(
+      db.setCopyTags(collection, previous, expected: 'Outra etiqueta'),
+      throwsA(isA<LibraryFailure>()),
+    );
+    expect(db.pending, count + 1);
+    await db.setCopyTags(collection, previous, expected: 'Favoritos');
+    expect(db.books.single['tag'], '');
+    online = true;
+    await db.sync();
+    final revisions = sent.where((r) => r.url.path.contains('/revisions/'));
+    expect(revisions.map((r) => jsonDecode(r.body)['tag']), ['Favoritos', '']);
+    expect(db.pending, 0);
+  });
   test('manifesto evita novo download e detecta mudança de versão', () async {
     final db = OfflineLibrary(api, 'a');
     addTearDown(db.dispose);

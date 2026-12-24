@@ -38,6 +38,7 @@ extension _OfflineQueries on OfflineLibrary {
         'title': c['edition']['title'],
         'author': c['edition']['author'],
         'location': c['shelf'],
+        'shelfId': c['shelfId'],
         'condition': c['inventory']?['condition'] ?? '',
         'events': c['events'] ?? [],
       };

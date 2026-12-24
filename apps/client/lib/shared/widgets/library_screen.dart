@@ -92,7 +92,7 @@ class _LibraryHeaderState extends State<LibraryHeader> {
   void didUpdateWidget(LibraryHeader oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selected != widget.selected ||
-        (oldWidget.query != widget.query && timer == null)) {
+        oldWidget.query != widget.query) {
       timer?.cancel();
       timer = null;
       if (field.text != widget.query) field.text = widget.query;
@@ -255,20 +255,23 @@ class _LibraryHeaderState extends State<LibraryHeader> {
                 onPressed: w.sort,
               ),
               IconButton(
-                tooltip: w.grid ? 'Lista' : 'Grade',
+                tooltip: w.grid ? 'Mostrar em lista' : 'Mostrar em grade',
                 icon: Icon(w.grid ? Icons.list : Icons.grid_view),
                 onPressed: w.toggle,
               ),
               if (w.grid)
-                DropdownButton<int>(
-                  value: w.columns,
-                  items: [
-                    for (final n in [2, 3, 4])
-                      DropdownMenuItem(value: n, child: Text('$n colunas')),
-                  ],
-                  onChanged: (n) {
-                    if (n != null) w.resize(n);
-                  },
+                Semantics(
+                  label: 'Colunas da grade',
+                  child: DropdownButton<int>(
+                    value: w.columns,
+                    items: [
+                      for (final n in [2, 3, 4])
+                        DropdownMenuItem(value: n, child: Text('$n colunas')),
+                    ],
+                    onChanged: (n) {
+                      if (n != null) w.resize(n);
+                    },
+                  ),
                 ),
             ],
           ),
