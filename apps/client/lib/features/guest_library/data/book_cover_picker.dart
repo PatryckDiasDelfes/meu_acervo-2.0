@@ -18,13 +18,16 @@ class BookCoverPicker {
       imageQuality: 80,
     );
     if (image == null) return null;
-    final lines = await readCover(image.path);
-    Uint8List? bytes;
+    // A leitura de texto é auxiliar: uma falha no OCR não pode impedir
+    // o anexo da foto. Já a leitura dos bytes é obrigatória para que a
+    // interface nunca confirme uma foto que não poderá ser persistida.
+    List<String> lines = const [];
     try {
-      bytes = await readManualCoverFile(image, defaultCoverMaxBytes);
+      lines = await readCover(image.path);
     } catch (_) {
-      // OCR can still suggest a title when the cover cannot be attached.
+      // A capa continua válida mesmo quando o OCR não consegue interpretá-la.
     }
+    final bytes = await readManualCoverFile(image, defaultCoverMaxBytes);
     return (lines: lines, bytes: bytes);
   }
 
