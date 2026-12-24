@@ -1,6 +1,9 @@
 import 'package:meu_acervo/features/catalog/data/book_cover_resolver.dart';
 import 'package:meu_acervo/features/epub/data/epub_library_repository.dart';
 
+export 'package:meu_acervo/features/epub/data/epub_library_repository.dart'
+    show EpubStorageItem;
+
 typedef StorageOverview = ({
   int downloadedCoverBytes,
   EpubStorageSnapshot epubs,
