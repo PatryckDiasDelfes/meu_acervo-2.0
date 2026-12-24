@@ -77,8 +77,6 @@ void main() {
                     author: 'Nome do autor da edição',
                     cover: const SizedBox(width: 92, height: 129),
                     edit: () => edits++,
-                    editCover: () {},
-                    coverStatus: const Text('Em revisão'),
                   ),
                 ],
               ),
@@ -86,9 +84,9 @@ void main() {
           ),
         ),
       );
-      await tester.scrollUntilVisible(find.text('Editar informações'), 120);
+      await tester.scrollUntilVisible(find.text('Editar livro'), 120);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Editar informações'));
+      await tester.tap(find.text('Editar livro'));
       expect(edits, 1);
       expect(tester.takeException(), isNull);
     },
