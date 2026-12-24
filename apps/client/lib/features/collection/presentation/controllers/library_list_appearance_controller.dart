@@ -8,14 +8,21 @@ import '../../data/local/list_appearance_preferences.dart';
 import '../../domain/library_list_appearance.dart';
 
 class LibraryListAppearanceController extends ChangeNotifier {
-  LibraryListAppearanceController(this.scope, String collection)
-    : _preferences = ListAppearancePreferences(scope, collection);
+  LibraryListAppearanceController(
+    this.scope,
+    String collection, {
+    ListAppearancePreferences? preferences,
+    BookReadingProfileStore? reading,
+  }) : _preferences =
+           preferences ?? ListAppearancePreferences(scope, collection),
+       _readingStore = reading;
 
   final String scope;
   final ListAppearancePreferences _preferences;
-  late final _reading = BookReadingProfileStore();
+  final BookReadingProfileStore? _readingStore;
+  late final _reading = _readingStore ?? BookReadingProfileStore();
   StreamSubscription<String>? _changes;
-  Map<String, BookReadingState> _profiles = {};
+  Map<String, BookReadingState>? _profiles;
   LibraryListAppearance appearance = const LibraryListAppearance();
   bool ready = false;
   bool _disposed = false;
@@ -40,16 +47,14 @@ class LibraryListAppearanceController extends ChangeNotifier {
     await _preferences.write(value);
     if (_disposed) return;
     appearance = value;
+    if (!value.showsReading) _profiles = null;
     notifyListeners();
-    await _refreshProfiles();
+    unawaited(_refreshProfiles());
   }
 
   Future<void> _refreshProfiles() async {
     final version = ++_loadVersion;
-    if (!appearance.showsReading) {
-      _profiles = {};
-      return;
-    }
+    if (!appearance.showsReading) return;
     try {
       final profiles = await _reading.readScope(scope);
       if (_disposed || version != _loadVersion) return;
@@ -63,16 +68,22 @@ class LibraryListAppearanceController extends ChangeNotifier {
   String caption({
     required String? readingId,
     String? author,
-    String? shelf,
+    required Iterable<String?> shelves,
     required int copies,
   }) {
-    final profile = _profiles[readingId];
+    final profiles = _profiles;
+    final profile = profiles?[readingId];
+    final status = profile?.status ?? BookReadingStatus.unread;
     return appearance.caption(
       author: author,
-      shelf: shelf,
+      shelves: shelves,
       copies: copies,
-      readingStatus: profile?.status.label,
-      rating: profile?.rating ?? 0,
+      readingStatus: profiles == null ? null : status.label,
+      rating: profiles == null
+          ? null
+          : status == BookReadingStatus.finished
+          ? profile?.rating ?? 0
+          : 0,
     );
   }
 

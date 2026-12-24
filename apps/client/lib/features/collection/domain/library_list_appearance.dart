@@ -37,22 +37,28 @@ class LibraryListAppearance {
 
   String caption({
     String? author,
-    String? shelf,
+    required Iterable<String?> shelves,
     required int copies,
     String? readingStatus,
-    int rating = 0,
+    int? rating,
   }) {
     final authorName = author?.trim() ?? '';
-    final shelfName = shelf?.trim() ?? '';
+    final shelfNames = fields.contains(LibraryListField.shelf)
+        ? {for (final shelf in shelves) shelf?.trim() ?? ''}
+        : const <String>{};
     return [
       if (fields.contains(LibraryListField.author) && authorName.isNotEmpty)
         authorName,
-      if (fields.contains(LibraryListField.shelf))
-        shelfName.isEmpty ? 'Sem estante' : shelfName,
+      if (shelfNames.isNotEmpty)
+        switch (shelfNames.length) {
+          1 => shelfNames.single.isEmpty ? 'Sem estante' : shelfNames.single,
+          _ => 'Várias localizações',
+        },
       if (fields.contains(LibraryListField.copies))
         copies == 1 ? '1 exemplar' : '$copies exemplares',
-      if (fields.contains(LibraryListField.status)) readingStatus ?? 'Não lido',
-      if (fields.contains(LibraryListField.rating))
+      if (fields.contains(LibraryListField.status) && readingStatus != null)
+        readingStatus,
+      if (fields.contains(LibraryListField.rating) && rating != null)
         switch (rating) {
           0 => 'Sem avaliação',
           1 => '1 estrela',

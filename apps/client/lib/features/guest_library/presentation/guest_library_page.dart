@@ -359,7 +359,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
               : null,
           author: copy.author,
           copies: group.length,
-          shelf: copy.location,
+          shelves: group.map((copy) => copy.location),
         );
       }
       return bookSubtitle(

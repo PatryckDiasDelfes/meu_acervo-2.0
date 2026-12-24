@@ -90,7 +90,7 @@ class _LibraryListAppearanceDialogState
               title: 'O jardim das histórias',
               subtitle: _draft.caption(
                 author: 'Ana Silva',
-                shelf: 'Ficção',
+                shelves: const ['Ficção'],
                 copies: 2,
                 readingStatus: 'Lido',
                 rating: 4,
