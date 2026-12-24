@@ -110,6 +110,13 @@ jobs:
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
           done
+          for file in \
+            lib/features/collection/presentation/pages/sync_page.dart \
+            test/features/collection/sync_diagnostic_test.dart; do
+            echo "DIFF EXATO: $file"
+            dart format --output=show "$file" > /tmp/formatted.dart
+            diff -u "$file" /tmp/formatted.dart || true
+          done
           echo "Arquivos que o formatador realmente alteraria:"
           dart format --output=write lib test
           git diff --name-only
