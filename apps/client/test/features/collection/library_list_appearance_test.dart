@@ -14,10 +14,12 @@ class _Preferences extends Fake implements SharedPreferencesAsync {
   _Preferences({this.beforeKeys});
 
   final _values = <String, List<String>>{};
+  final scopeReads = <Set<String>?>[];
   final Future<void>? beforeKeys;
 
   @override
   Future<Set<String>> getKeys({Set<String>? allowList}) async {
+    scopeReads.add(allowList);
     await beforeKeys;
     return _values.keys
         .where((key) => allowList?.contains(key) ?? true)
@@ -110,8 +112,10 @@ void main() {
           updated.complete();
         }
       });
+      final readsBeforeUpdate = preferences.scopeReads.length;
       await reading.save('guest:book', ['reading', 'false', '4']);
       await updated.future;
+      expect(preferences.scopeReads.length, readsBeforeUpdate);
     },
   );
 
