@@ -34,7 +34,11 @@ enum SyncOperation {
     if (path.contains('inventory')) return updateInventory;
     if (path.contains('shelves')) return saveShelf;
     final parts = path.split('/');
-    if (parts.length == 3) return createCollection;
+    if (parts.length == 3 &&
+        parts[0] == 'collection' &&
+        parts[1] == 'acervos') {
+      return createCollection;
+    }
     if ((parts.length == 4 && parts.last == 'batch') ||
         (parts.length == 6 && parts.last == 'location') ||
         (parts.length == 7 && parts[5] == 'destination')) {
