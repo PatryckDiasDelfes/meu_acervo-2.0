@@ -1,84 +1,92 @@
-# Auditoria de desempenho — V5
+# Auditoria de desempenho — V5 (fase Mobile Android)
 
 Data: 24/12/2026  
-Base de análise: branch `V5`  
-Escopo: Flutter Mobile e Web, digitação, navegação e listas do acervo.
+Base: branch `V5`  
+Alvo desta fase: aplicativo Flutter Android em aparelho físico. Web fica fora do escopo de desempenho enquanto não for utilizada.
 
 ## 1. Estado da evidência
 
-Esta auditoria é estática, baseada na leitura do código. Ainda não há captura de DevTools/Flutter Performance de um aparelho real nem métricas comparativas de Web. Portanto, os pontos abaixo são classificados como gargalos potenciais observados no código, não como causa-raiz medida de todos os atrasos relatados.
+A análise atual é estática, complementada por testes automatizados. Ainda não há trace de Flutter DevTools nem medições coletadas em aparelho físico. Os pontos abaixo são hipóteses priorizadas, não causas-raiz confirmadas.
 
-## 2. Achados
+## 2. Alterações já aplicadas
 
-### P1 — Busca compartilhada disparava atualizações com intervalo curto
+### Busca compartilhada
 
 Arquivo: `apps/client/lib/shared/widgets/library_screen.dart`
 
-O campo compartilhado pelo visitante e pelo usuário autenticado aplicava debounce de 180 ms. No fluxo autenticado, cada pausa podia disparar uma nova consulta de exemplares à API; no visitante, cada pausa recalculava os grupos filtrados e reconstruía a tela.
+O debounce passou de 180 ms para 300 ms. Isso consolida pausas curtas durante a digitação e reduz chamadas/reconstruções redundantes. Testes cobrem o limite de 299/300 ms e a reinicialização do temporizador quando a pessoa continua digitando.
 
-**Ação aplicada:** debounce aumentado para 300 ms. A busca continua automática, mas consolida pausas curtas e reduz consultas/reconstruções durante a digitação.
+### Instrumentação de frames
 
-**Regressão adicionada:** testes verificam o tempo de espera e que a digitação contínua produz apenas uma consulta com o texto final.
+Arquivo: `apps/client/lib/core/performance/frames.dart`
 
-### P2 — Filtragem local ainda executa no isolate principal
+Com `PROFILE_FRAMES=true`, o app registra janelas de 120 frames contendo:
+- quantidade de frames acima do orçamento;
+- frames severos, acima de duas vezes o orçamento;
+- média, p50, p95 e pior duração de build/raster;
+- taxa de atualização estimada, orçamento em microssegundos e RSS quando disponível.
+
+A sumarização é isolada em função pura e coberta por testes. A instrumentação fica desativada por padrão e não altera o comportamento normal do app.
+
+### Inicialização
+
+O ponto de entrada já oferece `PROFILE_STARTUP=true`, com medida do tempo até o primeiro frame rasterizado e eventos de Timeline para bootstrap. Esses eventos podem ser correlacionados no DevTools com a inicialização dos serviços conectados.
+
+## 3. Hipóteses que serão medidas no Android
+
+### P1 — Busca e filtragem
 
 Arquivo: `apps/client/lib/features/guest_library/presentation/controllers/book_list_controller.dart`
 
-O índice de texto é pré-calculado ao carregar os exemplares e a busca por prefixo reaproveita resultados anteriores. Ainda assim, a filtragem e a remontagem dos grupos são síncronas. Em coleções muito grandes, isso pode consumir o orçamento de um frame, sobretudo no Web, onde o worker atual executa a transformação no mesmo isolate.
+O índice de texto é pré-calculado e há reaproveitamento incremental por prefixo, mas a filtragem e a remontagem de grupos ainda são síncronas. Medir com 100, 1.000 e 5.000 exemplares; incluir 10.000 apenas se houver massa de dados disponível. Não mover processamento para isolates nem reescrever o índice sem evidência de jank.
 
-**Ação:** não alterar sem benchmark. Próxima etapa é medir 1.000, 5.000 e 10.000 exemplares e, se houver jank, reduzir o trabalho por tecla ou criar índice de grupos incremental compatível com Web e Mobile.
-
-### P3 — Reconstrução da página autenticada
+### P2 — Reconstruções da área de acervo autenticado
 
 Arquivo: `apps/client/lib/features/collection/presentation/pages/workspace_page.dart`
 
-A página escuta o `WorkspacePageController` e chama `setState` quando ele notifica. Também observa um conjunto de campos do `LibraryController` via `context.select`. Isso pode reconstruir uma parte ampla da tela em atualizações de estado.
+A página escuta o `WorkspacePageController` e observa campos do `LibraryController`. Medir durante digitação, atualização da lista, sincronização e retorno de rota. Se os traces mostrarem rebuilds amplos, extrair subárvores com escopo menor preservando o estado único e o funcionamento offline.
 
-**Ação:** manter como hipótese até medir. Se confirmado, separar cabeçalho, lista, sincronização e ações em subárvores com escopo de rebuild menor, sem duplicar estado nem quebrar o modo offline.
-
-### P4 — Trabalho em segundo plano na área de leitura
+### P3 — Trabalho em segundo plano de EPUB
 
 Arquivo: `apps/client/lib/features/epub/pages/epub_library_page.dart`
 
-A biblioteca EPUB agenda migração de metadados legados após dois segundos e retoma importações pendentes. A migração cede tempo entre registros e inspeciona arquivos com `compute`, mas a branch de navegação mantém páginas vivas. Em bibliotecas antigas grandes, esse trabalho pode competir por CPU/I/O com outras telas.
-
-**Ação:** medir com EPUBs legados e importações pendentes. Se houver impacto, pausar ou limitar o trabalho quando a rota estiver inativa e retomá-lo quando a tela voltar.
+A migração de metadados legados e a retomada de importações podem competir por CPU/I/O. Medir navegação com fila EPUB pendente e com biblioteca legada. Se houver impacto reproduzível, limitar/pausar o trabalho quando a tela estiver inativa, sem perder a retomada.
 
 ### Ponto positivo — Lista virtualizada
 
 Arquivo: `apps/client/lib/shared/widgets/library_view.dart`
 
-A lista e a grade usam slivers com builders; os cartões visíveis são construídos sob demanda. Não há evidência de que todos os cartões estejam sendo montados simultaneamente.
+Listas e grades usam slivers com builders; os itens são construídos sob demanda. Não há evidência estática de montagem simultânea de todos os cartões.
 
-## 3. Instrumentação disponível
+## 4. Procedimento de medição Android
 
-O app já possui instrumentação opcional em `core/performance/frames.dart`.
+Executar em aparelho físico, conectado via USB ou com execução equivalente:
 
-Executar em aparelho Android físico:
-
-```powershell
+```bash
+cd apps/client
 flutter run --profile --dart-define=PROFILE_FRAMES=true --dart-define=PROFILE_STARTUP=true
 ```
 
-Registrar no Flutter DevTools > Performance:
-1. Inicialização a frio e primeira abertura do Acervo.
-2. Digitação contínua na busca com 1.000, 5.000 e 10.000 exemplares.
-3. Alternância repetida entre Acervo, Home, Leitura, Perfil e Configurações.
-4. Navegação durante sincronização e durante migração/importação EPUB.
-5. Repetir os cenários no Web em build de produção.
+No Flutter DevTools, gravar traces separados para:
 
-O monitor de frames registra janelas de 120 frames e contabiliza frames cujo maior tempo de build/raster ultrapassa o orçamento estimado pela taxa de atualização da tela. Para 60 Hz, o orçamento de referência é aproximadamente 16,7 ms; para 120 Hz, aproximadamente 8,3 ms.
+1. Inicialização a frio até a primeira tela utilizável; repetir cinco vezes.
+2. Busca por título/autor/ISBN, digitando continuamente e apagando o texto.
+3. Rolagem rápida e lenta do acervo, em lista e grade.
+4. Alternância repetida entre Acervo, Home, Leitura, Perfil e Configurações.
+5. Os mesmos fluxos com sincronização ativa.
+6. Navegação enquanto a biblioteca EPUB retoma importações ou migração pendente.
 
-## 4. Critérios de aceite
+Registrar modelo do aparelho, versão Android, taxa de atualização, modo de build, tamanho do acervo e estado de rede/bateria. Comparar profile com profile; não usar debug como referência de desempenho.
 
-- Nenhum erro novo em `flutter analyze` ou nos testes.
-- Busca não deve gerar rajadas de consultas a cada tecla; texto final deve prevalecer quando respostas antigas terminarem depois.
-- Em 60 Hz, pelo menos 95% dos frames dos cenários de digitação e navegação devem ficar dentro de 16,7 ms, sem travamentos longos perceptíveis.
-- Nenhum bloqueio da thread principal causado por leitura, indexação, decodificação de capa ou sincronização.
-- Visitante e autenticado mantêm os mesmos componentes e sequência de uso.
-- Offline continua funcional; nenhum trabalho de otimização pode exigir rede.
-- Validar separadamente Android físico e Web de produção.
+## 5. Critérios de avaliação
 
-## 5. Limitações atuais
+- Considerar o orçamento de frame real da tela: aproximadamente 16,7 ms em 60 Hz e 8,3 ms em 120 Hz.
+- Examinar p95 e frames severos, não apenas a média.
+- Meta inicial: pelo menos 95% dos frames dentro do orçamento nos cenários de digitação, rolagem e navegação, sem bloqueios longos perceptíveis.
+- Inicialização: comparar mediana e pior caso das cinco execuções; separar primeiro frame da conclusão do bootstrap conectado.
+- Não aceitar regressão de navegação, catálogo, EPUB ou modo offline.
+- Toda correção de gargalo deve vir acompanhada de teste de regressão e nova medição no mesmo aparelho/cenário.
 
-A alteração do debounce é uma redução segura de trabalho redundante, não uma comprovação de que todo o atraso foi eliminado. A causa-raiz global só pode ser confirmada com traces de execução nos dispositivos e cenários reais. Não declarar a experiência otimizada até comparar as métricas antes/depois.
+## 6. Limites e decisão técnica
+
+O debounce de 300 ms reduz trabalho redundante; não prova que a lentidão geral foi resolvida. Os testes automatizados validam lógica, não fluidez física. Não declarar o app otimizado nem fazer refatorações amplas de performance antes de obter traces Android reproduzíveis.
