@@ -69,6 +69,7 @@ jobs:
         if: failure()
         run: |
           for file in \
+            test/core/performance/frames_test.dart \
             lib/features/epub/controllers/reader/epub_reader_controls_controller.dart \
             lib/features/epub/controllers/reader/epub_reader_system_controller.dart \
             lib/features/epub/pages/epub_reader_page.dart \
