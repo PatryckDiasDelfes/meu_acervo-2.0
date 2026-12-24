@@ -85,6 +85,7 @@ jobs:
             lib/features/epub/controllers/reader/epub_reader_selection_actions_controller.dart \
             test/features/epub/epub_reader_selection_actions_controller_test.dart \
             lib/features/catalog/data/book_cover_resolver.dart \
+            lib/features/settings/presentation/pages/storage_page.dart \
             lib/features/catalog/data/cover_sources.dart \
             lib/features/catalog/data/cover_validation.dart \
             lib/features/catalog/presentation/controllers/cover_previews_controller.dart \
