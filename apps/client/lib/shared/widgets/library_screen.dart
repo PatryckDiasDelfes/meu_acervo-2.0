@@ -146,15 +146,6 @@ class _LibraryHeaderState extends State<LibraryHeader> {
               ),
             ],
           ),
-        if (w.editAppearance case final edit?)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: edit,
-              icon: const Icon(Icons.tune),
-              label: const Text('Aparência da lista'),
-            ),
-          ),
         Row(
           children: [
             Expanded(
@@ -182,6 +173,12 @@ class _LibraryHeaderState extends State<LibraryHeader> {
                       },
               ),
             ),
+            if (w.editAppearance case final edit?)
+              IconButton(
+                tooltip: 'Aparência da lista',
+                onPressed: edit,
+                icon: const Icon(Icons.tune),
+              ),
             IconButton(
               tooltip: 'Novo acervo',
               onPressed: w.create,

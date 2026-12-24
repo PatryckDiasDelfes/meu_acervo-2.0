@@ -391,7 +391,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
                   context,
                   MaterialPageRoute(builder: (_) => OrganizePage(c)),
                 );
-                if (!context.mounted) return;
+                if (!mounted) return;
                 if (result != null) {
                   showOrganizationUndo(
                     context,
