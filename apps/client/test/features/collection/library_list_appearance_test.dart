@@ -11,12 +11,14 @@ import 'package:meu_acervo/shared/widgets/library_book_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Preferences extends Fake implements SharedPreferencesAsync {
+  _Preferences({this.beforeKeys});
+
   final _values = <String, List<String>>{};
-  Completer<void>? beforeKeys;
+  final Future<void>? beforeKeys;
 
   @override
   Future<Set<String>> getKeys({Set<String>? allowList}) async {
-    await beforeKeys?.future;
+    await beforeKeys;
     return _values.keys
         .where((key) => allowList?.contains(key) ?? true)
         .toSet();
@@ -62,7 +64,8 @@ void main() {
   test(
     'salva sem esperar os perfis e mostra apenas dados de leitura confirmados',
     () async {
-      final preferences = _Preferences();
+      final blocker = Completer<void>();
+      final preferences = _Preferences(beforeKeys: blocker.future);
       final storage = ListAppearancePreferences(
         'guest:',
         'acervo',
@@ -81,7 +84,6 @@ void main() {
       const selection = LibraryListAppearance(
         fields: {LibraryListField.status, LibraryListField.rating},
       );
-      final blocker = preferences.beforeKeys = Completer<void>();
       String caption(String id) =>
           controller.caption(readingId: id, copies: 1, shelves: [null]);
       await controller.save(selection);
