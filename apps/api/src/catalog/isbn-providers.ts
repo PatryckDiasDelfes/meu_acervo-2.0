@@ -25,7 +25,7 @@ function authorsOf(value: unknown): string | undefined {
     const person = entry as Record<string, unknown>;
     const role = [person.role, person.type, person.contribution]
       .filter((item): item is string => typeof item === 'string')
-      .join(' ').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+      .join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     // Translation credits must never be promoted to the work's author,
     // even when a provider combines multiple roles in the same field.
     if (/(translator|tradutor|translation|traducao)/i.test(role)) return [];
