@@ -34,7 +34,11 @@ enum BookCurrency {
     // A sequência de dígitos sem separador representa centavos:
     // "8990" => R$ 89,90. Valores explícitos como "89,90" continuam
     // sendo interpretados pela parte decimal abaixo.
-    if (RegExp(r'^\\d+
+    if (RegExp(r'^\d+$').hasMatch(raw)) {
+      if (raw.length > 10) return null;
+      return int.parse(raw);
+    }
+    final keyboardDecimal = RegExp(
       '^\\d{1,8}${RegExp.escape(grouping)}\\d{1,2}\$',
     );
     if (keyboardDecimal.hasMatch(raw)) {
