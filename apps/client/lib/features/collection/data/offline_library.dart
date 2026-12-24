@@ -316,15 +316,7 @@ class OfflineLibrary extends ChangeNotifier
   DateTime? get lastAttemptAt => _lastAttemptAt;
   DateTime? get lastSyncedAt => _lastSyncedAt ?? lastRefresh;
   List<String> get actions => [for (final op in _queue) _action(op['path'])];
-  String _action(String path) {
-    if (path.contains('contributions')) return 'Criar edição';
-    if (path.contains('registrations')) return 'Cadastrar exemplares';
-    if (path.contains('/revisions/')) return 'Atualizar exemplar';
-    if (path.contains('inventory')) return 'Atualizar histórico';
-    if (path.contains('shelves')) return 'Salvar estante';
-    if (path.split('/').length == 3) return 'Criar acervo';
-    return 'Mover exemplares';
-  }
+  String _action(String path) => SyncOperation.fromPath(path).label;
 
   Future<List<Map<String, dynamic>>> backupBooks() async {
     Document? snapshot;
