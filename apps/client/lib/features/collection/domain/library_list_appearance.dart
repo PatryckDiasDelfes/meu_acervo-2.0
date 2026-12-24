@@ -43,17 +43,13 @@ class LibraryListAppearance {
     int? rating,
   }) {
     final authorName = author?.trim() ?? '';
-    final shelfNames = fields.contains(LibraryListField.shelf)
-        ? {for (final shelf in shelves) shelf?.trim() ?? ''}
-        : const <String>{};
+    final shelfLabel = fields.contains(LibraryListField.shelf)
+        ? _shelfLabel(shelves)
+        : null;
     return [
       if (fields.contains(LibraryListField.author) && authorName.isNotEmpty)
         authorName,
-      if (shelfNames.isNotEmpty)
-        switch (shelfNames.length) {
-          1 => shelfNames.single.isEmpty ? 'Sem estante' : shelfNames.single,
-          _ => 'Várias localizações',
-        },
+      ?shelfLabel,
       if (fields.contains(LibraryListField.copies))
         copies == 1 ? '1 exemplar' : '$copies exemplares',
       if (fields.contains(LibraryListField.status) && readingStatus != null)
@@ -65,5 +61,15 @@ class LibraryListAppearance {
           _ => '$rating estrelas',
         },
     ].join(' · ');
+  }
+
+  String? _shelfLabel(Iterable<String?> shelves) {
+    String? first;
+    for (final shelf in shelves) {
+      final name = shelf?.trim() ?? '';
+      if (first != null && name != first) return 'Várias localizações';
+      first = name;
+    }
+    return first == '' ? 'Sem estante' : first;
   }
 }

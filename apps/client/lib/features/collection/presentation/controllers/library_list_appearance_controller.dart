@@ -23,6 +23,7 @@ class LibraryListAppearanceController extends ChangeNotifier {
   late final _reading = _readingStore ?? BookReadingProfileStore();
   StreamSubscription<String>? _changes;
   Map<String, BookReadingState>? _profiles;
+  final _pendingProfiles = <String, Object>{};
   LibraryListAppearance appearance = const LibraryListAppearance();
   bool ready = false;
   bool _disposed = false;
@@ -38,7 +39,7 @@ class LibraryListAppearanceController extends ChangeNotifier {
     ready = true;
     notifyListeners();
     _changes = BookReadingProfileStore.changes.listen((key) {
-      if (key.startsWith(scope)) unawaited(_refreshProfiles());
+      if (key.startsWith(scope)) unawaited(_refreshProfile(key));
     });
     await _refreshProfiles();
   }
@@ -49,7 +50,7 @@ class LibraryListAppearanceController extends ChangeNotifier {
     appearance = value;
     if (!value.showsReading) _profiles = null;
     notifyListeners();
-    unawaited(_refreshProfiles());
+    if (_profiles == null) unawaited(_refreshProfiles());
   }
 
   Future<void> _refreshProfiles() async {
@@ -62,6 +63,38 @@ class LibraryListAppearanceController extends ChangeNotifier {
       notifyListeners();
     } catch (_) {
       // A falha na leitura de perfis não impede a navegação pelo acervo.
+    }
+  }
+
+  Future<void> _refreshProfile(String key) async {
+    if (!appearance.showsReading) return;
+    final profiles = _profiles;
+    if (profiles == null) {
+      await _refreshProfiles();
+      return;
+    }
+    final id = key.substring(scope.length);
+    final token = Object();
+    _pendingProfiles[id] = token;
+    try {
+      final values = await _reading.load(key);
+      if (_disposed ||
+          !identical(_profiles, profiles) ||
+          _pendingProfiles[id] != token) {
+        return;
+      }
+      final profile = values == null ? null : readBookReadingState(values);
+      if (profiles[id] == profile) return;
+      if (profile == null) {
+        profiles.remove(id);
+      } else {
+        profiles[id] = profile;
+      }
+      notifyListeners();
+    } catch (_) {
+      // Preserva os dados da última leitura bem-sucedida.
+    } finally {
+      if (_pendingProfiles[id] == token) _pendingProfiles.remove(id);
     }
   }
 
