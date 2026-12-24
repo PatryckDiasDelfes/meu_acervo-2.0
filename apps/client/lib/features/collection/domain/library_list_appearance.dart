@@ -49,7 +49,7 @@ class LibraryListAppearance {
     return [
       if (fields.contains(LibraryListField.author) && authorName.isNotEmpty)
         authorName,
-      if (shelfLabel != null) shelfLabel,
+      ?shelfLabel,
       if (fields.contains(LibraryListField.copies))
         copies == 1 ? '1 exemplar' : '$copies exemplares',
       if (fields.contains(LibraryListField.status) && readingStatus != null)
