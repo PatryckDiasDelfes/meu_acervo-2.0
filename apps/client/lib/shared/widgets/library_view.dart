@@ -18,9 +18,10 @@ class LibraryView extends StatelessWidget {
     this.footer = const [],
     this.columns,
     this.menu,
+    this.detailed = false,
   });
   final List<Widget> header, footer;
-  final bool grid;
+  final bool grid, detailed;
   final int count;
   final int? columns;
   final String Function(int) title, subtitle;
@@ -34,6 +35,7 @@ class LibraryView extends StatelessWidget {
     open: open(i),
     menu: menu?.call(i),
     grid: grid,
+    detailed: detailed,
   );
   @override
   Widget build(BuildContext context) => CustomScrollView(
@@ -73,7 +75,8 @@ class LibraryView extends StatelessWidget {
             : SliverList.separated(
                 itemCount: count,
                 separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (_, i) => _card(i, 40),
+                itemBuilder: (_, i) =>
+                    _card(i, libraryListCoverWidth(detailed)),
               ),
       ),
       SliverPadding(

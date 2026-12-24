@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/collection/presentation/controllers/library_list_appearance_controller.dart';
+import 'package:meu_acervo/features/collection/presentation/widgets/library_list_appearance_scope.dart';
 import 'package:meu_acervo/features/guest_library/presentation/controllers/financial_report_controller.dart';
 import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_filters.dart';
 import 'package:meu_acervo/shared/widgets/library_notice.dart';
@@ -324,118 +326,142 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
       ],
       empty: !c.busy && c.error == null && c.copies?.isEmpty == true,
       add: canEdit ? _edit : null,
-      view: LibraryView(
-        columns: columns,
-        grid: c.grid,
-        count: groups.length,
-        title: (i) => groups[i].first.title,
-        cover: (i, width) =>
-            BookCover(widget.library, groups[i].first, width: width),
-        open: (i) => canEdit ? () => _details(groups[i]) : null,
-        subtitle: (i) {
-          final group = groups[i];
-          final copy = group.first;
-          return bookSubtitle(
-            author: copy.author,
-            copies: group.length,
-            shelf: copy.location,
-          );
-        },
-        header: [
-          LibraryHeader(
-            status: 'Salvo neste dispositivo',
-            collections: {for (final item in c.collections) item.id: item.name},
-            selected: c.selected.id,
-            count: c.copies?.length ?? 0,
-            select: canEdit
-                ? (id) => _perform(() async {
-                    _readingFilter = null;
-                    await c.select(
-                      c.collections.firstWhere((item) => item.id == id),
-                    );
-                  })
-                : null,
-            create: canEdit ? _createCollection : null,
-            batch: canEdit ? _batch : null,
-            organize: canEdit
-                ? () async {
-                    final result = await Navigator.push<OrganizationResult>(
-                      context,
-                      MaterialPageRoute(builder: (_) => OrganizePage(c)),
-                    );
-                    if (!context.mounted) return;
-                    if (result != null) {
-                      showOrganizationUndo(
-                        context,
-                        result,
-                        refresh: () => _perform(c.load),
-                      );
-                    }
-                    await _perform(c.load);
-                  }
-                : null,
-            summary: canEdit
-                ? () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => SummaryPage(
-                        FinancialReportController(
-                          c.copies!,
-                          collections: c.collections,
-                          selected: c.selected.id,
-                          load: (id) => widget.library.load(collectionId: id),
-                        ),
-                      ),
-                    ),
-                  )
-                : null,
-            empty: !c.busy && c.error == null && c.copies?.isEmpty == true,
-            searchable: c.copies?.isNotEmpty == true,
-            query: c.filter,
-            search: (v) => setState(() => c.filter = v.toLowerCase()),
-            shelves: c.locations,
-            shelf: c.shelf,
-            filter: (v) => setState(() => c.shelf = v),
-            descending: c.descending,
-            sort: () => setState(c.toggleSort),
-            grid: c.grid,
-            toggle: () => setState(c.toggleGrid),
-            columns: columns,
-            resize: (n) => setState(() => c.display.changeColumns(n)),
-            messages: [
-              if (c.copies?.isNotEmpty == true)
-                BookReadingFilters(
-                  key: ValueKey(c.selected.id),
-                  scope: 'guest:',
-                  collectionId: c.selected.id,
-                  query: c.filter,
-                  shelf: c.shelf,
-                  onRestoreSearchAndShelf: (query, shelf) {
-                    c.filter = query;
-                    c.shelf = shelf;
-                  },
-                  count: groups.length,
-                  clearSearchAndShelf: () {
-                    c.filter = '';
-                    c.shelf = null;
-                  },
-                  onFilter: (value) => setState(() => _readingFilter = value),
-                ),
-              if (widget.notice case final notice?) Text(notice),
-              LibraryResultsState(
-                loading: c.busy,
-                error: c.error,
-                retry: () => _perform(c.load),
-              ),
-            ],
-          ),
-          if (!c.busy &&
-              c.error == null &&
-              c.copies?.isNotEmpty == true &&
-              groups.isEmpty)
-            const LibraryNotice(message: 'Nenhum livro encontrado.'),
-        ],
+      view: LibraryListAppearanceScope(
+        scope: 'guest:',
+        collection: c.selected.id,
+        builder: (appearance, editAppearance) =>
+            _buildLibraryView(groups, canEdit, appearance, editAppearance),
       ),
     );
   }
+
+  LibraryView _buildLibraryView(
+    List<List<GuestCopy>> groups,
+    bool canEdit,
+    LibraryListAppearanceController? appearance,
+    VoidCallback? editAppearance,
+  ) => LibraryView(
+    columns: columns,
+    grid: c.grid,
+    detailed: appearance?.appearance.detailed ?? false,
+    count: groups.length,
+    title: (i) => groups[i].first.title,
+    cover: (i, width) =>
+        BookCover(widget.library, groups[i].first, width: width),
+    open: (i) => canEdit ? () => _details(groups[i]) : null,
+    subtitle: (i) {
+      final group = groups[i];
+      final copy = group.first;
+      if (!c.grid && appearance != null) {
+        return appearance.caption(
+          readingId: appearance.appearance.showsReading
+              ? c.readingId(copy)
+              : null,
+          author: copy.author,
+          copies: group.length,
+          shelf: copy.location,
+        );
+      }
+      return bookSubtitle(
+        author: copy.author,
+        copies: group.length,
+        shelf: copy.location,
+      );
+    },
+    header: [
+      LibraryHeader(
+        status: 'Salvo neste dispositivo',
+        editAppearance: editAppearance,
+        collections: {for (final item in c.collections) item.id: item.name},
+        selected: c.selected.id,
+        count: c.copies?.length ?? 0,
+        select: canEdit
+            ? (id) => _perform(() async {
+                _readingFilter = null;
+                await c.select(
+                  c.collections.firstWhere((item) => item.id == id),
+                );
+              })
+            : null,
+        create: canEdit ? _createCollection : null,
+        batch: canEdit ? _batch : null,
+        organize: canEdit
+            ? () async {
+                final result = await Navigator.push<OrganizationResult>(
+                  context,
+                  MaterialPageRoute(builder: (_) => OrganizePage(c)),
+                );
+                if (!mounted) return;
+                if (result != null) {
+                  showOrganizationUndo(
+                    context,
+                    result,
+                    refresh: () => _perform(c.load),
+                  );
+                }
+                await _perform(c.load);
+              }
+            : null,
+        summary: canEdit
+            ? () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SummaryPage(
+                    FinancialReportController(
+                      c.copies!,
+                      collections: c.collections,
+                      selected: c.selected.id,
+                      load: (id) => widget.library.load(collectionId: id),
+                    ),
+                  ),
+                ),
+              )
+            : null,
+        empty: !c.busy && c.error == null && c.copies?.isEmpty == true,
+        searchable: c.copies?.isNotEmpty == true,
+        query: c.filter,
+        search: (v) => setState(() => c.filter = v.toLowerCase()),
+        shelves: c.locations,
+        shelf: c.shelf,
+        filter: (v) => setState(() => c.shelf = v),
+        descending: c.descending,
+        sort: () => setState(c.toggleSort),
+        grid: c.grid,
+        toggle: () => setState(c.toggleGrid),
+        columns: columns,
+        resize: (n) => setState(() => c.display.changeColumns(n)),
+        messages: [
+          if (c.copies?.isNotEmpty == true)
+            BookReadingFilters(
+              key: ValueKey(c.selected.id),
+              scope: 'guest:',
+              collectionId: c.selected.id,
+              query: c.filter,
+              shelf: c.shelf,
+              onRestoreSearchAndShelf: (query, shelf) {
+                c.filter = query;
+                c.shelf = shelf;
+              },
+              count: groups.length,
+              clearSearchAndShelf: () {
+                c.filter = '';
+                c.shelf = null;
+              },
+              onFilter: (value) => setState(() => _readingFilter = value),
+            ),
+          if (widget.notice case final notice?) Text(notice),
+          LibraryResultsState(
+            loading: c.busy,
+            error: c.error,
+            retry: () => _perform(c.load),
+          ),
+        ],
+      ),
+      if (!c.busy &&
+          c.error == null &&
+          c.copies?.isNotEmpty == true &&
+          groups.isEmpty)
+        const LibraryNotice(message: 'Nenhum livro encontrado.'),
+    ],
+  );
 }

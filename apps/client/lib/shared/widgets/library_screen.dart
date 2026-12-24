@@ -5,7 +5,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'library_app_bar.dart';
-import 'library_view.dart';
 
 /// Both sessions supply data and commands. This is the only library layout.
 class LibraryScreen extends StatelessWidget {
@@ -21,7 +20,7 @@ class LibraryScreen extends StatelessWidget {
   final List<Widget> actions;
   final bool empty;
   final VoidCallback? add;
-  final LibraryView view;
+  final Widget view;
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: LibraryAppBar(name: name, actions: actions),
@@ -67,13 +66,14 @@ class LibraryHeader extends StatefulWidget {
     required this.columns,
     required this.resize,
     this.messages = const [],
+    this.editAppearance,
   });
   final String status, query;
   final Map<String, String> collections;
   final String? selected, shelf;
   final int count, columns;
   final bool empty, searchable, descending, grid;
-  final VoidCallback? create, batch, organize, summary;
+  final VoidCallback? create, batch, organize, summary, editAppearance;
   final VoidCallback sort, toggle;
   final ValueChanged<int> resize;
   final ValueChanged<String>? select;
@@ -173,6 +173,12 @@ class _LibraryHeaderState extends State<LibraryHeader> {
                       },
               ),
             ),
+            if (w.editAppearance case final edit?)
+              IconButton(
+                tooltip: 'Aparência da lista',
+                onPressed: edit,
+                icon: const Icon(Icons.tune),
+              ),
             IconButton(
               tooltip: 'Novo acervo',
               onPressed: w.create,
