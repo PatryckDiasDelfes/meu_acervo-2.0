@@ -4,6 +4,7 @@ import 'package:meu_acervo/shared/widgets/library_book_card.dart';
 import 'package:meu_acervo/shared/widgets/book_details_header.dart';
 import 'package:meu_acervo/shared/widgets/book_cover_placeholder.dart';
 import 'package:meu_acervo/shared/widgets/library_view.dart';
+import 'package:meu_acervo/shared/widgets/library_screen.dart';
 import 'package:meu_acervo/shared/widgets/library_notice.dart';
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 
