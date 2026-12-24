@@ -26,6 +26,9 @@ class AccountController extends ChangeNotifier {
       throw const LibraryFailure('Informe um nome para o Social.');
     }
     await _repository.save((name: trimmed, automatic: automatic));
+    // Confirm the persisted value instead of treating the write response as
+    // the source of truth. This also refreshes the form's canonical value.
+    _loaded = await _repository.preferences();
     _message = 'Preferências salvas.';
   });
 
