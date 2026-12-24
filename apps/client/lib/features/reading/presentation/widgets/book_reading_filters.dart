@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/book_reading_profile_store.dart';
+import '../../data/saved_acervo_filters.dart';
+import 'saved_acervo_filter_menu.dart';
 
 typedef ReadingFilter = bool Function(String id);
 
@@ -13,10 +15,16 @@ class BookReadingFilters extends StatefulWidget {
     required this.onFilter,
     required this.count,
     required this.clearSearchAndShelf,
+    required this.collectionId,
+    required this.query,
+    required this.shelf,
+    required this.onRestoreSearchAndShelf,
     this.more = false,
   });
 
-  final String scope;
+  final String scope, collectionId, query;
+  final String? shelf;
+  final void Function(String query, String? shelf) onRestoreSearchAndShelf;
   final ValueChanged<ReadingFilter?> onFilter;
   final int count;
   final VoidCallback clearSearchAndShelf;
@@ -35,14 +43,80 @@ class _BookReadingFiltersState extends State<BookReadingFilters> {
   bool _busy = false;
   bool _failed = false;
   int _revision = 0;
+  AcervoFilter? _pendingRestore;
+  late final _saved = SavedAcervoFilters(
+    '${widget.scope}${widget.collectionId}',
+  );
+  Map<String, AcervoFilter> _filters = {};
+  bool _saving = true;
+  bool _saveFailed = false;
+  bool _loaded = false;
+
+  Future<void> _loadSaved() async {
+    setState(() {
+      _saving = true;
+      _saveFailed = false;
+    });
+    try {
+      final result = await _saved.read();
+      if (mounted) {
+        setState(() {
+          _filters = result;
+          _loaded = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _saveFailed = true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _editSaved(String name, bool remove) async {
+    if (!mounted || _saving || !_loaded) return;
+    final next = Map.of(_filters);
+    if (remove) {
+      next.remove(name);
+    } else {
+      next[name] = (
+        query: widget.query,
+        shelf: widget.shelf,
+        status: _status,
+        favorites: _favorites,
+        rating: _rating,
+      );
+    }
+    setState(() {
+      _saving = true;
+      _saveFailed = false;
+    });
+    try {
+      await _saved.write(next);
+      if (mounted) setState(() => _filters = next);
+    } catch (_) {
+      if (mounted) setState(() => _saveFailed = true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _restore(AcervoFilter filter) {
+    _status = filter.status;
+    _favorites = filter.favorites;
+    _rating = filter.rating;
+    _apply(restore: filter);
+  }
 
   bool get _active => _status != null || _favorites || _rating != null;
 
   @override
   void initState() {
     super.initState();
+    unawaited(_loadSaved());
     _changes = BookReadingProfileStore.changes.listen((key) {
-      if (_active && key.startsWith(widget.scope)) unawaited(_apply());
+      if (_active && key.startsWith(widget.scope)) {
+        unawaited(_apply(restore: _pendingRestore));
+      }
     });
   }
 
@@ -52,8 +126,9 @@ class _BookReadingFiltersState extends State<BookReadingFilters> {
     super.dispose();
   }
 
-  Future<void> _apply() async {
+  Future<void> _apply({AcervoFilter? restore}) async {
     final revision = ++_revision;
+    _pendingRestore = restore;
     final status = _status;
     final favorites = _favorites;
     final rating = _rating;
@@ -62,12 +137,20 @@ class _BookReadingFiltersState extends State<BookReadingFilters> {
       _failed = false;
     });
     if (!_active) {
+      if (restore != null) {
+        widget.onRestoreSearchAndShelf(restore.query, restore.shelf);
+      }
+      _pendingRestore = null;
       widget.onFilter(null);
       return;
     }
     try {
       final profiles = await _store.readScope(widget.scope);
       if (!mounted || revision != _revision) return;
+      if (restore != null) {
+        widget.onRestoreSearchAndShelf(restore.query, restore.shelf);
+      }
+      _pendingRestore = null;
       widget.onFilter((id) {
         final profile = profiles[id];
         final readingStatus = profile?.status ?? BookReadingStatus.unread;
@@ -167,7 +250,7 @@ class _BookReadingFiltersState extends State<BookReadingFilters> {
               icon: Icons.star_outline,
             ),
           ),
-          if (_active)
+          if (_active || widget.query.isNotEmpty || widget.shelf != null)
             TextButton(
               onPressed: () {
                 _status = null;
@@ -180,10 +263,25 @@ class _BookReadingFiltersState extends State<BookReadingFilters> {
             ),
         ],
       ),
-      if (_busy) const LinearProgressIndicator(),
+      SavedAcervoFilterMenu(
+        filters: _filters,
+        active: _active || widget.query.isNotEmpty || widget.shelf != null,
+        busy: _saving || !_loaded,
+        onApply: _restore,
+        onEdit: _editSaved,
+      ),
+      if (_saveFailed)
+        TextButton(
+          onPressed: _saving ? null : _loadSaved,
+          child: const Text(
+            'Falha ao acessar filtros salvos. Tentar novamente',
+          ),
+        ),
+      if (_busy)
+        const LinearProgressIndicator(semanticsLabel: 'Aplicando filtros'),
       if (_failed)
         TextButton(
-          onPressed: _apply,
+          onPressed: () => _apply(restore: _pendingRestore),
           child: const Text('Falha ao filtrar. Tentar novamente'),
         )
       else if (_active && !_busy)

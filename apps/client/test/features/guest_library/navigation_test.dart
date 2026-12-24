@@ -13,6 +13,36 @@ import 'package:meu_acervo/shared/widgets/library_view.dart';
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 
 void main() {
+  testWidgets('navegação mantém rótulos acessíveis com fonte ampliada', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final semantics = tester.ensureSemantics();
+    final box = await Hive.openBox<String>('nav-scale', bytes: Uint8List(0));
+    addTearDown(box.close);
+    final router = createOfflineRouter(GuestLibrary(() async => box));
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(
+        routerConfig: router,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(2)),
+          child: child!,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    router.go('/acervo');
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp('Acervo')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp('Configurações')), findsWidgets);
+    semantics.dispose();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('voltar da Home preserva busca do acervo sem reler a caixa', (
     tester,
   ) async {

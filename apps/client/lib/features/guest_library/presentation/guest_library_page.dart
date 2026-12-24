@@ -1,3 +1,6 @@
+import 'controllers/organizer.dart';
+import 'widgets/organization_feedback.dart';
+
 import 'package:meu_acervo/features/reading/presentation/widgets/book_reading_filters.dart';
 import 'package:meu_acervo/shared/widgets/library_notice.dart';
 import 'package:meu_acervo/shared/widgets/library_book_card.dart';
@@ -346,21 +349,30 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
             selected: c.selected.id,
             count: c.copies?.length ?? 0,
             select: canEdit
-                ? (id) => _perform(
-                    () => c.select(
+                ? (id) => _perform(() async {
+                    _readingFilter = null;
+                    await c.select(
                       c.collections.firstWhere((item) => item.id == id),
-                    ),
-                  )
+                    );
+                  })
                 : null,
             create: canEdit ? _createCollection : null,
             batch: canEdit ? _batch : null,
             organize: canEdit
                 ? () async {
-                    await Navigator.push(
+                    final result = await Navigator.push<OrganizationResult>(
                       context,
                       MaterialPageRoute(builder: (_) => OrganizePage(c)),
                     );
-                    if (mounted) await _perform(c.load);
+                    if (!context.mounted) return;
+                    if (result != null) {
+                      showOrganizationUndo(
+                        context,
+                        result,
+                        refresh: () => _perform(c.load),
+                      );
+                    }
+                    await _perform(c.load);
                   }
                 : null,
             summary: canEdit
@@ -385,7 +397,15 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
             messages: [
               if (c.copies?.isNotEmpty == true)
                 BookReadingFilters(
+                  key: ValueKey(c.selected.id),
                   scope: 'guest:',
+                  collectionId: c.selected.id,
+                  query: c.filter,
+                  shelf: c.shelf,
+                  onRestoreSearchAndShelf: (query, shelf) {
+                    c.filter = query;
+                    c.shelf = shelf;
+                  },
                   count: groups.length,
                   clearSearchAndShelf: () {
                     c.filter = '';

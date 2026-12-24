@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -14,13 +15,24 @@ void main() {
     final box = await Hive.openBox<String>('compact', bytes: Uint8List(0));
     addTearDown(box.close);
     final lib = GuestLibrary(() async => box);
-    await lib.save(
-      title: 'Aurora',
-      author: 'Teste',
-      location: 'Sala',
-      quantity: 2,
+    await lib.save(title: 'Aurora', author: 'Teste', location: 'Sala');
+    await lib.save(title: 'Boreal', author: 'Teste', location: '');
+    await lib.setPreference(
+      'collector:${defaultGuestCollection.id}',
+      jsonEncode({
+        'wishes': ['Livro desejado'],
+      }),
     );
-    await tester.pumpWidget(MaterialApp(home: GuestLibraryPage(library: lib)));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(1.4)),
+          child: child!,
+        ),
+        home: GuestLibraryPage(library: lib),
+      ),
+    );
     await tester.pumpAndSettle();
     Future<void> tap(String text) async {
       await tester.ensureVisible(find.text(text).first);
@@ -38,6 +50,33 @@ void main() {
     expect(
       (await lib.load()).every((e) => e.location == 'Livros favoritos'),
       isTrue,
+    );
+    await tap('Desfazer');
+    expect(
+      (await lib.load()).map((e) => e.location),
+      unorderedEquals(['Sala', '']),
+    );
+    await tap('Organizar');
+    await tap('Selecionar resultados');
+    await tap('Aplicar etiqueta');
+    await tester.enterText(find.byType(TextFormField).last, 'Minha etiqueta');
+    await tap('Aplicar');
+    final key = 'collector:${defaultGuestCollection.id}';
+    final tags = jsonDecode((await lib.preference(key))!) as Map;
+    expect(tags['wishes'], ['Livro desejado']);
+    expect(
+      tags.entries
+          .where((entry) => (entry.key as String).startsWith('tag:'))
+          .map((entry) => entry.value),
+      ['Minha etiqueta', 'Minha etiqueta'],
+    );
+    await tap('Desfazer');
+    final restored = jsonDecode((await lib.preference(key))!) as Map;
+    expect(
+      restored.entries
+          .where((entry) => (entry.key as String).startsWith('tag:'))
+          .map((entry) => entry.value),
+      ['', ''],
     );
     await tap('Resumo');
     expect(find.text('Investimento registrado'), findsOneWidget);

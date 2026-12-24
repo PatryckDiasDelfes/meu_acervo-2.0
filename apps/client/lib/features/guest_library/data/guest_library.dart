@@ -256,8 +256,10 @@ class GuestLibrary {
     String source,
     String target,
     Set<String> ids,
-    String shelf,
-  ) => _write((box) async {
+    String shelf, {
+    Map<String, String>? restoreShelves,
+    String? expectedShelf,
+  }) => _write((box) async {
     final collections = _collections(box);
     final destination = collections.firstWhere((c) => c.id == target);
     if (!collections.any((c) => c.id == source) ||
@@ -267,7 +269,9 @@ class GuestLibrary {
     }
     final original = _read(box, source);
     final selected = original.where((c) => ids.contains(c.id)).toList();
-    if (selected.length != ids.length) {
+    if (selected.length != ids.length ||
+        (expectedShelf != null &&
+            selected.any((copy) => copy.location != expectedShelf))) {
       throw StateError('Seleção desatualizada');
     }
     final remaining = original.where((c) => !ids.contains(c.id)).toList();
@@ -276,13 +280,14 @@ class GuestLibrary {
       throw StateError('Exemplar repetido');
     }
     for (final copy in selected) {
+      final location = restoreShelves?[copy.id] ?? shelf;
       to.add(
         GuestCopy.fromJson({
           ...copy.toJson(),
-          'location': shelf,
+          'location': location,
           'inventory': copy.inventory
               .record(
-                'Movido para ${destination.name} · ${shelf.isEmpty ? "Sem estante" : shelf}',
+                'Movido para ${destination.name} · ${location.isEmpty ? "Sem estante" : location}',
               )
               .toJson(),
         }),
@@ -386,6 +391,30 @@ class GuestLibrary {
         }
         return added.length;
       });
+  Future<Map<String, String>> setCopyTags(
+    String collection,
+    Map<String, String> tags, {
+    String? expected,
+  }) => _write((box) async {
+    final key = 'pref:collector:$collection';
+    final annotations = Map<String, dynamic>.from(
+      jsonDecode(box.get(key) ?? '{}') as Map,
+    );
+    final available = _read(box, collection).map((copy) => copy.id).toSet();
+    final before = {
+      for (final id in tags.keys) id: (annotations['tag:$id'] as String?) ?? '',
+    };
+    if (!available.containsAll(tags.keys) ||
+        (expected != null && before.values.any((tag) => tag != expected))) {
+      throw StateError('As etiquetas ou os exemplares mudaram.');
+    }
+    for (final entry in tags.entries) {
+      annotations['tag:${entry.key}'] = entry.value;
+    }
+    await box.put(key, jsonEncode(annotations));
+    return before;
+  });
+
   Future<String?> preference(String id) async =>
       (await _open()).get('pref:$id');
   Future<void> setPreference(String id, String data) =>

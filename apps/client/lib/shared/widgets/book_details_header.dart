@@ -24,15 +24,18 @@ class BookDetailsHeader extends StatelessWidget {
     final colors = theme.colorScheme;
     final thumbnail = ClipRRect(
       borderRadius: BorderRadius.circular(10),
-      child: cover,
+      child: ExcludeSemantics(child: cover),
     );
     final identity = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w700,
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
         if (author?.trim().isNotEmpty == true)
