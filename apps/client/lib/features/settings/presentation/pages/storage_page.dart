@@ -185,9 +185,7 @@ class _StoragePageState extends State<StoragePage> {
                               Expanded(
                                 child: Text(
                                   'Capas baixadas de fontes externas',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                  style: TextStyle(fontWeight: FontWeight.w600),
                                 ),
                               ),
                             ],
@@ -258,8 +256,8 @@ class _StoragePageState extends State<StoragePage> {
                                   item.pendingCleanup
                                       ? '${_formatBytes(item.bytes ?? 0)} · Exclusão pendente'
                                       : item.hasLocalFile
-                                          ? '${_formatBytes(item.bytes ?? 0)} · Arquivo disponível'
-                                          : 'Arquivo não disponível neste dispositivo',
+                                      ? '${_formatBytes(item.bytes ?? 0)} · Arquivo disponível'
+                                      : 'Arquivo não disponível neste dispositivo',
                                 ),
                                 trailing:
                                     item.hasLocalFile || item.pendingCleanup
