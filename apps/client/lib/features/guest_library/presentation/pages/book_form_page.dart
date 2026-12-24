@@ -1,12 +1,12 @@
+import 'package:meu_acervo/core/errors/library_failure.dart';
+
+import '../controllers/book_list_controller.dart' show BookEdit;
+import '../widgets/book_editor_section.dart';
 import '../widgets/book_form_cover_section.dart';
 import '../controllers/form_cover.dart';
 
-import 'package:meu_acervo/shared/widgets/collection_selector.dart';
-
 import '../controllers/book_form_controller.dart';
 import '../widgets/book_identity_fields.dart';
-
-import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 
 import '../../data/cover_text.dart';
 
@@ -36,11 +36,19 @@ class BookFormPage extends StatefulWidget {
     required this.locations,
     required this.collections,
     this.shelvesFor,
+    this.saveConnected,
+    this.editMetadata,
+    this.currentCover,
+    this.locationLocked = false,
   });
   final GuestCollection selected;
   final List<String> locations;
   final Future<List<String>> Function(String)? shelvesFor;
   final List<GuestCollection> collections;
+  final Future<void> Function(BookEdit)? saveConnected;
+  final VoidCallback? editMetadata;
+  final Widget? currentCover;
+  final bool locationLocked;
 
   final String? scan, position;
   final GuestCopy? copy;
@@ -64,6 +72,7 @@ class _BookFormPageState extends State<BookFormPage> {
   int _shelfRequest = 0;
   Future<void> _loadShelves(String target, {String previous = ''}) async {
     final request = ++_shelfRequest;
+    final original = (_destination, _names, _location.text);
     setState(() {
       _destination = target;
       _names = [];
@@ -79,6 +88,11 @@ class _BookFormPageState extends State<BookFormPage> {
       });
     } catch (_) {
       if (mounted && request == _shelfRequest) {
+        setState(() {
+          _destination = original.$1;
+          _names = original.$2;
+          _location.text = original.$3;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Não foi possível consultar as estantes.'),
@@ -326,166 +340,160 @@ class _BookFormPageState extends State<BookFormPage> {
     }
   }
 
+  bool _saving = false;
+  bool get _editing => widget.copy != null;
+  bool get _catalogEdition => widget.saveConnected != null;
+
+  Future<void> _submit() async {
+    if (_saving || loading || _loadingShelves) return;
+    final invalid = _form.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      Scrollable.ensureVisible(invalid.first.context);
+      return;
+    }
+    final warning = meta.validate();
+    if (warning != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(warning)));
+      return;
+    }
+    if (draft) {
+      timer?.cancel();
+      saveDraft();
+    }
+    final result = (
+      cover: _cover.selection,
+      destination: _destination,
+      quantity: _quantity,
+      book: GuestCopy(
+        id: widget.copy?.id ?? '',
+        isbn: validIsbn(code.text) ?? code.text.trim(),
+        inventory: meta.result,
+        condition: _condition.trim(),
+        title: _title.text.trim(),
+        author: _author.text.trim(),
+        publisher: _publisher.text.trim(),
+        editionLabel: _editionLabel.text.trim(),
+        location: _location.text,
+      ),
+    );
+    if (widget.saveConnected case final save?) {
+      setState(() => _saving = true);
+      try {
+        await save(result);
+      } catch (error) {
+        if (mounted) {
+          final message = error is LibraryFailure
+              ? error.message
+              : 'Não foi possível concluir o salvamento. Tente novamente.';
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(message)));
+        }
+        return;
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+    }
+    if (mounted) Navigator.pop(context, result);
+  }
+
+  Widget _organization() => BookOrganizationFields(
+    collections: {for (final item in widget.collections) item.id: item.name},
+    destination: _destination,
+    locations: _names,
+    location: _location.text,
+    condition: _condition,
+    recovering: recovered,
+    loading: _loadingShelves,
+    locked: widget.locationLocked,
+    onDestination: _loadShelves,
+    onLocation: (value) => setState(() => _location.text = value),
+    onCondition: (value) => _condition = value,
+  );
+
+  Widget _identity() => BookIdentityFields(
+    title: _title,
+    author: _author,
+    publisher: _publisher,
+    editionLabel: _editionLabel,
+    review: _hasReview,
+    code: code,
+    readOnly: widget.seed != null || _catalogEdition,
+    originalIsbn: widget.copy?.isbn,
+    loading: loading,
+    hint: hint,
+    search: search,
+  );
+
+  Widget _coverSection() => BookFormCoverSection(
+    library: widget.library,
+    original: widget.original,
+    cover: _cover,
+    expanded: false,
+    loading: loading,
+    code: code,
+    title: _title,
+    author: _author,
+    publisher: _publisher,
+    pick: _pick,
+    choose: _choose,
+    photograph: photograph,
+    editor: _editing,
+    currentCover: widget.currentCover,
+  );
+
+  Widget _editorial() => BookEditorialFields(
+    editionLabel: _editionLabel,
+    publisher: _publisher,
+    readOnly: _catalogEdition,
+  );
+
+  Widget _inventory({bool expanded = false}) => InventoryFields(
+    meta,
+    key: ValueKey('inventory-$recovered'),
+    defaultPaid: !_editing && !recovered,
+    defaultValue: !_editing && !recovered,
+    expanded: expanded,
+  );
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(widget.copy == null ? 'Adicionar livro' : 'Editar exemplar'),
-    ),
-    body: SafeArea(
-      child: Form(
-        key: _form,
-        onChanged: draft ? changed : null,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.position != null) Text(widget.position!),
-              BookIdentityFields(
-                title: _title,
-                author: _author,
-                publisher: _publisher,
-                editionLabel: _editionLabel,
-                review: _hasReview,
-                code: code,
-                readOnly: widget.seed != null,
-                originalIsbn: widget.copy?.isbn,
-                loading: loading,
-                hint: hint,
-                search: search,
-              ),
-              const SizedBox(height: 12),
-              BookFormCoverSection(
-                library: widget.library,
-                original: widget.original,
-                cover: _cover,
-                expanded: widget.copy != null,
-                loading: loading,
-                code: code,
-                title: _title,
-                author: _author,
-                publisher: _publisher,
-                pick: _pick,
-                choose: _choose,
-                photograph: photograph,
-              ),
-              if (widget.copy != null) const Text('Organização deste exemplar'),
-              if (widget.copy == null)
-                TextFormField(
-                  key: ValueKey('quantity-$recovered'),
-                  initialValue: _quantity.toString(),
-                  decoration: const InputDecoration(labelText: 'Quantidade'),
-                  keyboardType: TextInputType.number,
-                  onChanged: (v) => _quantity = int.tryParse(v) ?? 0,
-                  validator: (_) => _quantity < 1 || _quantity > 1000
-                      ? 'Use de 1 a 1.000.'
-                      : null,
-                ),
-              const SizedBox(height: 12),
-              if (widget.collections.isNotEmpty)
-                CollectionSelector(
-                  options: {
-                    for (final item in widget.collections) item.id: item.name,
-                  },
-                  value: _destination,
-                  onChanged: (value) => _loadShelves(value),
-                ),
-              const SizedBox(height: 10),
-              TextFormField(
-                key: ValueKey('condition-$recovered'),
-                initialValue: _condition,
-                maxLength: 80,
-                decoration: const InputDecoration(
-                  labelText: 'Estado de conservação',
-                ),
-                onChanged: (v) => _condition = v,
-              ),
-              const SizedBox(height: 10),
-              ShelfSelector(
-                options: {for (final name in _names) name: name},
-                value: _location.text,
-                loading: _loadingShelves,
-                onChanged: (value) => setState(() => _location.text = value),
-              ),
-              if (widget.seed == null && !_hasReview)
-                ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  title: const Text('Edição e editora'),
-                  children: [
-                    BookEditorialFields(
-                      editionLabel: _editionLabel,
-                      publisher: _publisher,
-                    ),
-                  ],
-                ),
-              ExpansionTile(
-                title: const Text('Inventário'),
-                leading: const Icon(Icons.inventory_2_outlined),
-                initiallyExpanded: widget.copy != null,
-                maintainState: true,
-                children: [
-                  InventoryFields(
-                    meta,
-                    key: ValueKey('inventory-$recovered'),
-                    defaultPaid: widget.copy == null && !recovered,
-                    defaultValue: widget.copy == null && !recovered,
-                  ),
-                ],
-              ),
-              if (widget.copy != null)
-                const Text(
-                  'A localização e a conservação valem apenas para este exemplar. A capa é compartilhada pela edição.',
-                ),
-              const SizedBox(height: 14),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => BookFormLayout(
+    editing: _editing,
+    saving: _saving,
+    submit: _loadingShelves || loading || _saving ? null : _submit,
+    content: Form(
+      key: _form,
+      onChanged: draft ? changed : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.position != null) Text(widget.position!),
+          if (_editing)
+            BookEditorSections(
+              identity: _identity(),
+              cover: _coverSection(),
+              organization: _organization(),
+              inventory: _inventory(expanded: true),
+              locationLocked: widget.locationLocked,
+              editMetadata: widget.editMetadata,
+              editorial: !_hasReview || _catalogEdition ? _editorial() : null,
+            )
+          else
+            BookCreationSections(
+              identity: _identity(),
+              cover: _coverSection(),
+              quantity: _quantity,
+              recovering: recovered,
+              onQuantity: (value) => _quantity = int.tryParse(value) ?? 0,
+              organization: _organization(),
+              editorial: widget.seed == null && !_hasReview
+                  ? _editorial()
+                  : null,
+              inventory: _inventory(),
+            ),
+          const SizedBox(height: 14),
+        ],
       ),
     ),
-    persistentFooterButtons: [
-      SizedBox(
-        width: double.infinity,
-        child: FilledButton(
-          onPressed: _loadingShelves || loading
-              ? null
-              : () {
-                  final invalid = _form.currentState!.validateGranularly();
-                  if (invalid.isNotEmpty) {
-                    Scrollable.ensureVisible(invalid.first.context);
-                    return;
-                  }
-                  final warning = meta.validate();
-                  if (warning != null) {
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(SnackBar(content: Text(warning)));
-                    return;
-                  }
-                  if (draft) {
-                    timer?.cancel();
-                    saveDraft();
-                  }
-                  Navigator.pop(context, (
-                    cover: _cover.selection,
-                    destination: _destination,
-                    quantity: _quantity,
-                    book: GuestCopy(
-                      id: widget.copy?.id ?? '',
-                      isbn: validIsbn(code.text) ?? code.text.trim(),
-                      inventory: meta.result,
-                      condition: _condition,
-                      title: _title.text.trim(),
-                      author: _author.text.trim(),
-                      publisher: _publisher.text.trim(),
-                      editionLabel: _editionLabel.text.trim(),
-                      location: _location.text,
-                    ),
-                  ));
-                },
-          child: Text(
-            widget.copy == null ? 'Salvar livro' : 'Salvar alterações',
-          ),
-        ),
-      ),
-    ],
   );
 }

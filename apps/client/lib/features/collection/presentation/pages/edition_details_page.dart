@@ -20,7 +20,7 @@ String _metadataSourceLabel(String source) => switch (source) {
   _ => source,
 };
 
-enum EditionAction { add, cover, edit, history, archive, reading, metadata }
+enum EditionAction { add, cover, edit, organize, history, archive, reading }
 
 typedef EditionChoice = ({EditionAction action, Copy copy});
 
@@ -65,7 +65,7 @@ class EditionDetailsPage extends StatelessWidget {
                 title: edition.title,
               ),
             ),
-            edit: () => choose(EditionAction.metadata),
+            edit: () => choose(EditionAction.edit),
             editCover: () => choose(EditionAction.cover),
             coverStatus: accountId != null && !edition.isPrivate
                 ? _coverStatus(context, edition.id)
@@ -108,7 +108,11 @@ class EditionDetailsPage extends StatelessWidget {
                   itemBuilder: (_) => const [
                     PopupMenuItem(
                       value: EditionAction.edit,
-                      child: Text('Organizar exemplar'),
+                      child: Text('Editar exemplar'),
+                    ),
+                    PopupMenuItem(
+                      value: EditionAction.organize,
+                      child: Text('Organizar e emprestar'),
                     ),
                     PopupMenuItem(
                       value: EditionAction.history,
