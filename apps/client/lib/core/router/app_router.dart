@@ -32,6 +32,7 @@ import 'package:meu_acervo/features/epub/pages/epub_library_page.dart';
 import 'package:meu_acervo/features/social/presentation/pages/social_page.dart';
 import 'package:meu_acervo/features/profile/presentation/pages/profile_page.dart';
 import 'package:meu_acervo/features/settings/presentation/pages/settings_page.dart';
+import 'package:meu_acervo/features/settings/presentation/pages/storage_page.dart';
 import 'package:meu_acervo/shared/widgets/acervo_navigation.dart';
 
 GoRouter createAppRouter({
@@ -250,6 +251,19 @@ GoRouter createAppRouter({
                   )
                   ? const SettingsPage(offlineMode: true)
                   : const SettingsPage(),
+              routes: [
+                GoRoute(
+                  path: 'armazenamento',
+                  builder: (context, _) {
+                    final accountId = context
+                        .select<SessionController, String?>(
+                          (s) => s.session?.user.id,
+                        );
+                    final scope = accountId ?? 'offline-epub-preview';
+                    return StoragePage(key: ValueKey(scope), accountId: scope);
+                  },
+                ),
+              ],
             ),
           ],
         ),
@@ -343,6 +357,13 @@ GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) =>
                 GoRoute(
                   path: '/configuracoes',
                   builder: (_, _) => const SettingsPage(offlineMode: true),
+                  routes: [
+                    GoRoute(
+                      path: 'armazenamento',
+                      builder: (_, _) =>
+                          const StoragePage(accountId: 'offline-epub-preview'),
+                    ),
+                  ],
                 ),
               ],
             ),
