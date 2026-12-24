@@ -21,13 +21,8 @@ class _Organization extends Fake implements OrganizationRepository {
   ];
 
   @override
-  Future<CopyLocation> loadCopyLocation(
-    String acervoId,
-    String copyId,
-  ) async => CopyLocation(
-    shelf: (await loadShelves(acervoId)).single,
-    loaned: false,
-  );
+  Future<CopyLocation> loadCopyLocation(String acervoId, String copyId) async =>
+      CopyLocation(shelf: (await loadShelves(acervoId)).single, loaned: false);
 }
 
 void main() {
@@ -37,10 +32,7 @@ void main() {
       'https://test.invalid',
       MockClient((request) async {
         if (request.method == 'PUT') {
-          writes.add((
-            path: request.url.path,
-            body: jsonDecode(request.body),
-          ));
+          writes.add((path: request.url.path, body: jsonDecode(request.body)));
         }
         return http.Response('{}', 200);
       }),
