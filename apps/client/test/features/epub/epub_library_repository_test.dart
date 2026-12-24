@@ -257,5 +257,4 @@ void main() {
       expect((box.get('book') as Map)['storagePath'], file.path);
     },
   );
-
 }
