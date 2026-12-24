@@ -18,11 +18,18 @@ Future<Uint8List?> readEpubBinary(String path) => platform.readEpubBinary(path);
 
 Future<void> deleteEpubBinary(String path) => platform.deleteEpubBinary(path);
 
+Future<int?> epubBinaryLength(String path) => platform.epubBinaryLength(path);
+
+Future<bool> isManagedEpubBinary(String path) =>
+    platform.isManagedEpubBinary(path);
+
 bool isEpubRecord(Map record) =>
     record['id'] is String &&
     (record['name'] is String ||
+        record['title'] is String ||
         record['bytes'] is List ||
-        record['storagePath'] is String);
+        record['storagePath'] is String ||
+        record['pendingDeletePath'] is String);
 
 Future<void> restoreEpubFile(
   Map<String, dynamic> record,

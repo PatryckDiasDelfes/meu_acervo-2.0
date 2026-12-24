@@ -23,6 +23,40 @@ class BookCoverResolver {
   final _metadataMisses = <String, DateTime>{};
   final _waiting = Queue<Completer<void>>();
   int _active = 0;
+  int _cacheEpoch = 0;
+  Future<void> _cacheMutation = Future<void>.value();
+
+  Future<void> _putCached(String key, Uint8List bytes, int epoch) {
+    final operation = _cacheMutation.then((_) async {
+      if (epoch != _cacheEpoch) return;
+      final box = await _disk();
+      if (epoch != _cacheEpoch) return;
+      await box.put(key, bytes);
+    });
+    _cacheMutation = operation.catchError((Object _) {});
+    return operation;
+  }
+
+  Future<int> cachedBytes() async {
+    final box = await _disk();
+    var total = 0;
+    for (final key in box.keys) {
+      final bytes = await box.get(key);
+      if (bytes is Uint8List) total += bytes.lengthInBytes;
+    }
+    return total;
+  }
+
+  Future<void> clearPublicCache() {
+    final epoch = ++_cacheEpoch;
+    _metadataMisses.clear();
+    final operation = _cacheMutation.then((_) async {
+      if (epoch != _cacheEpoch) return;
+      await (await _disk()).clear();
+    });
+    _cacheMutation = operation.catchError((Object _) {});
+    return operation;
+  }
 
   Future<Uint8List?> privateCover(CoverRead read) => _limited(read);
 
@@ -67,7 +101,9 @@ class BookCoverResolver {
     required String title,
     String author = '',
     String publisher = '',
+    int? cacheEpoch,
   }) async {
+    final epoch = cacheEpoch ?? _cacheEpoch;
     if (title.trim().length < 3) return null;
     final key = _metadataKey(title, author, publisher);
     final missUntil = _metadataMisses[key];
@@ -77,7 +113,8 @@ class BookCoverResolver {
     }
     final cached = await _cached(key);
     if (cached != null) return cached;
-    return _pending[key] ??=
+    final pendingKey = '$epoch:$key';
+    return _pending[pendingKey] ??=
         _limited(() async {
           final options = await _sources.byMetadata(
             title: title,
@@ -93,11 +130,11 @@ class BookCoverResolver {
           _metadataMisses.remove(key);
           final bytes = options.first.bytes;
           try {
-            await (await _disk()).put(key, bytes);
+            await _putCached(key, bytes, epoch);
           } catch (_) {}
           return bytes;
         }).whenComplete(() {
-          _pending.remove(key);
+          _pending.remove(pendingKey);
         });
   }
 
@@ -109,13 +146,19 @@ class BookCoverResolver {
     String author = '',
     String publisher = '',
   }) async {
+    final cacheEpoch = _cacheEpoch;
     final chosen = await custom?.call();
     if (chosen != null) return chosen;
     final code = isbn13(raw);
     if (code == null) {
       final local = catalog == null ? null : await _limited(catalog);
       if (local != null) return local;
-      return _metadata(title: title, author: author, publisher: publisher);
+      return _metadata(
+        title: title,
+        author: author,
+        publisher: publisher,
+        cacheEpoch: cacheEpoch,
+      );
     }
     if (catalog != null) {
       final cached = await _cached(code);
@@ -123,7 +166,8 @@ class BookCoverResolver {
       final local = await _limited(catalog);
       if (local != null) return local;
     }
-    final found = await (_pending[code] ??=
+    final pendingKey = '$cacheEpoch:$code';
+    final found = await (_pending[pendingKey] ??=
         _limited(() async {
           if (catalog == null) {
             final cached = await _cached(code);
@@ -133,16 +177,21 @@ class BookCoverResolver {
             final bytes = await _sources.fetch(source, code);
             if (bytes == null) continue;
             try {
-              await (await _disk()).put(code, bytes);
+              await _putCached(code, bytes, cacheEpoch);
             } catch (_) {}
             return bytes;
           }
           return null;
         }).whenComplete(() {
-          _pending.remove(code);
+          _pending.remove(pendingKey);
         }));
     if (found != null) return found;
-    return _metadata(title: title, author: author, publisher: publisher);
+    return _metadata(
+      title: title,
+      author: author,
+      publisher: publisher,
+      cacheEpoch: cacheEpoch,
+    );
   }
 
   Future<List<CoverOption>> options(

@@ -89,4 +89,172 @@ void main() {
       await readings.cancel();
     }
   });
+  test('medição e remoção local preservam metadados e progresso', () async {
+    final repo = EpubLibraryRepository('storage-test');
+    final box = await repo.library;
+    await box.put('book', {
+      'id': 'book',
+      'title': 'Livro de teste',
+      'name': 'Livro de teste.epub',
+      'bytes': [1, 2, 3, 4, 5],
+      'sha256': 'hash-original',
+      'progress': .72,
+      'positionChangedAt': '2026-12-23T12:00:00Z',
+      'notes': ['nota'],
+      'highlights': ['destaque'],
+      'checkpoint': {'position': 42},
+    });
+
+    final before = await repo.storageSnapshot();
+    expect(before.totalBytes, 5);
+    expect(before.items.single.hasLocalFile, isTrue);
+
+    await repo.removeLocalFile('book');
+    final saved = box.get('book') as Map;
+    expect(saved.containsKey('bytes'), isFalse);
+    expect(saved['id'], 'book');
+    expect(saved['title'], 'Livro de teste');
+    expect(saved['sha256'], 'hash-original');
+    expect(saved['progress'], .72);
+    expect(saved['positionChangedAt'], '2026-12-23T12:00:00Z');
+    expect(saved['notes'], ['nota']);
+    expect(saved['highlights'], ['destaque']);
+    expect(saved['checkpoint'], {'position': 42});
+    final after = await repo.storageSnapshot();
+    expect(after.totalBytes, 0);
+    expect(after.items.single.hasLocalFile, isFalse);
+  });
+
+  test(
+    'remoção local é isolada por conta e bloqueia livro em leitura',
+    () async {
+      final first = EpubLibraryRepository('storage-a');
+      final second = EpubLibraryRepository('storage-b');
+      await (await first.library).put('book', {
+        'id': 'book',
+        'title': 'Livro A',
+        'bytes': [1, 2, 3],
+      });
+      await (await second.library).put('book', {
+        'id': 'book',
+        'title': 'Livro B',
+        'bytes': [4, 5],
+      });
+      first.beginImport();
+      await expectLater(
+        first.removeLocalFile('book'),
+        throwsA(isA<StateError>()),
+      );
+      first.endImport();
+      first.beginRestore('book');
+      await expectLater(
+        first.removeLocalFile('book'),
+        throwsA(isA<StateError>()),
+      );
+      first.endRestore('book');
+      first.beginReading('book');
+      await expectLater(
+        first.removeLocalFile('book'),
+        throwsA(isA<StateError>()),
+      );
+      first.endReading('book');
+      await first.removeLocalFile('book');
+      expect((await first.library).get('book')['bytes'], isNull);
+      expect((await second.library).get('book')['bytes'], [4, 5]);
+    },
+  );
+
+  test(
+    'conta um caminho compartilhado uma única vez e preserva o outro registro',
+    () async {
+      final file = File('${dir.path}/managed.epub');
+      await file.writeAsBytes([1, 2, 3, 4]);
+      final repo = EpubLibraryRepository(
+        'shared-path',
+        fileLength: (path) async => File(path).length(),
+        isManagedFile: (_) async => true,
+        deleteFile: (path) async {
+          final target = File(path);
+          if (await target.exists()) await target.delete();
+        },
+      );
+      final box = await repo.library;
+      await box.putAll({
+        'one': {'id': 'one', 'title': 'Um', 'storagePath': file.path},
+        'two': {'id': 'two', 'title': 'Dois', 'storagePath': file.path},
+      });
+      expect((await repo.storageSnapshot()).totalBytes, 4);
+      await repo.removeLocalFile('one');
+      expect(await file.exists(), isTrue);
+      expect((await box.get('two') as Map)['storagePath'], file.path);
+      await repo.removeLocalFile('two');
+      expect(await file.exists(), isFalse);
+    },
+  );
+
+  test(
+    'falha de exclusão mantém caminho recuperável para nova tentativa',
+    () async {
+      final file = File('${dir.path}/retry.epub');
+      await file.writeAsBytes([9, 8, 7]);
+      var shouldFail = true;
+      final repo = EpubLibraryRepository(
+        'retry-delete',
+        isManagedFile: (_) async => true,
+        deleteFile: (path) async {
+          if (shouldFail) throw FileSystemException('simulated');
+          final target = File(path);
+          if (await target.exists()) await target.delete();
+        },
+      );
+      final box = await repo.library;
+      await box.put('book', {
+        'id': 'book',
+        'title': 'Retry',
+        'storagePath': file.path,
+        'sha256': 'hash',
+      });
+      await expectLater(
+        repo.removeLocalFile('book'),
+        throwsA(isA<FileSystemException>()),
+      );
+      final pending = box.get('book') as Map;
+      expect(pending['storagePath'], isNull);
+      expect(pending['pendingDeletePath'], file.path);
+      expect(await file.exists(), isTrue);
+
+      shouldFail = false;
+      await repo.removeLocalFile('book');
+      final cleaned = box.get('book') as Map;
+      expect(cleaned.containsKey('pendingDeletePath'), isFalse);
+      expect(await file.exists(), isFalse);
+      expect(cleaned['sha256'], 'hash');
+    },
+  );
+
+  test(
+    'não remove EPUB apontado para arquivo fora do diretório gerenciado',
+    () async {
+      final file = File('${dir.path}/external.epub');
+      await file.writeAsBytes([1, 2, 3]);
+      final repo = EpubLibraryRepository(
+        'external-file',
+        isManagedFile: (_) async => false,
+        deleteFile: (_) async => fail('Não deve apagar arquivo externo.'),
+      );
+      final box = await repo.library;
+      await box.put('book', {
+        'id': 'book',
+        'title': 'Arquivo externo',
+        'storagePath': file.path,
+      });
+
+      await expectLater(
+        repo.removeLocalFile('book'),
+        throwsA(isA<StateError>()),
+      );
+      expect(await file.exists(), isTrue);
+      expect((box.get('book') as Map)['storagePath'], file.path);
+    },
+  );
 }

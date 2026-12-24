@@ -37,6 +37,18 @@ class SettingsPage extends StatelessWidget {
               Text('Acervo', style: text.titleLarge),
               const SizedBox(height: 8),
               const BookCurrencySettingsCard(),
+              const SizedBox(height: 8),
+              Card(
+                child: ListTile(
+                  leading: const Icon(LucideIcons.hardDrive),
+                  title: const Text('Armazenamento'),
+                  subtitle: const Text(
+                    'Consulte o espaço usado por capas baixadas e arquivos EPUB.',
+                  ),
+                  trailing: const Icon(LucideIcons.chevronRight),
+                  onTap: () => context.push('/configuracoes/armazenamento'),
+                ),
+              ),
               const SizedBox(height: 24),
               if (!offlineMode) Text('Leitura', style: text.titleLarge),
               if (!offlineMode) ...[
