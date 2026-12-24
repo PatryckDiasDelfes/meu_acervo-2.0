@@ -140,8 +140,7 @@ class AccountInventory implements Organizer {
     while (true) {
       final rows = await api.request(
         'collection/acervos/$collection/inventory',
-        query: {'offset': '
- + '{results.length}'},
+        query: {'offset': '${results.length}'},
       ) as List;
       for (final row in rows) {
         if (collection == selected.id) {
