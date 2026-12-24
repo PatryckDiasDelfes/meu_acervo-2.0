@@ -75,8 +75,9 @@ class _StoragePageState extends State<StoragePage> {
 
   Future<void> _removeEpub(EpubStorageItem item) async {
     if ((!item.hasLocalFile && !item.pendingCleanup) ||
-        _busyBooks.contains(item.id))
+        _busyBooks.contains(item.id)) {
       return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
