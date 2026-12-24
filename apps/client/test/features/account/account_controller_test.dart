@@ -9,14 +9,20 @@ class _Account implements AccountRepository {
   final deletion = Completer<void>();
   int deletes = 0;
   AccountPreferences? saved;
+  AccountPreferences current = (name: 'Leitora', automatic: true);
+  int preferenceReads = 0;
 
   @override
-  Future<AccountPreferences> preferences() async =>
-      (name: 'Leitora', automatic: true);
+  Future<AccountPreferences> preferences() async {
+    preferenceReads++;
+    return current;
+  }
 
   @override
-  Future<void> save(AccountPreferences preferences) async =>
-      saved = preferences;
+  Future<void> save(AccountPreferences preferences) async {
+    saved = preferences;
+    current = preferences;
+  }
 
   @override
   Future<Uint8List> exportArchive() async => Uint8List(0);
@@ -38,6 +44,20 @@ void main() {
     expect(controller.message, 'Informe um nome para o Social.');
     await controller.save('  Ana  ', false);
     expect(account.saved, (name: 'Ana', automatic: false));
+  });
+
+  test('confirma o nome atualizado lendo novamente as preferências', () async {
+    final account = _Account();
+    final controller = AccountController(account);
+    addTearDown(controller.dispose);
+
+    await controller.load();
+    await controller.save('  Patryck  ', false);
+
+    expect(account.saved, (name: 'Patryck', automatic: false));
+    expect(controller.loaded, (name: 'Patryck', automatic: false));
+    expect(account.preferenceReads, 2);
+    expect(controller.message, 'Preferências salvas.');
   });
 
   test(
