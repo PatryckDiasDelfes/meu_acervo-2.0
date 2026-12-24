@@ -7,16 +7,12 @@ class BookDetailsHeader extends StatelessWidget {
     required this.author,
     required this.cover,
     required this.edit,
-    this.editCover,
-    this.coverStatus,
   });
 
   final String title;
   final String? author;
   final Widget cover;
-  final Widget? coverStatus;
   final VoidCallback edit;
-  final VoidCallback? editCover;
 
   @override
   Widget build(BuildContext context) {
@@ -82,30 +78,11 @@ class BookDetailsHeader extends StatelessWidget {
               },
             ),
             const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                FilledButton.icon(
-                  onPressed: edit,
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text(
-                    'Editar informações',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                if (editCover != null)
-                  TextButton.icon(
-                    onPressed: editCover,
-                    icon: const Icon(Icons.image_outlined),
-                    label: const Text('Alterar capa'),
-                  ),
-              ],
+            FilledButton.icon(
+              onPressed: edit,
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Editar livro'),
             ),
-            if (coverStatus case final status?) ...[
-              const SizedBox(height: 14),
-              status,
-            ],
           ],
         ),
       ),

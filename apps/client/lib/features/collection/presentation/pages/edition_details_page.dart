@@ -2,7 +2,7 @@ import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/contributions/presentation/widgets/catalog_cover_requests.dart';
 import 'package:provider/provider.dart';
 
-import 'package:meu_acervo/shared/widgets/book_details_header.dart';
+import 'package:meu_acervo/shared/widgets/book_details_screen.dart';
 import 'package:meu_acervo/shared/widgets/book_cover_placeholder.dart';
 
 import '../../../reading/presentation/widgets/book_review.dart';
@@ -28,139 +28,121 @@ class EditionDetailsPage extends StatelessWidget {
   const EditionDetailsPage(this.copies, {super.key, this.accountId});
   final String? accountId;
   final List<Copy> copies;
-  Widget? _coverStatus(BuildContext context, String editionId) {
-    final api = context.read<AcervoApi?>();
-    if (api == null) return null;
-    return CatalogCoverRequests(
-      key: ValueKey((accountId, editionId)),
-      api: api,
-      moderating: false,
-      editionId: editionId,
-    );
-  }
+  Future<void> _showCoverStatus(
+    BuildContext context,
+    AcervoApi api,
+    String editionId,
+  ) => showDialog<void>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: const Text('Capa da edição'),
+      scrollable: true,
+      content: CatalogCoverRequests(
+        api: api,
+        moderating: false,
+        editionId: editionId,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialog),
+          child: const Text('Fechar'),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final edition = copies.first.edition;
-    final text = Theme.of(context).textTheme;
+    final owner = accountId;
+    final api = owner != null && !edition.isPrivate
+        ? context.read<AcervoApi?>()
+        : null;
     void choose(EditionAction action, [Copy? copy]) =>
         Navigator.pop(context, (action: action, copy: copy ?? copies.first));
-    return Scaffold(
-      appBar: AppBar(title: const Text('Detalhes do livro')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          BookDetailsHeader(
-            title: edition.title,
-            author: edition.author,
-            cover: SizedBox(
-              width: 104,
-              height: 104 * bookCoverHeightFactor,
-              child: CoverThumbnail(
-                editionId: edition.id,
-                allowExternal: edition.allowsExternalCover,
-                coverIsbn: edition.isbn,
-                coverAuthor: edition.author,
-                coverPublisher: edition.publisher,
-                title: edition.title,
+
+    return BookDetailsScreen(
+      title: edition.title,
+      author: edition.author,
+      cover: SizedBox(
+        width: 104,
+        height: 104 * bookCoverHeightFactor,
+        child: CoverThumbnail(
+          editionId: edition.id,
+          allowExternal: edition.allowsExternalCover,
+          coverIsbn: edition.isbn,
+          coverAuthor: edition.author,
+          coverPublisher: edition.publisher,
+          title: edition.title,
+        ),
+      ),
+      edit: () => choose(EditionAction.edit),
+      copyCount: copies.length,
+      copyAt: (index) {
+        final copy = copies[index];
+        return (
+          shelf: copy.shelf,
+          condition: null,
+          actions: [
+            (
+              label: 'Editar exemplar',
+              run: () => choose(EditionAction.edit, copy),
+            ),
+            (
+              label: 'Adicionar exemplar',
+              run: () => choose(EditionAction.add, copy),
+            ),
+            (
+              label: 'Alterar capa',
+              run: () => choose(EditionAction.cover, copy),
+            ),
+            (
+              label: 'Organizar e emprestar',
+              run: () => choose(EditionAction.organize, copy),
+            ),
+            (
+              label: 'Histórico e valores',
+              run: () => choose(EditionAction.history, copy),
+            ),
+            (
+              label: 'Acompanhar leitura desta obra',
+              run: () => choose(EditionAction.reading, copy),
+            ),
+            if (api != null)
+              (
+                label: 'Compartilhamento da capa',
+                run: () => _showCoverStatus(context, api, edition.id),
               ),
+            (
+              label: 'Mover para a lixeira',
+              run: () => choose(EditionAction.archive, copy),
             ),
-            edit: () => choose(EditionAction.edit),
-            editCover: () => choose(EditionAction.cover),
-            coverStatus: accountId != null && !edition.isPrivate
-                ? _coverStatus(context, edition.id)
-                : null,
-          ),
-          const SizedBox(height: 12),
-          if (accountId case final owner?)
-            BookReadingProfile(
-              storageId: 'account:$owner:${edition.id}',
-              openReading: () => choose(EditionAction.reading),
-            )
-          else
-            OutlinedButton.icon(
-              onPressed: () => choose(EditionAction.reading),
-              icon: const Icon(Icons.menu_book_outlined),
-              label: const Text('Acompanhar leitura desta obra'),
-            ),
-          if (accountId case final owner?)
-            BookReview(
+          ],
+        );
+      },
+      reading: owner == null
+          ? const SizedBox.shrink()
+          : BookReadingProfile(storageId: 'account:$owner:${edition.id}'),
+      review: owner == null
+          ? null
+          : BookReview(
               key: ValueKey('account:$owner:${edition.id}'),
               storageId: 'account:$owner:${edition.id}',
               accountId: owner,
               editionId: edition.id,
             ),
-          const SizedBox(height: 18),
-          const Divider(height: 16),
-          Text('Exemplares (${copies.length})', style: text.titleLarge),
-          for (final (i, copy) in copies.indexed)
-            Card(
-              child: ListTile(
-                title: Text('Exemplar ${i + 1}'),
-                subtitle: Text(copy.shelf ?? 'Sem estante'),
-                trailing: PopupMenuButton<EditionAction>(
-                  tooltip: 'Ações do exemplar ${i + 1}',
-                  icon: Icon(
-                    Icons.more_horiz,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  onSelected: (action) => choose(action, copy),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: EditionAction.edit,
-                      child: Text('Editar exemplar'),
-                    ),
-                    PopupMenuItem(
-                      value: EditionAction.organize,
-                      child: Text('Organizar e emprestar'),
-                    ),
-                    PopupMenuItem(
-                      value: EditionAction.history,
-                      child: Text('Histórico e valores'),
-                    ),
-                    PopupMenuItem(
-                      value: EditionAction.archive,
-                      child: Text('Mover para a lixeira'),
-                    ),
-                  ],
-                ),
-                onTap: () => choose(EditionAction.edit, copy),
-              ),
-            ),
-          OutlinedButton.icon(
-            onPressed: () => choose(EditionAction.add),
-            icon: const Icon(Icons.add),
-            label: const Text('Adicionar exemplar'),
-          ),
-          const Divider(height: 24),
-          ExpansionTile(
-            title: const Text('Dados da edição'),
-            children: [
-              ListTile(title: Text(edition.label)),
-              if (edition.publisher != null)
-                ListTile(title: Text(edition.publisher!)),
-              if (edition.isbn != null)
-                ListTile(title: Text('ISBN ${edition.isbn}')),
-              ListTile(
-                title: const Text('Origem dos metadados'),
-                subtitle: Text(switch (edition.metadataOrigin) {
-                  'external' when edition.metadataSources.isNotEmpty =>
-                    edition.metadataSources
-                        .map(_metadataSourceLabel)
-                        .join(', '),
-                  'manual' => 'Cadastro preenchido manualmente.',
-                  _ => 'Origem não registrada para esta edição.',
-                }),
-              ),
-              const ListTile(
-                title: Text(
-                  'Alterações no catálogo são enviadas para análise.',
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      editionDetails: [
+        if (edition.label.isNotEmpty) edition.label,
+        ?edition.publisher,
+        if (edition.isbn case final isbn?) 'ISBN $isbn',
+        switch (edition.metadataOrigin) {
+          'external' when edition.metadataSources.isNotEmpty =>
+            'Origem: ${edition.metadataSources.map(_metadataSourceLabel).join(', ')}',
+          'manual' => 'Cadastro preenchido manualmente.',
+          _ => 'Origem não registrada para esta edição.',
+        },
+        'Alterações no catálogo são enviadas para análise.',
+      ],
     );
   }
 }

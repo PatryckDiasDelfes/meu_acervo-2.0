@@ -1,3 +1,7 @@
+import 'package:meu_acervo/features/collection/presentation/pages/edition_details_page.dart';
+import 'package:meu_acervo/features/guest_library/presentation/pages/book_details_page.dart';
+import 'package:meu_acervo/shared/widgets/book_details_screen.dart';
+
 import 'package:meu_acervo/features/collection/data/offline_library.dart';
 import 'package:meu_acervo/features/contributions/domain/repositories/contributions_repository.dart';
 import 'package:mockito/mockito.dart' show when;
@@ -109,6 +113,107 @@ class _NoCover implements CoverRepository {
 }
 
 void main() {
+  testWidgets('detalhes compartilham layout e menu aponta ao exemplar certo', (
+    tester,
+  ) async {
+    final guest = GuestLibrary(() async => throw StateError('offline'));
+    final preview = CoverPreviewsController(_NoCover());
+    addTearDown(preview.dispose);
+    const edition = Edition(
+      id: 'edition',
+      title: 'Edição de teste',
+      workId: 'work',
+      category: Category.book,
+      label: 'Primeira',
+      isPrivate: true,
+    );
+    final api = _WorkspaceApi();
+    Offset? firstPosition;
+
+    for (final connected in [false, true]) {
+      Object? result;
+      final page = connected
+          ? MultiProvider(
+              providers: [
+                Provider<AcervoApi>.value(value: api),
+                ChangeNotifierProvider.value(value: preview),
+              ],
+              child: EditionDetailsPage([
+                for (var i = 1; i <= 2; i++)
+                  Copy(
+                    id: '$i',
+                    ordinal: i,
+                    quantity: 2,
+                    edition: edition,
+                    shelf: 'Sala',
+                  ),
+              ], accountId: 'test'),
+            )
+          : BookDetailsPage(guest, [
+              for (var i = 1; i <= 2; i++)
+                GuestCopy(
+                  id: '$i',
+                  title: edition.title,
+                  author: '',
+                  location: 'Sala',
+                ),
+            ]);
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(connected),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async {
+                  result = await Navigator.push<Object>(
+                    context,
+                    MaterialPageRoute(builder: (_) => page),
+                  );
+                },
+                child: const Text('Abrir detalhes'),
+              ),
+            ),
+          ),
+        ),
+      );
+      Future<void> tap(String label) async {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      await tap('Abrir detalhes');
+      expect(find.byType(BookDetailsScreen), findsOneWidget);
+      final action = find.widgetWithText(FilledButton, 'Editar livro');
+      expect(action, findsOneWidget);
+      final position = tester.getTopLeft(action);
+      firstPosition ??= position;
+      expect(position, firstPosition);
+      expect(find.text('Adicionar exemplar'), findsNothing);
+      await tap('Editar livro');
+      if (connected) {
+        expect((result as EditionChoice).copy.id, '1');
+        expect((result as EditionChoice).action, EditionAction.edit);
+      } else {
+        expect((result as CopyChoice).copy.id, '1');
+        expect((result as CopyChoice).action, CopyAction.edit);
+      }
+
+      await tap('Abrir detalhes');
+      final menu = find.byTooltip('Ações do exemplar 2');
+      await tester.ensureVisible(menu);
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      expect(find.text('Adicionar exemplar'), findsOneWidget);
+      await tap('Editar exemplar');
+      if (connected) {
+        expect((result as EditionChoice).copy.id, '2');
+      } else {
+        expect((result as CopyChoice).copy.id, '2');
+      }
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   for (final populated in [false, true]) {
     testWidgets(
       'visitante e conta usam a mesma tela, ações e posições (com livros: $populated)',
@@ -222,6 +327,8 @@ void main() {
             when(repo.copies('account', null, 0, editionId: 'edition'))
                 .thenAnswer((_) async => c.collection!);
             await tester.tap(find.text('Aurora'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.byTooltip('Ações do exemplar 1'));
             await tester.pumpAndSettle();
             await tester.tap(find.text('Alterar capa'));
             await tester.pumpAndSettle();
