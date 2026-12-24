@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../widgets/rejected_move_dialog.dart';
 import 'sync_page.dart';
 import '../widgets/connected_book_form.dart';
@@ -79,6 +81,13 @@ class _WorkspacePageState extends State<WorkspacePage>
       builder: (_) {
         final dialog = ManualEditionDialog(
           suggestion: suggestion,
+          saveCover: (edition, bytes) async {
+            await _controller.api.request(
+              'catalog/editions/${edition.id}/cover',
+              body: {'data': base64Encode(bytes)},
+            );
+            if (mounted) _controller.coverPreviews.invalidate(edition.id);
+          },
           initialIsbn: initialIsbn ?? _controller.isbnFromQuery,
           initialCategory: suggestion == null ? null : library.searchCategory,
         );

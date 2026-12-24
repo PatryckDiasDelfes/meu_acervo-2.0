@@ -19,6 +19,8 @@ void main() {
         GuestCopy(
           id: 'new',
           title: 'Dólar',
+          publisher: 'Editora de teste',
+          editionLabel: '2ª edição',
           author: '',
           location: '',
           inventory: Inventory(paid: 123450, paidCurrency: BookCurrency.usd),
@@ -29,6 +31,8 @@ void main() {
       expect(restored[1].inventory.paidCurrency, BookCurrency.usd);
       expect(restored[1].inventory.valueCurrency, BookCurrency.brl);
       expect(restored[1].inventory.paid, 123450);
+      expect(restored[1].publisher, 'Editora de teste');
+      expect(restored[1].editionLabel, '2ª edição');
     },
   );
 

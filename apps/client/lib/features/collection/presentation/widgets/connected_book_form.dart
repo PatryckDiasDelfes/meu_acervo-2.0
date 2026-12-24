@@ -127,9 +127,11 @@ class _ConfirmConnectedBookState extends State<_ConfirmConnectedBook> {
     if (isbn != null) {
       final found = await RestLibraryRepository(widget.api)
           .search(isbn, null, 0);
-      final exact = found.items
-          .where((edition) => isbn13(edition.isbn ?? '') == isbn)
-          .firstOrNull;
+      final exact = found.items.where((edition) {
+        return isbn13(edition.isbn ?? '') == isbn &&
+            (book.editionLabel.isEmpty || book.editionLabel == edition.label) &&
+            (book.publisher.isEmpty || book.publisher == edition.publisher);
+      }).firstOrNull;
       if (exact != null) return exact;
     }
     return RestContributionsRepository(
@@ -141,8 +143,8 @@ class _ConfirmConnectedBookState extends State<_ConfirmConnectedBook> {
       author: book.author,
       category: Category.book,
       isbn: book.isbn,
-      label: 'Edição',
-      publisher: '',
+      label: book.editionLabel.isEmpty ? 'Edição' : book.editionLabel,
+      publisher: book.publisher,
     );
   }
 

@@ -35,8 +35,9 @@ void main() {
         (req) async => switch (req.url.host) {
           'openlibrary.org' => http.Response('', 429),
           'brasilapi.com.br' => http.Response(
-            '{"isbn":"9788595084742","title":"Teste","authors":["A"]}',
+            '{"isbn":"9788595084742","title":"Teste","authors":["A"],"publisher":"Cais Editorial","edition":"2ª edição"}',
             200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
           ),
 
           _ => throw StateError('Fonte inesperada'),
@@ -46,6 +47,8 @@ void main() {
     final result = await lookup.lookup('978-85-9508-474-2');
     expect(result?.author, 'A');
     expect(result?.title, 'Teste');
+    expect(result?.publisher, 'Cais Editorial');
+    expect(result?.editionLabel, '2ª edição');
     lookup.close();
   });
   test('centavos exatos, lacunas de série e cópias duplicadas', () {

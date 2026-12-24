@@ -1,3 +1,5 @@
+import '../../../catalog/presentation/widgets/isbn_review.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../catalog/data/book_lookup.dart';
@@ -8,6 +10,9 @@ class BookIdentityFields extends StatelessWidget {
     super.key,
     required this.title,
     required this.author,
+    required this.publisher,
+    required this.editionLabel,
+    required this.review,
     required this.code,
     required this.readOnly,
     required this.originalIsbn,
@@ -15,8 +20,8 @@ class BookIdentityFields extends StatelessWidget {
     required this.hint,
     required this.search,
   });
-  final TextEditingController title, author, code;
-  final bool readOnly, loading;
+  final TextEditingController title, author, code, publisher, editionLabel;
+  final bool readOnly, loading, review;
   final String? originalIsbn, hint;
   final Future<void> Function() search;
   @override
@@ -59,7 +64,14 @@ class BookIdentityFields extends StatelessWidget {
           onPressed: loading ? null : search,
           child: Text(loading ? 'Buscando…' : 'Buscar autor, título e capa'),
         ),
-        if (hint != null) Semantics(liveRegion: true, child: Text(hint!)),
+        if (review)
+          IsbnReview({
+            'Autor': author,
+            'Editora': publisher,
+            'Edição': editionLabel,
+          }),
+        if (!review && hint != null)
+          Semantics(liveRegion: true, child: Text(hint!)),
       ],
       const SizedBox(height: 10),
       TextFormField(
@@ -76,6 +88,34 @@ class BookIdentityFields extends StatelessWidget {
         readOnly: readOnly,
         maxLength: 200,
         decoration: const InputDecoration(labelText: 'Autor'),
+      ),
+      if (!readOnly && review)
+        BookEditorialFields(editionLabel: editionLabel, publisher: publisher),
+    ],
+  );
+}
+
+class BookEditorialFields extends StatelessWidget {
+  const BookEditorialFields({
+    super.key,
+    required this.editionLabel,
+    required this.publisher,
+  });
+
+  final TextEditingController editionLabel, publisher;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      TextFormField(
+        controller: editionLabel,
+        maxLength: 120,
+        decoration: const InputDecoration(labelText: 'Identificação da edição'),
+      ),
+      TextFormField(
+        controller: publisher,
+        maxLength: 160,
+        decoration: const InputDecoration(labelText: 'Editora'),
       ),
     ],
   );

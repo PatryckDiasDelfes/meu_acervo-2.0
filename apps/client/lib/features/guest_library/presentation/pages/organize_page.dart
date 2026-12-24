@@ -3,51 +3,11 @@ import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/guest_library.dart';
-import '../controllers/inventory_controller.dart';
 import '../controllers/organizer.dart';
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
 
-class SummaryPage extends StatelessWidget {
-  const SummaryPage(this.copies, {super.key});
-  final List<GuestCopy> copies;
-  @override
-  Widget build(BuildContext context) {
-    final report = InventoryReport(copies);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Resumo do acervo')),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          Text(
-            '${copies.length} exemplares',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          ListTile(
-            title: const Text('Investimento registrado'),
-            subtitle: Text(report.paid.display),
-          ),
-          ListTile(
-            title: Text('Avaliação de ${report.valued} exemplares'),
-            subtitle: Text(report.value.display),
-          ),
-          const Divider(),
-          Text(
-            'Volumes faltantes',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const Text(
-            'Sem total informado, são considerados os volumes até o maior cadastrado.',
-          ),
-          if (report.missing.isEmpty)
-            const Text('Informe série e volume ao editar um exemplar.'),
-          for (final entry in report.missing.entries)
-            ListTile(title: Text(entry.key), subtitle: Text(entry.value)),
-        ],
-      ),
-    );
-  }
-}
+export 'summary_page.dart';
 
 class OrganizePage extends StatefulWidget {
   const OrganizePage(this.controller, {super.key});

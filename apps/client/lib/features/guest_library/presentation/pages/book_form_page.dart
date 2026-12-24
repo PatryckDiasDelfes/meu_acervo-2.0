@@ -124,6 +124,8 @@ class _BookFormPageState extends State<BookFormPage> {
       recovered = true;
       _title.text = data.title;
       _author.text = data.author;
+      _publisher.text = data.publisher;
+      _editionLabel.text = data.editionLabel;
       code.text = data.isbn;
       await _loadShelves(
         _destination,
@@ -148,6 +150,8 @@ class _BookFormPageState extends State<BookFormPage> {
           inventory: meta.result,
           title: _title.text,
           author: _author.text,
+          publisher: _publisher.text,
+          editionLabel: _editionLabel.text,
           location: _location.text,
           isbn: code.text,
         ))
@@ -234,6 +238,9 @@ class _BookFormPageState extends State<BookFormPage> {
       }
       if (_title.text.isEmpty) _title.text = found.title;
       if (_author.text.isEmpty) _author.text = found.author;
+      if (_publisher.text.isEmpty) _publisher.text = found.publisher;
+      if (_editionLabel.text.isEmpty) _editionLabel.text = found.editionLabel;
+      _reviewedIsbn = isbn;
 
       hint = 'Confira os dados antes de salvar.';
     });
@@ -242,6 +249,15 @@ class _BookFormPageState extends State<BookFormPage> {
   late String _condition = widget.copy?.condition ?? '';
   int _quantity = 1;
   late final _title = TextEditingController(text: widget.original?.title);
+  String? _reviewedIsbn;
+  bool get _hasReview =>
+      _reviewedIsbn != null && _reviewedIsbn == validIsbn(code.text);
+  late final _publisher = TextEditingController(
+    text: widget.original?.publisher,
+  );
+  late final _editionLabel = TextEditingController(
+    text: widget.original?.editionLabel,
+  );
   late final _author = TextEditingController(text: widget.original?.author);
   late final _location = TextEditingController(
     text: widget.locations.contains(widget.copy?.location)
@@ -257,6 +273,8 @@ class _BookFormPageState extends State<BookFormPage> {
     code.dispose();
     _title.dispose();
     _author.dispose();
+    _publisher.dispose();
+    _editionLabel.dispose();
     _location.dispose();
     super.dispose();
   }
@@ -326,6 +344,9 @@ class _BookFormPageState extends State<BookFormPage> {
               BookIdentityFields(
                 title: _title,
                 author: _author,
+                publisher: _publisher,
+                editionLabel: _editionLabel,
+                review: _hasReview,
                 code: code,
                 readOnly: widget.seed != null,
                 originalIsbn: widget.copy?.isbn,
@@ -343,6 +364,7 @@ class _BookFormPageState extends State<BookFormPage> {
                 code: code,
                 title: _title,
                 author: _author,
+                publisher: _publisher,
                 pick: _pick,
                 choose: _choose,
                 photograph: photograph,
@@ -385,6 +407,17 @@ class _BookFormPageState extends State<BookFormPage> {
                 loading: _loadingShelves,
                 onChanged: (value) => setState(() => _location.text = value),
               ),
+              if (widget.seed == null && !_hasReview)
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: const Text('Edição e editora'),
+                  children: [
+                    BookEditorialFields(
+                      editionLabel: _editionLabel,
+                      publisher: _publisher,
+                    ),
+                  ],
+                ),
               ExpansionTile(
                 title: const Text('Inventário'),
                 leading: const Icon(Icons.inventory_2_outlined),
@@ -442,6 +475,8 @@ class _BookFormPageState extends State<BookFormPage> {
                       condition: _condition,
                       title: _title.text.trim(),
                       author: _author.text.trim(),
+                      publisher: _publisher.text.trim(),
+                      editionLabel: _editionLabel.text.trim(),
                       location: _location.text,
                     ),
                   ));

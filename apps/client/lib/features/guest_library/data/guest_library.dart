@@ -23,6 +23,8 @@ class GuestCopy {
     required this.location,
     this.inventory = const Inventory(),
     this.isbn = '',
+    this.publisher = '',
+    this.editionLabel = '',
     this.condition = '',
   });
 
@@ -31,7 +33,7 @@ class GuestCopy {
   final String title;
   final String author;
   final String location;
-  final String isbn;
+  final String isbn, publisher, editionLabel;
   final String condition;
 
   String get editionKey => isbn.isNotEmpty
@@ -44,6 +46,8 @@ class GuestCopy {
     title: row['title'] as String,
     author: row['author'] as String,
     isbn: row['isbn'] as String? ?? '',
+    publisher: row['publisher'] as String? ?? '',
+    editionLabel: row['editionLabel'] as String? ?? '',
     condition: row['condition'] as String? ?? '',
     location: row['location'] as String,
   );
@@ -55,6 +59,8 @@ class GuestCopy {
     'author': author,
     'location': location,
     'isbn': isbn,
+    if (publisher.isNotEmpty) 'publisher': publisher,
+    if (editionLabel.isNotEmpty) 'editionLabel': editionLabel,
     'condition': condition,
   };
 }
@@ -178,6 +184,8 @@ class GuestLibrary {
     int quantity = 1,
     Uint8List? coverBytes,
     String isbn = '',
+    String? publisher,
+    String? editionLabel,
     String condition = '',
     required String title,
     required String author,
@@ -225,6 +233,8 @@ class GuestLibrary {
       author: author.trim(),
       location: location.trim(),
       isbn: isbn.trim(),
+      publisher: publisher?.trim() ?? previous?.publisher ?? '',
+      editionLabel: editionLabel?.trim() ?? previous?.editionLabel ?? '',
       condition: condition.trim(),
     );
     if (id == null) {
