@@ -209,10 +209,7 @@ class _LibraryHeaderState extends State<LibraryHeader> {
             onFieldSubmitted: submit,
             onChanged: (text) {
               timer?.cancel();
-              timer = Timer(
-                _searchDebounce,
-                () => submit(text),
-              );
+              timer = Timer(_searchDebounce, () => submit(text));
             },
           ),
           const SizedBox(height: 8),
