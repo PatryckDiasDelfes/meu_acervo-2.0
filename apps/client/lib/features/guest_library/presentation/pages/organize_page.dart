@@ -7,7 +7,6 @@ import '../controllers/organizer.dart';
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
 
-
 export 'summary_page.dart';
 
 class OrganizePage extends StatefulWidget {
