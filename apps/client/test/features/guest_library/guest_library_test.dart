@@ -335,5 +335,13 @@ void main() {
 
     expect(loaded.single.id, saved.single.id);
     expect(loaded.single.workId, 'work-one-piece');
+    expect(loaded.single.editionKey, 'isbn:9788512345678');
+    final edited = await reopened.save(
+      id: loaded.single.id,
+      title: loaded.single.title,
+      author: loaded.single.author,
+      location: loaded.single.location,
+    );
+    expect(edited.single.workId, 'work-one-piece');
   });
 }
