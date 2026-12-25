@@ -15,6 +15,12 @@ abstract interface class Organizer {
     Set<String> ids,
     String condition,
   );
+  Future<UndoOrganization> updateSeriesSelected(
+    Set<String> ids,
+    String series,
+    int volume,
+    int total,
+  );
   Future<UndoOrganization> moveSelected(
     String target,
     Set<String> ids,
