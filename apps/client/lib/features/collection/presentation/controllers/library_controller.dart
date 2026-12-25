@@ -22,8 +22,15 @@ class LibraryController extends ChangeNotifier {
   final LibraryDisplayController? display;
   final String accountId;
   String filter = '';
+  String? shelfFilter;
+  bool descending = false;
 
   final LibraryRepository repository;
+
+  void setBrowseOptions({required String? shelf, required bool descending}) {
+    shelfFilter = shelf?.trim().isEmpty == true ? null : shelf;
+    this.descending = descending;
+  }
 
   List<Acervo> acervos = const [];
   Acervo? selected;
@@ -148,6 +155,8 @@ class LibraryController extends ChangeNotifier {
         collectionCategory,
         offset,
         query: LibrarySearch.normalize(filter),
+        shelf: shelfFilter,
+        descending: descending,
       );
       if (version != _collectionVersion) return;
       final canReuseGroups = append && identical(collection, _groupSource);
