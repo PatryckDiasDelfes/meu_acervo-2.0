@@ -21,6 +21,21 @@ void main() {
     expect(LibraryGrouping.key(editionId: 'e2'), 'edition:e2');
   });
 
+  test('prioriza ISBN e normaliza a identidade da edição nos dois modos', () {
+    expect(
+      LibraryGrouping.editionKey(
+        isbn: '978-85 123', title: 'Título', author: 'Autor', editionId: 'e1',
+      ),
+      'isbn:97885123',
+    );
+    expect(
+      LibraryGrouping.editionKey(
+        title: ' Título ', author: ' Autor ', editionId: 'e1',
+      ),
+      'work-edition:título|autor',
+    );
+  });
+
   test('agrupa sem fundir ou perder exemplares', () {
     final groups = LibraryGrouping.groupBy([
       'c1',
