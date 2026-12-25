@@ -120,7 +120,7 @@ class ReadingController extends ChangeNotifier {
         day: day,
       );
       progress = result.progress;
-      await _loadPages();
+      pages = result.pages;
     });
   }
 
