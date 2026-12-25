@@ -249,3 +249,19 @@ Próxima etapa: implementar leitura com fallback para `acquisition_history`, inc
 **Cobertura adicionada:** teste de integração da API para isolamento entre contas, gravação em lote, repetição idempotente, conflito por versão obsoleta, leitura do inventário, sincronização e preservação de valores/eventos de aquisição.
 
 **Ainda não entregue:** undo por nova transição, integração do cliente Flutter (visitante e autenticado), fila offline/reconciliação e teste real com migração aplicada. A CI deve validar build/typecheck e os testes; o teste com PostgreSQL/Supabase configurado é necessário para provar a execução transacional de ponta a ponta.
+
+
+## 7.10 F2 — cliente visitante, conta e fila offline
+
+**Fluxo compartilhado de edição em massa implementado; validação automatizada ainda pendente.**
+
+- A tela Organizar ganhou a ação **Editar série e volumes**, com série, volume, total opcional, validação de faixa e confirmação.
+- O contrato compartilhado `Organizer` permite a mesma ação no visitante e na conta autenticada.
+- Visitante: a operação persiste localmente sem criar evento no histórico de aquisição; incrementa versão local e permite desfazer somente se a versão ainda for a esperada.
+- Conta autenticada: usa o endpoint versionado. Quando o cliente está offline, a `OfflineLibrary` aplica a alteração otimista no cofre local, persiste a operação na fila e reconcilia os IDs locais após o cadastro remoto.
+- A sincronização identifica a operação como **Editar séries e volumes**. Em conflito 409, a operação fica preservada na fila e pode ser descartada pela ação de recuperação existente, seguida de atualização do estado remoto.
+- O limite visual de seleção do visitante foi alinhado ao máximo de 100 exemplares do endpoint.
+
+**Testes adicionados:** persistência visitante, preservação de preço/origem/data/histórico, incremento de versão, desfazer e rejeição de versão obsoleta; teste de tela para o fluxo de edição/desfazer; teste offline para fila, atualização local e conflito por versão.
+
+**Pendências antes de concluir F2:** CI completa no commit final; integração com PostgreSQL/Supabase após aplicar migrações em ambiente de teste; revisão do diff de ponta a ponta; validar Android físico e os cenários de conflito/reconexão. O APK de homologação continua reservado para o fim do plano.
