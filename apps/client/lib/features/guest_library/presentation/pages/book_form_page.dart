@@ -367,6 +367,7 @@ class _BookFormPageState extends State<BookFormPage> {
       quantity: _quantity,
       book: GuestCopy(
         id: widget.copy?.id ?? '',
+        workId: widget.original?.workId,
         isbn: validIsbn(code.text) ?? code.text.trim(),
         inventory: meta.result,
         condition: _condition.trim(),
