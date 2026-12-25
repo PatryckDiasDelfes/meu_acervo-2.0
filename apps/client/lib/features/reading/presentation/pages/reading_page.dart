@@ -196,6 +196,10 @@ class _ReadingPageState extends State<ReadingPage> {
                   isToday: c.day == pageMeterDay(),
                   showHistory: widget.meterOnly,
                   selectedDay: c.day,
+                  calendarMonth: c.historyStart,
+                  onChangeMonth: widget.meterOnly
+                      ? (month) => _controller.changeMonth(month)
+                      : null,
                   onSelectDay: widget.meterOnly
                       ? (day) => _controller.changeDay(DateTime.parse(day))
                       : null,
