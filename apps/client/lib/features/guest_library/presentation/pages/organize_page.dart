@@ -130,6 +130,7 @@ class _OrganizePageState extends State<OrganizePage> {
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text('Editar conservação de ${selected.length} exemplares'),
+        scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
