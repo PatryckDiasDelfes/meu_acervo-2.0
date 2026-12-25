@@ -83,6 +83,40 @@ class BookListController implements Organizer {
     };
   }
 
+
+  @override
+  Future<UndoOrganization> updateSeriesSelected(
+    Set<String> ids,
+    String series,
+    int volume,
+    int total,
+  ) async {
+    final collection = selected.id;
+    final previous = await library.setCopySeriesMetadata(collection, {
+      for (final id in ids) id: {
+        'series': series,
+        'volume': volume,
+        'total': total,
+      },
+    });
+    await load();
+    return () async {
+      await library.setCopySeriesMetadata(
+        collection,
+        previous.map((id, values) => MapEntry(id, {
+          'series': values['series'],
+          'volume': values['volume'],
+          'total': values['total'],
+        })),
+        expectedVersions: {
+          for (final entry in previous.entries)
+            entry.key: entry.value['expectedVersion'] as int,
+        },
+      );
+      if (selected.id == collection) await load();
+    };
+  }
+
   BookListController(this.library, {LibraryDisplayController? display})
     : display =
           display ?? LibraryDisplayController(DisplayPreferences('guest'));
