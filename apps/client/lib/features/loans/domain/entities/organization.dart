@@ -25,6 +25,22 @@ class Loan {
   final String state;
   final bool isLender;
   final DateTime? dueAt;
+
+  DateTime? get dueDate => dueAt == null
+      ? null
+      : DateTime(dueAt!.year, dueAt!.month, dueAt!.day);
+
+  int get daysOverdue {
+    if (state != 'borrowed' && state != 'return_requested') return 0;
+    final due = dueDate;
+    if (due == null) return 0;
+    final today = DateTime.now();
+    final todayDate = DateTime(today.year, today.month, today.day);
+    final difference = todayDate.difference(due).inDays;
+    return difference > 0 ? difference : 0;
+  }
+
+  bool get isOverdue => daysOverdue > 0;
 }
 
 class LoanNotification {
