@@ -89,10 +89,18 @@ class GuestLibrary {
   String _coverId(String key) => 'cover-${sha256.convert(utf8.encode(key))}';
   Future<Uint8List?> cover(String key) async {
     final exact = await _readCover(key);
-    if (exact != null || !key.startsWith('isbn:')) return exact;
-    final isbn = key.substring(5);
-    final alternate = isbn.length == 10 ? isbn13(isbn) : isbn10(isbn);
-    return alternate == null ? null : _readCover('isbn:$alternate');
+    if (exact != null) return exact;
+    if (key.startsWith('isbn:')) {
+      final isbn = key.substring(5);
+      final alternate = isbn.length == 10 ? isbn13(isbn) : isbn10(isbn);
+      return alternate == null ? null : _readCover('isbn:$alternate');
+    }
+    // Older snapshots used the raw JSON tuple as the cover-cache key.
+    // The shared edition identity adds a namespace, so keep old covers readable.
+    if (key.startsWith('work-edition:')) {
+      return _readCover(key.substring('work-edition:'.length));
+    }
+    return null;
   }
 
   Future<Uint8List?> _readCover(String key) {
