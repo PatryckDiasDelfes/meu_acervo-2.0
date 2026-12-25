@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Canonical grouping precedence shared by local and authenticated libraries.
 /// A catalog work identity wins over a free-text series label. If neither is
 /// known, editions remain isolated rather than being merged by title guesses.
@@ -31,7 +33,7 @@ abstract final class LibraryGrouping {
     final normalizedTitle = title.trim().toLowerCase();
     final normalizedAuthor = (author ?? '').trim().toLowerCase();
     if (normalizedTitle.isNotEmpty || normalizedAuthor.isNotEmpty) {
-      return 'work-edition:$normalizedTitle|$normalizedAuthor';
+      return 'work-edition:${jsonEncode([normalizedTitle, normalizedAuthor])}';
     }
     return 'edition:$editionId';
   }
