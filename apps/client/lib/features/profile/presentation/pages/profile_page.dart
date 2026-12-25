@@ -31,6 +31,16 @@ class ProfilePage extends StatelessWidget {
 class _ProfileContent extends StatelessWidget {
   const _ProfileContent();
 
+  Future<void> _openAccountSettings(
+    BuildContext context,
+    SocialController social,
+  ) async {
+    await context.push('/conta');
+    if (context.mounted) {
+      await social.loadProfileIdentity();
+    }
+  }
+
   Future<void> _editFeatured(
     BuildContext context,
     SocialController social,
@@ -119,7 +129,7 @@ class _ProfileContent extends StatelessWidget {
                       ],
                       const SizedBox(height: 12),
                       FilledButton.tonalIcon(
-                        onPressed: () => context.push('/conta'),
+                        onPressed: () => _openAccountSettings(context, social),
                         icon: const Icon(LucideIcons.userRound),
                         label: const Text('Gerenciar perfil e conta'),
                       ),

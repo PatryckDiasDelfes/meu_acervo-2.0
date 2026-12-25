@@ -69,6 +69,7 @@ jobs:
         if: failure()
         run: |
           for file in \
+            test/core/performance/frames_test.dart \
             lib/features/epub/controllers/reader/epub_reader_controls_controller.dart \
             lib/features/epub/controllers/reader/epub_reader_system_controller.dart \
             lib/features/epub/pages/epub_reader_page.dart \
@@ -92,6 +93,8 @@ jobs:
             lib/features/catalog/presentation/widgets/cover_options.dart \
             lib/features/collection/presentation/pages/sync_page.dart \
             test/features/collection/sync_diagnostic_test.dart \
+            test/features/collection/connected_book_edit_test.dart \
+            test/features/settings/book_currency_settings_test.dart \
             lib/features/collection/presentation/widgets/catalog_panel.dart \
             lib/features/contributions/data/datasources/contributions_remote_datasource.dart \
             lib/features/contributions/presentation/pages/contribution_page.dart \

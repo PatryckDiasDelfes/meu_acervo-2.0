@@ -4,10 +4,98 @@ import 'package:meu_acervo/shared/widgets/library_book_card.dart';
 import 'package:meu_acervo/shared/widgets/book_details_header.dart';
 import 'package:meu_acervo/shared/widgets/book_cover_placeholder.dart';
 import 'package:meu_acervo/shared/widgets/library_view.dart';
+import 'package:meu_acervo/shared/widgets/library_screen.dart';
 import 'package:meu_acervo/shared/widgets/library_notice.dart';
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 
 void main() {
+  testWidgets('busca aguarda a pausa de digitação e consolida consultas', (
+    tester,
+  ) async {
+    final queries = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LibraryHeader(
+            status: 'Acervo local',
+            collections: const {'main': 'Meu Acervo'},
+            selected: 'main',
+            count: 3,
+            select: (_) {},
+            create: () {},
+            batch: null,
+            organize: null,
+            summary: null,
+            empty: false,
+            searchable: true,
+            query: '',
+            search: queries.add,
+            shelves: const [],
+            shelf: null,
+            filter: (_) {},
+            descending: false,
+            sort: () {},
+            grid: false,
+            toggle: () {},
+            columns: 2,
+            resize: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField), 'O Hobbit');
+    await tester.pump(const Duration(milliseconds: 299));
+    expect(queries, isEmpty);
+
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(queries, ['O Hobbit']);
+  });
+
+  testWidgets('reinicia a espera quando a pessoa continua digitando', (
+    tester,
+  ) async {
+    final queries = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LibraryHeader(
+            status: 'Acervo local',
+            collections: const {'main': 'Meu Acervo'},
+            selected: 'main',
+            count: 3,
+            select: (_) {},
+            create: () {},
+            batch: null,
+            organize: null,
+            summary: null,
+            empty: false,
+            searchable: true,
+            query: '',
+            search: queries.add,
+            shelves: const [],
+            shelf: null,
+            filter: (_) {},
+            descending: false,
+            sort: () {},
+            grid: false,
+            toggle: () {},
+            columns: 2,
+            resize: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    final field = find.byType(TextFormField);
+    await tester.enterText(field, 'O Hob');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.enterText(field, 'O Hobbit');
+    await tester.pump(const Duration(milliseconds: 299));
+    expect(queries, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(queries, ['O Hobbit']);
+  });
   test('subtítulo agrupa exemplares sem atribuir estante única ao grupo', () {
     expect(
       bookSubtitle(author: ' Ana ', copies: 2, shelf: 'Sala'),

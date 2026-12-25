@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -54,6 +55,34 @@ void main() {
     expect(moved.id, first.id);
     expect(moved.location, 'A');
     expect(moved.condition, 'Bom');
+  });
+
+  test('persiste bytes da capa no cadastro e na edição após reabrir', () async {
+    final library = GuestLibrary.local();
+    final bytes = Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]);
+    var copies = await library.save(
+      title: 'Livro com capa',
+      author: 'Autora',
+      location: '',
+      isbn: '9788535914849',
+      coverBytes: bytes,
+    );
+    final key = copies.single.editionKey;
+    expect(await library.cover(key), bytes);
+
+    await Hive.close();
+    final reopened = GuestLibrary.local();
+    expect(await reopened.cover(key), bytes);
+    copies = await reopened.save(
+      id: copies.single.id,
+      title: 'Livro com capa revisado',
+      author: 'Autora',
+      location: '',
+      isbn: '9788535914849',
+      coverBytes: Uint8List.fromList([1, 2, 3, 4]),
+    );
+    expect(copies.single.title, 'Livro com capa revisado');
+    expect(await reopened.cover(key), [1, 2, 3, 4]);
   });
 
   test(

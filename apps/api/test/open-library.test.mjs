@@ -20,6 +20,7 @@ test('consulta todas as fontes e combina metadados sem misturar colaboradores', 
       ['ISBN:' + isbn]: { title: 'One Piece 3 em 1 Vol. 01', authors: [
         { name: 'Eiichiro Oda', role: 'Author' },
         { name: 'Tradutor indevido', role: 'Translator' },
+        { name: 'Outro tradutor indevido', role: 'Author; Tradutor' },
       ] },
     });
     if (url.hostname === 'brasilapi.com.br') return Response.json({

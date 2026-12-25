@@ -31,6 +31,13 @@ enum BookCurrency {
     var raw = input.trim();
     if (raw.startsWith(symbol)) raw = raw.substring(symbol.length).trim();
     if (raw.isEmpty) return 0;
+    // A sequência de dígitos sem separador representa centavos:
+    // "8990" => R$ 89,90. Valores explícitos como "89,90" continuam
+    // sendo interpretados pela parte decimal abaixo.
+    if (RegExp(r'^\d+$').hasMatch(raw)) {
+      if (raw.length > 10) return null;
+      return int.parse(raw);
+    }
     final keyboardDecimal = RegExp(
       '^\\d{1,8}${RegExp.escape(grouping)}\\d{1,2}\$',
     );

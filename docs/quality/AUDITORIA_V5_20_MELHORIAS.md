@@ -1,0 +1,111 @@
+# Auditoria inicial — V5 / Evolução do Meu Acervo 2.0
+
+**Data da auditoria:** 24/12/2026  
+**Branch de trabalho:** `V5`  
+**Base:** `main`  
+**Commit-base:** `18507a0482cc38e8488ac361e7fd84c99c26c53d`  
+**Estado:** auditoria inicial; nenhuma funcionalidade dos 20 itens foi declarada concluída nesta etapa.
+
+## 1. Integridade das branches
+
+- `V5` foi criada a partir de `main`.
+- Comparação GitHub `main...V5`: `identical`, 0 commits à frente e 0 atrás.
+- Comparação GitHub `main...V4`: `identical`, 0 commits à frente e 0 atrás.
+- Nenhuma alteração foi feita em `main` ou `V4`.
+- Não há PRs abertos no repositório no momento desta consulta.
+
+## 2. Base funcional confirmada na main
+
+Os PRs abaixo constam como integrados em `main`:
+
+| PR | Entrega integrada | Relevância para V5 |
+|---|---|---|
+| #58 | Redução de consultas de leitura na lista do acervo | Desempenho e atualização de estado |
+| #59 | Editor de livros reorganizado e compartilhado | Edição e consistência visitante/conta |
+| #60 | Detalhes do livro e menu de exemplares unificados | Consistência visual e ações por exemplar |
+
+Também foram localizados no código da base:
+- Cliente Flutter em `apps/client`, com Android e Web.
+- Rotas e módulos existentes para Home visitante, acervo local, empréstimos, EPUB, perfil e configurações.
+- Tela de configurações já contém entrada para armazenamento.
+- Leitor/biblioteca EPUB e operações de importação já possuem implementação própria.
+- A lista do acervo usa controller e repository, e não deve receber regra de negócio diretamente na página.
+- O `AGENTS.md` exige branches/PRs, preservação de migrações, dados fictícios fora de produção e aprovação do proprietário para publicações ou mudanças irreversíveis.
+
+Esses pontos são evidência de fundações existentes, não prova de que algum dos 20 itens esteja integralmente atendido.
+
+## 3. Inventário dos 20 itens
+
+Legenda:
+- **A inventariar:** ainda precisa de inspeção funcional e de código antes de definir reaproveitamento.
+- **Não iniciado na V5:** nenhum commit de implementação foi feito nesta branch.
+
+### Melhorias visuais
+
+| ID | Escopo | Estado na V5 |
+|---|---|---|
+| V1 | Home editorial | Não iniciado; inventariar a Home autenticada e visitante |
+| V2 | Cartões e capas | Não iniciado; inventariar componentes compartilhados e cache |
+| V3 | Toolbar do Acervo | Não iniciado; inventariar lista/grade, filtros e ações |
+| V4 | Detalhes do livro | Não iniciado; considerar a unificação já integrada no PR #60 |
+| V5 | Biblioteca EPUB | Não iniciado; biblioteca existente localizada |
+| V6 | Acabamento do leitor EPUB | Não iniciado; mapear leitor, controles, temas e acessibilidade |
+| V7 | Paginômetro visual | Não iniciado; mapear dados, cálculos e telas existentes |
+| V8 | Perfil | Não iniciado; página e widgets de perfil existentes |
+| V9 | Configurações | Não iniciado; página existente, incluindo armazenamento |
+| V10 | Sistema de estados | Não iniciado; mapear estados vazios, carregamento, erro e sucesso |
+
+### Melhorias funcionais
+
+| ID | Escopo | Estado na V5 |
+|---|---|---|
+| F1 | Busca inteligente | Não iniciado; mapear busca atual e fontes de catálogo |
+| F2 | Edição em massa | Não iniciado; mapear seleção e operações existentes |
+| F3 | Séries e coleções | Não iniciado; validar modelo Obra/Edição/Exemplar e volumes |
+| F4 | Calendário de leitura | Não iniciado; mapear sessões e progresso |
+| F5 | Empréstimos | Não iniciado; rota/módulo existente, regras e UX a auditar |
+| F6 | Lista de desejos avançada | Não iniciado; verificar recursos atuais e persistência |
+| F7 | Duplicatas | Não iniciado; definir identidade e estratégia sem mesclar exemplares indevidamente |
+| F8 | Exportação e backup | Não iniciado; mapear formatos e fluxos de recuperação existentes |
+| F9 | Histórico | Não iniciado; mapear histórico de exemplares, leitura e empréstimos |
+| F10 | Cartões compartilháveis | Não iniciado; definir dados compartilhados e privacidade antes de implementar |
+
+## 4. Restrições obrigatórias para implementação
+
+1. Preservar o fluxo de cadastro do visitante como referência de experiência; o fluxo autenticado deve oferecer recursos, sequência, campos e validações equivalentes.
+2. Manter persistências independentes para visitante e conta autenticada, com sincronização sem sobrescrita silenciosa.
+3. Um exemplar físico pertence a exatamente um acervo por vez; transferência não pode criar presença simultânea em acervos distintos.
+4. Preservar leitura offline, fila de sincronização, progresso, notas, destaques e dados existentes.
+5. Seguir Feature-First e separar apresentação, controller/caso de uso e dados; páginas devem permanecer abaixo de 500 linhas.
+6. Criar testes de caracterização antes de refatorar fluxos existentes.
+7. Não introduzir migrações, dependências, serviços externos ou alterações de API sem necessidade comprovada e escopo explícito.
+8. Não realizar merge, deploy ou alteração de produção durante esta execução.
+
+## 5. Estado de CI da base
+
+Execução de CI associada ao commit-base: [run 51677668064](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/51677668064).
+
+Na última consulta:
+- API: sucesso.
+- Supabase (lint de banco e testes pgTAP): sucesso.
+- Verificação de segredos: sucesso.
+- Verificação arquitetural: sucesso.
+- Fluxo integrado catálogo/acervo: sucesso.
+- Flutter: formatação, análise, suíte de testes, regressão de navegação/consultas, build Android Debug e AAB Release sem assinatura concluídos com sucesso.
+- Build Web Release: ainda em execução.
+
+Portanto, a CI da base ainda não deve ser registrada como totalmente concluída até o resultado final do job Flutter/Build Web.
+
+## 6. Próxima sequência de trabalho
+
+1. Recuperar e conferir a especificação completa dos 20 itens, incluindo critérios detalhados e priorização. Os títulos acima são o inventário disponível nesta auditoria; não substituem o documento integral.
+2. Mapear os arquivos, widgets, controllers, repositories, rotas e testes existentes para cada item.
+3. Classificar cada item como: já atendido, parcialmente atendido, ausente, bloqueado por decisão de produto ou dependente de outro item.
+4. Criar testes de caracterização para os fluxos afetados.
+5. Implementar em fatias pequenas, com commits e PRs de revisão separados quando isso reduzir risco.
+6. Executar CI em cada entrega. Builds e testes físicos que não puderem ser observados remotamente devem permanecer explicitamente pendentes.
+7. Só propor integração à `main` depois de revisão do diff, CI verde e aceite das pendências de plataforma.
+
+## 7. Limitação desta auditoria
+
+A auditoria foi feita pela API do GitHub e leitura de arquivos/PRs. Não houve clone nem execução de Flutter/Dart neste ambiente. A inspeção de estrutura ainda é parcial; caminhos e comportamentos não confirmados não foram presumidos.

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -25,6 +26,48 @@ class _Organization extends Fake implements OrganizationRepository {
 }
 
 void main() {
+  test('envia bytes da capa ao salvar a edição do exemplar', () async {
+    final writes = <({String path, Map<String, dynamic> body})>[];
+    final api = AcervoApi(
+      'https://test.invalid',
+      MockClient((request) async {
+        if (request.method == 'PUT') {
+          writes.add((path: request.url.path, body: jsonDecode(request.body)));
+        }
+        return http.Response('{}', 200);
+      }),
+      () => 'test',
+    );
+    final editor = ConnectedBookEditController(
+      api: api,
+      organization: _Organization(),
+      collection: 'old',
+      copy: const Copy(
+        id: 'copy',
+        ordinal: 1,
+        quantity: 1,
+        edition: Edition(
+          id: 'edition',
+          workId: 'work',
+          title: 'Livro',
+          category: Category.book,
+          label: 'Primeira',
+        ),
+      ),
+    );
+    final initial = await editor.load();
+    final bytes = [1, 2, 3, 4, 5];
+    await editor.save((
+      book: initial.book,
+      cover: Uint8List.fromList(bytes),
+      destination: 'old',
+      quantity: 1,
+    ));
+    expect(writes, hasLength(1));
+    expect(writes.single.path, endsWith('/catalog/editions/edition/cover'));
+    expect(writes.single.body['data'], base64Encode(bytes));
+  });
+
   test(
     'salva conservação e move exemplar com a estante de origem esperada',
     () async {

@@ -9,6 +9,20 @@ import 'package:meu_acervo/features/settings/presentation/widgets/book_currency_
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('interpreta sequência de dígitos como centavos sem perder entrada decimal explícita', () {
+    expect(BookCurrency.brl.parse('8990'), 8990);
+    expect(BookCurrency.brl.parse('89,90'), 8990);
+    expect(
+      BookCurrency.brl.formatNumber(BookCurrency.brl.parse('8990')!),
+      '89,90',
+    );
+    expect(BookCurrency.brl.parse('899900'), 899900);
+    expect(
+      BookCurrency.brl.formatNumber(BookCurrency.brl.parse('899900')!),
+      '8.999,00',
+    );
+  });
+
   testWidgets('salva a moeda padrão e permite trocar a moeda por valor', (
     tester,
   ) async {
