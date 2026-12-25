@@ -340,6 +340,11 @@ export class CollectionService {
   batchCondition(owner: string, acervo: string, input: BatchConditionInput) {
     return this.database.asUser(owner, async (db) => {
       const items = [...input.items].sort((a, b) => a.id.localeCompare(b.id));
+      const collection = await db.query(
+        'select 1 from collection.acervos where id=$1',
+        [acervo],
+      );
+      if (!collection.rowCount) throw new NotFoundException('Acervo não encontrado.');
       const ids = items.map((item) => item.id.toLowerCase());
       if (new Set(ids).size !== ids.length) {
         throw new BadRequestException('A seleção contém exemplares repetidos.');
