@@ -16,6 +16,8 @@ class PageMeter extends StatelessWidget {
     this.showHistory = false,
     this.selectedDay,
     this.onSelectDay,
+    this.calendarMonth,
+    this.onChangeMonth,
   });
 
   final ReadingPages pages;
@@ -25,6 +27,8 @@ class PageMeter extends StatelessWidget {
   final bool showHistory;
   final String? selectedDay;
   final ValueChanged<String>? onSelectDay;
+  final DateTime? calendarMonth;
+  final ValueChanged<DateTime>? onChangeMonth;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +39,41 @@ class PageMeter extends StatelessWidget {
         ? (pages.today / goal).clamp(0.0, 1.0)
         : 0.0;
     final history = pages.history ?? const [];
-    final highest = history.fold(1, (total, entry) => max(total, entry.pages));
+    final recentHistory = history.length > 7
+        ? history.sublist(history.length - 7)
+        : history;
+    final highest = recentHistory.fold(
+      1,
+      (total, entry) => max(total, entry.pages),
+    );
+    final month = calendarMonth ?? DateTime.now();
+    final monthStart = DateTime(month.year, month.month);
+    final monthDays = DateTime(month.year, month.month + 1, 0).day;
+    final leadingDays = monthStart.weekday - 1;
+    final calendarCells = ((leadingDays + monthDays + 6) ~/ 7) * 7;
+    final historyByDay = {for (final entry in history) entry.day: entry.pages};
+    const monthNames = [
+      'janeiro',
+      'fevereiro',
+      'março',
+      'abril',
+      'maio',
+      'junho',
+      'julho',
+      'agosto',
+      'setembro',
+      'outubro',
+      'novembro',
+      'dezembro',
+    ];
+    String dateKey(DateTime date) =>
+        '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
+    final today = DateTime.now();
+    final todayDate = DateTime(today.year, today.month, today.day);
+    final isCurrentMonth =
+        month.year == today.year && month.month == today.month;
     final automatic = pages.automaticToday;
     final total = pages.total;
     return Card(
@@ -107,12 +145,118 @@ class PageMeter extends StatelessWidget {
             ],
             if (showHistory && history.isNotEmpty) ...[
               const SizedBox(height: 20),
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Mês anterior',
+                    onPressed: onChangeMonth == null
+                        ? null
+                        : () => onChangeMonth!(
+                            DateTime(month.year, month.month - 1),
+                          ),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Expanded(
+                    child: Text(
+                      '${monthNames[month.month - 1]} ${month.year}',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Próximo mês',
+                    onPressed: onChangeMonth == null || isCurrentMonth
+                        ? null
+                        : () => onChangeMonth!(
+                            DateTime(month.year, month.month + 1),
+                          ),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Row(
+                children: [
+                  for (final label in ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'])
+                    Expanded(
+                      child: Center(
+                        child: Text(label, style: TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              GridView.count(
+                crossAxisCount: 7,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 4,
+                crossAxisSpacing: 4,
+                childAspectRatio: 1.15,
+                children: [
+                  for (var index = 0; index < calendarCells; index++)
+                    if (index < leadingDays || index >= leadingDays + monthDays)
+                      const SizedBox.shrink()
+                    else
+                      Builder(
+                        builder: (context) {
+                          final dayNumber = index - leadingDays + 1;
+                          final date = DateTime(month.year, month.month, dayNumber);
+                          final key = dateKey(date);
+                          final pagesRead = historyByDay[key] ?? 0;
+                          final selected = selectedDay == key;
+                          final future = date.isAfter(todayDate);
+                          return Tooltip(
+                            message: '${dayNumber} · ${pagesRead} páginas',
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: onSelectDay == null || future
+                                  ? null
+                                  : () => onSelectDay!(key),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: selected
+                                      ? colors.primaryContainer
+                                      : pagesRead > 0
+                                      ? colors.secondaryContainer.withValues(alpha: .55)
+                                      : colors.surfaceContainerLow,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: selected
+                                        ? colors.primary
+                                        : colors.outlineVariant.withValues(alpha: .5),
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      '$dayNumber',
+                                      style: theme.textTheme.labelMedium?.copyWith(
+                                        fontWeight: selected ? FontWeight.bold : null,
+                                      ),
+                                    ),
+                                    if (pagesRead > 0)
+                                      Text(
+                                        '$pagesRead',
+                                        style: theme.textTheme.labelSmall,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                ],
+              ),
+              const SizedBox(height: 20),
               Text('Últimos 7 dias', style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  for (final day in history)
+                  for (final day in recentHistory)
                     Expanded(
                       child: Tooltip(
                         message: '${day.day} · ${day.pages} páginas',
