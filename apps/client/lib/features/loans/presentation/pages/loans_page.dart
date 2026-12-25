@@ -137,7 +137,7 @@ class _LoansPageState extends State<LoansPage> {
                   child: ListTile(
                     leading: const Icon(LucideIcons.arrowLeftRight),
                     title: Text(
-                      '${active.length} ${active.length == 1 ? 'empréstimo ativo' : 'empréstimos ativos'}',
+                      '${activeAll.length} ${activeAll.length == 1 ? 'empréstimo ativo' : 'empréstimos ativos'}',
                     ),
                     subtitle: Text(
                       overdue == 0
