@@ -240,9 +240,7 @@ class BookListController implements Organizer {
     final grouped = LibrarySearch.groupBy(ordered, (entry) {
       final (copy, editionKey, _) = entry;
       final series = copy.inventory.series.trim().toLowerCase();
-      return groupBySeries && series.isNotEmpty
-          ? 'series:$series'
-          : editionKey;
+      return groupBySeries && series.isNotEmpty ? 'series:$series' : editionKey;
     });
     _groups = {
       for (final entry in grouped.entries)
