@@ -39,9 +39,8 @@ void main() {
     });
 
     test('ordena títulos de forma determinística', () {
-      final titles = ['Zebra', 'Alfa', 'Livro']..sort(
-        LibrarySearch.compareTitles,
-      );
+      final titles = ['Zebra', 'Alfa', 'Livro']
+        ..sort(LibrarySearch.compareTitles);
       expect(titles, ['Alfa', 'Livro', 'Zebra']);
     });
   });
