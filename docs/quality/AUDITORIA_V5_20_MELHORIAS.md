@@ -194,3 +194,21 @@ A inspeção confirmou que os campos series, volume e total são atualmente lido
 - Offline: alteração sobrevive ao reinício, sincroniza uma única vez e apresenta conflito recuperável quando o servidor mudou o exemplar.
 
 **Bloqueio deliberado:** não iniciar a UI nem a alteração de schema antes de adicionar testes de caracterização das consultas de inventário e dos relatórios que consomem acquisition_history. Essa precaução evita corromper o significado dos dados históricos.
+
+
+## 7.7 F2 — testes de caracterização do inventário e dos relatórios
+
+**Etapa implementada; execução da CI pendente de confirmação.**
+
+Foram adicionadas proteções automatizadas antes da mudança de persistência de série/volume/total:
+
+- Relatório financeiro: alterar somente série, volume e total não pode alterar totais pagos, valores estimados ou quantidade de exemplares avaliados; a cobertura de lacunas da série deve refletir os novos metadados.
+- Inventário local: registrar um evento de conferência deve preservar série, volume, total, preço pago, avaliação, origem, data e entradas históricas anteriores.
+- API: a repetição de uma operação de aquisição com o mesmo identificador permanece idempotente; uma nova aquisição cria um segundo evento sem apagar o primeiro, inclusive preservando o valor anterior.
+
+Arquivos cobertos:
+- apps/client/test/features/guest_library/financial_report_test.dart
+- apps/client/test/features/guest_library/inventory_test.dart
+- apps/api/test/library.test.mjs
+
+Esses testes são uma caracterização inicial do comportamento existente. Ainda não substituem os testes de integração da futura tabela de metadados nem a validação de sincronização offline em Android físico. Nenhuma migração ou endpoint de edição de série foi criado nesta etapa.
