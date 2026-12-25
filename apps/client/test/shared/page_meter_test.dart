@@ -107,7 +107,10 @@ void main() {
     await tester.tap(calendarDay);
     expect(selected, '2026-11-27');
 
-    await tester.tap(find.byTooltip('Próximo mês'));
+    final nextMonth = find.byTooltip('Próximo mês');
+    await tester.ensureVisible(nextMonth);
+    await tester.pumpAndSettle();
+    await tester.tap(nextMonth);
     expect(changedMonth, DateTime(2026, 12));
     expect(tester.takeException(), isNull);
   });

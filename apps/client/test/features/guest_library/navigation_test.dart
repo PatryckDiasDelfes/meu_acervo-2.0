@@ -65,9 +65,15 @@ void main() {
     await tester.pumpAndSettle();
     final before = opens;
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byTooltip('Home'));
+      final homeTab = find.text('Home').last;
+      await tester.ensureVisible(homeTab);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Acervo'));
+      await tester.tap(homeTab);
+      await tester.pumpAndSettle();
+      final libraryTab = find.text('Acervo').last;
+      await tester.ensureVisible(libraryTab);
+      await tester.pumpAndSettle();
+      await tester.tap(libraryTab);
       await tester.pumpAndSettle();
       expect(find.text('livro'), findsOneWidget);
       expect(find.text('Livro'), findsOneWidget);
