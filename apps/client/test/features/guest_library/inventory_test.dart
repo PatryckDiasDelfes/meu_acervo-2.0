@@ -140,5 +140,4 @@ void main() {
     expect(recorded.history.first, '2026-12-01 · Compra original');
     expect(recorded.history.last, contains('Metadados conferidos'));
   });
-
 }
