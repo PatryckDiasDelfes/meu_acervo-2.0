@@ -127,5 +127,4 @@ void main() {
     expect(after.valued, before.valued);
     expect(after.missing['coleção revisada'], '2, 4');
   });
-
 }
