@@ -51,16 +51,18 @@ void main() {
         (title: 'One Piece', label: 'Vol. 1', isbn: '9781', id: 'copy-c'),
         (title: 'Bleach', label: 'Vol. 1', isbn: '9780', id: 'copy-a'),
         (title: 'One Piece', label: 'Vol. 1', isbn: '9781', id: 'copy-a'),
-      ]..sort((a, b) => LibrarySearch.compareLibraryEntries(
-        titleA: a.title,
-        labelA: a.label,
-        isbnA: a.isbn,
-        idA: a.id,
-        titleB: b.title,
-        labelB: b.label,
-        isbnB: b.isbn,
-        idB: b.id,
-      ));
+      ]..sort(
+        (a, b) => LibrarySearch.compareLibraryEntries(
+          titleA: a.title,
+          labelA: a.label,
+          isbnA: a.isbn,
+          idA: a.id,
+          titleB: b.title,
+          labelB: b.label,
+          isbnB: b.isbn,
+          idB: b.id,
+        ),
+      );
       expect(rows.map((row) => row.id), ['copy-a', 'copy-a', 'copy-c', 'copy-b']);
     });
   });
