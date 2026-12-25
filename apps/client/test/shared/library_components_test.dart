@@ -164,6 +164,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('estado vazio e erro usam sinais visuais distintos', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              LibraryNotice(message: 'Nenhum livro encontrado.'),
+              LibraryNotice(message: 'Não foi possível carregar.', retry: _retry),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Icons.inbox_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(find.text('Nenhum livro encontrado.'), findsOneWidget);
+    expect(find.text('Não foi possível carregar.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test('subtítulo agrupa exemplares sem atribuir estante única ao grupo', () {
     expect(
       bookSubtitle(author: ' Ana ', copies: 2, shelf: 'Sala'),
