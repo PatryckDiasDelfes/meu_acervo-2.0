@@ -36,13 +36,7 @@ void showOrganizationUndo(
             return;
           }
           if (context.mounted) {
-            messenger.showSnackBar(
-              SnackBar(
-                content: Text(
-                  result.undoMessage,
-                ),
-              ),
-            );
+            messenger.showSnackBar(SnackBar(content: Text(result.undoMessage)));
             await refresh();
           }
         },
