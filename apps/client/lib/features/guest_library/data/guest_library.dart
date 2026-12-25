@@ -240,6 +240,7 @@ class GuestLibrary {
       publisher: publisher?.trim() ?? previous?.publisher ?? '',
       editionLabel: editionLabel?.trim() ?? previous?.editionLabel ?? '',
       condition: condition.trim(),
+      metadataVersion: previous?.metadataVersion ?? 0,
     );
     if (id == null) {
       copies.addAll(List.generate(quantity, (_) => build()));
