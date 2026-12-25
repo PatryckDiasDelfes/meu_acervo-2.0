@@ -87,7 +87,16 @@ export class Reading {
     });
   }
 
-  totals(owner: string, day: string): Promise<PageTotals> {
+  totals(owner: string, day: string, from?: string, to?: string): Promise<PageTotals> {
+    if ((from && !to) || (!from && to)) {
+      throw new BadRequestException('Informe o início e o fim do intervalo.');
+    }
+    if (from && to) {
+      const rangeDays = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
+      if (from > to || rangeDays > 41 || day < from || day > to) {
+        throw new BadRequestException('Intervalo do calendário inválido ou maior que 42 dias.');
+      }
+    }
     return this.database.asUser(owner, async db => {
       const { rows: [totals] } = await db.query<PageTotals>(`
         with marked as (
@@ -121,9 +130,9 @@ export class Reading {
           (select daily_pages from reading.goals) goal,
           (select jsonb_agg(jsonb_build_object('day',to_char(h.day,'YYYY-MM-DD'),
                    'pages',coalesce(actual.automatic+actual.added,0)) order by h.day)
-             from generate_series($1::date-6,$1::date,interval '1 day') h(day)
+             from generate_series(coalesce($2::date,$1::date-6),coalesce($3::date,$1::date),interval '1 day') h(day)
              left join daily actual on actual.date_key=h.day) history
-        from daily d`, [day]);
+        from daily d`, [day, from ?? null, to ?? null]);
       return totals;
     });
   }
