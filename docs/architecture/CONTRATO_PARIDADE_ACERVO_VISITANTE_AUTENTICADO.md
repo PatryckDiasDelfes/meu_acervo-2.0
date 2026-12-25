@@ -105,11 +105,11 @@ Criar uma suíte de contrato parametrizada que execute os mesmos cenários sobre
 
 ## 7. Bloqueios de aceite atuais
 
-- [ ] Contrato único de busca comprovado também no SQL.
-- [ ] Ordenação equivalente.
-- [ ] Identidade canônica de obra disponível no visitante.
-- [ ] Agrupamento por série e resumo editorial equivalentes.
-- [ ] Fluxo de cadastro/edição compartilhado.
+- [x] Busca da listagem alinhada: normalização/trim, mesmos campos pesquisáveis e filtro de estante no SQL e no visitante.
+- [x] Ordenação ascendente/descendente alinhada por título, rótulo, ISBN e ID físico; a API recebe a direção explicitamente.
+- [ ] Identidade canônica de obra disponível em novos cadastros visitantes. O formulário preserva `workId` quando já existe, mas as fontes externas de ISBN não fornecem o ID interno do catálogo; não é seguro inventá-lo.
+- [x] Metadados manuais de série/volume/total expostos na listagem autenticada e consumidos pela projeção de séries.
+- [x] O mesmo `BookFormPage` permanece compartilhado; nenhuma tela paralela foi criada.
 - [ ] Matriz completa de operações executada nos dois adaptadores.
 - [ ] Merge visitante-conta validado sem perda ou duplicação.
 - [ ] CI completa verde e revisão final.
@@ -131,10 +131,13 @@ A Rodada 1 foi iniciada na branch `feature/library-parity-contract`. Nenhuma alt
 ### Etapa 2 — regras compartilhadas
 
 - [x] Criada identidade de edição compartilhada: ISBN normalizado; na ausência dele, título/autor normalizados; por último, ID técnico da edição.
-- [x] O agrupamento por edição autenticado e visitante passou a usar a mesma função.
-- [x] A ordenação local passou a usar título, rótulo da edição, ISBN e ID físico, alinhada à ordenação SQL.
-- [x] O endpoint autenticado passou a devolver série/volume/total do inventário; o modelo `Copy` recebe esses campos e a projeção `SeriesCollection` usa o rótulo manual quando não existe `workId`.
-- [ ] Formalizar e validar paridade de todos os filtros. Hoje os filtros disponíveis em cada tela ainda não são idênticos; não declarar equivalência integral.
+- [x] O visitante usa a mesma função de identidade de edição da conta; a leitura de capas com a chave legada foi preservada.
+- [x] A ordenação ascendente/descendente usa título, rótulo da edição, ISBN e ID físico nos dois modos.
+- [x] O SQL da listagem normaliza os mesmos campos pesquisáveis do contrato Dart e recebe filtro de estante.
+- [x] O endpoint autenticado devolve série/volume/total; o modelo `Copy` recebe os campos e a projeção `SeriesCollection` usa a série manual quando não existe `workId`.
+- [x] O OpenAPI foi corrigido para remover campos obrigatórios duplicados e documentar `shelf` e `descending`.
+- [ ] Identidade canônica para novo cadastro visitante continua limitada: `BookLookup` usa fontes externas que não conhecem o UUID interno de `catalog.works`. O fluxo preserva IDs já conhecidos e mantém a série manual como fallback; não converte ISBN/título em UUID.
+- [ ] Executar testes de integração SQL com os mesmos fixtures usados no Dart e validar ordenação sob a collation do banco.
 - [ ] Executar testes de integração SQL com os mesmos fixtures usados no Dart e validar ordenação sob a collation do banco.
 
 ### Etapa 3 — cadastro/edição e experiência
@@ -146,4 +149,4 @@ A Rodada 1 foi iniciada na branch `feature/library-parity-contract`. Nenhuma alt
 
 ### Estado da rodada
 
-**Rodada 1 em andamento; ainda não concluída.** As alterações acima são a primeira fatia de identidade, ordenação, agrupamento e metadados. Não comprovam a equivalência completa dos filtros nem dos casos de uso. A Rodada 2 (sincronização e validação final) permanece bloqueada até fechar essas pendências e revisar a implementação da Rodada 1.
+**Rodada 1 avançou, mas ainda não está concluída.** Foram alinhados busca, filtro de estante, ordenação e projeção de metadados da série; foram adicionados testes de integração para a resposta da listagem e testes do controlador remoto. A identidade canônica ainda não pode ser atribuída a um novo cadastro visitante sem uma fonte interna confiável, pois os provedores ISBN retornam metadados editoriais externos, não o UUID de `catalog.works`. O comportamento seguro é preservar `workId` quando conhecido e manter a série manual separada quando não conhecido. Ainda faltam a matriz completa dos dois adaptadores, a validação de sincronização sem perda/duplicação e CI verde no HEAD atual. A Rodada 2 permanece bloqueada até essas validações.
