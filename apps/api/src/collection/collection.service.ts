@@ -1,7 +1,7 @@
 import type { SyncInput } from './dto/sync.dto.js';
 import { RevisionInput } from './dto/revision.dto.js';
 import { createHash } from 'node:crypto';
-import { InventoryInput, BatchInput, BatchConditionInput } from './dto/inventory.dto.js';
+import { InventoryInput, BatchInput, BatchConditionInput, BatchSeriesMetadataInput } from './dto/inventory.dto.js';
 import { Acervo } from './dto/acervo.dto.js';
 import { AcervoInput } from './dto/acervo-input.dto.js';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
@@ -25,6 +25,7 @@ export class CollectionService {
           select coalesce(c.destination_id,r.acervo_id) as aid,c.id,
             concat_ws(':',c.id,c.xmin,r.xmin,e.xmin,w.xmin,l.shelf_id,
               (select max(recorded_at) from collection.acquisition_history where copy_id=c.id),
+              (select version from collection.copy_series_metadata where copy_id=c.id),
               (select max(recorded_at) from collection.item_condition_history where copy_id=c.id),
               (select max(queried_at) from collection.item_valuations where copy_id=c.id and status='ok'),
               exists(select from loans.loans where copy_id=c.id and state not in ('returned','cancelled'))) as stamp
@@ -55,7 +56,8 @@ export class CollectionService {
                   'originalVolumeStart', e.original_volume_start, 'originalVolumeEnd', e.original_volume_end, 'metadataSources', e.metadata_sources,
                   'metadataOrigin', e.metadata_origin) as edition,
                 (select row_to_json(i) from (select c.id,w.title,e.author,s.name as location,l.shelf_id as "shelfId",
-          coalesce(a.series,'') series,coalesce(a.volume,0) volume,coalesce(a.total,0) total,
+          coalesce(sm.series,a.series,'') series,coalesce(sm.volume,a.volume,0) volume,coalesce(sm.total,a.total,0) total,
+          coalesce(sm.version,0)::int as "metadataVersion",
           coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
           coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,
           a.currency as "paidCurrency", v.currency as "valueCurrency",
@@ -68,6 +70,7 @@ export class CollectionService {
            left join collection.copy_locations l on l.copy_id=c.id
            left join collection.shelves s on s.id=l.shelf_id
            left join lateral (select * from collection.acquisition_history where copy_id=c.id order by recorded_at desc limit 1) a on true
+          left join collection.copy_series_metadata sm on sm.copy_id=c.id and sm.owner_id=c.owner_id
           left join lateral (select * from collection.item_condition_history where copy_id=c.id order by recorded_at desc limit 1) h on true
           left join lateral (select * from collection.item_valuations where copy_id=c.id and status='ok' order by queried_at desc limit 1) v on true
 
@@ -171,7 +174,8 @@ export class CollectionService {
     return this.database.asUser(owner, async (db) => {
       const { rows } = await db.query(
         `select c.id,w.title,e.author,s.name as location,
-          coalesce(a.series,'') series,coalesce(a.volume,0) volume,coalesce(a.total,0) total,
+          coalesce(sm.series,a.series,'') series,coalesce(sm.volume,a.volume,0) volume,coalesce(sm.total,a.total,0) total,
+          coalesce(sm.version,0)::int as "metadataVersion",
           coalesce(a.origin,'') source,coalesce(a.acquired_at::text,'') date,
           coalesce(a.paid_value*100,0)::float8 paid,coalesce(v.avg_value*100,0)::float8 value,
           a.currency as "paidCurrency", v.currency as "valueCurrency",
@@ -181,6 +185,7 @@ export class CollectionService {
           left join collection.copy_locations l on l.copy_id=c.id
           left join collection.shelves s on s.id=l.shelf_id
           left join lateral (select * from collection.acquisition_history where copy_id=c.id order by recorded_at desc limit 1) a on true
+          left join collection.copy_series_metadata sm on sm.copy_id=c.id and sm.owner_id=c.owner_id
           left join lateral (select * from collection.item_condition_history where copy_id=c.id order by recorded_at desc limit 1) h on true
           left join lateral (select * from collection.item_valuations where copy_id=c.id and status='ok' order by queried_at desc limit 1) v on true
           where not c.archived and coalesce(c.destination_id,r.acervo_id)=$1 and ($2::uuid is null or c.id=$2)
@@ -334,6 +339,94 @@ export class CollectionService {
           input.shelf,
         ]);
       return { moved: ids.length };
+    });
+  }
+
+
+  batchSeriesMetadata(owner: string, acervo: string, input: BatchSeriesMetadataInput) {
+    const items = [...input.items].sort((a, b) => a.id.localeCompare(b.id));
+    for (const item of items) {
+      const series = item.series.trim();
+      if (series ? item.volume < 1 || (item.total > 0 && item.total < item.volume) : item.volume !== 0 || item.total !== 0) {
+        throw new BadRequestException('Confira a série e o volume.');
+      }
+    }
+    const ids = items.map(item => item.id.toLowerCase());
+    if (new Set(ids).size !== ids.length) throw new BadRequestException('A seleção contém exemplares repetidos.');
+    const fingerprint = createHash('sha256').update(JSON.stringify([
+      acervo, items.map(item => [item.id.toLowerCase(), item.series.trim(), item.volume, item.total, item.expectedVersion]),
+    ])).digest('hex');
+
+    return this.database.asUser(owner, async db => {
+      const receipt = await db.query(
+        'insert into collection.batch_receipts(owner_id,operation_id,source_id,fingerprint) select $1,$2,id,$4 from collection.acervos where id=$3 on conflict do nothing',
+        [owner, input.operationId, acervo, fingerprint],
+      );
+      if (!receipt.rowCount) {
+        const prior = await db.query(
+          'select fingerprint from collection.batch_receipts where owner_id=$1 and operation_id=$2',
+          [owner, input.operationId],
+        );
+        if (prior.rows[0]?.fingerprint !== fingerprint) throw new ConflictException('Edição de metadados incompatível.');
+        return { updated: ids.length, replayed: true };
+      }
+
+      await db.query(
+        'select pg_advisory_xact_lock(hashtextextended(id,1879)) from unnest($1::text[]) with ordinality as locks(id,seq) order by seq',
+        [ids],
+      );
+      const current = await db.query(
+        `select c.id,coalesce(sm.series,a.series,'') as series,
+          coalesce(sm.volume,a.volume,0)::int as volume,
+          coalesce(sm.total,a.total,0)::int as total,
+          coalesce(sm.version,0)::int as version
+         from collection.copies c
+         join collection.registrations r on r.id=c.registration_id
+         left join collection.copy_series_metadata sm on sm.copy_id=c.id and sm.owner_id=c.owner_id
+         left join lateral (select series,volume,total from collection.acquisition_history
+           where copy_id=c.id order by recorded_at desc limit 1) a on true
+         where c.owner_id=$1 and not c.archived and c.id=any($2::uuid[])
+           and coalesce(c.destination_id,r.acervo_id)=$3
+         order by c.id for update of c`,
+        [owner, ids, acervo],
+      );
+      const byId = new Map(current.rows.map(row => [row.id, row]));
+      if (byId.size !== ids.length) throw new ConflictException('Alguns exemplares não pertencem mais a este acervo.');
+      for (const item of items) {
+        const row = byId.get(item.id.toLowerCase());
+        if (!row || Number(row.version) !== item.expectedVersion) {
+          throw new ConflictException({
+            message: 'Os metadados mudaram em outro aparelho. Atualize a seleção antes de tentar novamente.',
+            current: row ?? null,
+          });
+        }
+      }
+
+      const updated = [];
+      for (const item of items) {
+        const id = item.id.toLowerCase();
+        const before = byId.get(id);
+        const next = { series: item.series.trim(), volume: item.volume, total: item.total };
+        const saved = await db.query(
+          `insert into collection.copy_series_metadata(copy_id,owner_id,series,volume,total,version)
+           values($1,$2,$3,$4,$5,1)
+           on conflict(copy_id) do update set series=excluded.series,volume=excluded.volume,total=excluded.total,
+             version=collection.copy_series_metadata.version+1,updated_at=now()
+           returning version`,
+          [id, owner, next.series, next.volume, next.total],
+        );
+        const version = Number(saved.rows[0].version);
+        await db.query(
+          `insert into collection.copy_series_metadata_history(
+             copy_id,owner_id,operation_id,version,previous_state,next_state
+           ) values($1,$2,$3,$4,$5::jsonb,$6::jsonb)`,
+          [id, owner, input.operationId, version,
+            JSON.stringify({ series: before.series, volume: Number(before.volume), total: Number(before.total), version: Number(before.version) }),
+            JSON.stringify({ ...next, version })],
+        );
+        updated.push({ id, version });
+      }
+      return { updated: updated.length, items: updated, replayed: false };
     });
   }
 
