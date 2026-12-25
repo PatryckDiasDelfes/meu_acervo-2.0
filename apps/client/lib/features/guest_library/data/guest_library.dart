@@ -568,4 +568,3 @@ class GuestLibrary {
     return result;
   }
 }
-
