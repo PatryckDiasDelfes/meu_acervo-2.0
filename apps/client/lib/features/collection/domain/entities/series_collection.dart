@@ -34,12 +34,10 @@ class SeriesCollection {
       (copy) => LibraryGrouping.key(
         workId: copy.edition.workId,
         series: copy.series,
-        editionId: LibraryGrouping.editionKey(
-          isbn: copy.edition.isbn,
-          title: copy.edition.title,
-          author: copy.edition.author,
-          editionId: copy.edition.id,
-        ),
+        // Without a canonical work ID or a manual series label, keep
+        // distinct catalog editions separate. A title/author fallback is
+        // suitable for edition lookup, but must never imply work identity.
+        editionId: copy.edition.id,
       ),
     );
 
