@@ -52,6 +52,53 @@ void main() {
     expect(queries, ['O Hobbit']);
   });
 
+  testWidgets('limpa a busca imediatamente e cancela o debounce pendente', (
+    tester,
+  ) async {
+    final queries = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LibraryHeader(
+            status: 'Acervo local',
+            collections: const {'main': 'Meu Acervo'},
+            selected: 'main',
+            count: 3,
+            select: (_) {},
+            create: () {},
+            batch: null,
+            organize: null,
+            summary: null,
+            empty: false,
+            searchable: true,
+            query: '',
+            search: queries.add,
+            shelves: const [],
+            shelf: null,
+            filter: (_) {},
+            descending: false,
+            sort: () {},
+            grid: false,
+            toggle: () {},
+            columns: 2,
+            resize: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    final field = find.byType(TextFormField);
+    await tester.enterText(field, 'O Hobbit');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byTooltip('Limpar busca'));
+    await tester.pump();
+
+    expect(queries, ['']);
+    expect(tester.widget<TextFormField>(field).controller!.text, isEmpty);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(queries, ['']);
+  });
+
   testWidgets('reinicia a espera quando a pessoa continua digitando', (
     tester,
   ) async {
