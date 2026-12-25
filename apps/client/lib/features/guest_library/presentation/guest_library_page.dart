@@ -452,6 +452,15 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
                 ),
               ),
             ),
+          if (c.groupBySeries)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                '${c.copies!.where((copy) => copy.inventory.series.trim().isNotEmpty).map((copy) => copy.inventory.series.trim().toLowerCase()).toSet().length} séries identificadas · '
+                '${c.copies!.where((copy) => copy.inventory.series.trim().isNotEmpty).length} exemplares classificados',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
           if (c.copies?.isNotEmpty == true)
             BookReadingFilters(
               key: ValueKey(c.selected.id),
