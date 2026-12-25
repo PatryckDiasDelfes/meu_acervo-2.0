@@ -3,6 +3,7 @@ import 'package:meu_acervo/core/money/book_currency.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/data/inventory.dart';
 import 'package:meu_acervo/features/guest_library/presentation/controllers/financial_report_controller.dart';
+import 'package:meu_acervo/features/guest_library/presentation/controllers/inventory_controller.dart';
 
 void main() {
   test(
