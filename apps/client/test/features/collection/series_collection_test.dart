@@ -155,4 +155,19 @@ void main() {
 
     expect(groups.map((group) => group.workId), ['work-a', 'work-b']);
   });
+  test('agrupa somente pela identidade canônica, sem inferir pelo título', () {
+    final sameWork = SeriesCollection.fromCopies([
+      copy('copy-1', edition(id: 'edition-1', workId: 'work-x', title: 'Obra')),
+      copy('copy-2', edition(id: 'edition-2', workId: 'work-x', title: 'Obra')),
+    ]);
+    expect(sameWork, hasLength(1));
+    expect(sameWork.single.physicalCopyCount, 2);
+
+    final unknownWorks = SeriesCollection.fromCopies([
+      copy('copy-3', edition(id: 'edition-3', workId: '', title: 'Mesmo título')),
+      copy('copy-4', edition(id: 'edition-4', workId: '', title: 'Mesmo título')),
+    ]);
+    expect(unknownWorks, hasLength(2));
+  });
+
 }

@@ -250,5 +250,40 @@ void main() {
       expect(find.text('Sem estante'), findsNWidgets(2));
     },
   );
+  test('prioriza workId canônico ao agrupar visitante, igual à conta', () {
+    final controller = BookListController(
+      GuestLibrary(() async => throw UnimplementedError()),
+    )..copies = const [
+      GuestCopy(
+        id: 'one',
+        title: 'One Piece 3 em 1',
+        author: 'Eiichiro Oda',
+        location: '',
+        workId: 'work-one-piece',
+      ),
+      GuestCopy(
+        id: 'two',
+        title: 'One Piece 3 em 1 - outra edição',
+        author: 'Eiichiro Oda',
+        location: '',
+        workId: ' WORK-ONE-PIECE ',
+      ),
+      GuestCopy(
+        id: 'three',
+        title: 'Obra sem identidade',
+        author: 'Autora',
+        location: '',
+      ),
+    ];
+
+    controller.setGroupBySeries(true);
+
+    expect(controller.visible, hasLength(2));
+    expect(
+      controller.visible.first.map((copy) => copy.id).toSet(),
+      {'one', 'two'},
+    );
+  });
+
 }
 
