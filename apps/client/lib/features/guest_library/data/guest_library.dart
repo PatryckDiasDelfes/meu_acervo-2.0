@@ -22,6 +22,7 @@ class GuestCopy {
     required this.author,
     required this.location,
     this.inventory = const Inventory(),
+    this.workId,
     this.isbn = '',
     this.publisher = '',
     this.editionLabel = '',
@@ -30,6 +31,9 @@ class GuestCopy {
   });
 
   final Inventory inventory;
+
+  /// Canonical catalog work identity, when known. Null for legacy/manual rows.
+  final String? workId;
   final String id;
   final String title;
   final String author;
@@ -44,6 +48,7 @@ class GuestCopy {
 
   factory GuestCopy.fromJson(Map<String, dynamic> row) => GuestCopy(
     inventory: Inventory.fromJson(row['inventory'] ?? {}),
+    workId: row['workId'] as String?,
     id: row['id'] as String,
     title: row['title'] as String,
     author: row['author'] as String,
@@ -57,6 +62,7 @@ class GuestCopy {
 
   Map<String, dynamic> toJson() => {
     'inventory': inventory.toJson(),
+    if (workId?.trim().isNotEmpty ?? false) 'workId': workId,
     'id': id,
     'title': title,
     'author': author,
@@ -185,6 +191,7 @@ class GuestLibrary {
     String? id,
     String? destination,
     Inventory? inventory,
+    String? workId,
     int quantity = 1,
     Uint8List? coverBytes,
     String isbn = '',
@@ -232,6 +239,7 @@ class GuestLibrary {
     final updated = changes.isEmpty ? meta : meta.record(changes.join(' • '));
     GuestCopy build() => GuestCopy(
       inventory: updated,
+      workId: workId ?? previous?.workId,
       id: id ?? const Uuid().v4(),
       title: title.trim(),
       author: author.trim(),

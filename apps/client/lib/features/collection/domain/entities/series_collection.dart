@@ -1,5 +1,6 @@
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
+import 'package:meu_acervo/shared/domain/library_grouping.dart';
 
 /// Read-only logical view of a work inside one collection.
 /// It never merges editions or physical copies.
@@ -28,13 +29,13 @@ class SeriesCollection {
   int get editionCount => editions.length;
 
   static List<SeriesCollection> fromCopies(Iterable<Copy> source) {
-    final grouped = <String, List<Copy>>{};
-    for (final copy in source) {
-      final workId = copy.edition.workId.trim().isEmpty
-          ? 'edition:${copy.edition.id}'
-          : copy.edition.workId;
-      (grouped[workId] ??= []).add(copy);
-    }
+    final grouped = LibraryGrouping.groupBy(
+      source,
+      (copy) => LibraryGrouping.key(
+        workId: copy.edition.workId,
+        editionId: copy.edition.id,
+      ),
+    );
 
     final result = <SeriesCollection>[];
     for (final entry in grouped.entries) {
@@ -93,7 +94,9 @@ class SeriesCollection {
       final editions = editionsById.values.toList(growable: false);
       result.add(
         SeriesCollection(
-          workId: entry.key,
+          workId: entry.value.first.edition.workId.trim().isNotEmpty
+              ? entry.value.first.edition.workId
+              : entry.key,
           title: editions.first.title,
           copies: copies,
           editions: List<Edition>.unmodifiable(editions),

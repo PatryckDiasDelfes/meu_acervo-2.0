@@ -282,6 +282,7 @@ void main() {
       expect(copies.single.location, 'Estante A');
       expect(copies.single.isbn, isEmpty);
       expect(copies.single.condition, isEmpty);
+      expect(copies.single.workId, isNull);
     },
   );
 
@@ -318,5 +319,21 @@ void main() {
     expect(await reopened.collections(), [defaultGuestCollection, added]);
     expect((await reopened.load()).single.id, original.single.id);
     expect((await reopened.load(collectionId: added.id)).single.title, 'Outro');
+  });
+  test('persiste workId canônico sem quebrar snapshots antigos', () async {
+    final library = GuestLibrary.local();
+    final saved = await library.save(
+      title: 'One Piece',
+      author: 'Eiichiro Oda',
+      location: '',
+      workId: 'work-one-piece',
+    );
+
+    await Hive.close();
+    final reopened = GuestLibrary.local();
+    final loaded = await reopened.load();
+
+    expect(loaded.single.id, saved.single.id);
+    expect(loaded.single.workId, 'work-one-piece');
   });
 }
