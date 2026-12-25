@@ -373,8 +373,6 @@ GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) =>
             ),
           ],
         ),
-      ],
-      routes: [
         GoRoute(
           path: '/entrar',
           builder: (context, _) => GuestAccessPage(
