@@ -81,9 +81,11 @@ class SeriesCollection {
 
       final gaps = <int>[];
       if (covered.isNotEmpty) {
-        for (var volume = covered.reduce((a, b) => a < b ? a : b);
-            volume <= covered.reduce((a, b) => a > b ? a : b);
-            volume++) {
+        for (
+          var volume = covered.reduce((a, b) => a < b ? a : b);
+          volume <= covered.reduce((a, b) => a > b ? a : b);
+          volume++
+        ) {
           if (!covered.contains(volume)) gaps.add(volume);
         }
       }
@@ -102,7 +104,9 @@ class SeriesCollection {
         ),
       );
     }
-    result.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    result.sort(
+      (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+    );
     return List<SeriesCollection>.unmodifiable(result);
   }
 }

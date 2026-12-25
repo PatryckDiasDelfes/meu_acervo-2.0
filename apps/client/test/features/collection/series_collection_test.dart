@@ -24,12 +24,8 @@ Edition edition({
   volumeNumber: volume,
 );
 
-Copy copy(String id, Edition edition) => Copy(
-  id: id,
-  ordinal: 1,
-  quantity: 1,
-  edition: edition,
-);
+Copy copy(String id, Edition edition) =>
+    Copy(id: id, ordinal: 1, quantity: 1, edition: edition);
 
 void main() {
   test('agrupa edições da mesma obra sem fundir exemplares', () {
@@ -126,9 +122,8 @@ void main() {
       start: 1,
     );
 
-    final group = SeriesCollection.fromCopies([
-      copy('copy', incomplete),
-    ]).single;
+    final group = SeriesCollection.fromCopies([copy('copy', incomplete)])
+        .single;
 
     expect(group.coveredOriginalVolumes, isEmpty);
     expect(group.unclassifiedCopies, 1);
@@ -136,20 +131,26 @@ void main() {
 
   test('obras diferentes permanecem em grupos separados', () {
     final groups = SeriesCollection.fromCopies([
-      copy('copy-1', edition(
-        id: 'edition-1',
-        workId: 'work-a',
-        title: 'A',
-        start: 1,
-        end: 1,
-      )),
-      copy('copy-2', edition(
-        id: 'edition-2',
-        workId: 'work-b',
-        title: 'B',
-        start: 1,
-        end: 1,
-      )),
+      copy(
+        'copy-1',
+        edition(
+          id: 'edition-1',
+          workId: 'work-a',
+          title: 'A',
+          start: 1,
+          end: 1,
+        ),
+      ),
+      copy(
+        'copy-2',
+        edition(
+          id: 'edition-2',
+          workId: 'work-b',
+          title: 'B',
+          start: 1,
+          end: 1,
+        ),
+      ),
     ]);
 
     expect(groups.map((group) => group.workId), ['work-a', 'work-b']);

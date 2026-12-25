@@ -86,11 +86,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: PageMeter(
-            pages: ReadingPages(
-              today: 20,
-              dailyTotal: false,
-              history: history,
-            ),
+            pages: ReadingPages(today: 20, dailyTotal: false, history: history),
             showHistory: true,
             calendarMonth: DateTime(2026, 11),
             selectedDay: '2026-11-27',
@@ -109,5 +105,4 @@ void main() {
     expect(changedMonth, DateTime(2026, 12));
     expect(tester.takeException(), isNull);
   });
-
 }

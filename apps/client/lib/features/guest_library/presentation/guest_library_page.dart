@@ -436,9 +436,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: canEdit
-                    ? () => setState(
-                        () => c.setGroupBySeries(!c.groupBySeries),
-                      )
+                    ? () => setState(() => c.setGroupBySeries(!c.groupBySeries))
                     : null,
                 icon: Icon(
                   c.groupBySeries
@@ -446,9 +444,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
                       : Icons.collections_bookmark_outlined,
                 ),
                 label: Text(
-                  c.groupBySeries
-                      ? 'Agrupar por edição'
-                      : 'Agrupar por série',
+                  c.groupBySeries ? 'Agrupar por edição' : 'Agrupar por série',
                 ),
               ),
             ),

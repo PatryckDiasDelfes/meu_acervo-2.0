@@ -90,7 +90,8 @@ class ReadingController extends ChangeNotifier {
       final first = DateTime(month.year, month.month);
       _setHistoryMonth(first);
       final current = selectedDate;
-      selectedDate = current != null &&
+      selectedDate =
+          current != null &&
               current.year == first.year &&
               current.month == first.month
           ? current

@@ -19,14 +19,15 @@ void main() {
   });
 
   test('converte JSON válido em ReadingPages', () async {
-    when(datasource.loadPages(any, from: anyNamed('from'), to: anyNamed('to'))).thenAnswer(
-      (_) async => {
-        'today': 42,
-        'goal': 100,
-        'manualToday': null,
-        'dailyTotal': false,
-      },
-    );
+    when(datasource.loadPages(any, from: anyNamed('from'), to: anyNamed('to')))
+        .thenAnswer(
+          (_) async => {
+            'today': 42,
+            'goal': 100,
+            'manualToday': null,
+            'dailyTotal': false,
+          },
+        );
 
     final result = await repository.loadPages('2026-11-30');
 
@@ -36,14 +37,9 @@ void main() {
     expect(result.dailyTotal, isFalse);
   });
 
-
   test('encaminha o intervalo mensal para a fonte remota', () async {
     when(
-      datasource.loadPages(
-        '2026-11-15',
-        from: '2026-11-01',
-        to: '2026-11-30',
-      ),
+      datasource.loadPages('2026-11-15', from: '2026-11-01', to: '2026-11-30'),
     ).thenAnswer(
       (_) async => {
         'today': 3,
@@ -64,16 +60,14 @@ void main() {
 
     expect(result.history, hasLength(3));
     verify(
-      datasource.loadPages(
-        '2026-11-15',
-        from: '2026-11-01',
-        to: '2026-11-30',
-      ),
+      datasource.loadPages('2026-11-15', from: '2026-11-01', to: '2026-11-30'),
     ).called(1);
   });
 
   test('classifica falha de conexão', () async {
-    when(datasource.loadPages(any, from: anyNamed('from'), to: anyNamed('to'))).thenThrow(
+    when(
+      datasource.loadPages(any, from: anyNamed('from'), to: anyNamed('to')),
+    ).thenThrow(
       const LibraryFailure('Sem conexão.', kind: LibraryFailureKind.network),
     );
     await expectLater(

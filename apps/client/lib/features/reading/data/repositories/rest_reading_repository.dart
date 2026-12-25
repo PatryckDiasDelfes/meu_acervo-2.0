@@ -46,11 +46,7 @@ class RestReadingRepository implements ReadingRepository {
   }
 
   @override
-  Future<ReadingPages> loadPages(
-    String day, {
-    String? from,
-    String? to,
-  }) async {
+  Future<ReadingPages> loadPages(String day, {String? from, String? to}) async {
     try {
       final data = await _dataSource.loadPages(day, from: from, to: to);
       return ReadingPages(

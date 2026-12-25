@@ -38,7 +38,10 @@ void main() {
   });
 
   test('estado pendente ou encerrado não é contado como atraso', () {
-    expect(loan(state: 'pending_receipt', dueAt: dayOffset(-4)).isOverdue, isFalse);
+    expect(
+      loan(state: 'pending_receipt', dueAt: dayOffset(-4)).isOverdue,
+      isFalse,
+    );
     expect(loan(state: 'returned', dueAt: dayOffset(-4)).isOverdue, isFalse);
     expect(loan(state: 'cancelled', dueAt: dayOffset(-4)).isOverdue, isFalse);
   });

@@ -51,43 +51,51 @@ void main() {
     expect(calls, 3);
   });
 
+  test(
+    'agrupa exemplares visitantes pela série sem misturar edições sem série',
+    () {
+      final controller =
+          BookListController(
+              GuestLibrary(() async => throw UnimplementedError()),
+            )
+            ..copies = [
+              const GuestCopy(
+                id: 'copy-1',
+                title: 'Saga volume 1',
+                author: 'Autora',
+                location: '',
+                inventory: Inventory(series: 'Saga', volume: 1, total: 4),
+              ),
+              const GuestCopy(
+                id: 'copy-2',
+                title: 'Saga volume 2',
+                author: 'Autora',
+                location: '',
+                inventory: Inventory(series: ' saga ', volume: 2, total: 4),
+              ),
+              const GuestCopy(
+                id: 'copy-3',
+                title: 'Livro independente',
+                author: 'Outra',
+                location: '',
+              ),
+            ];
 
-  test('agrupa exemplares visitantes pela série sem misturar edições sem série', () {
-    final controller = BookListController(
-      GuestLibrary(() async => throw UnimplementedError()),
-    )..copies = [
-      const GuestCopy(
-        id: 'copy-1',
-        title: 'Saga volume 1',
-        author: 'Autora',
-        location: '',
-        inventory: Inventory(series: 'Saga', volume: 1, total: 4),
-      ),
-      const GuestCopy(
-        id: 'copy-2',
-        title: 'Saga volume 2',
-        author: 'Autora',
-        location: '',
-        inventory: Inventory(series: ' saga ', volume: 2, total: 4),
-      ),
-      const GuestCopy(
-        id: 'copy-3',
-        title: 'Livro independente',
-        author: 'Outra',
-        location: '',
-      ),
-    ];
-
-    expect(controller.visible, hasLength(3));
-    controller.setGroupBySeries(true);
-    expect(controller.visible, hasLength(2));
-    expect(controller.visible.where((group) => group.length == 2), hasLength(1));
-    expect(
-      controller.visible.firstWhere((group) => group.length == 2)
-          .map((copy) => copy.id),
-      ['copy-1', 'copy-2'],
-    );
-  });
+      expect(controller.visible, hasLength(3));
+      controller.setGroupBySeries(true);
+      expect(controller.visible, hasLength(2));
+      expect(
+        controller.visible.where((group) => group.length == 2),
+        hasLength(1),
+      );
+      expect(
+        controller.visible
+            .firstWhere((group) => group.length == 2)
+            .map((copy) => copy.id),
+        ['copy-1', 'copy-2'],
+      );
+    },
+  );
 
   testWidgets(
     'salva a capa manual quando a consulta de capas não encontra a edição',

@@ -26,12 +26,14 @@ class Loan {
   final bool isLender;
   final DateTime? dueAt;
 
-  DateTime? get dueDate => dueAt == null
-      ? null
-      : DateTime(dueAt!.year, dueAt!.month, dueAt!.day);
+  DateTime? get dueDate =>
+      dueAt == null ? null : DateTime(dueAt!.year, dueAt!.month, dueAt!.day);
 
   int get daysOverdue {
-    if (state != 'borrowed' && state != 'return_requested' && state != 'overdue') return 0;
+    if (state != 'borrowed' &&
+        state != 'return_requested' &&
+        state != 'overdue')
+      return 0;
     final due = dueDate;
     if (due == null) return 0;
     final today = DateTime.now();

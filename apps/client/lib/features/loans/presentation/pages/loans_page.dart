@@ -83,14 +83,18 @@ class _LoansPageState extends State<LoansPage> {
     final code = context.read<SessionController>().session?.user.id;
     final pending = c.notifications.where((n) => !n.read).toList();
 
-    final activeAll = c.loans
-        .where((loan) => loan.state != 'returned' && loan.state != 'cancelled')
-        .toList()
-      ..sort((a, b) => b.daysOverdue.compareTo(a.daysOverdue));
+    final activeAll =
+        c.loans
+            .where(
+              (loan) => loan.state != 'returned' && loan.state != 'cancelled',
+            )
+            .toList()
+          ..sort((a, b) => b.daysOverdue.compareTo(a.daysOverdue));
     final overdue = activeAll.where((loan) => loan.isOverdue).length;
     final filtered = c.loans.where((loan) {
       final query = _query.trim().toLowerCase();
-      final matchesQuery = query.isEmpty ||
+      final matchesQuery =
+          query.isEmpty ||
           loan.title.toLowerCase().contains(query) ||
           loan.edition.toLowerCase().contains(query);
       final matchesState = switch (_stateFilter) {
@@ -100,10 +104,13 @@ class _LoansPageState extends State<LoansPage> {
       };
       return matchesQuery && matchesState;
     }).toList();
-    final active = filtered
-        .where((loan) => loan.state != 'returned' && loan.state != 'cancelled')
-        .toList()
-      ..sort((a, b) => b.daysOverdue.compareTo(a.daysOverdue));
+    final active =
+        filtered
+            .where(
+              (loan) => loan.state != 'returned' && loan.state != 'cancelled',
+            )
+            .toList()
+          ..sort((a, b) => b.daysOverdue.compareTo(a.daysOverdue));
     final history = filtered.where(
       (loan) => loan.state == 'returned' || loan.state == 'cancelled',
     );

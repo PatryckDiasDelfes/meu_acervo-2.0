@@ -173,6 +173,7 @@ class BookListController implements Organizer {
     _selection = null;
     _refreshGroups();
   }
+
   Map<String, List<GuestCopy>> _groups = {};
   List<List<GuestCopy>> _visible = [];
   List<List<GuestCopy>> get visible {
@@ -235,7 +236,8 @@ class BookListController implements Organizer {
     _matches = identical(matches, _sorted) ? null : matches;
     _selection = selection;
     final result = <String, List<GuestCopy>>{};
-    for (final (copy, editionKey, _) in descending ? matches.reversed : matches) {
+    for (final (copy, editionKey, _)
+        in descending ? matches.reversed : matches) {
       final series = copy.inventory.series.trim().toLowerCase();
       final key = groupBySeries && series.isNotEmpty
           ? 'series:$series'

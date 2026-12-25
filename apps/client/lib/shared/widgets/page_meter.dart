@@ -201,7 +201,11 @@ class PageMeter extends StatelessWidget {
                       Builder(
                         builder: (context) {
                           final dayNumber = index - leadingDays + 1;
-                          final date = DateTime(month.year, month.month, dayNumber);
+                          final date = DateTime(
+                            month.year,
+                            month.month,
+                            dayNumber,
+                          );
                           final key = dateKey(date);
                           final pagesRead = historyByDay[key] ?? 0;
                           final selected = selectedDay == key;
@@ -218,13 +222,17 @@ class PageMeter extends StatelessWidget {
                                   color: selected
                                       ? colors.primaryContainer
                                       : pagesRead > 0
-                                      ? colors.secondaryContainer.withValues(alpha: .55)
+                                      ? colors.secondaryContainer.withValues(
+                                          alpha: .55,
+                                        )
                                       : colors.surfaceContainerLow,
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
                                     color: selected
                                         ? colors.primary
-                                        : colors.outlineVariant.withValues(alpha: .5),
+                                        : colors.outlineVariant.withValues(
+                                            alpha: .5,
+                                          ),
                                   ),
                                 ),
                                 child: Column(
@@ -232,9 +240,12 @@ class PageMeter extends StatelessWidget {
                                   children: [
                                     Text(
                                       '$dayNumber',
-                                      style: theme.textTheme.labelMedium?.copyWith(
-                                        fontWeight: selected ? FontWeight.bold : null,
-                                      ),
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                            fontWeight: selected
+                                                ? FontWeight.bold
+                                                : null,
+                                          ),
                                     ),
                                     if (pagesRead > 0)
                                       Text(
