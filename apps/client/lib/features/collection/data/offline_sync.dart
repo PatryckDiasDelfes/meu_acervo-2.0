@@ -96,6 +96,11 @@ extension _OfflineSync on OfflineLibrary {
               ...body,
               if (body['ids'] != null)
                 'ids': [for (final id in body['ids']) _resolve(id)],
+              if (body['items'] != null)
+                'items': [
+                  for (final item in body['items'])
+                    {...item, 'id': _resolve(item['id'] as String)},
+                ],
             },
           );
         } on LibraryFailure catch (failure) {
@@ -256,6 +261,7 @@ extension _OfflineSync on OfflineLibrary {
               path.contains('/revisions/') ||
               path.endsWith('/location') ||
               path.endsWith('/batch') ||
+              path.endsWith('/batch-condition') ||
               path.contains('/destination/');
         }
       }
