@@ -425,6 +425,7 @@ class BookListController implements Organizer {
         location: book.location,
         condition: book.condition,
         inventory: book.inventory,
+        workId: book.workId,
       ),
     );
     if (clearDraft && id == null) {
