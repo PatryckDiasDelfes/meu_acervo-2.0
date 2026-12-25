@@ -7,20 +7,47 @@ class LibraryNotice extends StatelessWidget {
   final VoidCallback? retry;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Semantics(
-      liveRegion: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(message),
-          if (retry != null)
-            TextButton(onPressed: retry, child: const Text('Tentar novamente')),
-        ],
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Semantics(
+        liveRegion: true,
+        container: true,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: colors.outlineVariant),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                retry == null
+                    ? Icons.inbox_outlined
+                    : Icons.warning_amber_rounded,
+                color: retry == null ? colors.primary : colors.error,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(message),
+                ),
+              ),
+              if (retry != null)
+                TextButton(
+                  onPressed: retry,
+                  child: const Text('Tentar novamente'),
+                ),
+            ],
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class LibraryResultsState extends StatelessWidget {

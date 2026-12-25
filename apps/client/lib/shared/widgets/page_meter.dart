@@ -14,6 +14,8 @@ class PageMeter extends StatelessWidget {
     this.onGoal,
     this.isToday = true,
     this.showHistory = false,
+    this.selectedDay,
+    this.onSelectDay,
   });
 
   final ReadingPages pages;
@@ -21,6 +23,8 @@ class PageMeter extends StatelessWidget {
   final VoidCallback? onGoal;
   final bool isToday;
   final bool showHistory;
+  final String? selectedDay;
+  final ValueChanged<String>? onSelectDay;
 
   @override
   Widget build(BuildContext context) {
@@ -112,31 +116,55 @@ class PageMeter extends StatelessWidget {
                     Expanded(
                       child: Tooltip(
                         message: '${day.day} · ${day.pages} páginas',
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: Column(
-                            children: [
-                              Text(
-                                '${day.pages}',
-                                style: theme.textTheme.labelSmall,
-                              ),
-                              const SizedBox(height: 4),
-                              FractionallySizedBox(
-                                widthFactor: .72,
-                                child: Container(
-                                  height: max(4, 48 * day.pages / highest),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(4),
-                                    color: colors.primaryContainer,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: onSelectDay == null
+                              ? null
+                              : () => onSelectDay!(day.day),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 3,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: selectedDay == day.day
+                                  ? colors.primaryContainer.withValues(
+                                      alpha: .65,
+                                    )
+                                  : null,
+                              borderRadius: BorderRadius.circular(8),
+                              border: selectedDay == day.day
+                                  ? Border.all(
+                                      color: colors.primary.withValues(
+                                        alpha: .55,
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  '${day.pages}',
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                                const SizedBox(height: 4),
+                                FractionallySizedBox(
+                                  widthFactor: .72,
+                                  child: Container(
+                                    height: max(4, 48 * day.pages / highest),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(4),
+                                      color: colors.primaryContainer,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                day.day.substring(8),
-                                style: theme.textTheme.labelSmall,
-                              ),
-                            ],
+                                const SizedBox(height: 4),
+                                Text(
+                                  day.day.substring(8),
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

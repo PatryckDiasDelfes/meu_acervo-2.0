@@ -3,8 +3,8 @@
 **Data da auditoria:** 24/12/2026  
 **Branch de trabalho:** `V5`  
 **Base:** `main`  
-**Commit-base:** `18507a0482cc38e8488ac361e7fd84c99c26c53d`  
-**Estado:** auditoria inicial; nenhuma funcionalidade dos 20 itens foi declarada concluída nesta etapa.
+**Commit-base atualizado:** `0ce04e9061cbbe832ceb203b506ec57c992d6cb3`  
+**Estado:** implementação iniciada na V5; nenhuma funcionalidade será considerada concluída sem validação.
 
 ## 1. Integridade das branches
 
@@ -44,16 +44,16 @@ Legenda:
 
 | ID | Escopo | Estado na V5 |
 |---|---|---|
-| V1 | Home editorial | Não iniciado; inventariar a Home autenticada e visitante |
-| V2 | Cartões e capas | Não iniciado; inventariar componentes compartilhados e cache |
-| V3 | Toolbar do Acervo | Não iniciado; inventariar lista/grade, filtros e ações |
+| V1 | Home editorial | Parcial: hero editorial responsivo na Home visitante; Home autenticada e restante da composição ainda pendentes |
+| V2 | Cartões e capas | Parcial: acabamento de superfície e semântica acessível no componente compartilhado; revisar cache e demais variações |
+| V3 | Toolbar do Acervo | Parcial: limpeza imediata da busca com cancelamento do debounce; demais controles ainda pendentes |
 | V4 | Detalhes do livro | Não iniciado; considerar a unificação já integrada no PR #60 |
 | V5 | Biblioteca EPUB | Não iniciado; biblioteca existente localizada |
 | V6 | Acabamento do leitor EPUB | Não iniciado; mapear leitor, controles, temas e acessibilidade |
-| V7 | Paginômetro visual | Não iniciado; mapear dados, cálculos e telas existentes |
+| V7 | Paginômetro visual | Parcial: histórico semanal ganhou destaque do dia selecionado e interação acessível |
 | V8 | Perfil | Não iniciado; página e widgets de perfil existentes |
 | V9 | Configurações | Não iniciado; página existente, incluindo armazenamento |
-| V10 | Sistema de estados | Não iniciado; mapear estados vazios, carregamento, erro e sucesso |
+| V10 | Sistema de estados | Parcial: componente compartilhado diferencia visualmente estado vazio e erro; loading existente preservado |
 
 ### Melhorias funcionais
 
@@ -62,7 +62,7 @@ Legenda:
 | F1 | Busca inteligente | Não iniciado; mapear busca atual e fontes de catálogo |
 | F2 | Edição em massa | Não iniciado; mapear seleção e operações existentes |
 | F3 | Séries e coleções | Não iniciado; validar modelo Obra/Edição/Exemplar e volumes |
-| F4 | Calendário de leitura | Não iniciado; mapear sessões e progresso |
+| F4 | Calendário de leitura | Parcial: histórico semanal do Paginômetro selecionável; seleção recarrega o dia e mantém o date picker mensal existente |
 | F5 | Empréstimos | Não iniciado; rota/módulo existente, regras e UX a auditar |
 | F6 | Lista de desejos avançada | Não iniciado; verificar recursos atuais e persistência |
 | F7 | Duplicatas | Não iniciado; definir identidade e estratégia sem mesclar exemplares indevidamente |
@@ -98,7 +98,7 @@ Portanto, a CI da base ainda não deve ser registrada como totalmente concluída
 
 ## 6. Próxima sequência de trabalho
 
-1. Recuperar e conferir a especificação completa dos 20 itens, incluindo critérios detalhados e priorização. Os títulos acima são o inventário disponível nesta auditoria; não substituem o documento integral.
+1. Usar a especificação de implementação v1.0 elaborada no chat como referência funcional; este inventário é apenas o mapa de rastreabilidade.
 2. Mapear os arquivos, widgets, controllers, repositories, rotas e testes existentes para cada item.
 3. Classificar cada item como: já atendido, parcialmente atendido, ausente, bloqueado por decisão de produto ou dependente de outro item.
 4. Criar testes de caracterização para os fluxos afetados.
@@ -106,6 +106,24 @@ Portanto, a CI da base ainda não deve ser registrada como totalmente concluída
 6. Executar CI em cada entrega. Builds e testes físicos que não puderem ser observados remotamente devem permanecer explicitamente pendentes.
 7. Só propor integração à `main` depois de revisão do diff, CI verde e aceite das pendências de plataforma.
 
-## 7. Limitação desta auditoria
+## 7.1 Progresso inicial da implementação
+
+- V1: hero editorial da Home visitante com conteúdo mais claro, CTA e composição adaptada a telas estreitas. Testes de widget adicionados.
+- V2: acabamento de superfície e descrição semântica das capas no componente compartilhado. Teste de acessibilidade adicionado.
+- V3: ação para limpar a busca imediatamente, cancelando consulta pendente. Teste de regressão adicionado.
+- F4: histórico semanal do Paginômetro agora permite selecionar um dia; o controller recarrega os dados desse dia. Teste de widget adicionado.
+- V7: seleção do dia no gráfico semanal recebe destaque visual e pode ser acionada por toque.
+- V10: aviso compartilhado do acervo agora diferencia visualmente estado vazio e erro, mantendo a ação de nova tentativa.
+- Os três itens permanecem parciais; não foram marcados como concluídos.
+- F1–F3 e F5–F10, além de V4–V6, V8–V9, ainda não foram declarados concluídos.
+
+## 7.2 Sincronização após PR #61
+
+- `main` recebeu a PR #61 no commit `0ce04e9061cbbe832ceb203b506ec57c992d6cb3`.
+- A branch `V5` foi sincronizada por commit de merge `622c612095d72c7521ca2f75ff3d04adecc02995`, mantendo os históricos de `V5` e `main`.
+- A árvore de arquivos de `V5` e `main` era idêntica antes da sincronização; nenhuma alteração de conteúdo foi descartada.
+- A implementação das 20 melhorias ocorre exclusivamente na `V5`; `main` não será modificada.
+
+## 7.3 Limitação desta auditoria
 
 A auditoria foi feita pela API do GitHub e leitura de arquivos/PRs. Não houve clone nem execução de Flutter/Dart neste ambiente. A inspeção de estrutura ainda é parcial; caminhos e comportamentos não confirmados não foram presumidos.

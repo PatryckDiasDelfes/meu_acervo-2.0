@@ -195,6 +195,14 @@ class _LibraryHeaderState extends State<LibraryHeader> {
               labelText: 'Buscar no meu acervo',
               hintText: 'Título, autor, ISBN ou estante',
               prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                tooltip: 'Limpar busca',
+                onPressed: () {
+                  field.clear();
+                  submit('');
+                },
+                icon: const Icon(Icons.close),
+              ),
               filled: true,
               fillColor: colors.surfaceContainerLow,
               enabledBorder: OutlineInputBorder(

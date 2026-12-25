@@ -8,6 +8,8 @@ import 'package:meu_acervo/shared/widgets/library_screen.dart';
 import 'package:meu_acervo/shared/widgets/library_notice.dart';
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 
+void _retry() {}
+
 void main() {
   testWidgets('busca aguarda a pausa de digitação e consolida consultas', (
     tester,
@@ -50,6 +52,53 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 1));
     expect(queries, ['O Hobbit']);
+  });
+
+  testWidgets('limpa a busca imediatamente e cancela o debounce pendente', (
+    tester,
+  ) async {
+    final queries = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LibraryHeader(
+            status: 'Acervo local',
+            collections: const {'main': 'Meu Acervo'},
+            selected: 'main',
+            count: 3,
+            select: (_) {},
+            create: () {},
+            batch: null,
+            organize: null,
+            summary: null,
+            empty: false,
+            searchable: true,
+            query: '',
+            search: queries.add,
+            shelves: const [],
+            shelf: null,
+            filter: (_) {},
+            descending: false,
+            sort: () {},
+            grid: false,
+            toggle: () {},
+            columns: 2,
+            resize: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    final field = find.byType(TextFormField);
+    await tester.enterText(field, 'O Hobbit');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byTooltip('Limpar busca'));
+    await tester.pump();
+
+    expect(queries, ['']);
+    expect(tester.widget<TextFormField>(field).controller!.text, isEmpty);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(queries, ['']);
   });
 
   testWidgets('reinicia a espera quando a pessoa continua digitando', (
@@ -96,6 +145,60 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
     expect(queries, ['O Hobbit']);
   });
+  testWidgets('capas possuem semântica acessível com título da obra', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LibraryBookCard(
+            title: 'O Hobbit',
+            subtitle: 'J. R. R. Tolkien',
+            cover: const SizedBox(width: 56, height: 80),
+            open: () {},
+            grid: false,
+          ),
+        ),
+      ),
+    );
+
+    final coverSemantics = tester.widget<Semantics>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'Capa de O Hobbit',
+      ),
+    );
+    expect(coverSemantics.properties.image, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('estado vazio e erro usam sinais visuais distintos', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              LibraryNotice(message: 'Nenhum livro encontrado.'),
+              LibraryNotice(
+                message: 'Não foi possível carregar.',
+                retry: _retry,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Icons.inbox_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(find.text('Nenhum livro encontrado.'), findsOneWidget);
+    expect(find.text('Não foi possível carregar.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test('subtítulo agrupa exemplares sem atribuir estante única ao grupo', () {
     expect(
       bookSubtitle(author: ' Ana ', copies: 2, shelf: 'Sala'),
