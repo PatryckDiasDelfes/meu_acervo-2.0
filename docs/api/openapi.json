@@ -3921,6 +3921,43 @@
           "shelf"
         ]
       },
+      "BatchConditionItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "expectedCondition": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "condition",
+          "expectedCondition"
+        ]
+      },
+      "BatchConditionInput": {
+        "type": "object",
+        "properties": {
+          "operationId": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchConditionItem"
+            }
+          }
+        },
+        "required": [
+          "operationId",
+          "items"
+        ]
+      },
       "InventoryInput": {
         "type": "object",
         "properties": {
@@ -5482,43 +5519,6 @@
         "required": [
           "email",
           "role"
-        ]
-      },
-      "BatchConditionItem": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "condition": {
-            "type": "string"
-          },
-          "expectedCondition": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "condition",
-          "expectedCondition"
-        ]
-      },
-      "BatchConditionInput": {
-        "type": "object",
-        "properties": {
-          "operationId": {
-            "type": "string"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BatchConditionItem"
-            }
-          }
-        },
-        "required": [
-          "operationId",
-          "items"
         ]
       }
     }
