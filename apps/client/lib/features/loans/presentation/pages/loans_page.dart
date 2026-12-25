@@ -166,6 +166,7 @@ class _LoansPageState extends State<LoansPage> {
                     ('pending_receipt', 'Aguardando'),
                     ('borrowed', 'Emprestados'),
                     ('return_requested', 'Devolução'),
+                    ('cancel_requested', 'Cancelamento'),
                     ('overdue', 'Atrasados'),
                   ])
                     ChoiceChip(
@@ -249,6 +250,7 @@ class _LoansPageState extends State<LoansPage> {
     final title = switch (loan.state) {
       'pending_receipt' => 'Aguardando recebimento',
       'borrowed' => 'Emprestado',
+      'overdue' => 'Atrasado',
       'return_requested' => 'Devolução solicitada',
       'cancel_requested' => 'Aguardando confirmação do cancelamento',
       'cancelled' => 'Cancelado',
