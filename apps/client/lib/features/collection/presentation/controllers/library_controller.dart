@@ -28,6 +28,7 @@ class LibraryController extends ChangeNotifier {
   Category? collectionCategory;
   Category? searchCategory;
   String query = '';
+  bool groupBySeries = false;
 
   LibraryPage<Edition>? catalog;
   LibraryPage<Copy>? collection;
@@ -174,6 +175,16 @@ class LibraryController extends ChangeNotifier {
   /// Logical series projection; edition and physical-copy identities remain intact.
   List<SeriesCollection> get seriesCollections =>
       SeriesCollection.fromCopies(collection?.items ?? const <Copy>[]);
+
+  List<List<Copy>> get displayGroups => groupBySeries
+      ? seriesCollections.map((series) => series.copies).toList()
+      : visibleGroups;
+
+  void setGroupBySeries(bool value) {
+    if (groupBySeries == value) return;
+    groupBySeries = value;
+    _notify();
+  }
 
   Map<String, List<Copy>> get groups {
     _refreshGroups();
