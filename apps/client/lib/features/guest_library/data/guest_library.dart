@@ -267,7 +267,6 @@ class GuestLibrary {
     return source;
   });
 
-
   Future<Map<String, Map<String, dynamic>>> setCopySeriesMetadata(
     String collection,
     Map<String, Map<String, dynamic>> metadata, {
@@ -287,9 +286,13 @@ class GuestLibrary {
       if (copy == null ||
           (expectedVersions != null &&
               copy.metadataVersion != expectedVersions[entry.key]) ||
-          (series.isEmpty ? volume != 0 || total != 0 :
-            volume < 1 || volume > 10000 || total < 0 ||
-            total > 10000 || (total > 0 && total < volume))) {
+          (series.isEmpty
+              ? volume != 0 || total != 0
+              : volume < 1 ||
+                    volume > 10000 ||
+                    total < 0 ||
+                    total > 10000 ||
+                    (total > 0 && total < volume))) {
         throw StateError('Os metadados mudaram. Atualize a seleção.');
       }
       selected[entry.key] = copy;
@@ -565,3 +568,4 @@ class GuestLibrary {
     return result;
   }
 }
+
