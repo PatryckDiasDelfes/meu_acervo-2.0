@@ -3884,6 +3884,15 @@
           },
           "edition": {
             "$ref": "#/components/schemas/Edition"
+          },
+          "series": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
           }
         },
         "required": [
@@ -3898,7 +3907,10 @@
           "shelf",
           "shelfId",
           "loaned",
-          "edition"
+          "edition",
+          "series",
+          "volume",
+          "total"
         ]
       },
       "CopiesPage": {
