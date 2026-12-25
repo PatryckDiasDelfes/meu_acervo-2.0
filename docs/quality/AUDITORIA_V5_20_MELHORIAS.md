@@ -60,7 +60,7 @@ Legenda:
 | ID | Escopo | Estado na V5 |
 |---|---|---|
 | F1 | Busca inteligente | Não iniciado; mapear busca atual e fontes de catálogo |
-| F2 | Edição em massa | Não iniciado; mapear seleção e operações existentes |
+| F2 | Edição em massa | Parcial: seleção existente permite mover entre acervos/estantes; esta fatia adiciona edição coletiva de conservação, revisão, validação otimista, desfazer e fila offline; demais campos de inventário ainda pendentes |
 | F3 | Séries e coleções | Não iniciado; validar modelo Obra/Edição/Exemplar e volumes |
 | F4 | Calendário de leitura | Parcial: histórico semanal do Paginômetro selecionável; seleção recarrega o dia e mantém o date picker mensal existente |
 | F5 | Empréstimos | Não iniciado; rota/módulo existente, regras e UX a auditar |
@@ -127,3 +127,15 @@ Portanto, a CI da base ainda não deve ser registrada como totalmente concluída
 ## 7.3 Limitação desta auditoria
 
 A auditoria foi feita pela API do GitHub e leitura de arquivos/PRs. Não houve clone nem execução de Flutter/Dart neste ambiente. A inspeção de estrutura ainda é parcial; caminhos e comportamentos não confirmados não foram presumidos.
+
+## 7.4 F2 — primeira fatia de edição em massa
+
+- A tela compartilhada de organização já oferece seleção múltipla, movimentação entre acervos/estantes e etiquetas; essa capacidade foi preservada.
+- Foi adicionada a ação **Editar conservação**, com quantidade selecionada, campo limitado a 80 caracteres, confirmação e possibilidade de desfazer.
+- Visitante: gravação serializada no armazenamento local, preservando IDs, dados de inventário e histórico.
+- Conta: endpoint em lote valida a propriedade do acervo, a seleção completa, a conservação esperada e empréstimos ativos antes de inserir o histórico; a alteração ocorre em uma única transação.
+- Idempotência por identificador de operação evita duplicação em retries. Conflitos não aplicam alterações parciais.
+- Conta offline: a alteração é aplicada ao cofre local e enfileirada; IDs locais são resolvidos após a confirmação do cadastro antes do envio remoto. A operação rejeitada pode ser cancelada pela tela de sincronização.
+- Testes adicionados para edição local, conflito, desfazer, fluxo visual e endpoint transacional/idempotente.
+- **Estado: parcial.** Ainda faltam os demais campos compatíveis de inventário, além de testes de integração específicos do modo offline e validação em Android físico.
+- Branch da fatia: `feature/edicao-massa-f2`; PR própria baseada na `V5`. Nenhuma alteração na `main`.
