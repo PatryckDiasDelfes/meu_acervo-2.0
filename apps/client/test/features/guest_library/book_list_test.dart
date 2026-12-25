@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+import 'package:meu_acervo/features/guest_library/data/inventory.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
 import 'package:meu_acervo/features/guest_library/presentation/widgets/book_cover.dart';
 
@@ -48,6 +49,44 @@ void main() {
     controller.filter = 'Aurora';
     expect(controller.visibleWithReadingFilter(favorite), isEmpty);
     expect(calls, 3);
+  });
+
+
+  test('agrupa exemplares visitantes pela série sem misturar edições sem série', () {
+    final controller = BookListController(
+      GuestLibrary(() async => throw UnimplementedError()),
+    )..copies = [
+      const GuestCopy(
+        id: 'copy-1',
+        title: 'Saga volume 1',
+        author: 'Autora',
+        location: '',
+        inventory: Inventory(series: 'Saga', volume: 1, total: 4),
+      ),
+      const GuestCopy(
+        id: 'copy-2',
+        title: 'Saga volume 2',
+        author: 'Autora',
+        location: '',
+        inventory: Inventory(series: ' saga ', volume: 2, total: 4),
+      ),
+      const GuestCopy(
+        id: 'copy-3',
+        title: 'Livro independente',
+        author: 'Outra',
+        location: '',
+      ),
+    ];
+
+    expect(controller.visible, hasLength(3));
+    controller.setGroupBySeries(true);
+    expect(controller.visible, hasLength(2));
+    expect(controller.visible.where((group) => group.length == 2), hasLength(1));
+    expect(
+      controller.visible.firstWhere((group) => group.length == 2)
+          .map((copy) => copy.id),
+      ['copy-1', 'copy-2'],
+    );
   });
 
   testWidgets(
