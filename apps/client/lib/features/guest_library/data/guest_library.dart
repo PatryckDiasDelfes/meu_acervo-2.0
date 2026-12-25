@@ -447,7 +447,8 @@ class GuestLibrary {
     }
     final updated = [
       for (final copy in copies)
-        if (!conditions.containsKey(copy.id))
+        if (!conditions.containsKey(copy.id) ||
+            copy.condition == conditions[copy.id])
           copy
         else
           GuestCopy(
@@ -467,7 +468,9 @@ class GuestLibrary {
     if (!available.containsAll(conditions.keys)) {
       throw StateError('A seleção mudou. Atualize os exemplares.');
     }
-    await box.put(collection, await _encodeAsync(updated));
+    if (updated.any((copy) => copy.condition != copies.firstWhere((old) => old.id == copy.id).condition)) {
+      await box.put(collection, await _encodeAsync(updated));
+    }
     return previous;
   });
 
