@@ -313,7 +313,7 @@ class BookListController implements Organizer {
       _matches = null;
       _groups = grouped;
       _visible = grouped.values.toList(growable: false);
-      _selection = ('', null, false);
+      _selection = null;
       return;
     }
     copies = rows;
