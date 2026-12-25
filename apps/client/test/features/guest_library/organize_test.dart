@@ -114,4 +114,3 @@ void main() {
     expect(find.text('Investimento registrado'), findsOneWidget);
   });
 }
-
