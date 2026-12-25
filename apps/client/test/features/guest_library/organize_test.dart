@@ -35,8 +35,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     Future<void> tap(String text) async {
-      await tester.ensureVisible(find.text(text).first);
-      await tester.tap(find.text(text).first);
+      final target = find.text(text).first;
+      await tester.scrollUntilVisible(
+        target,
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(target);
       await tester.pumpAndSettle();
     }
 
