@@ -561,7 +561,7 @@ export class CollectionService {
           where (not c.archived or $7::boolean) and coalesce(c.destination_id,r.acervo_id) = $1 and ($2::text is null or w.category = $2)
             and ($5::uuid is null or e.id=$5)
             and strpos(lower(concat_ws(' ',w.title,e.author,e.label,e.publisher,e.isbn,s.name)), lower($6)) > 0
-          order by lower(w.title), lower(coalesce(e.label,'')), lower(coalesce(e.isbn,'')), c.id
+          order by lower(w.title) collate "C", lower(coalesce(e.label,'')) collate "C", lower(coalesce(e.isbn,'')) collate "C", c.id
           limit $3 offset $4`,
         [
           acervoId,
