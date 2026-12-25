@@ -154,3 +154,43 @@ A revalidação das branches após a correção de acessibilidade e do diálogo 
 - A aprovação de CI não equivale a aprovação funcional em aparelho nem autoriza merge. PR #62 e PR #63 continuam abertas em draft; main permanece sem alterações.
 
 Este registro substitui o estado provisório descrito na seção 5 para estas duas execuções de CI.
+
+
+## 7.6 F2 — decisão técnica para edição em massa dos metadados de série
+
+**Etapa concluída: auditoria do modelo e definição do contrato. Implementação ainda não iniciada.**
+
+A inspeção confirmou que os campos series, volume e total são atualmente lidos da linha mais recente de collection.acquisition_history. Essa tabela representa eventos de aquisição e também participa do histórico de preço, origem e data. Portanto, gravar uma linha de aquisição artificial apenas para mudar série ou volume produziria eventos financeiros falsos e poderia alterar relatórios e a linha do tempo do exemplar.
+
+### Decisão obrigatória
+
+- Não reutilizar saveInventory em lote e não inserir registros artificiais em acquisition_history para atualizar metadados.
+- Criar armazenamento próprio para o estado atual de série/volume/total por exemplar, com versão otimista.
+- Preservar os valores legados: a leitura deverá usar o novo estado quando existir e, na ausência dele, fazer fallback para a última linha histórica já existente.
+- Registrar alterações em histórico específico de metadados de série, separado do histórico de aquisição, conservação e avaliação.
+- A operação de desfazer será uma nova alteração condicionada à versão/estado esperado, nunca exclusão de histórico.
+- O endpoint autenticado deverá validar atomicamente proprietário, acervo atual, IDs únicos, limite de 100 exemplares e estado esperado; uma falha invalida o lote inteiro. A operação deve ser idempotente por identificador e registrar recibo.
+- A persistência visitante deverá aplicar o mesmo contrato semântico localmente. Na conta autenticada offline, a mudança deverá ser otimista, enfileirada e reconciliável sem duplicar exemplares nem descartar alterações concorrentes.
+- A tela compartilhada de organização continuará sendo a única experiência para visitante e conta.
+
+### Escopo da próxima implementação
+
+1. Migração aditiva e reversível para estado atual/versionamento e histórico específico de metadados de série.
+2. Projeção de leitura no endpoint de inventário e sincronização, com fallback legado.
+3. DTO, endpoint em lote e serviço transacional/idempotente.
+4. Operação local serializada e operação autenticada offline, incluindo undo e conflitos.
+5. Interface de edição coletiva de série, volume e total.
+6. Testes de caracterização e regressão para relatório financeiro, histórico de aquisição, sincronização, idempotência, conflitos, ownership e seleção parcial.
+7. Atualização do OpenAPI e auditoria de segurança/RLS.
+
+### Critérios de aceite
+
+- Alterar série/volume/total não cria nem modifica eventos de aquisição, valores pagos, origem, data, conservação ou avaliação.
+- Exemplares antigos sem registro novo continuam aparecendo com os valores legados.
+- Nenhum lote aplica apenas parte das alterações.
+- Retry com o mesmo identificador não duplica histórico.
+- Undo não apaga auditoria e falha com conflito se o estado já mudou em outro dispositivo.
+- Visitante e autenticado usam os mesmos campos, validações, sequência e mensagens.
+- Offline: alteração sobrevive ao reinício, sincroniza uma única vez e apresenta conflito recuperável quando o servidor mudou o exemplar.
+
+**Bloqueio deliberado:** não iniciar a UI nem a alteração de schema antes de adicionar testes de caracterização das consultas de inventário e dos relatórios que consomem acquisition_history. Essa precaução evita corromper o significado dos dados históricos.
