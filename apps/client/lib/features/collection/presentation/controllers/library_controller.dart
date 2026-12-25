@@ -27,7 +27,10 @@ class LibraryController extends ChangeNotifier {
 
   final LibraryRepository repository;
 
-  void setBrowseOptions({required String? shelf, required bool descending}) {
+  void setBrowseOptions({
+    required String? shelf,
+    required bool descending,
+  }) {
     shelfFilter = shelf?.trim().isEmpty == true ? null : shelf;
     this.descending = descending;
   }
