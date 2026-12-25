@@ -24,7 +24,7 @@ abstract final class LibraryGrouping {
     String? author,
     required String editionId,
   }) {
-    final normalizedIsbn = (isbn ?? '').replaceAll(RegExp(r'[\\s-]'), '').toUpperCase();
+    final normalizedIsbn = (isbn ?? '').replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
     if (normalizedIsbn.isNotEmpty) return 'isbn:$normalizedIsbn';
     final normalizedTitle = title.trim().toLowerCase();
     final normalizedAuthor = (author ?? '').trim().toLowerCase();
