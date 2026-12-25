@@ -86,13 +86,15 @@ extension _OfflineCommands on OfflineLibrary {
         (body['items'] is! List ||
             (body['items'] as List).isEmpty ||
             (body['items'] as List).length > 100 ||
-            (body['items'] as List).any((item) =>
-                item is! Map ||
-                item['id'] is! String ||
-                item['series'] is! String ||
-                item['volume'] is! int ||
-                item['total'] is! int ||
-                item['expectedVersion'] is! int))) {
+            (body['items'] as List).any(
+              (item) =>
+                  item is! Map ||
+                  item['id'] is! String ||
+                  item['series'] is! String ||
+                  item['volume'] is! int ||
+                  item['total'] is! int ||
+                  item['expectedVersion'] is! int,
+            ))) {
       throw const LibraryFailure('Edição de série inválida.');
     }
     if (parts.length == 4 &&
@@ -232,9 +234,13 @@ extension _OfflineCommands on OfflineLibrary {
               copy['collection'] != parts[2] ||
               copy['archived'] == true ||
               (inventory['metadataVersion'] ?? 0) != item['expectedVersion'] ||
-              (series.isEmpty ? volume != 0 || total != 0 :
-                volume < 1 || volume > 10000 || total < 0 ||
-                total > 10000 || (total > 0 && total < volume))) {
+              (series.isEmpty
+                  ? volume != 0 || total != 0
+                  : volume < 1 ||
+                        volume > 10000 ||
+                        total < 0 ||
+                        total > 10000 ||
+                        (total > 0 && total < volume))) {
             throw const LibraryFailure(
               'Os metadados mudaram ou a seleção não pertence a este acervo. Atualize e tente novamente.',
               statusCode: 409,
@@ -257,7 +263,11 @@ extension _OfflineCommands on OfflineLibrary {
             },
           };
         }
-        result = {'updated': items.length, 'items': versions, 'replayed': false};
+        result = {
+          'updated': items.length,
+          'items': versions,
+          'replayed': false,
+        };
       } else if (parts.length == 4 && parts.last == 'batch-condition') {
         final items = body['items'] as List;
         final ids = <String>{};
@@ -485,3 +495,4 @@ extension _OfflineCommands on OfflineLibrary {
     return result;
   }
 }
+
