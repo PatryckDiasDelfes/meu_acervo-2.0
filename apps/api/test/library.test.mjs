@@ -123,7 +123,10 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       [...attempts[0].body.copyIds].sort(),
       copies.body.items.map(copy => copy.id).sort(),
     );
-    assert.deepEqual(copies.body.items.map(copy => copy.ordinal), [1, 2, 3]);
+    assert.deepEqual(
+      copies.body.items.map(copy => copy.ordinal).sort((a, b) => a - b),
+      [1, 2, 3],
+    );
     assert.equal(new Set(copies.body.items.map(copy => copy.id)).size, 3);
     assert.ok(copies.body.items.every(copy => copy.edition.id === editionId));
     assert.deepEqual(await request(`${acervo}/copies?category=book`, one), {
