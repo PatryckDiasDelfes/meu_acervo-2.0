@@ -94,5 +94,4 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('Entrar ou criar conta'), findsOneWidget);
   });
-
 }
