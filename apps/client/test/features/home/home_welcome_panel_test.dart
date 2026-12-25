@@ -33,15 +33,16 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: HomeWelcomePanel(onOpenLibrary: () {}),
-        ),
+        home: Scaffold(body: HomeWelcomePanel(onOpenLibrary: () {})),
       ),
     );
 
-    expect(find.bySemanticsLabel(
-      'Ilustração de livros abertos, representando sua biblioteca',
-    ), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        'Ilustração de livros abertos, representando sua biblioteca',
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }
