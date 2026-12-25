@@ -63,14 +63,24 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, 'livro');
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
+    expect(find.text('Livro'), findsOneWidget);
     final before = opens;
+    final navigationBar = find.byType(NavigationBar);
     for (var i = 0; i < 3; i++) {
-      final homeTab = find.text('Home').last;
+      final homeTab = find.descendant(
+        of: navigationBar,
+        matching: find.text('Home'),
+      );
       await tester.ensureVisible(homeTab);
       await tester.pumpAndSettle();
       await tester.tap(homeTab);
       await tester.pumpAndSettle();
-      final libraryTab = find.text('Acervo').last;
+      expect(find.text('Meu Acervo'), findsOneWidget);
+
+      final libraryTab = find.descendant(
+        of: navigationBar,
+        matching: find.text('Acervo'),
+      );
       await tester.ensureVisible(libraryTab);
       await tester.pumpAndSettle();
       await tester.tap(libraryTab);
