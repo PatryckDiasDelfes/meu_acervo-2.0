@@ -75,11 +75,7 @@ class HomeWelcomePanel extends StatelessWidget {
                 size: 22,
               ),
             ),
-            Icon(
-              LucideIcons.bookOpen,
-              size: 76,
-              color: colors.primary,
-            ),
+            Icon(LucideIcons.bookOpen, size: 76, color: colors.primary),
           ],
         ),
       ),
