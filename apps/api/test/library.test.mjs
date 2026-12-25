@@ -223,6 +223,45 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal((await request(`${inventory}/${randomUUID()}`,one,{...record,condition:'Ótimo'})).status,200);
     assert.equal((await request(inventory,one)).body.paidCurrency,'USD');
     assert.equal((await request(inventory,two)).status,404);
+    const selectedForCondition = copies.body.items.slice(0,2);
+    const conditionItems = [];
+    for (const item of selectedForCondition) {
+      const current = await request(`${acervo}/copies/${item.id}/inventory`,one);
+      conditionItems.push({
+        id:item.id,
+        condition:'Conservado',
+        expectedCondition:current.body.condition ?? '',
+      });
+    }
+    const conditionOperation = randomUUID();
+    const conditionBatch = {
+      operationId:conditionOperation,
+      items:conditionItems,
+    };
+    assert.equal((await request(`${acervo}/batch-condition`,two,conditionBatch)).status,404);
+    assert.equal((await request(`${acervo}/batch-condition`,one,{
+      ...conditionBatch,
+      items:[...conditionItems,conditionItems[0]],
+      operationId:randomUUID(),
+    })).status,400);
+    assert.deepEqual(
+      (await request(`${acervo}/batch-condition`,one,conditionBatch)).body,
+      {updated:2},
+    );
+    assert.deepEqual(
+      (await request(`${acervo}/batch-condition`,one,conditionBatch)).body,
+      {updated:2},
+    );
+    for (const item of conditionItems) {
+      assert.equal(
+        (await request(`${acervo}/copies/${item.id}/inventory`,one)).body.condition,
+        'Conservado',
+      );
+    }
+    assert.equal((await request(`${acervo}/batch-condition`,one,{
+      operationId:randomUUID(),
+      items:conditionItems.map(item=>({...item,condition:'Ótimo'})),
+    })).status,409);
     assert.equal((await request(`${acervo}/batch`,one,{ids:[copies.body.items[1].id],destination,shelf:null,operationId:randomUUID(),expectedShelves:[randomUUID()]})).status,409);
     const batch = {operationId:randomUUID(),ids:copies.body.items.slice(1).map(item=>item.id),destination,shelf:null};
     assert.equal((await request(`${acervo}/batch`,two,batch)).status,409);
