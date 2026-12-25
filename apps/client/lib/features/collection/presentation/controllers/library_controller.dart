@@ -11,6 +11,7 @@ import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
 import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
+import 'package:meu_acervo/features/collection/domain/entities/series_collection.dart';
 import 'package:meu_acervo/features/collection/domain/repositories/library_repository.dart';
 import 'package:meu_acervo/shared/domain/library_page.dart';
 
@@ -169,6 +170,10 @@ class LibraryController extends ChangeNotifier {
     _refreshGroups();
     return _visible;
   }
+
+  /// Logical series projection; edition and physical-copy identities remain intact.
+  List<SeriesCollection> get seriesCollections =>
+      SeriesCollection.fromCopies(collection?.items ?? const <Copy>[]);
 
   Map<String, List<Copy>> get groups {
     _refreshGroups();
