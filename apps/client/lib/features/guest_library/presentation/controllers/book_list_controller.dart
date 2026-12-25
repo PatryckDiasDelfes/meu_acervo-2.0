@@ -273,8 +273,9 @@ class BookListController implements Organizer {
   }
 
   static List<(GuestCopy, String, String)> _index(List<GuestCopy> books) {
-    final titles = [for (final b in books) (b, LibrarySearch.normalize(b.title))]
-      ..sort((a, b) => LibrarySearch.compareTitles(a.$2, b.$2));
+    final titles = [
+      for (final b in books) (b, LibrarySearch.normalize(b.title)),
+    ]..sort((a, b) => LibrarySearch.compareTitles(a.$2, b.$2));
     return titles
         .map((item) {
           final (book, title) = item;
