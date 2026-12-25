@@ -91,7 +91,12 @@ class MockLibraryRepository extends _i1.Mock implements _i3.LibraryRepository {
     Invocation.method(
       #copies,
       [acervoId, category, offset],
-      {#query: query, #editionId: editionId, #shelf: shelf, #descending: descending},
+      {
+        #query: query,
+        #editionId: editionId,
+        #shelf: shelf,
+        #descending: descending,
+      },
     ),
     returnValue: _i4.Future<_i2.LibraryPage<_i8.Copy>>.value(
       _FakeLibraryPage_0<_i8.Copy>(
@@ -99,7 +104,12 @@ class MockLibraryRepository extends _i1.Mock implements _i3.LibraryRepository {
         Invocation.method(
           #copies,
           [acervoId, category, offset],
-          {#query: query, #editionId: editionId, #shelf: shelf, #descending: descending},
+          {
+        #query: query,
+        #editionId: editionId,
+        #shelf: shelf,
+        #descending: descending,
+      },
         ),
       ),
     ),
