@@ -123,7 +123,8 @@ jobs:
             lib/features/collection/presentation/widgets/catalog_panel.dart \
             lib/features/collection/presentation/pages/edition_details_page.dart \
             lib/features/contributions/presentation/widgets/manual_edition_dialog.dart \
-            test/features/admin/admin_controller_test.dart; do
+            test/features/admin/admin_controller_test.dart \
+            lib/features/guest_library/presentation/controllers/book_list_controller.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
           done
@@ -131,6 +132,8 @@ jobs:
           dart format --output=write lib test
           git diff --name-only
           git diff --stat
+          echo "Arquivo corrigido pelo formatador:"
+          cat lib/features/guest_library/presentation/controllers/book_list_controller.dart
           echo "Teste do paginômetro após o formatador:"
           cat test/features/reading/epub_meter_test.dart
       - run: flutter analyze
