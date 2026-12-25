@@ -64,6 +64,9 @@ class RestLibraryRepository implements LibraryRepository {
       (data) => Copy(
         id: data['id'] as String,
         shelf: data['shelf'] as String?,
+        series: data['series'] as String? ?? '',
+        volume: data['volume'] as int? ?? 0,
+        total: data['total'] as int? ?? 0,
         ordinal: data['ordinal'] as int,
         quantity: data['quantity'] as int,
         edition: EditionMapper.decode(data['edition'] as Map<String, dynamic>),
