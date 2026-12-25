@@ -65,9 +65,9 @@ void main() {
     await tester.pumpAndSettle();
     final before = opens;
     for (var i = 0; i < 3; i++) {
-      router.go('/');
+      await tester.tap(find.byTooltip('Home'));
       await tester.pumpAndSettle();
-      router.go('/acervo');
+      await tester.tap(find.byTooltip('Acervo'));
       await tester.pumpAndSettle();
       expect(find.text('livro'), findsOneWidget);
       expect(find.text('Livro'), findsOneWidget);
