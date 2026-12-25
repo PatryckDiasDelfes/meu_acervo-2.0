@@ -52,13 +52,14 @@ class MockReadingRemoteDataSource extends _i1.Mock
       ) as _i3.Future<Map<String, dynamic>>);
 
   @override
-  _i3.Future<Map<String, dynamic>> loadPages(String? day) =>
-      (super.noSuchMethod(
-        Invocation.method(#loadPages, [day]),
-        returnValue: _i3.Future<Map<String, dynamic>>.value(
-          <String, dynamic>{},
-        ),
-      ) as _i3.Future<Map<String, dynamic>>);
+  _i3.Future<Map<String, dynamic>> loadPages(
+    String? day, {
+    String? from,
+    String? to,
+  }) => (super.noSuchMethod(
+    Invocation.method(#loadPages, [day], {#from: from, #to: to}),
+    returnValue: _i3.Future<Map<String, dynamic>>.value(<String, dynamic>{}),
+  ) as _i3.Future<Map<String, dynamic>>);
 
   @override
   _i3.Future<void> markChapters(
