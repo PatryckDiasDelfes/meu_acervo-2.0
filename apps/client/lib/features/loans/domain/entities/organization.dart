@@ -31,7 +31,7 @@ class Loan {
       : DateTime(dueAt!.year, dueAt!.month, dueAt!.day);
 
   int get daysOverdue {
-    if (state != 'borrowed' && state != 'return_requested') return 0;
+    if (state != 'borrowed' && state != 'return_requested' && state != 'overdue') return 0;
     final due = dueDate;
     if (due == null) return 0;
     final today = DateTime.now();
