@@ -113,7 +113,6 @@ void main() {
     await repo.registerCopies(collection, 'reg', 'ed', 1);
   }
 
-
   test('edição de série funciona offline, incrementa versão e rejeita estado obsoleto', () async {
     final db = OfflineLibrary(api, 'series-offline')..pause();
     addTearDown(db.dispose);
