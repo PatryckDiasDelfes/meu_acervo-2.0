@@ -146,6 +146,14 @@ void main() {
     expect(updated.inventory.source, 'Livraria');
     expect(updated.inventory.date, '2026-12-01');
     expect(updated.inventory.history, beforeEvents);
+    await library.save(
+      id: original.id,
+      title: original.title,
+      author: original.author,
+      location: original.location,
+    );
+    updated = (await library.load()).single;
+    expect(updated.metadataVersion, 1);
 
     await expectLater(
       library.setCopySeriesMetadata(
