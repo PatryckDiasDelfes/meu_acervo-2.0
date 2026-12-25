@@ -543,6 +543,9 @@ export class CollectionService {
       const { rows } = await client.query<Copy>(
         `select c.id,c.archived,c.copy_version as "copyVersion",c.collector_tag as tag,c.shelf_position as position, c.registration_id as "registrationId", c.ordinal, r.quantity, s.name as shelf, s.id as "shelfId",
                 exists(select 1 from loans.loans loan where loan.copy_id=c.id and loan.state not in ('returned','cancelled')) as loaned,
+                coalesce(sm.series,a.series,'') as series,
+                coalesce(sm.volume,a.volume,0)::int as volume,
+                coalesce(sm.total,a.total,0)::int as total,
                 json_build_object('id', e.id, 'workId', w.id, 'title', w.title,
                   'category', w.category, 'label', e.label, 'publisher', e.publisher,
                   'isbn', e.isbn, 'author',e.author,'externalCover',e.external_cover,'isPrivate', w.publication='private',
