@@ -353,6 +353,24 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "shelf",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "name": "descending",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["1"]
+            }
           }
         ],
         "responses": {
@@ -3907,9 +3925,6 @@
           "shelf",
           "shelfId",
           "loaned",
-          "series",
-          "volume",
-          "total",
           "series",
           "volume",
           "total",
