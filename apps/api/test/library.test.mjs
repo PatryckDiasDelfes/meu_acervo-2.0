@@ -220,6 +220,8 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal(withCurrency.paid,2999);
     assert.ok(withCurrency.events.some(event => event.paidCurrency === 'USD'));
     assert.ok(withCurrency.events.some(event => event.paidCurrency === 'BRL'));
+    assert.equal(withCurrency.events.length, 2);
+    assert.ok(withCurrency.events.some(event => event.paid === 2999));
     assert.equal((await request(`${inventory}/${randomUUID()}`,one,{...record,condition:'Ótimo'})).status,200);
     assert.equal((await request(inventory,one)).body.paidCurrency,'USD');
     assert.equal((await request(inventory,two)).status,404);
