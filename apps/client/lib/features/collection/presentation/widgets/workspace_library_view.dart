@@ -197,7 +197,7 @@ class WorkspaceLibraryView {
                   '${library.seriesCollections.length} séries carregadas · '
                   '${library.seriesCollections.fold<int>(0, (sum, series) => sum + series.coveredOriginalVolumes.length)} volumes originais identificados · '
                   '${library.seriesCollections.fold<int>(0, (sum, series) => sum + series.gaps.length)} lacunas nos exemplares carregados',
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: const TextStyle(fontSize: 12),
                 ),
               ),
             if (working || library.isLoadingAcervos && library.acervos.isEmpty)
