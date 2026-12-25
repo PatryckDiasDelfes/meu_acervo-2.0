@@ -48,6 +48,9 @@ export class CollectionService {
         `with page as (
           select c.id,c.archived,c.copy_version as "copyVersion",c.collector_tag as tag,c.shelf_position as position, c.registration_id as "registrationId", c.ordinal, r.quantity, s.name as shelf, s.id as "shelfId",
                 exists(select 1 from loans.loans loan where loan.copy_id=c.id and loan.state not in ('returned','cancelled')) as loaned,
+                coalesce(sm.series,a.series,'') as series,
+                coalesce(sm.volume,a.volume,0)::int as volume,
+                coalesce(sm.total,a.total,0)::int as total,
                 json_build_object('id', e.id, 'workId', w.id, 'title', w.title,
                   'category', w.category, 'label', e.label, 'publisher', e.publisher,
                   'isbn', e.isbn, 'author',e.author,'externalCover',e.external_cover,'isPrivate', w.publication='private',
@@ -553,10 +556,12 @@ export class CollectionService {
            join catalog.works w on w.id = e.work_id
            left join collection.copy_locations l on l.copy_id=c.id
            left join collection.shelves s on s.id=l.shelf_id
+           left join collection.copy_series_metadata sm on sm.copy_id=c.id and sm.owner_id=c.owner_id
+           left join lateral (select series,volume,total from collection.acquisition_history where copy_id=c.id order by recorded_at desc limit 1) a on true
           where (not c.archived or $7::boolean) and coalesce(c.destination_id,r.acervo_id) = $1 and ($2::text is null or w.category = $2)
             and ($5::uuid is null or e.id=$5)
             and strpos(lower(concat_ws(' ',w.title,e.author,e.label,e.publisher,e.isbn,s.name)), lower($6)) > 0
-          order by w.title, e.label, e.id, r.id, c.ordinal
+          order by lower(w.title), lower(coalesce(e.label,'')), lower(coalesce(e.isbn,'')), c.id
           limit $3 offset $4`,
         [
           acervoId,
