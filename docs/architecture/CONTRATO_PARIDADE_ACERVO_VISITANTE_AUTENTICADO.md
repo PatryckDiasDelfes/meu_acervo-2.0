@@ -97,7 +97,13 @@ Criar uma suíte de contrato parametrizada que execute os mesmos cenários sobre
 - Executar testes de contrato nos dois adaptadores, API, banco/RLS, Android e Web.
 - Só declarar paridade após todos os cenários passarem.
 
-## 6. Bloqueios de aceite atuais
+## 6. Validação técnica da branch
+
+- `shared_preferences_platform_interface` é dependência direta de desenvolvimento do app Flutter, pois testes de navegação a importam explicitamente.
+- `apps/client/pubspec.yaml` e `apps/client/pubspec.lock` devem permanecer sincronizados; o CI executa `flutter pub get --enforce-lockfile` e `flutter analyze` antes da bateria completa.
+- A correção de dependência não comprova paridade funcional; os bloqueios abaixo continuam obrigatórios.
+
+## 7. Bloqueios de aceite atuais
 
 - [ ] Contrato único de busca comprovado também no SQL.
 - [ ] Ordenação equivalente.
