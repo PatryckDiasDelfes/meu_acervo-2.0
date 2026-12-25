@@ -358,6 +358,8 @@ export class CollectionService {
     ])).digest('hex');
 
     return this.database.asUser(owner, async db => {
+      const collection = await db.query('select 1 from collection.acervos where id=$1', [acervo]);
+      if (!collection.rowCount) throw new NotFoundException('Acervo não encontrado.');
       const receipt = await db.query(
         'insert into collection.batch_receipts(owner_id,operation_id,source_id,fingerprint) select $1,$2,id,$4 from collection.acervos where id=$3 on conflict do nothing',
         [owner, input.operationId, acervo, fingerprint],
