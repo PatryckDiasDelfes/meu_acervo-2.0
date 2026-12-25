@@ -139,3 +139,18 @@ A auditoria foi feita pela API do GitHub e leitura de arquivos/PRs. Não houve c
 - Testes adicionados para edição local, conflito, desfazer, fluxo visual e endpoint transacional/idempotente.
 - **Estado: parcial.** Ainda faltam os demais campos compatíveis de inventário, além de testes de integração específicos do modo offline e validação em Android físico.
 - Branch da fatia: `feature/edicao-massa-f2`; PR própria baseada na `V5`. Nenhuma alteração na `main`.
+
+
+## 7.5 Revalidação CI — 25/12/2026
+
+A revalidação das branches após a correção de acessibilidade e do diálogo de edição em massa foi concluída com sucesso:
+
+- V5 / PR #62: [workflow run 51697667793](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/51697667793) — todos os jobs concluídos com sucesso.
+- F2 / PR #63: [workflow run 51697755987](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/51697755987) — todos os jobs concluídos com sucesso.
+- Flutter nas duas branches: dependências com lockfile, formatação, análise estática, suíte completa, regressão de navegação/consultas, build Android Debug, APK de homologação, AAB Release sem assinatura e build Web Release aprovados.
+- API, fluxo integrado catálogo/acervo, arquitetura, secrets e Supabase (lint e testes de banco) aprovados nas duas execuções.
+- Artefato APK de homologação da F2: [meu-acervo-1.0.2-debug-apk](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/51697755987).
+- O artefato é temporário e expira em 08/01/2027. A instalação e os testes em Android físico, sobretudo edição offline, fila, reconexão, desfazer e prevenção de duplicidade, continuam pendentes.
+- A aprovação de CI não equivale a aprovação funcional em aparelho nem autoriza merge. PR #62 e PR #63 continuam abertas em draft; main permanece sem alterações.
+
+Este registro substitui o estado provisório descrito na seção 5 para estas duas execuções de CI.
