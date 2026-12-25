@@ -15,6 +15,7 @@ import 'package:meu_acervo/features/collection/domain/entities/series_collection
 import 'package:meu_acervo/features/collection/domain/repositories/library_repository.dart';
 import 'package:meu_acervo/shared/domain/library_page.dart';
 import 'package:meu_acervo/shared/domain/library_search.dart';
+import 'package:meu_acervo/shared/domain/library_grouping.dart';
 
 class LibraryController extends ChangeNotifier {
   LibraryController(this.repository, {required this.accountId, this.display});
@@ -198,7 +199,12 @@ class LibraryController extends ChangeNotifier {
     final updated = Map<String, List<Copy>>.of(_groups);
     final touched = <String>{};
     for (final copy in copies) {
-      final id = copy.edition.id;
+      final id = LibraryGrouping.editionKey(
+        isbn: copy.edition.isbn,
+        title: copy.edition.title,
+        author: copy.edition.author,
+        editionId: copy.edition.id,
+      );
       if (touched.add(id)) updated[id] = [...?updated[id]];
       updated[id]!.add(copy);
     }
@@ -211,7 +217,12 @@ class LibraryController extends ChangeNotifier {
     _groupSource = collection;
     _groups = LibrarySearch.groupBy(
       collection?.items ?? const <Copy>[],
-      (copy) => copy.edition.id,
+      (copy) => LibraryGrouping.editionKey(
+        isbn: copy.edition.isbn,
+        title: copy.edition.title,
+        author: copy.edition.author,
+        editionId: copy.edition.id,
+      ),
     );
     _visible = _groups.values.toList(growable: false);
   }
