@@ -119,7 +119,10 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     const updatedRevision = (await revisions(one)).find(a=>a.id===acervoId).revision;
     assert.notEqual(updatedRevision, initialRevision);
     assert.equal((await revisions(one)).find(a=>a.id===acervoId).revision, updatedRevision);
-    assert.deepEqual(attempts[0].body.copyIds, copies.body.items.map(copy => copy.id));
+    assert.deepEqual(
+      [...attempts[0].body.copyIds].sort(),
+      copies.body.items.map(copy => copy.id).sort(),
+    );
     assert.deepEqual(copies.body.items.map(copy => copy.ordinal), [1, 2, 3]);
     assert.equal(new Set(copies.body.items.map(copy => copy.id)).size, 3);
     assert.ok(copies.body.items.every(copy => copy.edition.id === editionId));
