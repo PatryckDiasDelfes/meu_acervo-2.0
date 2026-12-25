@@ -16,5 +16,8 @@ export class Copy {
   @ApiProperty() declare series: string;
   @ApiProperty() declare volume: number;
   @ApiProperty() declare total: number;
+  @ApiProperty() declare series: string;
+  @ApiProperty() declare volume: number;
+  @ApiProperty() declare total: number;
   @ApiProperty({ type: Edition }) declare edition: Edition;
 }
