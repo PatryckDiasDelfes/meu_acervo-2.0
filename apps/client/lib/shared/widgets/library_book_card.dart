@@ -62,9 +62,22 @@ class LibraryBookCard extends StatelessWidget {
         color: colors.onSurfaceVariant,
       ),
     );
-    final thumbnail = ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: cover,
+    final thumbnail = Semantics(
+      label: 'Capa de $title',
+      image: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerHighest.withValues(alpha: .32),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: colors.outlineVariant.withValues(alpha: .65),
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(7),
+          child: cover,
+        ),
+      ),
     );
     final action =
         menu ?? Icon(Icons.chevron_right, color: colors.onSurfaceVariant);
