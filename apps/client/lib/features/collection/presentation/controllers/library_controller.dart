@@ -27,10 +27,7 @@ class LibraryController extends ChangeNotifier {
 
   final LibraryRepository repository;
 
-  void setBrowseOptions({
-    required String? shelf,
-    required bool descending,
-  }) {
+  void setBrowseOptions({required String? shelf, required bool descending}) {
     shelfFilter = shelf?.trim().isEmpty == true ? null : shelf;
     this.descending = descending;
   }
@@ -255,12 +252,8 @@ class LibraryController extends ChangeNotifier {
         offset,
         editionId: edition.id,
       );
-      result.addAll(
-        page.items.where((copy) => copy.edition.id == edition.id),
-      );
-      if (firstOnly ||
-          page.nextOffset == null ||
-          page.nextOffset! <= offset) {
+      result.addAll(page.items.where((copy) => copy.edition.id == edition.id));
+      if (firstOnly || page.nextOffset == null || page.nextOffset! <= offset) {
         break;
       }
       offset = page.nextOffset;
