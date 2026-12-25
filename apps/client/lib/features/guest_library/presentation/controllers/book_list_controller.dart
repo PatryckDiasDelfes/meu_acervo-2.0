@@ -15,7 +15,7 @@ class BookListController implements Organizer {
   @override
   bool get canRename => true;
   @override
-  int? get limit => null;
+  int? get limit => 100;
   @override
   Future<List<String>> shelves(String target) => library.shelves(target);
   @override
