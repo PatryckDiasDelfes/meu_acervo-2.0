@@ -425,6 +425,52 @@ class GuestLibrary {
     return before;
   });
 
+  Future<Map<String, String>> setCopyConditions(
+    String collection,
+    Map<String, String> conditions, {
+    String? expected,
+  }) => _write((box) async {
+    if (conditions.isEmpty || conditions.length > 100 ||
+        conditions.values.any((value) => value.length > 80)) {
+      throw ArgumentError('Seleção ou conservação inválida.');
+    }
+    final copies = _read(box, collection);
+    final available = copies.map((copy) => copy.id).toSet();
+    final selected = copies.where((copy) => conditions.containsKey(copy.id));
+    if (selected.length != conditions.length ||
+        (expected != null && selected.any((copy) => copy.condition != expected))) {
+      throw StateError('A seleção mudou. Atualize os exemplares.');
+    }
+    final previous = <String, String>{};
+    for (final copy in selected) {
+      previous[copy.id] = copy.condition;
+    }
+    final updated = [
+      for (final copy in copies)
+        if (!conditions.containsKey(copy.id))
+          copy
+        else
+          GuestCopy(
+            id: copy.id,
+            title: copy.title,
+            author: copy.author,
+            location: copy.location,
+            inventory: copy.inventory.record(
+              'Conservação: ${conditions[copy.id]!.isEmpty ? "não informada" : conditions[copy.id]}',
+            ),
+            isbn: copy.isbn,
+            publisher: copy.publisher,
+            editionLabel: copy.editionLabel,
+            condition: conditions[copy.id]!,
+          ),
+    ];
+    if (!available.containsAll(conditions.keys)) {
+      throw StateError('A seleção mudou. Atualize os exemplares.');
+    }
+    await box.put(collection, await _encodeAsync(updated));
+    return previous;
+  });
+
   Future<String?> preference(String id) async =>
       (await _open()).get('pref:$id');
   Future<void> setPreference(String id, String data) =>
