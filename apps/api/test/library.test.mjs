@@ -143,6 +143,22 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.deepEqual(masked.chapters.filter(chapter => chapter.read).map(chapter => chapter.id), [chapterTwo, chapterEighty]);
     assert.ok(masked.volumes.every(volume => !volume.completed));
     const pages = `/reading/pages?day=${day}`;
+    const monthPages = await request(
+      '/reading/pages?day=2026-11-27&from=2026-11-01&to=2026-11-30',
+      two,
+    );
+    assert.equal(monthPages.status, 200);
+    assert.equal(monthPages.body.history.length, 30);
+    assert.deepEqual(monthPages.body.history[0], { day: '2026-11-01', pages: 0 });
+    assert.deepEqual(monthPages.body.history.at(-1), { day: '2026-11-30', pages: 0 });
+    assert.equal((await request(
+      '/reading/pages?day=2026-11-27&from=2026-10-01&to=2026-11-30',
+      two,
+    )).status, 400);
+    assert.equal((await request(
+      '/reading/pages?day=2026-11-27&from=2026-11-01',
+      two,
+    )).status, 400);
     assert.partialDeepStrictEqual((await request(pages, two)).body, {
       catalogued: 80, automatic: 20, manual: 0, today: 20, manualToday: 0, goal: null,
     });

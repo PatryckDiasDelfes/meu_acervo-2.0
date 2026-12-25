@@ -22,18 +22,43 @@ void main() {
       when(repository.markChapters('work', ['chapter'], true, day))
           .thenAnswer((_) async {});
       when(repository.loadProgress('work')).thenAnswer((_) async => progress);
-      when(repository.loadPages(day)).thenAnswer((_) async => pages);
+      when(
+        repository.loadPages(day, from: anyNamed('from'), to: anyNamed('to')),
+      ).thenAnswer((_) async => pages);
 
       await controller.markChapters(['chapter'], true);
 
       verifyInOrder([
         repository.markChapters('work', ['chapter'], true, day),
         repository.loadProgress('work'),
-        repository.loadPages(day),
+        repository.loadPages(day, from: null, to: null),
       ]);
       expect(controller.progress, progress);
       expect(controller.pages, pages);
       expect(controller.busy, isFalse);
     },
   );
+
+  test('carrega o mês inteiro e navega sem perder o dia selecionado', () async {
+    final repository = MockReadingRepository();
+    const pages = ReadingPages(today: 0, dailyTotal: false, history: []);
+    when(repository.loadPages(any, from: anyNamed('from'), to: anyNamed('to')))
+        .thenAnswer((_) async => pages);
+    when(repository.checkPremium()).thenAnswer((_) async => false);
+    final controller = ReadingController(repository);
+    addTearDown(controller.dispose);
+
+    await controller.initialize(meterOnly: true);
+    final now = DateTime.now();
+    expect(controller.historyStart, DateTime(now.year, now.month));
+    expect(controller.historyEnd, DateTime(now.year, now.month + 1, 0));
+
+    await controller.changeMonth(DateTime(2026, 11));
+    expect(controller.selectedDate, DateTime(2026, 11, 1));
+    expect(controller.historyStart, DateTime(2026, 11, 1));
+    expect(controller.historyEnd, DateTime(2026, 12, 0));
+    verify(
+      repository.loadPages('2026-11-01', from: '2026-11-01', to: '2026-11-30'),
+    ).called(1);
+  });
 }

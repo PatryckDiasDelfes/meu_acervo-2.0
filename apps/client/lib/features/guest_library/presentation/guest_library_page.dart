@@ -371,6 +371,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
     header: [
       LibraryHeader(
         status: 'Salvo neste dispositivo',
+        debounceSearch: false,
         editAppearance: editAppearance,
         collections: {for (final item in c.collections) item.id: item.name},
         selected: c.selected.id,
@@ -431,6 +432,31 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
         columns: columns,
         resize: (n) => setState(() => c.display.changeColumns(n)),
         messages: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: canEdit
+                  ? () => setState(() => c.setGroupBySeries(!c.groupBySeries))
+                  : null,
+              icon: Icon(
+                c.groupBySeries
+                    ? Icons.menu_book_outlined
+                    : Icons.collections_bookmark_outlined,
+              ),
+              label: Text(
+                c.groupBySeries ? 'Agrupar por edição' : 'Agrupar por série',
+              ),
+            ),
+          ),
+          if (c.groupBySeries)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                '${c.copies!.where((copy) => copy.inventory.series.trim().isNotEmpty).map((copy) => copy.inventory.series.trim().toLowerCase()).toSet().length} séries identificadas · '
+                '${c.copies!.where((copy) => copy.inventory.series.trim().isNotEmpty).length} exemplares classificados',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
           if (c.copies?.isNotEmpty == true)
             BookReadingFilters(
               key: ValueKey(c.selected.id),

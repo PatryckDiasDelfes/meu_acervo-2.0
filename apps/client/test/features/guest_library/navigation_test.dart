@@ -5,6 +5,9 @@ import 'package:meu_acervo/core/router/app_router.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
@@ -46,6 +49,9 @@ void main() {
   testWidgets('voltar da Home preserva busca do acervo sem reler a caixa', (
     tester,
   ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    await SharedPreferencesAsync().clear();
     final box = await Hive.openBox<String>('tabs', bytes: Uint8List(0));
     addTearDown(box.close);
     var opens = 0;
@@ -60,14 +66,38 @@ void main() {
     await tester.pumpAndSettle();
     router.go('/acervo');
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).first, 'livro');
+    // Hive and the local preference adapter complete asynchronously; wait for
+    // the initial snapshot to be rendered before interacting with search.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    final searchField = find.byKey(const ValueKey('library-search-field'));
+    expect(searchField, findsOneWidget);
+    await tester.enterText(searchField, 'livro');
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
+    expect(find.text('Livro'), findsOneWidget);
     final before = opens;
+    final navigationBar = find.byType(NavigationBar);
     for (var i = 0; i < 3; i++) {
-      router.go('/');
+      final homeTab = find.descendant(
+        of: navigationBar,
+        matching: find.text('Home'),
+      );
+      await tester.ensureVisible(homeTab);
       await tester.pumpAndSettle();
-      router.go('/acervo');
+      await tester.tap(homeTab);
+      await tester.pumpAndSettle();
+      expect(find.text('Meu Acervo'), findsOneWidget);
+
+      final libraryTab = find.descendant(
+        of: navigationBar,
+        matching: find.text('Acervo'),
+      );
+      await tester.ensureVisible(libraryTab);
+      await tester.pumpAndSettle();
+      await tester.tap(libraryTab);
       await tester.pumpAndSettle();
       expect(find.text('livro'), findsOneWidget);
       expect(find.text('Livro'), findsOneWidget);

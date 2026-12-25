@@ -17,7 +17,7 @@ void main() {
     (tester) async {
       final repo = MockLibraryRepository();
       final result = Completer<LibraryPage<Edition>>();
-      when(repo.search('Aurora', null, 0)).thenAnswer((_) => result.future);
+      when(repo.search('aurora', null, 0)).thenAnswer((_) => result.future);
       final library = LibraryController(repo, accountId: 'a');
       final query = TextEditingController(text: 'Aurora');
       final busy = ValueNotifier(false);

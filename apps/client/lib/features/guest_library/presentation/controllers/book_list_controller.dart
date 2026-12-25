@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'dart:developer' as developer;
 
 import 'package:meu_acervo/core/performance/worker.dart';
+import 'package:meu_acervo/shared/domain/library_search.dart';
 
 import 'organizer.dart';
 import '../../data/guest_library.dart';
@@ -138,7 +139,17 @@ class BookListController implements Organizer {
   List<GuestCollection> collections = [];
   @override
   GuestCollection selected = defaultGuestCollection;
-  String filter = '';
+  String _filter = '';
+  String get filter => _filter;
+  set filter(String value) {
+    final normalized = LibrarySearch.normalize(value);
+    if (_filter == normalized) return;
+    _filter = normalized;
+    _selection = null;
+    _matches = null;
+    _readingGroupsSource = null;
+  }
+
   String? shelf;
   bool descending = false;
   bool grid = false;
@@ -164,7 +175,16 @@ class BookListController implements Organizer {
   List<GuestCopy>? _source;
   List<(GuestCopy, String, String)> _sorted = [];
   List<(GuestCopy, String, String)>? _matches;
-  (String, String?, bool)? _selection;
+  (String, String?, bool, bool)? _selection;
+  bool groupBySeries = false;
+
+  void setGroupBySeries(bool value) {
+    if (groupBySeries == value) return;
+    groupBySeries = value;
+    _selection = null;
+    _refreshGroups();
+  }
+
   Map<String, List<GuestCopy>> _groups = {};
   List<List<GuestCopy>> _visible = [];
   List<List<GuestCopy>> get visible {
@@ -210,8 +230,8 @@ class BookListController implements Organizer {
       _sorted = _index(copies ?? []);
       _matches = null;
     }
-    final term = filter.trim().toLowerCase();
-    final selection = (term, shelf, descending);
+    final term = LibrarySearch.normalize(filter);
+    final selection = (term, shelf, descending, groupBySeries);
     final last = _selection;
     if (last == selection) return;
     final refine = last != null && last.$2 == shelf && term.startsWith(last.$1);
@@ -221,17 +241,22 @@ class BookListController implements Organizer {
         : [
             for (final entry in source)
               if ((shelf == null || entry.$1.location == shelf) &&
-                  entry.$3.contains(term))
+                  LibrarySearch.contains(entry.$3, term))
                 entry,
           ];
     _matches = identical(matches, _sorted) ? null : matches;
     _selection = selection;
-    final result = <String, List<GuestCopy>>{};
-    for (final (copy, key, _) in descending ? matches.reversed : matches) {
-      (result[key] ??= []).add(copy);
-    }
-    _groups = result;
-    _visible = result.values.toList(growable: false);
+    final ordered = descending ? matches.reversed : matches;
+    final grouped = LibrarySearch.groupBy(ordered, (entry) {
+      final (copy, editionKey, _) = entry;
+      final series = copy.inventory.series.trim().toLowerCase();
+      return groupBySeries && series.isNotEmpty ? 'series:$series' : editionKey;
+    });
+    _groups = {
+      for (final entry in grouped.entries)
+        entry.key: entry.value.map((item) => item.$1).toList(growable: false),
+    };
+    _visible = _groups.values.toList(growable: false);
   }
 
   Future<void> run(
@@ -256,8 +281,9 @@ class BookListController implements Organizer {
   }
 
   static List<(GuestCopy, String, String)> _index(List<GuestCopy> books) {
-    final titles = [for (final b in books) (b, b.title.toLowerCase())]
-      ..sort((a, b) => a.$2.compareTo(b.$2));
+    final titles = [
+      for (final b in books) (b, LibrarySearch.normalize(b.title)),
+    ]..sort((a, b) => LibrarySearch.compareTitles(a.$2, b.$2));
     return titles
         .map((item) {
           final (book, title) = item;
@@ -265,13 +291,14 @@ class BookListController implements Organizer {
           return (
             book,
             key,
-            [
+            LibrarySearch.document([
               title,
               book.author,
-              book.location,
+              book.editionLabel,
+              book.publisher,
               book.isbn,
-              key,
-            ].join(' ').toLowerCase(),
+              book.location,
+            ]),
           );
         })
         .toList(growable: false);
@@ -301,9 +328,15 @@ class BookListController implements Organizer {
       _matches = null;
       _groups = grouped;
       _visible = grouped.values.toList(growable: false);
-      _selection = ('', null, false);
+      _selection = null;
       return;
     }
+    // Explicitly invalidate every derived view when a repository snapshot is
+    // replaced. Do not rely only on list identity: adapters may reuse lists.
+    _source = null;
+    _selection = null;
+    _matches = null;
+    _readingGroupsSource = null;
     copies = rows;
   }
 

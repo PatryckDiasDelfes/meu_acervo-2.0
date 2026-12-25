@@ -265,3 +265,36 @@ Próxima etapa: implementar leitura com fallback para `acquisition_history`, inc
 **Testes adicionados:** persistência visitante, preservação de preço/origem/data/histórico, incremento de versão, desfazer e rejeição de versão obsoleta; teste de tela para o fluxo de edição/desfazer; teste offline para fila, atualização local e conflito por versão.
 
 **Pendências antes de concluir F2:** CI completa no commit final; integração com PostgreSQL/Supabase após aplicar migrações em ambiente de teste; revisão do diff de ponta a ponta; validar Android físico e os cenários de conflito/reconexão. O APK de homologação continua reservado para o fim do plano.
+
+
+## 7.11 Rodada F3–F5 — implementação inicial
+
+Branch `feature/series-collections-f3`, PR draft #64, empilhada sobre a branch F2.
+
+### F3 — Séries e coleções
+- Adicionada projeção lógica `SeriesCollection` por `workId`, sem fundir edições nem exemplares físicos.
+- Biblioteca autenticada alterna entre agrupamento por edição e por obra/série.
+- Cobertura de volumes usa intervalos editoriais explícitos; edição padrão aceita número de volume estritamente numérico.
+- Remix, especial, box e outros formatos não são contados como sequência normal.
+- Lacunas e exemplares sem classificação ficam explícitos, sem inferência de intervalo.
+- Biblioteca visitante ganhou agrupamento usando o metadado de série persistido localmente.
+- Testes unitários adicionados para One Piece 3 em 1, omnibus, remix, lacunas, cópias repetidas e separação de obras; teste adicional para agrupamento visitante.
+- **Limitação a revisar:** visitante usa metadado de série preenchido no inventário local; conta usa identidade de obra do catálogo (`workId`). A revisão deve confirmar que a experiência e as expectativas de agrupamento são equivalentes sem inventar identidade quando faltam metadados.
+
+### F4 — Calendário de leitura
+- API `GET /reading/pages` aceita `from` e `to` inclusivos, exige ambos juntos, limita o intervalo a 42 dias e exige que `day` esteja dentro da janela.
+- Histórico mensal retorna dias sem leitura com zero páginas; consulta antiga sem intervalo mantém a janela dos últimos sete dias.
+- Paginômetro apresenta calendário mensal com navegação, seleção de dia e bloqueio de datas futuras, preservando o gráfico semanal.
+- Após registro manual, a tela recarrega a janela mensal em vez de voltar ao histórico padrão de sete dias.
+- Atualizados DTO, contrato OpenAPI e testes de integração/API, controller, repositórios e widget.
+
+### F5 — Empréstimos
+- Entidade calcula atraso por data civil local e informa dias completos de atraso para empréstimos em andamento.
+- Empréstimos atrasados são priorizados e destacados; a tela ganhou busca e filtros por estado.
+- Testes adicionados para vencimento passado, hoje, futuro, ausência de vencimento e estados encerrados.
+
+### Estado de validação
+- A CI da base F2 foi aprovada no run #1548.
+- A CI da rodada F3–F5 está pendente; nenhuma das fases deve ser marcada como concluída antes de todos os jobs passarem e o diff ser revisado.
+- APK e homologação física continuam reservados à fase final.
+- PR #64 permanece draft, base `feature/edicao-massa-f2`; nenhum merge, deploy ou alteração em `main`.

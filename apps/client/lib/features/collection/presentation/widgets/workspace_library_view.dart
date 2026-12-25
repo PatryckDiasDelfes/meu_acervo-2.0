@@ -64,7 +64,7 @@ class WorkspaceLibraryView {
     VoidCallback? editAppearance,
   ) {
     final items = library.collection?.items ?? const <Copy>[];
-    final groups = library.visibleGroups;
+    final groups = library.displayGroups;
     Copy at(int i) => groups[i].first;
     final browse = store?.browse;
 
@@ -148,6 +148,23 @@ class WorkspaceLibraryView {
           resize: resizeColumns,
           messages: [
             ?syncNotice,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () =>
+                    library.setGroupBySeries(!library.groupBySeries),
+                icon: Icon(
+                  library.groupBySeries
+                      ? Icons.menu_book_outlined
+                      : Icons.collections_bookmark_outlined,
+                ),
+                label: Text(
+                  library.groupBySeries
+                      ? 'Agrupar por edição'
+                      : 'Agrupar por série',
+                ),
+              ),
+            ),
             if (browse != null &&
                 store!.browseByTitle &&
                 !empty &&
@@ -172,6 +189,16 @@ class WorkspaceLibraryView {
                   browse.selectReading(value);
                   library.loadCopies();
                 },
+              ),
+            if (library.groupBySeries)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  '${library.seriesCollections.length} séries carregadas · '
+                  '${library.seriesCollections.fold<int>(0, (sum, series) => sum + series.coveredOriginalVolumes.length)} volumes originais identificados · '
+                  '${library.seriesCollections.fold<int>(0, (sum, series) => sum + series.gaps.length)} lacunas nos exemplares carregados',
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             if (working || library.isLoadingAcervos && library.acervos.isEmpty)
               const LinearProgressIndicator(),
