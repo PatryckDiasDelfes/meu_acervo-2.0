@@ -8,6 +8,7 @@ import 'dart:developer' as developer;
 
 import 'package:meu_acervo/core/performance/worker.dart';
 import 'package:meu_acervo/shared/domain/library_search.dart';
+import 'package:meu_acervo/shared/domain/library_grouping.dart';
 
 import 'organizer.dart';
 import '../../data/guest_library.dart';
@@ -249,8 +250,12 @@ class BookListController implements Organizer {
     final ordered = descending ? matches.reversed : matches;
     final grouped = LibrarySearch.groupBy(ordered, (entry) {
       final (copy, editionKey, _) = entry;
-      final series = copy.inventory.series.trim().toLowerCase();
-      return groupBySeries && series.isNotEmpty ? 'series:$series' : editionKey;
+      if (!groupBySeries) return editionKey;
+      return LibraryGrouping.key(
+        workId: copy.workId,
+        series: copy.inventory.series,
+        editionId: editionKey,
+      );
     });
     _groups = {
       for (final entry in grouped.entries)
