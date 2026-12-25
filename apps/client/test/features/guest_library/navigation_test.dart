@@ -5,6 +5,7 @@ import 'package:meu_acervo/core/router/app_router.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
@@ -46,6 +47,7 @@ void main() {
   testWidgets('voltar da Home preserva busca do acervo sem reler a caixa', (
     tester,
   ) async {
+    await SharedPreferencesAsync().clear();
     final box = await Hive.openBox<String>('tabs', bytes: Uint8List(0));
     addTearDown(box.close);
     var opens = 0;
@@ -59,6 +61,12 @@ void main() {
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.pumpAndSettle();
     router.go('/acervo');
+    await tester.pumpAndSettle();
+    // Hive and the local preference adapter complete asynchronously; wait for
+    // the initial snapshot to be rendered before interacting with search.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pumpAndSettle();
     final searchField = find.byKey(const ValueKey('library-search-field'));
     expect(searchField, findsOneWidget);
