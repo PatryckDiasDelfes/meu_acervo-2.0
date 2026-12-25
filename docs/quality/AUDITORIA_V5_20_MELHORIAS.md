@@ -3,8 +3,8 @@
 **Data da auditoria:** 24/12/2026  
 **Branch de trabalho:** `V5`  
 **Base:** `main`  
-**Commit-base:** `18507a0482cc38e8488ac361e7fd84c99c26c53d`  
-**Estado:** auditoria inicial; nenhuma funcionalidade dos 20 itens foi declarada concluída nesta etapa.
+**Commit-base atualizado:** `0ce04e9061cbbe832ceb203b506ec57c992d6cb3`  
+**Estado:** implementação iniciada na V5; nenhuma funcionalidade será considerada concluída sem validação.
 
 ## 1. Integridade das branches
 
@@ -98,7 +98,7 @@ Portanto, a CI da base ainda não deve ser registrada como totalmente concluída
 
 ## 6. Próxima sequência de trabalho
 
-1. Recuperar e conferir a especificação completa dos 20 itens, incluindo critérios detalhados e priorização. Os títulos acima são o inventário disponível nesta auditoria; não substituem o documento integral.
+1. Usar a especificação de implementação v1.0 elaborada no chat como referência funcional; este inventário é apenas o mapa de rastreabilidade.
 2. Mapear os arquivos, widgets, controllers, repositories, rotas e testes existentes para cada item.
 3. Classificar cada item como: já atendido, parcialmente atendido, ausente, bloqueado por decisão de produto ou dependente de outro item.
 4. Criar testes de caracterização para os fluxos afetados.
@@ -106,6 +106,6 @@ Portanto, a CI da base ainda não deve ser registrada como totalmente concluída
 6. Executar CI em cada entrega. Builds e testes físicos que não puderem ser observados remotamente devem permanecer explicitamente pendentes.
 7. Só propor integração à `main` depois de revisão do diff, CI verde e aceite das pendências de plataforma.
 
-## 7. Limitação desta auditoria
+## 7.1 Sincronização após PR #61\n\n- `main` recebeu a PR #61 no commit `0ce04e9061cbbe832ceb203b506ec57c992d6cb3`.\n- A branch `V5` foi sincronizada por commit de merge `622c612095d72c7521ca2f75ff3d04adecc02995`, mantendo os históricos de `V5` e `main`.\n- A árvore de arquivos de `V5` e `main` era idêntica antes da sincronização; nenhuma alteração de conteúdo foi descartada.\n- A implementação das 20 melhorias ocorre exclusivamente na `V5`; `main` não será modificada.\n\n## 7. Limitação desta auditoria
 
 A auditoria foi feita pela API do GitHub e leitura de arquivos/PRs. Não houve clone nem execução de Flutter/Dart neste ambiente. A inspeção de estrutura ainda é parcial; caminhos e comportamentos não confirmados não foram presumidos.
