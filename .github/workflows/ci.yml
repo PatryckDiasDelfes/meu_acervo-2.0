@@ -152,7 +152,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.build_debug_apk == true
         run: flutter build apk --debug
       - name: Publicar APK de homologação
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.build_debug_apk == true
         uses: actions/upload-artifact@v6
         with:
           name: meu-acervo-1.0.2-debug-apk
