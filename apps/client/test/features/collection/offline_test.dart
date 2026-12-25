@@ -123,7 +123,7 @@ void main() {
     final result = await db.request(
       '$base/batch-series-metadata',
       body: {
-        'operationId': 'series-operation-1',
+        'operationId': '11111111-1111-4111-8111-111111111111',
         'items': [
           {
             'id': 'local-reg-1',
@@ -147,7 +147,7 @@ void main() {
       db.request(
         '$base/batch-series-metadata',
         body: {
-          'operationId': 'series-operation-stale',
+          'operationId': '22222222-2222-4222-8222-222222222222',
           'items': [
             {
               'id': 'local-reg-1',
