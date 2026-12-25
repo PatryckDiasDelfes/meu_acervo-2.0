@@ -320,4 +320,3 @@ void main() {
     expect((await reopened.load(collectionId: added.id)).single.title, 'Outro');
   });
 }
-
