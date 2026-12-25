@@ -196,6 +196,16 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.deepEqual((await request(location, one)).body, { shelf: null, loaned: false });
     assert.equal((await request(location, one, { shelfId, expectedShelfId: null })).status, 200);
     assert.equal((await request(location, two)).status, 404);
+    const byShelf = await request(`${acervo}/copies?shelf=Estante%20A`, one);
+    assert.deepEqual(byShelf.body.items.map(item => item.id), [copy]);
+    const byShelfSearch = await request(`${acervo}/copies?q=Estante%20A`, one);
+    assert.deepEqual(byShelfSearch.body.items.map(item => item.id), [copy]);
+    const ascendingCopies = await request(`${acervo}/copies`, one);
+    const descendingCopies = await request(`${acervo}/copies?descending=1`, one);
+    assert.deepEqual(
+      descendingCopies.body.items.map(item => item.id),
+      ascendingCopies.body.items.map(item => item.id).reverse(),
+    );
     assert.equal((await request(location, one, { shelfId: secondShelf, expectedShelfId: null })).status, 409);
 
     const revRoute = `${acervo}/copies/${copy}/revisions`;
@@ -268,6 +278,13 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       assert.equal(current.body.metadataVersion,1);
       assert.equal(current.body.paid,seriesBefore[index].paid);
       assert.equal(current.body.events.length,seriesBefore[index].events);
+    }
+    const listedWithSeries = await request(`${acervo}/copies`, one);
+    for (const item of seriesItems) {
+      const listed = listedWithSeries.body.items.find(row => row.id === item.id);
+      assert.equal(listed.series, 'Coleção revisada');
+      assert.equal(listed.volume, item.volume);
+      assert.equal(listed.total, 4);
     }
     assert.equal((await request(`${acervo}/batch-series-metadata`,one,{
       operationId: randomUUID(),
