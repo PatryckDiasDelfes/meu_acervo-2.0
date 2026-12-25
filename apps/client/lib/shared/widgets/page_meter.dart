@@ -79,9 +79,10 @@ class PageMeter extends StatelessWidget {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             Text('Paginômetro', style: theme.textTheme.titleLarge),
             const SizedBox(height: 12),
             Row(
@@ -335,9 +336,10 @@ class PageMeter extends StatelessWidget {
                 label: const Text('Registrar páginas'),
               ),
             ],
-            if (onGoal != null)
-              TextButton(onPressed: onGoal, child: const Text('Editar meta')),
-          ],
+              if (onGoal != null)
+                TextButton(onPressed: onGoal, child: const Text('Editar meta')),
+            ],
+          ),
         ),
       ),
     );
