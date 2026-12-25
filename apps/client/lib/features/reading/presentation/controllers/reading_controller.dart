@@ -120,7 +120,7 @@ class ReadingController extends ChangeNotifier {
         day: day,
       );
       progress = result.progress;
-      pages = result.pages;
+      await _loadPages();
     });
   }
 
@@ -159,7 +159,8 @@ class ReadingController extends ChangeNotifier {
 
   Future<void> registerManualPages(int pageCount, bool dailyTotal) async {
     await _run(() async {
-      pages = await _registerManualPages(day, pageCount, dailyTotal);
+      await _registerManualPages(day, pageCount, dailyTotal);
+      await _loadPages();
     });
   }
 
