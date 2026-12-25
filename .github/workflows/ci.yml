@@ -130,6 +130,10 @@ jobs:
             lib/features/collection/presentation/pages/edition_details_page.dart \
             lib/features/contributions/presentation/widgets/manual_edition_dialog.dart \
             test/features/admin/admin_controller_test.dart \
+            lib/features/collection/presentation/controllers/library_controller.dart \
+            test/features/collection/series_collection_test.dart \
+            test/shared/library_grouping_test.dart \
+            test/shared/library_search_test.dart \
             lib/features/guest_library/presentation/controllers/book_list_controller.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
