@@ -90,6 +90,21 @@ void main() {
     await tap('Desfazer');
     expect((await lib.load()).every((copy) => copy.condition.isEmpty), isTrue);
 
+
+    await tap('Organizar');
+    await tap('Selecionar resultados');
+    await tap('Editar série e volumes');
+    await tester.enterText(find.byType(TextFormField).at(0), 'Coleção de teste');
+    await tester.enterText(find.byType(TextFormField).at(1), '2');
+    await tester.enterText(find.byType(TextFormField).at(2), '5');
+    await tap('Revisar e aplicar');
+    var seriesCopies = await lib.load();
+    expect(seriesCopies.every((copy) => copy.inventory.series == 'Coleção de teste'), isTrue);
+    expect(seriesCopies.every((copy) => copy.inventory.volume == 2), isTrue);
+    expect(seriesCopies.every((copy) => copy.inventory.total == 5), isTrue);
+    await tap('Desfazer');
+    seriesCopies = await lib.load();
+    expect(seriesCopies.every((copy) => copy.inventory.series.isEmpty), isTrue);
     await tap('Resumo');
     expect(find.text('Investimento registrado'), findsOneWidget);
   });
