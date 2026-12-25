@@ -100,6 +100,7 @@ class LibraryController extends ChangeNotifier {
     collectionCategory = null;
     filter = '';
     shelfFilter = null;
+    descending = display?.descending ?? descending;
     selected = acervo;
     collection = null;
     await loadCopies();
