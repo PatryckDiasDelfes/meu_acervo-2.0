@@ -1,7 +1,7 @@
 import type { SyncInput } from './dto/sync.dto.js';
 import { RevisionInput } from './dto/revision.dto.js';
 import { createHash } from 'node:crypto';
-import { InventoryInput, BatchInput } from './dto/inventory.dto.js';
+import { InventoryInput, BatchInput, BatchConditionInput } from './dto/inventory.dto.js';
 import { Acervo } from './dto/acervo.dto.js';
 import { AcervoInput } from './dto/acervo-input.dto.js';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
@@ -334,6 +334,72 @@ export class CollectionService {
           input.shelf,
         ]);
       return { moved: ids.length };
+    });
+  }
+
+  batchCondition(owner: string, acervo: string, input: BatchConditionInput) {
+    return this.database.asUser(owner, async (db) => {
+      const items = [...input.items].sort((a, b) => a.id.localeCompare(b.id));
+      const ids = items.map((item) => item.id.toLowerCase());
+      if (new Set(ids).size !== ids.length) {
+        throw new BadRequestException('A seleção contém exemplares repetidos.');
+      }
+      const fingerprint = createHash('sha256')
+        .update(JSON.stringify([acervo, items.map((item) => [
+          item.id.toLowerCase(),
+          item.condition,
+          item.expectedCondition,
+        ])]))
+        .digest('hex');
+      const receipt = await db.query(
+        'insert into collection.batch_receipts(owner_id,operation_id,source_id,fingerprint) select $1,$2,id,$4 from collection.acervos where id=$3 on conflict do nothing',
+        [owner, input.operationId, acervo, fingerprint],
+      );
+      if (!receipt.rowCount) {
+        const prior = await db.query(
+          'select fingerprint from collection.batch_receipts where owner_id=$1 and operation_id=$2',
+          [owner, input.operationId],
+        );
+        if (prior.rows[0]?.fingerprint !== fingerprint) {
+          throw new ConflictException('Edição em massa incompatível.');
+        }
+        return { updated: ids.length };
+      }
+
+      await db.query(
+        'select pg_advisory_xact_lock(hashtextextended(id,1879)) from unnest($1::text[]) with ordinality as locks(id,seq) order by seq',
+        [ids],
+      );
+      const current = await db.query(
+        `select c.id,
+          coalesce(h.condition,'') as condition,
+          exists(select 1 from loans.loans loan where loan.copy_id=c.id and loan.state not in ('returned','cancelled')) as loaned
+         from collection.copies c
+         join collection.registrations r on r.id=c.registration_id
+         left join lateral (
+           select condition from collection.item_condition_history
+           where copy_id=c.id order by recorded_at desc limit 1
+         ) h on true
+         where not c.archived and c.id=any($1::uuid[]) and coalesce(c.destination_id,r.acervo_id)=$2`,
+        [ids, acervo],
+      );
+      const byId = new Map(current.rows.map((row) => [row.id, row]));
+      if (byId.size !== ids.length) {
+        throw new ConflictException('Alguns exemplares não pertencem mais a este acervo.');
+      }
+      for (const item of items) {
+        const row = byId.get(item.id.toLowerCase());
+        if (!row || row.condition !== item.expectedCondition || row.loaned) {
+          throw new ConflictException('A seleção mudou ou contém exemplar emprestado. Nenhuma alteração foi aplicada.');
+        }
+      }
+      await db.query(
+        `insert into collection.item_condition_history(id,owner_id,copy_id,condition)
+         select gen_random_uuid(),$1,item.copy_id,item.condition
+         from unnest($2::uuid[],$3::text[]) as item(copy_id,condition)`,
+        [owner, items.map((item) => item.id), items.map((item) => item.condition)],
+      );
+      return { updated: ids.length };
     });
   }
 
