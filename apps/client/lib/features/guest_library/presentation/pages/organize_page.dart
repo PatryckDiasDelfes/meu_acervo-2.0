@@ -111,7 +111,67 @@ class _OrganizePageState extends State<OrganizePage> {
     );
     if (value == null || !mounted) return;
     final undo = await c.tagSelected(Set.of(selected), value);
-    if (mounted) Navigator.pop(context, (undo: undo, tagged: true));
+    if (mounted) {
+      Navigator.pop(context, (
+        undo: undo,
+        message: 'Etiqueta aplicada.',
+        undoMessage: 'Etiquetas anteriores restauradas.',
+      ));
+    }
+  });
+
+  Future<void> updateConditionSelected() => run(() async {
+    final selectedCopies = c.copies!
+        .where((copy) => selected.contains(copy.id))
+        .toList();
+    final values = selectedCopies.map((copy) => copy.condition).toSet();
+    var condition = values.length == 1 ? values.single : '';
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text('Editar conservação de ${selected.length} exemplares'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'A alteração será aplicada a todos os exemplares selecionados. '
+              'Deixe vazio para limpar a conservação.',
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              initialValue: condition,
+              autofocus: true,
+              maxLength: 80,
+              decoration: InputDecoration(
+                labelText: 'Conservação',
+                hintText: values.length > 1 ? 'Valores diferentes' : null,
+              ),
+              onChanged: (value) => condition = value.trim(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, condition),
+            child: const Text('Revisar e aplicar'),
+          ),
+        ],
+      ),
+    );
+    if (value == null || !mounted) return;
+    final undo = await c.updateConditionSelected(Set.of(selected), value);
+    if (mounted) {
+      Navigator.pop(context, (
+        undo: undo,
+        message: 'Conservação atualizada.',
+        undoMessage: 'Conservação anterior restaurada.',
+      ));
+    }
   });
 
   @override
@@ -190,6 +250,13 @@ class _OrganizePageState extends State<OrganizePage> {
                         icon: const Icon(Icons.label_outline),
                         label: const Text('Aplicar etiqueta'),
                       ),
+                    TextButton.icon(
+                      onPressed: selected.isEmpty || busy
+                          ? null
+                          : updateConditionSelected,
+                      icon: const Icon(Icons.edit_note_outlined),
+                      label: const Text('Editar conservação'),
+                    ),
                     if (c.limit != null)
                       Text('Até ${c.limit} exemplares por operação.'),
                     TextField(
@@ -280,7 +347,11 @@ class _OrganizePageState extends State<OrganizePage> {
                       );
                       selected.clear();
                       if (context.mounted) {
-                        Navigator.pop(context, (undo: undo, tagged: false));
+                        Navigator.pop(context, (
+                          undo: undo,
+                          message: 'Exemplares movidos.',
+                          undoMessage: 'Exemplares devolvidos à origem.',
+                        ));
                       }
                     }),
               child: Text('Mover selecionados (${selected.length})'),
