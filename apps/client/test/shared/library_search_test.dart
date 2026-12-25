@@ -28,6 +28,16 @@ void main() {
       expect(LibrarySearch.contains(document, ''), isTrue);
     });
 
+    test('agrupa sem perder nem duplicar os itens de cada edição', () {
+      final groups = LibrarySearch.groupBy(
+        ['edicao-a-1', 'edicao-b-1', 'edicao-a-2'],
+        (item) => item.substring(0, 8),
+      );
+      expect(groups.keys, ['edicao-a', 'edicao-b']);
+      expect(groups['edicao-a'], ['edicao-a-1', 'edicao-a-2']);
+      expect(groups.values.expand((items) => items).length, 3);
+    });
+
     test('ordena títulos de forma determinística', () {
       final titles = ['Zebra', 'Alfa', 'Livro']..sort(
         LibrarySearch.compareTitles,

@@ -209,12 +209,11 @@ class LibraryController extends ChangeNotifier {
   void _refreshGroups() {
     if (identical(collection, _groupSource)) return;
     _groupSource = collection;
-    final grouped = <String, List<Copy>>{};
-    for (final copy in collection?.items ?? const <Copy>[]) {
-      (grouped[copy.edition.id] ??= []).add(copy);
-    }
-    _groups = grouped;
-    _visible = grouped.values.toList(growable: false);
+    _groups = LibrarySearch.groupBy(
+      collection?.items ?? const <Copy>[],
+      (copy) => copy.edition.id,
+    );
+    _visible = _groups.values.toList(growable: false);
   }
 
   Future<List<Copy>> editionCopies(

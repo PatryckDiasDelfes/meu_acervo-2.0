@@ -17,4 +17,16 @@ abstract final class LibrarySearch {
   }
 
   static int compareTitles(String left, String right) => left.compareTo(right);
+
+  /// Stable insertion-ordered grouping shared by both library sessions.
+  static Map<K, List<T>> groupBy<T, K>(
+    Iterable<T> items,
+    K Function(T item) keyOf,
+  ) {
+    final groups = <K, List<T>>{};
+    for (final item in items) {
+      (groups[keyOf(item)] ??= <T>[]).add(item);
+    }
+    return groups;
+  }
 }

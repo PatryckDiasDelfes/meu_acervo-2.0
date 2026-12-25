@@ -236,17 +236,19 @@ class BookListController implements Organizer {
           ];
     _matches = identical(matches, _sorted) ? null : matches;
     _selection = selection;
-    final result = <String, List<GuestCopy>>{};
-    for (final (copy, editionKey, _)
-        in descending ? matches.reversed : matches) {
+    final ordered = descending ? matches.reversed : matches;
+    final grouped = LibrarySearch.groupBy(ordered, (entry) {
+      final (copy, editionKey, _) = entry;
       final series = copy.inventory.series.trim().toLowerCase();
-      final key = groupBySeries && series.isNotEmpty
+      return groupBySeries && series.isNotEmpty
           ? 'series:$series'
           : editionKey;
-      (result[key] ??= []).add(copy);
-    }
-    _groups = result;
-    _visible = result.values.toList(growable: false);
+    });
+    _groups = {
+      for (final entry in grouped.entries)
+        entry.key: entry.value.map((item) => item.$1).toList(growable: false),
+    };
+    _visible = _groups.values.toList(growable: false);
   }
 
   Future<void> run(
