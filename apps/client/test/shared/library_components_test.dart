@@ -164,7 +164,14 @@ void main() {
       ),
     );
 
-    expect(find.bySemanticsLabel('Capa de O Hobbit'), findsOneWidget);
+    final coverSemantics = tester.widget<Semantics>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'Capa de O Hobbit',
+      ),
+    );
+    expect(coverSemantics.properties.image, isTrue);
     expect(tester.takeException(), isNull);
   });
 
