@@ -130,8 +130,16 @@ void main() {
   });
 
   test('usa o rótulo manual de série quando workId não existe', () {
-    final editionA = edition(id: 'edition-a', workId: '', title: 'Mesmo título');
-    final editionB = edition(id: 'edition-b', workId: '', title: 'Mesmo título');
+    final editionA = edition(
+      id: 'edition-a',
+      workId: '',
+      title: 'Mesmo título',
+    );
+    final editionB = edition(
+      id: 'edition-b',
+      workId: '',
+      title: 'Mesmo título',
+    );
     final groups = SeriesCollection.fromCopies([
       copy('copy-a', editionA, series: 'Saga Manual'),
       copy('copy-b', editionB, series: ' SAGA MANUAL '),
@@ -173,14 +181,8 @@ void main() {
 
   test('agrupa somente pela identidade canônica, sem inferir pelo título', () {
     final sameWork = SeriesCollection.fromCopies([
-      copy(
-        'copy-1',
-        edition(id: 'edition-1', workId: 'work-x', title: 'Obra'),
-      ),
-      copy(
-        'copy-2',
-        edition(id: 'edition-2', workId: 'work-x', title: 'Obra'),
-      ),
+      copy('copy-1', edition(id: 'edition-1', workId: 'work-x', title: 'Obra')),
+      copy('copy-2', edition(id: 'edition-2', workId: 'work-x', title: 'Obra')),
     ]);
     expect(sameWork, hasLength(1));
     expect(sameWork.single.physicalCopyCount, 2);
