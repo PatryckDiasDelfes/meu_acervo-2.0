@@ -32,14 +32,15 @@ class Loan {
   int get daysOverdue {
     if (state != 'borrowed' &&
         state != 'return_requested' &&
-        state != 'overdue')
+        state != 'overdue') {
       return 0;
+    }
     final due = dueDate;
     if (due == null) return 0;
     final today = DateTime.now();
     final todayDate = DateTime.utc(today.year, today.month, today.day);
-    final dueDate = DateTime.utc(due.year, due.month, due.day);
-    final difference = todayDate.difference(dueDate).inDays;
+    final dueUtc = DateTime.utc(due.year, due.month, due.day);
+    final difference = todayDate.difference(dueUtc).inDays;
     return difference > 0 ? difference : 0;
   }
 
