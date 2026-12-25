@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+import 'package:meu_acervo/features/guest_library/data/inventory.dart';
 
 void main() {
   late Directory directory;
@@ -56,6 +57,135 @@ void main() {
     expect(moved.location, 'A');
     expect(moved.condition, 'Bom');
   });
+
+  test(
+    'edita conservação de vários exemplares atomicamente e permite desfazer',
+    () async {
+      final library = GuestLibrary.local();
+      final saved = await library.save(
+        title: 'Coleção',
+        author: 'Autora',
+        location: 'Estante A',
+        quantity: 2,
+      );
+      final ids = saved.map((copy) => copy.id).toSet();
+
+      final previous = await library.setCopyConditions(
+        defaultGuestCollection.id,
+        {for (final id in ids) id: 'Muito bom'},
+      );
+      expect(previous, {for (final copy in saved) copy.id: ''});
+      expect(
+        (await library.load()).map((copy) => copy.condition),
+        everyElement('Muito bom'),
+      );
+
+      await expectLater(
+        library.setCopyConditions(
+          defaultGuestCollection.id,
+          previous,
+          expected: 'Bom',
+        ),
+        throwsStateError,
+      );
+      expect(
+        (await library.load()).map((copy) => copy.condition),
+        everyElement('Muito bom'),
+      );
+
+      await library.setCopyConditions(
+        defaultGuestCollection.id,
+        previous,
+        expected: 'Muito bom',
+      );
+      expect(
+        (await library.load()).map((copy) => copy.condition),
+        everyElement(''),
+      );
+    },
+  );
+
+  test(
+    'edita metadados de série sem criar evento financeiro e permite desfazer',
+    () async {
+      final library = GuestLibrary.local();
+      final saved = await library.save(
+        title: 'Volume inicial',
+        author: 'Autora',
+        location: 'Estante A',
+        inventory: const Inventory(
+          series: 'Série antiga',
+          volume: 1,
+          total: 3,
+          paid: 2590,
+          value: 4000,
+          source: 'Livraria',
+          date: '2026-12-01',
+          history: ['Compra original'],
+        ),
+      );
+      final original = saved.single;
+      final beforeEvents = original.inventory.history;
+      final previous = await library.setCopySeriesMetadata(
+        defaultGuestCollection.id,
+        {
+          original.id: {'series': 'Série revisada', 'volume': 2, 'total': 4},
+        },
+        expectedVersions: {original.id: 0},
+      );
+      var updated = (await library.load()).single;
+      expect(updated.inventory.series, 'Série revisada');
+      expect(updated.inventory.volume, 2);
+      expect(updated.inventory.total, 4);
+      expect(updated.metadataVersion, 1);
+      expect(updated.inventory.paid, 2590);
+      expect(updated.inventory.value, 4000);
+      expect(updated.inventory.source, 'Livraria');
+      expect(updated.inventory.date, '2026-12-01');
+      expect(updated.inventory.history, beforeEvents);
+      await library.save(
+        id: original.id,
+        title: original.title,
+        author: original.author,
+        location: original.location,
+      );
+      updated = (await library.load()).single;
+      expect(updated.metadataVersion, 1);
+
+      await expectLater(
+        library.setCopySeriesMetadata(
+          defaultGuestCollection.id,
+          previous.map(
+            (id, values) => MapEntry(id, {
+              'series': values['series'],
+              'volume': values['volume'],
+              'total': values['total'],
+            }),
+          ),
+          expectedVersions: {original.id: 0},
+        ),
+        throwsStateError,
+      );
+      await library.setCopySeriesMetadata(
+        defaultGuestCollection.id,
+        previous.map(
+          (id, values) => MapEntry(id, {
+            'series': values['series'],
+            'volume': values['volume'],
+            'total': values['total'],
+          }),
+        ),
+        expectedVersions: {
+          original.id: previous[original.id]!['expectedVersion'] as int,
+        },
+      );
+      updated = (await library.load()).single;
+      expect(updated.inventory.series, 'Série antiga');
+      expect(updated.inventory.volume, 1);
+      expect(updated.metadataVersion, 2);
+      expect(updated.inventory.history, beforeEvents);
+    },
+  );
 
   test('persiste bytes da capa no cadastro e na edição após reabrir', () async {
     final library = GuestLibrary.local();

@@ -133,6 +133,115 @@ class AccountInventory implements Organizer {
     };
   }
 
+  @override
+  Future<UndoOrganization> updateConditionSelected(
+    Set<String> ids,
+    String condition,
+  ) async {
+    if (condition.length > 80 || ids.isEmpty || ids.length > 100) {
+      throw const LibraryFailure('Confira a seleção e a conservação.');
+    }
+    final selectedCopies = copies
+        .where((copy) => ids.contains(copy.id))
+        .toList();
+    if (selectedCopies.length != ids.length) {
+      throw const LibraryFailure('A seleção mudou. Atualize os exemplares.');
+    }
+    final previous = {
+      for (final copy in selectedCopies) copy.id: copy.condition,
+    };
+    Future<void> apply(Map<String, String> values, {String? expected}) async {
+      await api.request(
+        'collection/acervos/${selected.id}/batch-condition',
+        body: {
+          'operationId': const Uuid().v4(),
+          'items': [
+            for (final entry in values.entries)
+              {
+                'id': entry.key,
+                'condition': entry.value,
+                'expectedCondition': expected ?? previous[entry.key] ?? '',
+              },
+          ],
+        },
+      );
+    }
+
+    await apply({for (final id in ids) id: condition});
+    return () => apply(previous, expected: condition);
+  }
+
+  @override
+  Future<UndoOrganization> updateSeriesSelected(
+    Set<String> ids,
+    String series,
+    int volume,
+    int total,
+  ) async {
+    if (ids.isEmpty || ids.length > 100 || series.length > 120) {
+      throw const LibraryFailure('Confira a seleção e os metadados da série.');
+    }
+    final selectedCopies = copies
+        .where((copy) => ids.contains(copy.id))
+        .toList();
+    if (selectedCopies.length != ids.length) {
+      throw const LibraryFailure('A seleção mudou. Atualize os exemplares.');
+    }
+    final previous = {
+      for (final copy in selectedCopies)
+        copy.id: {
+          'series': copy.inventory.series,
+          'volume': copy.inventory.volume,
+          'total': copy.inventory.total,
+        },
+    };
+    Future<Map<String, int>> apply(
+      Map<String, Map<String, dynamic>> values, {
+      Map<String, int>? expectedVersions,
+    }) async {
+      final response = await api.request(
+        '$path/batch-series-metadata',
+        body: {
+          'operationId': const Uuid().v4(),
+          'items': [
+            for (final entry in values.entries)
+              {
+                'id': entry.key,
+                'series': entry.value['series'],
+                'volume': entry.value['volume'],
+                'total': entry.value['total'],
+                'expectedVersion':
+                    expectedVersions?[entry.key] ??
+                    selectedCopies
+                        .firstWhere((copy) => copy.id == entry.key)
+                        .metadataVersion,
+              },
+          ],
+        },
+      ) as Map<String, dynamic>;
+      final versions = <String, int>{
+        for (final item in (response['items'] as List? ?? const []))
+          item['id'] as String: item['version'] as int,
+      };
+      if (versions.isNotEmpty) return versions;
+      await load(true);
+      return {
+        for (final copy in copies)
+          if (values.containsKey(copy.id)) copy.id: copy.metadataVersion,
+      };
+    }
+
+    final versions = await apply({
+      for (final id in ids)
+        id: {'series': series.trim(), 'volume': volume, 'total': total},
+    });
+    await load(true);
+    return () async {
+      await apply(previous, expectedVersions: versions);
+      await load(true);
+    };
+  }
+
   final _copyShelves = <String, String?>{};
 
   Future<List<GuestCopy>> copiesFor(String collection) async {
@@ -155,6 +264,8 @@ class AccountInventory implements Organizer {
             author: row['author'] ?? '',
             location: row['location'] ?? '',
             inventory: Inventory.fromJson(row),
+            condition: row['condition'] as String? ?? '',
+            metadataVersion: row['metadataVersion'] as int? ?? 0,
           ),
         );
       }

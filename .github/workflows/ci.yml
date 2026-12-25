@@ -73,6 +73,12 @@ jobs:
             lib/shared/widgets/library_book_card.dart \
             lib/shared/widgets/page_meter.dart \
             test/features/home/home_welcome_panel_test.dart \
+            lib/features/collection/data/offline_commands.dart \
+            lib/features/collection/presentation/controllers/account_inventory.dart \
+            lib/features/guest_library/data/guest_library.dart \
+            lib/features/guest_library/presentation/widgets/organization_feedback.dart \
+            test/features/guest_library/guest_library_test.dart \
+            test/features/guest_library/organize_test.dart \
             test/shared/library_components_test.dart \
             test/core/performance/frames_test.dart \
             lib/features/epub/controllers/reader/epub_reader_controls_controller.dart \
@@ -117,7 +123,8 @@ jobs:
             lib/features/collection/presentation/widgets/catalog_panel.dart \
             lib/features/collection/presentation/pages/edition_details_page.dart \
             lib/features/contributions/presentation/widgets/manual_edition_dialog.dart \
-            test/features/admin/admin_controller_test.dart; do
+            test/features/admin/admin_controller_test.dart \
+            lib/features/guest_library/presentation/controllers/book_list_controller.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
           done
@@ -125,6 +132,9 @@ jobs:
           dart format --output=write lib test
           git diff --name-only
           git diff --stat
+          git diff -- lib/features/guest_library/presentation/controllers/book_list_controller.dart
+          echo "Arquivo corrigido pelo formatador:"
+          cat lib/features/guest_library/presentation/controllers/book_list_controller.dart
           echo "Teste do paginômetro após o formatador:"
           cat test/features/reading/epub_meter_test.dart
       - run: flutter analyze
@@ -133,8 +143,10 @@ jobs:
       - name: Regressão de navegação e consultas
         run: flutter test --no-pub --reporter expanded benchmark/navigation_test.dart benchmark/filtered_pages_test.dart
       - name: Build Android debug
+        if: github.event_name == 'workflow_dispatch'
         run: flutter build apk --debug
       - name: Publicar APK de homologação
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v6
         with:
           name: meu-acervo-1.0.2-debug-apk

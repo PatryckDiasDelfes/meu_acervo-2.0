@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(9);
+select plan(13);
 
 -- Application schemas are private to the API role; every table must retain RLS.
 select ok(
@@ -91,6 +91,39 @@ select ok(
   and not has_table_privilege('anon','system.account_roles','SELECT')
   and not has_table_privilege('meu_acervo_api','system.account_roles','SELECT'),
   'account role registry is only reachable through guarded SECURITY DEFINER functions'
+);
+
+
+select ok(
+  (select relrowsecurity from pg_class where oid = 'collection.copy_series_metadata'::regclass)
+  and (select relrowsecurity from pg_class where oid = 'collection.copy_series_metadata_history'::regclass),
+  'series metadata and its audit history both enable RLS'
+);
+
+select ok(
+  exists (select 1 from pg_policies
+    where schemaname='collection' and tablename='copy_series_metadata'
+      and policyname='own_copy_series_metadata')
+  and exists (select 1 from pg_policies
+    where schemaname='collection' and tablename='copy_series_metadata_history'
+      and policyname='own_copy_series_metadata_history'),
+  'series metadata tables enforce account ownership policies'
+);
+
+select ok(
+  has_table_privilege('meu_acervo_api','collection.copy_series_metadata','SELECT')
+  and has_table_privilege('meu_acervo_api','collection.copy_series_metadata','INSERT')
+  and has_table_privilege('meu_acervo_api','collection.copy_series_metadata','UPDATE')
+  and not has_table_privilege('meu_acervo_api','collection.copy_series_metadata','DELETE'),
+  'API can maintain current series metadata without deleting it'
+);
+
+select ok(
+  has_table_privilege('meu_acervo_api','collection.copy_series_metadata_history','SELECT')
+  and has_table_privilege('meu_acervo_api','collection.copy_series_metadata_history','INSERT')
+  and not has_table_privilege('meu_acervo_api','collection.copy_series_metadata_history','UPDATE')
+  and not has_table_privilege('meu_acervo_api','collection.copy_series_metadata_history','DELETE'),
+  'series metadata audit history is append-only for the API role'
 );
 
 select * from finish();

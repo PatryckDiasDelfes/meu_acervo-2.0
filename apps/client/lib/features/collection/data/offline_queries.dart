@@ -40,6 +40,7 @@ extension _OfflineQueries on OfflineLibrary {
         'location': c['shelf'],
         'shelfId': c['shelfId'],
         'condition': c['inventory']?['condition'] ?? '',
+        'metadataVersion': c['inventory']?['metadataVersion'] ?? 0,
         'events': c['events'] ?? [],
       };
       if (parts.length == 4) {

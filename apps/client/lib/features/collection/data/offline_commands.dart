@@ -81,6 +81,36 @@ extension _OfflineCommands on OfflineLibrary {
             (body['ids'] as List).any((id) => id is! String))) {
       throw const LibraryFailure('Lote inválido.');
     }
+    if (parts.length == 4 &&
+        parts.last == 'batch-series-metadata' &&
+        (body['items'] is! List ||
+            (body['items'] as List).isEmpty ||
+            (body['items'] as List).length > 100 ||
+            (body['items'] as List).any(
+              (item) =>
+                  item is! Map ||
+                  item['id'] is! String ||
+                  item['series'] is! String ||
+                  item['volume'] is! int ||
+                  item['total'] is! int ||
+                  item['expectedVersion'] is! int,
+            ))) {
+      throw const LibraryFailure('Edição de série inválida.');
+    }
+    if (parts.length == 4 &&
+        parts.last == 'batch-condition' &&
+        (body['items'] is! List ||
+            (body['items'] as List).isEmpty ||
+            (body['items'] as List).length > 100 ||
+            (body['items'] as List).any(
+              (item) =>
+                  item is! Map ||
+                  item['id'] is! String ||
+                  item['condition'] is! String ||
+                  item['expectedCondition'] is! String,
+            ))) {
+      throw const LibraryFailure('Edição em massa inválida.');
+    }
     if (parts.length == 5 && parts[3] == 'registrations') {
       final quantity = body['quantity'];
       if (quantity is! int || quantity < 1 || quantity > 1000) {
@@ -112,6 +142,12 @@ extension _OfflineCommands on OfflineLibrary {
       final affected = <String>{
         if (parts.length >= 5 && parts[3] == 'copies') parts[4],
         if (parts.last == 'batch') ...List<String>.from(body['ids']),
+        if (parts.last == 'batch-condition')
+          for (final item in body['items'] as List)
+            (item as Map)['id'] as String,
+        if (parts.last == 'batch-series-metadata')
+          for (final item in body['items'] as List)
+            (item as Map)['id'] as String,
         if (parts.length == 5 && parts[3] == 'registrations')
           for (int i = 1; i <= body['quantity']; i++) 'local-${parts.last}-$i',
         if (parts.length >= 5 && parts[3] == 'shelves')
@@ -181,6 +217,102 @@ extension _OfflineCommands on OfflineLibrary {
           'shelf': target['name'],
         };
         result = {'shelf': target, 'loaned': false};
+      } else if (parts.length == 4 && parts.last == 'batch-series-metadata') {
+        final items = body['items'] as List;
+        final ids = <String>{};
+        final versions = <_Row>[];
+        for (final raw in items) {
+          final item = raw as Map;
+          final id = item['id'] as String;
+          final copy = _copies[id];
+          final inventory = copy?['inventory'] as _Row? ?? {};
+          final series = (item['series'] as String).trim();
+          final volume = item['volume'] as int;
+          final total = item['total'] as int;
+          if (!ids.add(id) ||
+              copy == null ||
+              copy['collection'] != parts[2] ||
+              copy['archived'] == true ||
+              (inventory['metadataVersion'] ?? 0) != item['expectedVersion'] ||
+              (series.isEmpty
+                  ? volume != 0 || total != 0
+                  : volume < 1 ||
+                        volume > 10000 ||
+                        total < 0 ||
+                        total > 10000 ||
+                        (total > 0 && total < volume))) {
+            throw const LibraryFailure(
+              'Os metadados mudaram ou a seleção não pertence a este acervo. Atualize e tente novamente.',
+              statusCode: 409,
+            );
+          }
+          versions.add({'id': id, 'version': item['expectedVersion'] + 1});
+        }
+        for (final raw in items) {
+          final item = raw as Map;
+          final id = item['id'] as String;
+          final copy = _copies[id]!;
+          _copies[id] = {
+            ...copy,
+            'inventory': {
+              ...?copy['inventory'] as _Row?,
+              'series': (item['series'] as String).trim(),
+              'volume': item['volume'],
+              'total': item['total'],
+              'metadataVersion': item['expectedVersion'] + 1,
+            },
+          };
+        }
+        result = {
+          'updated': items.length,
+          'items': versions,
+          'replayed': false,
+        };
+      } else if (parts.length == 4 && parts.last == 'batch-condition') {
+        final items = body['items'] as List;
+        final ids = <String>{};
+        for (final raw in items) {
+          final item = raw as Map;
+          final id = item['id'] as String;
+          final condition = item['condition'] as String;
+          final expected = item['expectedCondition'] as String;
+          final copy = _copies[id];
+          if (!ids.add(id) ||
+              condition.length > 80 ||
+              copy == null ||
+              copy['collection'] != parts[2] ||
+              (copy['inventory']?['condition'] ?? '') != expected ||
+              copy['loaned'] == true) {
+            throw const LibraryFailure(
+              'A seleção mudou ou contém exemplar emprestado. Atualize e tente novamente.',
+            );
+          }
+        }
+        for (final raw in items) {
+          final item = raw as Map;
+          final id = item['id'] as String;
+          final copy = _copies[id]!;
+          _copies[id] = {
+            ...copy,
+            'inventory': {
+              ...?copy['inventory'] as Map<String, dynamic>?,
+              'condition': item['condition'],
+            },
+            'events': [
+              {
+                'day': DateTime.now().toIso8601String(),
+                'condition': item['condition'],
+                'origin': copy['inventory']?['source'] ?? '',
+                'date': copy['inventory']?['date'] ?? '',
+                'paid_value': (copy['inventory']?['paid'] ?? 0) / 100,
+                'avg_value': (copy['inventory']?['value'] ?? 0) / 100,
+                'paidCurrency': copy['inventory']?['paidCurrency'] ?? 'BRL',
+                'valueCurrency': copy['inventory']?['valueCurrency'] ?? 'BRL',
+              },
+              ...?copy['events'] as List?,
+            ],
+          };
+        }
       } else if (parts.length == 4 && parts.last == 'batch') {
         final ids = body['ids'] as List;
         final expected = body['expectedShelves'];

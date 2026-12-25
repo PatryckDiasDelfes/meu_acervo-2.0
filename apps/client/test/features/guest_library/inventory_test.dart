@@ -114,4 +114,30 @@ void main() {
       expect(moved.first.inventory.history.last, contains('Outro'));
     },
   );
+
+  test('alterações registradas preservam aquisição, avaliação e histórico anteriores', () {
+    const original = Inventory(
+      series: 'Série original',
+      volume: 1,
+      total: 3,
+      paid: 2590,
+      value: 4000,
+      source: 'Livraria',
+      date: '2026-12-01',
+      history: ['2026-12-01 · Compra original'],
+    );
+
+    final recorded = original.record('Metadados conferidos');
+
+    expect(recorded.series, original.series);
+    expect(recorded.volume, original.volume);
+    expect(recorded.total, original.total);
+    expect(recorded.paid, original.paid);
+    expect(recorded.value, original.value);
+    expect(recorded.source, original.source);
+    expect(recorded.date, original.date);
+    expect(recorded.history, hasLength(2));
+    expect(recorded.history.first, '2026-12-01 · Compra original');
+    expect(recorded.history.last, contains('Metadados conferidos'));
+  });
 }

@@ -111,7 +111,178 @@ class _OrganizePageState extends State<OrganizePage> {
     );
     if (value == null || !mounted) return;
     final undo = await c.tagSelected(Set.of(selected), value);
-    if (mounted) Navigator.pop(context, (undo: undo, tagged: true));
+    if (mounted) {
+      Navigator.pop(context, (
+        undo: undo,
+        message: 'Etiqueta aplicada.',
+        undoMessage: 'Etiquetas anteriores restauradas.',
+      ));
+    }
+  });
+
+  Future<void> updateConditionSelected() => run(() async {
+    final selectedCopies = c.copies!
+        .where((copy) => selected.contains(copy.id))
+        .toList();
+    final values = selectedCopies.map((copy) => copy.condition).toSet();
+    var condition = values.length == 1 ? values.single : '';
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text('Editar conservação de ${selected.length} exemplares'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'A alteração será aplicada a todos os exemplares selecionados. '
+              'Deixe vazio para limpar a conservação.',
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              initialValue: condition,
+              autofocus: true,
+              maxLength: 80,
+              decoration: InputDecoration(
+                labelText: 'Conservação',
+                hintText: values.length > 1 ? 'Valores diferentes' : null,
+              ),
+              onChanged: (value) => condition = value.trim(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, condition),
+            child: const Text('Revisar e aplicar'),
+          ),
+        ],
+      ),
+    );
+    if (value == null || !mounted) return;
+    final undo = await c.updateConditionSelected(Set.of(selected), value);
+    if (mounted) {
+      Navigator.pop(context, (
+        undo: undo,
+        message: 'Conservação atualizada.',
+        undoMessage: 'Conservação anterior restaurada.',
+      ));
+    }
+  });
+
+  Future<void> updateSeriesSelected() => run(() async {
+    var series = '';
+    var volumeText = '1';
+    var totalText = '';
+    final selectedCopies = c.copies!
+        .where((copy) => selected.contains(copy.id))
+        .toList();
+    final sameSeries = selectedCopies
+        .map((copy) => copy.inventory.series)
+        .toSet();
+    final sameVolume = selectedCopies
+        .map((copy) => copy.inventory.volume)
+        .toSet();
+    final sameTotal = selectedCopies
+        .map((copy) => copy.inventory.total)
+        .toSet();
+    if (sameSeries.length == 1) series = sameSeries.single;
+    if (sameVolume.length == 1 && sameVolume.single > 0) {
+      volumeText = sameVolume.single.toString();
+    }
+    if (sameTotal.length == 1 && sameTotal.single > 0) {
+      totalText = sameTotal.single.toString();
+    }
+    final result = await showDialog<(String, int, int)>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text('Editar série de ${selected.length} exemplares'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Os mesmos metadados serão aplicados a todos os exemplares selecionados. '
+              'Deixe a série vazia para remover os dados de série.',
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              initialValue: series,
+              autofocus: true,
+              maxLength: 120,
+              decoration: InputDecoration(
+                labelText: 'Série',
+                hintText: sameSeries.length > 1 ? 'Séries diferentes' : null,
+              ),
+              onChanged: (value) => series = value.trim(),
+            ),
+            TextFormField(
+              initialValue: volumeText,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Volume',
+                hintText: sameVolume.length > 1 ? 'Volumes diferentes' : null,
+              ),
+              onChanged: (value) => volumeText = value.trim(),
+            ),
+            TextFormField(
+              initialValue: totalText,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Total de volumes (opcional)',
+                hintText: sameTotal.length > 1 ? 'Totais diferentes' : null,
+              ),
+              onChanged: (value) => totalText = value.trim(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final volume = series.isEmpty ? 0 : int.tryParse(volumeText);
+              final total = series.isEmpty || totalText.isEmpty
+                  ? 0
+                  : int.tryParse(totalText);
+              if (volume == null ||
+                  total == null ||
+                  (series.isNotEmpty &&
+                      (volume < 1 ||
+                          volume > 10000 ||
+                          total < 0 ||
+                          total > 10000 ||
+                          (total > 0 && total < volume)))) {
+                return;
+              }
+              Navigator.pop(dialog, (series, volume, total));
+            },
+            child: const Text('Revisar e aplicar'),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !mounted) return;
+    final undo = await c.updateSeriesSelected(
+      Set.of(selected),
+      result.$1,
+      result.$2,
+      result.$3,
+    );
+    if (mounted) {
+      Navigator.pop(context, (
+        undo: undo,
+        message: 'Série e volumes atualizados.',
+        undoMessage: 'Metadados anteriores restaurados.',
+      ));
+    }
   });
 
   @override
@@ -190,6 +361,20 @@ class _OrganizePageState extends State<OrganizePage> {
                         icon: const Icon(Icons.label_outline),
                         label: const Text('Aplicar etiqueta'),
                       ),
+                    TextButton.icon(
+                      onPressed: selected.isEmpty || busy
+                          ? null
+                          : updateSeriesSelected,
+                      icon: const Icon(Icons.collections_bookmark_outlined),
+                      label: const Text('Editar série e volumes'),
+                    ),
+                    TextButton.icon(
+                      onPressed: selected.isEmpty || busy
+                          ? null
+                          : updateConditionSelected,
+                      icon: const Icon(Icons.edit_note_outlined),
+                      label: const Text('Editar conservação'),
+                    ),
                     if (c.limit != null)
                       Text('Até ${c.limit} exemplares por operação.'),
                     TextField(
@@ -280,7 +465,11 @@ class _OrganizePageState extends State<OrganizePage> {
                       );
                       selected.clear();
                       if (context.mounted) {
-                        Navigator.pop(context, (undo: undo, tagged: false));
+                        Navigator.pop(context, (
+                          undo: undo,
+                          message: 'Exemplares movidos.',
+                          undoMessage: 'Exemplares devolvidos à origem.',
+                        ));
                       }
                     }),
               child: Text('Mover selecionados (${selected.length})'),

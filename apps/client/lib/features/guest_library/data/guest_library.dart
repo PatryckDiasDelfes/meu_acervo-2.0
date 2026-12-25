@@ -26,6 +26,7 @@ class GuestCopy {
     this.publisher = '',
     this.editionLabel = '',
     this.condition = '',
+    this.metadataVersion = 0,
   });
 
   final Inventory inventory;
@@ -35,6 +36,7 @@ class GuestCopy {
   final String location;
   final String isbn, publisher, editionLabel;
   final String condition;
+  final int metadataVersion;
 
   String get editionKey => isbn.isNotEmpty
       ? 'isbn:${isbn.replaceAll(RegExp(r'[\s-]'), '').toUpperCase()}'
@@ -49,6 +51,7 @@ class GuestCopy {
     publisher: row['publisher'] as String? ?? '',
     editionLabel: row['editionLabel'] as String? ?? '',
     condition: row['condition'] as String? ?? '',
+    metadataVersion: row['metadataVersion'] as int? ?? 0,
     location: row['location'] as String,
   );
 
@@ -62,6 +65,7 @@ class GuestCopy {
     if (publisher.isNotEmpty) 'publisher': publisher,
     if (editionLabel.isNotEmpty) 'editionLabel': editionLabel,
     'condition': condition,
+    'metadataVersion': metadataVersion,
   };
 }
 
@@ -236,6 +240,7 @@ class GuestLibrary {
       publisher: publisher?.trim() ?? previous?.publisher ?? '',
       editionLabel: editionLabel?.trim() ?? previous?.editionLabel ?? '',
       condition: condition.trim(),
+      metadataVersion: previous?.metadataVersion ?? 0,
     );
     if (id == null) {
       copies.addAll(List.generate(quantity, (_) => build()));
@@ -260,6 +265,77 @@ class GuestLibrary {
       _cache.remove(_coverId(build().editionKey));
     }
     return source;
+  });
+
+  Future<Map<String, Map<String, dynamic>>> setCopySeriesMetadata(
+    String collection,
+    Map<String, Map<String, dynamic>> metadata, {
+    Map<String, int>? expectedVersions,
+  }) => _write((box) async {
+    if (metadata.isEmpty || metadata.length > 100) {
+      throw ArgumentError('Seleção inválida');
+    }
+    final copies = _read(box, collection);
+    final selected = <String, GuestCopy>{};
+    for (final entry in metadata.entries) {
+      final copy = copies.where((item) => item.id == entry.key).firstOrNull;
+      final values = entry.value;
+      final series = (values['series'] as String? ?? '').trim();
+      final volume = values['volume'] as int? ?? 0;
+      final total = values['total'] as int? ?? 0;
+      if (copy == null ||
+          (expectedVersions != null &&
+              copy.metadataVersion != expectedVersions[entry.key]) ||
+          (series.isEmpty
+              ? volume != 0 || total != 0
+              : volume < 1 ||
+                    volume > 10000 ||
+                    total < 0 ||
+                    total > 10000 ||
+                    (total > 0 && total < volume))) {
+        throw StateError('Os metadados mudaram. Atualize a seleção.');
+      }
+      selected[entry.key] = copy;
+    }
+    final previous = <String, Map<String, dynamic>>{};
+    for (final entry in metadata.entries) {
+      final copy = selected[entry.key]!;
+      final version = copy.metadataVersion + 1;
+      previous[entry.key] = {
+        'series': copy.inventory.series,
+        'volume': copy.inventory.volume,
+        'total': copy.inventory.total,
+        'expectedVersion': version,
+      };
+      final values = entry.value;
+      final inventory = Inventory(
+        series: (values['series'] as String? ?? '').trim(),
+        volume: values['volume'] as int? ?? 0,
+        total: values['total'] as int? ?? 0,
+        paid: copy.inventory.paid,
+        value: copy.inventory.value,
+        paidCurrency: copy.inventory.paidCurrency,
+        valueCurrency: copy.inventory.valueCurrency,
+        date: copy.inventory.date,
+        source: copy.inventory.source,
+        history: copy.inventory.history,
+      );
+      final index = copies.indexWhere((item) => item.id == entry.key);
+      copies[index] = GuestCopy(
+        id: copy.id,
+        title: copy.title,
+        author: copy.author,
+        location: copy.location,
+        inventory: inventory,
+        isbn: copy.isbn,
+        publisher: copy.publisher,
+        editionLabel: copy.editionLabel,
+        condition: copy.condition,
+        metadataVersion: version,
+      );
+    }
+    await box.put(collection, await _encodeAsync(copies));
+    return previous;
   });
 
   Future<List<GuestCopy>> moveMany(
@@ -423,6 +499,60 @@ class GuestLibrary {
     }
     await box.put(key, jsonEncode(annotations));
     return before;
+  });
+
+  Future<Map<String, String>> setCopyConditions(
+    String collection,
+    Map<String, String> conditions, {
+    String? expected,
+  }) => _write((box) async {
+    if (conditions.isEmpty ||
+        conditions.length > 100 ||
+        conditions.values.any((value) => value.length > 80)) {
+      throw ArgumentError('Seleção ou conservação inválida.');
+    }
+    final copies = _read(box, collection);
+    final available = copies.map((copy) => copy.id).toSet();
+    final selected = copies.where((copy) => conditions.containsKey(copy.id));
+    if (selected.length != conditions.length ||
+        (expected != null &&
+            selected.any((copy) => copy.condition != expected))) {
+      throw StateError('A seleção mudou. Atualize os exemplares.');
+    }
+    final previous = <String, String>{};
+    for (final copy in selected) {
+      previous[copy.id] = copy.condition;
+    }
+    final changed = selected.any(
+      (copy) => copy.condition != conditions[copy.id],
+    );
+    final updated = [
+      for (final copy in copies)
+        if (!conditions.containsKey(copy.id) ||
+            copy.condition == conditions[copy.id])
+          copy
+        else
+          GuestCopy(
+            id: copy.id,
+            title: copy.title,
+            author: copy.author,
+            location: copy.location,
+            inventory: copy.inventory.record(
+              'Conservação: ${conditions[copy.id]!.isEmpty ? "não informada" : conditions[copy.id]}',
+            ),
+            isbn: copy.isbn,
+            publisher: copy.publisher,
+            editionLabel: copy.editionLabel,
+            condition: conditions[copy.id]!,
+          ),
+    ];
+    if (!available.containsAll(conditions.keys)) {
+      throw StateError('A seleção mudou. Atualize os exemplares.');
+    }
+    if (changed) {
+      await box.put(collection, await _encodeAsync(updated));
+    }
+    return previous;
   });
 
   Future<String?> preference(String id) async =>

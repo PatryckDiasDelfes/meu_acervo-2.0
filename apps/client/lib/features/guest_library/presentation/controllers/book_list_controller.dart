@@ -15,7 +15,7 @@ class BookListController implements Organizer {
   @override
   bool get canRename => true;
   @override
-  int? get limit => null;
+  int? get limit => 100;
   @override
   Future<List<String>> shelves(String target) => library.shelves(target);
   @override
@@ -61,6 +61,57 @@ class BookListController implements Organizer {
     });
     return () async {
       await library.setCopyTags(collection, previous, expected: tag);
+    };
+  }
+
+  @override
+  Future<UndoOrganization> updateConditionSelected(
+    Set<String> ids,
+    String condition,
+  ) async {
+    final collection = selected.id;
+    final previous = await library.setCopyConditions(collection, {
+      for (final id in ids) id: condition,
+    });
+    return () async {
+      await library.setCopyConditions(
+        collection,
+        previous,
+        expected: condition,
+      );
+      if (selected.id == collection) await load();
+    };
+  }
+
+  @override
+  Future<UndoOrganization> updateSeriesSelected(
+    Set<String> ids,
+    String series,
+    int volume,
+    int total,
+  ) async {
+    final collection = selected.id;
+    final previous = await library.setCopySeriesMetadata(collection, {
+      for (final id in ids)
+        id: {'series': series, 'volume': volume, 'total': total},
+    });
+    await load();
+    return () async {
+      await library.setCopySeriesMetadata(
+        collection,
+        previous.map(
+          (id, values) => MapEntry(id, {
+            'series': values['series'],
+            'volume': values['volume'],
+            'total': values['total'],
+          }),
+        ),
+        expectedVersions: {
+          for (final entry in previous.entries)
+            entry.key: entry.value['expectedVersion'] as int,
+        },
+      );
+      if (selected.id == collection) await load();
     };
   }
 

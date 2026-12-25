@@ -16,6 +16,8 @@ enum SyncOperation {
   registerCopies('Cadastrar exemplares'),
   updateCopy('Atualizar exemplar'),
   updateInventory('Atualizar histórico'),
+  editCopiesBatch('Editar exemplares em lote'),
+  editSeriesMetadata('Editar séries e volumes'),
   saveShelf('Salvar estante'),
   createCollection('Criar acervo'),
   moveCopies('Mover exemplares'),
@@ -31,6 +33,8 @@ enum SyncOperation {
     if (path.contains('contributions')) return createEdition;
     if (path.contains('registrations')) return registerCopies;
     if (path.contains('/revisions/')) return updateCopy;
+    if (path.endsWith('/batch-condition')) return editCopiesBatch;
+    if (path.endsWith('/batch-series-metadata')) return editSeriesMetadata;
     if (path.contains('inventory')) return updateInventory;
     if (path.contains('shelves')) return saveShelf;
     final parts = path.split('/');

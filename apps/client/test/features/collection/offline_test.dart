@@ -113,6 +113,56 @@ void main() {
     await repo.registerCopies(collection, 'reg', 'ed', 1);
   }
 
+  test('edição de série funciona offline, incrementa versão e rejeita estado obsoleto', () async {
+    final db = OfflineLibrary(api, 'series-offline')..pause();
+    addTearDown(db.dispose);
+    await fill(db);
+    final base = 'collection/acervos/$collection';
+    final before = db.pending;
+    final result = await db.request(
+      '$base/batch-series-metadata',
+      body: {
+        'operationId': '11111111-1111-4111-8111-111111111111',
+        'items': [
+          {
+            'id': 'local-reg-1',
+            'series': 'Coleção offline',
+            'volume': 1,
+            'total': 3,
+            'expectedVersion': 0,
+          },
+        ],
+      },
+    ) as Map<String, dynamic>;
+    expect(result['updated'], 1);
+    expect(db.pending, before + 1);
+    final inventory = await db.request(
+      '$base/copies/local-reg-1/inventory',
+    ) as Map<String, dynamic>;
+    expect(inventory['series'], 'Coleção offline');
+    expect(inventory['volume'], 1);
+    expect(inventory['metadataVersion'], 1);
+    await expectLater(
+      db.request(
+        '$base/batch-series-metadata',
+        body: {
+          'operationId': '22222222-2222-4222-8222-222222222222',
+          'items': [
+            {
+              'id': 'local-reg-1',
+              'series': 'Outra coleção',
+              'volume': 2,
+              'total': 3,
+              'expectedVersion': 0,
+            },
+          ],
+        },
+      ),
+      throwsA(isA<LibraryFailure>()),
+    );
+    expect(db.pending, before + 1);
+  });
+
   test('pausa mantém a fila gravada e retoma pelo mesmo worker', () async {
     final db = OfflineLibrary(api, 'paused')..pause();
     addTearDown(db.dispose);

@@ -15,9 +15,7 @@ void showOrganizationUndo(
       content: Text(
         retry
             ? 'Não foi possível desfazer. Confira se os exemplares mudaram.'
-            : result.tagged
-            ? 'Etiqueta aplicada.'
-            : 'Exemplares movidos.',
+            : result.message,
       ),
       action: SnackBarAction(
         label: retry ? 'Tentar novamente' : 'Desfazer',
@@ -38,15 +36,7 @@ void showOrganizationUndo(
             return;
           }
           if (context.mounted) {
-            messenger.showSnackBar(
-              SnackBar(
-                content: Text(
-                  result.tagged
-                      ? 'Etiquetas anteriores restauradas.'
-                      : 'Exemplares devolvidos à origem.',
-                ),
-              ),
-            );
+            messenger.showSnackBar(SnackBar(content: Text(result.undoMessage)));
             await refresh();
           }
         },

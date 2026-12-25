@@ -11,6 +11,16 @@ abstract interface class Organizer {
   Future<void> customize(String target, String? old, String name);
   bool get canTag;
   Future<UndoOrganization> tagSelected(Set<String> ids, String tag);
+  Future<UndoOrganization> updateConditionSelected(
+    Set<String> ids,
+    String condition,
+  );
+  Future<UndoOrganization> updateSeriesSelected(
+    Set<String> ids,
+    String series,
+    int volume,
+    int total,
+  );
   Future<UndoOrganization> moveSelected(
     String target,
     Set<String> ids,
@@ -20,4 +30,8 @@ abstract interface class Organizer {
 
 typedef UndoOrganization = Future<void> Function();
 
-typedef OrganizationResult = ({UndoOrganization undo, bool tagged});
+typedef OrganizationResult = ({
+  UndoOrganization undo,
+  String message,
+  String undoMessage,
+});

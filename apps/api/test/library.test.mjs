@@ -220,9 +220,91 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal(withCurrency.paid,2999);
     assert.ok(withCurrency.events.some(event => event.paidCurrency === 'USD'));
     assert.ok(withCurrency.events.some(event => event.paidCurrency === 'BRL'));
+    assert.equal(withCurrency.events.length, 2);
+    assert.ok(withCurrency.events.some(event => event.paid === 2999));
+
+    const seriesTargets = copies.body.items.slice(0,2);
+    const seriesBefore = [];
+    const seriesItems = [];
+    for (let index = 0; index < seriesTargets.length; index++) {
+      const current = await request(`${acervo}/copies/${seriesTargets[index].id}/inventory`,one);
+      seriesBefore.push({ paid: current.body.paid, events: current.body.events.length });
+      seriesItems.push({
+        id: seriesTargets[index].id,
+        series: 'Coleção revisada',
+        volume: index + 1,
+        total: 4,
+        expectedVersion: current.body.metadataVersion ?? 0,
+      });
+    }
+    const seriesBatch = { operationId: randomUUID(), items: seriesItems };
+    assert.equal((await request(`${acervo}/batch-series-metadata`,two,seriesBatch)).status,404);
+    assert.equal((await request(`${acervo}/batch-series-metadata`,one,seriesBatch)).status,200);
+    assert.deepEqual(
+      (await request(`${acervo}/batch-series-metadata`,one,seriesBatch)).body,
+      { updated: 2, replayed: true },
+    );
+    for (let index = 0; index < seriesTargets.length; index++) {
+      const current = await request(`${acervo}/copies/${seriesTargets[index].id}/inventory`,one);
+      assert.equal(current.body.series,'Coleção revisada');
+      assert.equal(current.body.volume,index + 1);
+      assert.equal(current.body.total,4);
+      assert.equal(current.body.metadataVersion,1);
+      assert.equal(current.body.paid,seriesBefore[index].paid);
+      assert.equal(current.body.events.length,seriesBefore[index].events);
+    }
+    assert.equal((await request(`${acervo}/batch-series-metadata`,one,{
+      operationId: randomUUID(),
+      items: seriesItems,
+    })).status,409);
+    const seriesSync = await request(`${acervo}/sync`,one,{known:[]});
+    for (const item of seriesItems) {
+      const synced = seriesSync.body.items.find(row => row.id === item.id);
+      assert.equal(synced.inventory.series,'Coleção revisada');
+      assert.equal(synced.inventory.metadataVersion,1);
+    }
     assert.equal((await request(`${inventory}/${randomUUID()}`,one,{...record,condition:'Ótimo'})).status,200);
     assert.equal((await request(inventory,one)).body.paidCurrency,'USD');
     assert.equal((await request(inventory,two)).status,404);
+    const selectedForCondition = copies.body.items.slice(0,2);
+    const conditionItems = [];
+    for (const item of selectedForCondition) {
+      const current = await request(`${acervo}/copies/${item.id}/inventory`,one);
+      conditionItems.push({
+        id:item.id,
+        condition:'Conservado',
+        expectedCondition:current.body.condition ?? '',
+      });
+    }
+    const conditionOperation = randomUUID();
+    const conditionBatch = {
+      operationId:conditionOperation,
+      items:conditionItems,
+    };
+    assert.equal((await request(`${acervo}/batch-condition`,two,conditionBatch)).status,404);
+    assert.equal((await request(`${acervo}/batch-condition`,one,{
+      ...conditionBatch,
+      items:[...conditionItems,conditionItems[0]],
+      operationId:randomUUID(),
+    })).status,400);
+    assert.deepEqual(
+      (await request(`${acervo}/batch-condition`,one,conditionBatch)).body,
+      {updated:2},
+    );
+    assert.deepEqual(
+      (await request(`${acervo}/batch-condition`,one,conditionBatch)).body,
+      {updated:2},
+    );
+    for (const item of conditionItems) {
+      assert.equal(
+        (await request(`${acervo}/copies/${item.id}/inventory`,one)).body.condition,
+        'Conservado',
+      );
+    }
+    assert.equal((await request(`${acervo}/batch-condition`,one,{
+      operationId:randomUUID(),
+      items:conditionItems.map(item=>({...item,condition:'Ótimo'})),
+    })).status,409);
     assert.equal((await request(`${acervo}/batch`,one,{ids:[copies.body.items[1].id],destination,shelf:null,operationId:randomUUID(),expectedShelves:[randomUUID()]})).status,409);
     const batch = {operationId:randomUUID(),ids:copies.body.items.slice(1).map(item=>item.id),destination,shelf:null};
     assert.equal((await request(`${acervo}/batch`,two,batch)).status,409);

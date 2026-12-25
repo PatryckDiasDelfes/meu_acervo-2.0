@@ -553,7 +553,11 @@ class OfflineLibrary extends ChangeNotifier
           collection &&
           switch (parts.length) {
             3 => true,
-            4 => parts.last == 'batch',
+            4 => const {
+              'batch',
+              'batch-condition',
+              'batch-series-metadata',
+            }.contains(parts.last),
             5 => parts[3] == 'registrations' || parts[3] == 'shelves',
             6 =>
               (parts[3] == 'copies' && parts.last == 'location') ||
