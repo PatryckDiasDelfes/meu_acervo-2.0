@@ -24,8 +24,8 @@ Edition edition({
   volumeNumber: volume,
 );
 
-Copy copy(String id, Edition edition) =>
-    Copy(id: id, ordinal: 1, quantity: 1, edition: edition);
+Copy copy(String id, Edition edition, {String series = ''}) =>
+    Copy(id: id, ordinal: 1, quantity: 1, edition: edition, series: series);
 
 void main() {
   test('agrupa edições da mesma obra sem fundir exemplares', () {
@@ -127,6 +127,23 @@ void main() {
 
     expect(group.coveredOriginalVolumes, isEmpty);
     expect(group.unclassifiedCopies, 1);
+  });
+
+  test('usa o rótulo manual de série quando workId não existe', () {
+    final editionA = edition(
+      id: 'edition-a', workId: '', title: 'Mesmo título',
+    );
+    final editionB = edition(
+      id: 'edition-b', workId: '', title: 'Mesmo título',
+    );
+    final groups = SeriesCollection.fromCopies([
+      copy('copy-a', editionA, series: 'Saga Manual'),
+      copy('copy-b', editionB, series: ' SAGA MANUAL '),
+      copy('copy-c', edition(id: 'edition-c', workId: '', title: 'Outro')),
+    ]);
+    expect(groups, hasLength(2));
+    expect(groups.firstWhere((group) => group.physicalCopyCount == 2).copies,
+        hasLength(2));
   });
 
   test('obras diferentes permanecem em grupos separados', () {
