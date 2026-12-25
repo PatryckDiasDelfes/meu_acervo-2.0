@@ -32,7 +32,7 @@ void main() {
       LibraryGrouping.editionKey(
         title: ' Título ', author: ' Autor ', editionId: 'e1',
       ),
-      'work-edition:título|autor',
+      'work-edition:["título","autor"]',
     );
   });
 
