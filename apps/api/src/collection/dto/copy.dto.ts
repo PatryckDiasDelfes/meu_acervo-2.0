@@ -11,7 +11,7 @@ export class Copy {
   @ApiProperty() declare ordinal: number;
   @ApiProperty() declare quantity: number;
   @ApiProperty({ type: String, nullable: true }) declare shelf: string | null;
-  @ApiProperty({type:String,nullable:true}) declare shelfId: string | null;
+  @ApiProperty({ type: String, nullable: true }) declare shelfId: string | null;
   @ApiProperty() declare loaned: boolean;
   @ApiProperty() declare series: string;
   @ApiProperty() declare volume: number;
