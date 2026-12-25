@@ -42,7 +42,10 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byTooltip('2026-12-02 · 4 páginas'));
+    final weeklyDay = find.byTooltip('2026-12-02 · 4 páginas');
+    await tester.ensureVisible(weeklyDay);
+    await tester.pumpAndSettle();
+    await tester.tap(weeklyDay);
     expect(selected, '2026-12-02');
     expect(tester.takeException(), isNull);
   });
@@ -98,7 +101,10 @@ void main() {
     );
 
     expect(find.text('novembro 2026'), findsOneWidget);
-    await tester.tap(find.byTooltip('27 · 20 páginas'));
+    final calendarDay = find.byTooltip('27 · 20 páginas');
+    await tester.ensureVisible(calendarDay);
+    await tester.pumpAndSettle();
+    await tester.tap(calendarDay);
     expect(selected, '2026-11-27');
 
     await tester.tap(find.byTooltip('Próximo mês'));
