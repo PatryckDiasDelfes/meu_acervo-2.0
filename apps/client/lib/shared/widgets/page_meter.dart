@@ -175,7 +175,7 @@ class PageMeter extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              const Row(
+              Row(
                 children: [
                   for (final label in ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'])
                     Expanded(
@@ -211,7 +211,7 @@ class PageMeter extends StatelessWidget {
                           final selected = selectedDay == key;
                           final future = date.isAfter(todayDate);
                           return Tooltip(
-                            message: '${dayNumber} · ${pagesRead} páginas',
+                            message: '$dayNumber · $pagesRead páginas',
                             child: InkWell(
                               borderRadius: BorderRadius.circular(8),
                               onTap: onSelectDay == null || future
