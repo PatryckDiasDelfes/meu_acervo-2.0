@@ -191,6 +191,7 @@ class _LibraryHeaderState extends State<LibraryHeader> {
         ),
         if (w.searchable) ...[
           TextFormField(
+            key: const ValueKey('library-search-field'),
             controller: field,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
