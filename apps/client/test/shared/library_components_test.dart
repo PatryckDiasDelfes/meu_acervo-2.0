@@ -143,6 +143,27 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
     expect(queries, ['O Hobbit']);
   });
+  testWidgets('capas possuem semântica acessível com título da obra', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LibraryBookCard(
+            title: 'O Hobbit',
+            subtitle: 'J. R. R. Tolkien',
+            cover: const SizedBox(width: 56, height: 80),
+            open: () {},
+            grid: false,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.bySemanticsLabel('Capa de O Hobbit'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test('subtítulo agrupa exemplares sem atribuir estante única ao grupo', () {
     expect(
       bookSubtitle(author: ' Ana ', copies: 2, shelf: 'Sala'),
