@@ -148,6 +148,8 @@ void main() {
   testWidgets('capas possuem semântica acessível com título da obra', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
