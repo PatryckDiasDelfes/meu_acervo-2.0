@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -14,6 +15,7 @@ import {
   ValidateIf,
   IsDateString,
   Matches,
+  ValidateNested,
 } from 'class-validator';
 
 export class InventoryInput {
@@ -50,4 +52,18 @@ export class BatchInput {
   ids!: string[];
   @ApiProperty() @IsUUID() destination!: string;
   @ApiProperty({ type: String, nullable: true }) @ValidateIf((_, v) => v !== null) @IsUUID() shelf!: string | null;
+}
+
+export class BatchConditionItem {
+  @ApiProperty() @IsUUID() id!: string;
+  @ApiProperty() @IsString() @MaxLength(80) condition!: string;
+  @ApiProperty() @IsString() @MaxLength(80) expectedCondition!: string;
+}
+
+export class BatchConditionInput {
+  @ApiProperty() @IsUUID() operationId!: string;
+  @ApiProperty({ type: [BatchConditionItem] })
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100)
+  @ValidateNested({ each: true }) @Type(() => BatchConditionItem)
+  items!: BatchConditionItem[];
 }
