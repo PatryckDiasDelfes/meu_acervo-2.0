@@ -430,7 +430,8 @@ class GuestLibrary {
     Map<String, String> conditions, {
     String? expected,
   }) => _write((box) async {
-    if (conditions.isEmpty || conditions.length > 100 ||
+    if (conditions.isEmpty ||
+        conditions.length > 100 ||
         conditions.values.any((value) => value.length > 80)) {
       throw ArgumentError('Seleção ou conservação inválida.');
     }
@@ -438,14 +439,17 @@ class GuestLibrary {
     final available = copies.map((copy) => copy.id).toSet();
     final selected = copies.where((copy) => conditions.containsKey(copy.id));
     if (selected.length != conditions.length ||
-        (expected != null && selected.any((copy) => copy.condition != expected))) {
+        (expected != null &&
+            selected.any((copy) => copy.condition != expected))) {
       throw StateError('A seleção mudou. Atualize os exemplares.');
     }
     final previous = <String, String>{};
     for (final copy in selected) {
       previous[copy.id] = copy.condition;
     }
-    final changed = selected.any((copy) => copy.condition != conditions[copy.id]);
+    final changed = selected.any(
+      (copy) => copy.condition != conditions[copy.id],
+    );
     final updated = [
       for (final copy in copies)
         if (!conditions.containsKey(copy.id) ||
