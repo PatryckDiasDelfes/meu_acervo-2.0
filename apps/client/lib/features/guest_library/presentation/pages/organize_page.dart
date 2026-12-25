@@ -175,6 +175,111 @@ class _OrganizePageState extends State<OrganizePage> {
     }
   });
 
+
+  Future<void> updateSeriesSelected() => run(() async {
+    var series = '';
+    var volumeText = '1';
+    var totalText = '';
+    final selectedCopies = c.copies!
+        .where((copy) => selected.contains(copy.id))
+        .toList();
+    final sameSeries = selectedCopies.map((copy) => copy.inventory.series).toSet();
+    final sameVolume = selectedCopies.map((copy) => copy.inventory.volume).toSet();
+    final sameTotal = selectedCopies.map((copy) => copy.inventory.total).toSet();
+    if (sameSeries.length == 1) series = sameSeries.single;
+    if (sameVolume.length == 1 && sameVolume.single > 0) {
+      volumeText = sameVolume.single.toString();
+    }
+    if (sameTotal.length == 1 && sameTotal.single > 0) {
+      totalText = sameTotal.single.toString();
+    }
+    final result = await showDialog<(String, int, int)>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text('Editar série de ${selected.length} exemplares'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Os mesmos metadados serão aplicados a todos os exemplares selecionados. '
+              'Deixe a série vazia para remover os dados de série.',
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              initialValue: series,
+              autofocus: true,
+              maxLength: 120,
+              decoration: InputDecoration(
+                labelText: 'Série',
+                hintText: sameSeries.length > 1 ? 'Séries diferentes' : null,
+              ),
+              onChanged: (value) => series = value.trim(),
+            ),
+            TextFormField(
+              initialValue: volumeText,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Volume',
+                hintText: sameVolume.length > 1 ? 'Volumes diferentes' : null,
+              ),
+              onChanged: (value) => volumeText = value.trim(),
+            ),
+            TextFormField(
+              initialValue: totalText,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Total de volumes (opcional)',
+                hintText: sameTotal.length > 1 ? 'Totais diferentes' : null,
+              ),
+              onChanged: (value) => totalText = value.trim(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final volume = series.isEmpty ? 0 : int.tryParse(volumeText);
+              final total = series.isEmpty || totalText.isEmpty
+                  ? 0
+                  : int.tryParse(totalText);
+              if (volume == null ||
+                  total == null ||
+                  (series.isNotEmpty &&
+                      (volume < 1 ||
+                          volume > 10000 ||
+                          total < 0 ||
+                          total > 10000 ||
+                          (total > 0 && total < volume)))) {
+                return;
+              }
+              Navigator.pop(dialog, (series, volume, total));
+            },
+            child: const Text('Revisar e aplicar'),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !mounted) return;
+    final undo = await c.updateSeriesSelected(
+      Set.of(selected),
+      result.$1,
+      result.$2,
+      result.$3,
+    );
+    if (mounted) {
+      Navigator.pop(context, (
+        undo: undo,
+        message: 'Série e volumes atualizados.',
+        undoMessage: 'Metadados anteriores restaurados.',
+      ));
+    }
+  });
+
   @override
   Widget build(BuildContext context) {
     if (_matches == null || filter != _query) {
@@ -251,6 +356,13 @@ class _OrganizePageState extends State<OrganizePage> {
                         icon: const Icon(Icons.label_outline),
                         label: const Text('Aplicar etiqueta'),
                       ),
+                    TextButton.icon(
+                      onPressed: selected.isEmpty || busy
+                          ? null
+                          : updateSeriesSelected,
+                      icon: const Icon(Icons.collections_bookmark_outlined),
+                      label: const Text('Editar série e volumes'),
+                    ),
                     TextButton.icon(
                       onPressed: selected.isEmpty || busy
                           ? null
