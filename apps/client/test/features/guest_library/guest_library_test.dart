@@ -105,85 +105,87 @@ void main() {
     },
   );
 
-
-  test('edita metadados de série sem criar evento financeiro e permite desfazer', () async {
-    final library = GuestLibrary.local();
-    final saved = await library.save(
-      title: 'Volume inicial',
-      author: 'Autora',
-      location: 'Estante A',
-      inventory: const Inventory(
-        series: 'Série antiga',
-        volume: 1,
-        total: 3,
-        paid: 2590,
-        value: 4000,
-        source: 'Livraria',
-        date: '2026-12-01',
-        history: ['Compra original'],
-      ),
-    );
-    final original = saved.single;
-    final beforeEvents = original.inventory.history;
-    final previous = await library.setCopySeriesMetadata(
-      defaultGuestCollection.id,
-      {
-        original.id: {
-          'series': 'Série revisada',
-          'volume': 2,
-          'total': 4,
-        },
-      },
-      expectedVersions: {original.id: 0},
-    );
-    var updated = (await library.load()).single;
-    expect(updated.inventory.series, 'Série revisada');
-    expect(updated.inventory.volume, 2);
-    expect(updated.inventory.total, 4);
-    expect(updated.metadataVersion, 1);
-    expect(updated.inventory.paid, 2590);
-    expect(updated.inventory.value, 4000);
-    expect(updated.inventory.source, 'Livraria');
-    expect(updated.inventory.date, '2026-12-01');
-    expect(updated.inventory.history, beforeEvents);
-    await library.save(
-      id: original.id,
-      title: original.title,
-      author: original.author,
-      location: original.location,
-    );
-    updated = (await library.load()).single;
-    expect(updated.metadataVersion, 1);
-
-    await expectLater(
-      library.setCopySeriesMetadata(
+  test(
+    'edita metadados de série sem criar evento financeiro e permite desfazer',
+    () async {
+      final library = GuestLibrary.local();
+      final saved = await library.save(
+        title: 'Volume inicial',
+        author: 'Autora',
+        location: 'Estante A',
+        inventory: const Inventory(
+          series: 'Série antiga',
+          volume: 1,
+          total: 3,
+          paid: 2590,
+          value: 4000,
+          source: 'Livraria',
+          date: '2026-12-01',
+          history: ['Compra original'],
+        ),
+      );
+      final original = saved.single;
+      final beforeEvents = original.inventory.history;
+      final previous = await library.setCopySeriesMetadata(
         defaultGuestCollection.id,
-        previous.map((id, values) => MapEntry(id, {
-          'series': values['series'],
-          'volume': values['volume'],
-          'total': values['total'],
-        })),
+        {
+          original.id: {'series': 'Série revisada', 'volume': 2, 'total': 4},
+        },
         expectedVersions: {original.id: 0},
-      ),
-      throwsStateError,
-    );
-    await library.setCopySeriesMetadata(
-      defaultGuestCollection.id,
-      previous.map((id, values) => MapEntry(id, {
-        'series': values['series'],
-        'volume': values['volume'],
-        'total': values['total'],
-      })),
-      expectedVersions: {
-        original.id: previous[original.id]!['expectedVersion'] as int,
-      },
-    );
-    updated = (await library.load()).single;
-    expect(updated.inventory.series, 'Série antiga');
-    expect(updated.inventory.volume, 1);
-    expect(updated.metadataVersion, 2);
-    expect(updated.inventory.history, beforeEvents);
-  });
+      );
+      var updated = (await library.load()).single;
+      expect(updated.inventory.series, 'Série revisada');
+      expect(updated.inventory.volume, 2);
+      expect(updated.inventory.total, 4);
+      expect(updated.metadataVersion, 1);
+      expect(updated.inventory.paid, 2590);
+      expect(updated.inventory.value, 4000);
+      expect(updated.inventory.source, 'Livraria');
+      expect(updated.inventory.date, '2026-12-01');
+      expect(updated.inventory.history, beforeEvents);
+      await library.save(
+        id: original.id,
+        title: original.title,
+        author: original.author,
+        location: original.location,
+      );
+      updated = (await library.load()).single;
+      expect(updated.metadataVersion, 1);
+
+      await expectLater(
+        library.setCopySeriesMetadata(
+          defaultGuestCollection.id,
+          previous.map(
+            (id, values) => MapEntry(id, {
+              'series': values['series'],
+              'volume': values['volume'],
+              'total': values['total'],
+            }),
+          ),
+          expectedVersions: {original.id: 0},
+        ),
+        throwsStateError,
+      );
+      await library.setCopySeriesMetadata(
+        defaultGuestCollection.id,
+        previous.map(
+          (id, values) => MapEntry(id, {
+            'series': values['series'],
+            'volume': values['volume'],
+            'total': values['total'],
+          }),
+        ),
+        expectedVersions: {
+          original.id: previous[original.id]!['expectedVersion'] as int,
+        },
+      );
+      updated = (await library.load()).single;
+      expect(updated.inventory.series, 'Série antiga');
+      expect(updated.inventory.volume, 1);
+      expect(updated.metadataVersion, 2);
+      expect(updated.inventory.history, beforeEvents);
+    },
+  );
 
   test('persiste bytes da capa no cadastro e na edição após reabrir', () async {
     final library = GuestLibrary.local();
@@ -318,3 +320,4 @@ void main() {
     expect((await reopened.load(collectionId: added.id)).single.title, 'Outro');
   });
 }
+
