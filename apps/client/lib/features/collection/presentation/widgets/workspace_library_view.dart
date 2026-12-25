@@ -128,18 +128,30 @@ class WorkspaceLibraryView {
           query: library.filter,
           search: (value) {
             library.filter = value;
+            library.setBrowseOptions(
+              shelf: browse?.shelf,
+              descending: browse?.descending ?? false,
+            );
             library.loadCopies();
           },
           shelves: store?.shelfNames(library.selected?.id) ?? const [],
           shelf: browse?.shelf,
           filter: (value) {
             browse?.selectShelf(value);
+            library.setBrowseOptions(
+              shelf: value,
+              descending: browse?.descending ?? false,
+            );
             library.loadCopies();
           },
           descending: browse?.descending ?? false,
           sort: () {
             unawaited(display.changeDescending(!display.descending));
             browse?.selectOrder(display.descending);
+            library.setBrowseOptions(
+              shelf: browse?.shelf,
+              descending: display.descending,
+            );
             library.loadCopies();
           },
           grid: display.grid,
@@ -178,11 +190,21 @@ class WorkspaceLibraryView {
                 onRestoreSearchAndShelf: (query, shelf) {
                   library.filter = query;
                   browse.selectShelf(shelf);
+                  library.setBrowseOptions(
+                    shelf: shelf,
+                    descending: browse.descending,
+                  );
+                  library.loadCopies();
                 },
                 count: groups.length,
                 clearSearchAndShelf: () {
                   library.filter = '';
                   browse.selectShelf(null);
+                  library.setBrowseOptions(
+                    shelf: null,
+                    descending: browse.descending,
+                  );
+                  library.loadCopies();
                 },
                 more: library.collection?.nextOffset != null,
                 onFilter: (value) {
