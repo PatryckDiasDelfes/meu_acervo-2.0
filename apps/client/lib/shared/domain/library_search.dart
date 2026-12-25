@@ -4,13 +4,10 @@
 /// the same space-joined searchable fields. Accent folding is intentionally
 /// not applied: the authenticated SQL query uses PostgreSQL lower()/strpos().
 abstract final class LibrarySearch {
-  static String normalize(String? value) =>
-      (value ?? '').trim().toLowerCase();
+  static String normalize(String? value) => (value ?? '').trim().toLowerCase();
 
-  static String document(Iterable<String?> fields) => fields
-      .map(normalize)
-      .where((field) => field.isNotEmpty)
-      .join(' ');
+  static String document(Iterable<String?> fields) =>
+      fields.map(normalize).where((field) => field.isNotEmpty).join(' ');
 
   static bool contains(String document, String? query) {
     final term = normalize(query);
