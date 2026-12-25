@@ -175,7 +175,10 @@ void main() {
           body: Column(
             children: [
               LibraryNotice(message: 'Nenhum livro encontrado.'),
-              LibraryNotice(message: 'Não foi possível carregar.', retry: _retry),
+              LibraryNotice(
+                message: 'Não foi possível carregar.',
+                retry: _retry,
+              ),
             ],
           ),
         ),
