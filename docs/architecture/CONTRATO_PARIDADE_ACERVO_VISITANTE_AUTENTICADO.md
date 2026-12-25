@@ -18,7 +18,7 @@ Os dois modos compartilham alguns elementos visuais, mas não compartilham hoje 
 | Agrupamento por edição | Chave `GuestCopy.editionKey` (ISBN ou título/autor) | `Edition.id` | Identidades podem produzir grupos diferentes. |
 | Agrupamento por série | Texto `inventory.series` informado no exemplar | `Edition.workId` do catálogo | Identificadores têm semânticas diferentes; a mesma coleção pode aparecer agrupada de forma diferente. |
 | Resumo de volumes | Não usa a projeção editorial `SeriesCollection` | Usa `SeriesCollection` e intervalos editoriais | O resumo e a classificação não têm equivalência. |
-| Cadastro/edição | `BookFormPage` e `GuestLibrary.save` | Fluxo autenticado e operações de registro/revisão próprios | Não há um único caso de uso/contrato de formulário que prove a mesma sequência e validação. |
+| Cadastro/edição | `BookFormPage` compartilhado com persistência Hive | O mesmo `BookFormPage`, com callback de persistência conectada/API | A tela e a sequência visual já são compartilhadas; a divergência está no contrato de dados e nos casos de uso/adaptadores, não na existência de telas distintas. |
 | Organização/inventário | Operações locais em `GuestLibrary` e `Organizer` | Endpoints e controladores de coleção/inventário | Necessário comparar regras, limites, conflitos, desfazer e estados de erro. |
 | Sincronização | Dados locais permanecem no dispositivo | API e armazenamento protegido | O login precisa mesclar, detectar duplicatas e preservar a origem local; não pode substituir um conjunto pelo outro. |
 
@@ -115,3 +115,35 @@ Criar uma suíte de contrato parametrizada que execute os mesmos cenários sobre
 - [ ] CI completa verde e revisão final.
 
 **Conclusão:** o estado atual não atende à exigência de equivalência. O compartilhamento parcial de widgets e utilitários é uma base útil, mas insuficiente. A implementação deve avançar por etapas pequenas e verificáveis, mantendo o modo visitante funcional e a conta autenticada protegida durante toda a migração.
+
+
+## 8. Execução da Rodada 1 — implementação parcial em 25/12/2026
+
+A Rodada 1 foi iniciada na branch `feature/library-parity-contract`. Nenhuma alteração foi feita em `main` e nenhum PR foi integrado.
+
+### Etapa 1 — identidade canônica
+
+- [x] `workId` opcional segue preservado no modelo Hive e em snapshots antigos.
+- [x] O `BookFormPage` compartilhado devolve o `workId` da edição original/semente no mesmo objeto `BookEdit`, e o adaptador visitante o persiste.
+- [ ] A fonte de busca ISBN externa usada no modo visitante não fornece `workId` canônico. Não inferir identidade por título/autor/ISBN; conectar uma fonte catalográfica confiável continua pendente.
+- [ ] Validar o fluxo autenticado de cadastro para garantir que o callback conectado consuma a mesma identidade sem recriar uma obra.
+
+### Etapa 2 — regras compartilhadas
+
+- [x] Criada identidade de edição compartilhada: ISBN normalizado; na ausência dele, título/autor normalizados; por último, ID técnico da edição.
+- [x] O agrupamento por edição autenticado e visitante passou a usar a mesma função.
+- [x] A ordenação local passou a usar título, rótulo da edição, ISBN e ID físico, alinhada à ordenação SQL.
+- [x] O endpoint autenticado passou a devolver série/volume/total do inventário; o modelo `Copy` recebe esses campos e a projeção `SeriesCollection` usa o rótulo manual quando não existe `workId`.
+- [ ] Formalizar e validar paridade de todos os filtros. Hoje os filtros disponíveis em cada tela ainda não são idênticos; não declarar equivalência integral.
+- [ ] Executar testes de integração SQL com os mesmos fixtures usados no Dart e validar ordenação sob a collation do banco.
+
+### Etapa 3 — cadastro/edição e experiência
+
+- [x] Confirmado no código que visitante e autenticado reutilizam o mesmo `BookFormPage`; nenhuma tela duplicada foi criada.
+- [x] O payload único de submissão preserva `workId` conhecido e mantém as mesmas seções de identidade, capa, organização e inventário.
+- [ ] Revisar e unificar as regras dos callbacks de persistência conectada/local, incluindo validações, quantidade, capas, estantes, conservação e erros.
+- [ ] Adicionar testes de contrato do formulário executados com adaptadores local e remoto.
+
+### Estado da rodada
+
+**Rodada 1 em andamento; ainda não concluída.** As alterações acima são a primeira fatia de identidade, ordenação, agrupamento e metadados. Não comprovam a equivalência completa dos filtros nem dos casos de uso. A Rodada 2 (sincronização e validação final) permanece bloqueada até fechar essas pendências e revisar a implementação da Rodada 1.
