@@ -563,8 +563,27 @@ export class CollectionService {
            left join lateral (select series,volume,total from collection.acquisition_history where copy_id=c.id order by recorded_at desc limit 1) a on true
           where (not c.archived or $7::boolean) and coalesce(c.destination_id,r.acervo_id) = $1 and ($2::text is null or w.category = $2)
             and ($5::uuid is null or e.id=$5)
-            and strpos(lower(concat_ws(' ',w.title,e.author,e.label,e.publisher,e.isbn,s.name)), lower($6)) > 0
-          order by lower(w.title) collate "C", lower(coalesce(e.label,'')) collate "C", lower(coalesce(e.isbn,'')) collate "C", c.id
+            and strpos(
+              lower(concat_ws(' ',
+                nullif(btrim(w.title), ''),
+                nullif(btrim(e.author), ''),
+                nullif(btrim(e.label), ''),
+                nullif(btrim(e.publisher), ''),
+                nullif(btrim(e.isbn), ''),
+                nullif(btrim(s.name), '')
+              )),
+              lower(btrim($6))
+            ) > 0
+            and ($8::text is null or s.name = $8)
+          order by
+            case when $9::boolean then lower(w.title) collate "C" end desc,
+            case when not $9::boolean then lower(w.title) collate "C" end asc,
+            case when $9::boolean then lower(coalesce(e.label,'')) collate "C" end desc,
+            case when not $9::boolean then lower(coalesce(e.label,'')) collate "C" end asc,
+            case when $9::boolean then lower(coalesce(e.isbn,'')) collate "C" end desc,
+            case when not $9::boolean then lower(coalesce(e.isbn,'')) collate "C" end asc,
+            case when $9::boolean then c.id end desc,
+            case when not $9::boolean then c.id end asc
           limit $3 offset $4`,
         [
           acervoId,
@@ -572,7 +591,10 @@ export class CollectionService {
           PAGE_SIZE + 1,
           query.offset,
           query.editionId ?? null,
-          query.q?.trim() ?? '',query.includeArchived==='1',
+          query.q?.trim() ?? '',
+          query.includeArchived === '1',
+          query.shelf?.trim() || null,
+          query.descending === '1',
         ],
       );
       return {
