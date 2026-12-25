@@ -43,9 +43,12 @@ class GuestCopy {
   final String condition;
   final int metadataVersion;
 
-  String get editionKey => isbn.isNotEmpty
-      ? 'isbn:${isbn.replaceAll(RegExp(r'[\s-]'), '').toUpperCase()}'
-      : jsonEncode([title.toLowerCase(), author.toLowerCase()]);
+  String get editionKey => LibraryGrouping.editionKey(
+    isbn: isbn,
+    title: title,
+    author: author,
+    editionId: id,
+  );
 
   factory GuestCopy.fromJson(Map<String, dynamic> row) => GuestCopy(
     inventory: Inventory.fromJson(row['inventory'] ?? {}),
