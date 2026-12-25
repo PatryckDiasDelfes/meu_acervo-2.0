@@ -139,8 +139,10 @@ jobs:
       - name: Regressão de navegação e consultas
         run: flutter test --no-pub --reporter expanded benchmark/navigation_test.dart benchmark/filtered_pages_test.dart
       - name: Build Android debug
+        if: github.event_name == 'workflow_dispatch'
         run: flutter build apk --debug
       - name: Publicar APK de homologação
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v6
         with:
           name: meu-acervo-1.0.2-debug-apk
