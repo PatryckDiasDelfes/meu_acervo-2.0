@@ -6,6 +6,7 @@ import 'package:meu_acervo/core/performance/cover_cache.dart';
 import 'package:flutter/foundation.dart' show compute;
 
 import 'inventory.dart';
+
 import 'package:meu_acervo/shared/domain/library_grouping.dart';
 
 import 'package:crypto/crypto.dart';
