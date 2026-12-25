@@ -73,6 +73,12 @@ jobs:
             lib/shared/widgets/library_book_card.dart \
             lib/shared/widgets/page_meter.dart \
             test/features/home/home_welcome_panel_test.dart \
+            lib/features/collection/data/offline_commands.dart \
+            lib/features/collection/presentation/controllers/account_inventory.dart \
+            lib/features/guest_library/data/guest_library.dart \
+            lib/features/guest_library/presentation/widgets/organization_feedback.dart \
+            test/features/guest_library/guest_library_test.dart \
+            test/features/guest_library/organize_test.dart \
             test/shared/library_components_test.dart \
             test/core/performance/frames_test.dart \
             lib/features/epub/controllers/reader/epub_reader_controls_controller.dart \
