@@ -1,0 +1,34 @@
+name: Format parity branch
+
+on:
+  push:
+    branches:
+      - feature/library-parity-contract
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    if: "!contains(github.event.head_commit.message, '[skip parity format]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/library-parity-contract
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Format Dart sources
+        working-directory: apps/client
+        run: dart format lib test
+      - name: Commit formatting changes
+        run: |
+          if [[ -n "$(git status --porcelain apps/client/lib apps/client/test)" ]]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add apps/client/lib apps/client/test
+            git commit -m "style: format parity contract tests [skip parity format]"
+            git push origin HEAD:feature/library-parity-contract
+          fi
