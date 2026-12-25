@@ -304,7 +304,10 @@ GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) =>
               routes: [
                 GoRoute(
                   path: '/acervo',
-                  builder: (_, _) => GuestLibraryPage(library: library),
+                  builder: (context, _) => GuestLibraryPage(
+                    library: library,
+                    onSignIn: () => context.go('/entrar'),
+                  ),
                 ),
               ],
             ),
@@ -335,6 +338,7 @@ GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) =>
                         queryParameters: {'retomar': id},
                       ).toString(),
                     ),
+                    onSignIn: () => context.go('/entrar'),
                     notice: notice ?? 'Modo local: seus exemplares ficam neste dispositivo. A configuração da API e do Supabase habilita os recursos conectados.',
                   ),
                 ),
@@ -344,10 +348,10 @@ GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) =>
               routes: [
                 GoRoute(
                   path: '/perfil',
-                  builder: (_, _) => const GuestAccessPage(
+                  builder: (context, _) => GuestAccessPage(
                     title: 'Perfil',
                     description: 'O perfil e a identidade literária estarão disponíveis quando a conta estiver configurada.',
-                    onSignIn: null,
+                    onSignIn: () => context.go('/entrar'),
                   ),
                 ),
               ],
@@ -368,6 +372,17 @@ GoRouter createOfflineRouter(GuestLibrary library, {String? notice}) =>
               ],
             ),
           ],
+        ),
+      ],
+      routes: [
+        GoRoute(
+          path: '/entrar',
+          builder: (context, _) => GuestAccessPage(
+            title: 'Entrar',
+            description: 'A autenticação será liberada quando os serviços conectados estiverem configurados para este ambiente.',
+            notice: notice ?? 'Configure SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY e API_BASE_URL para habilitar o login. Seu acervo local permanece disponível.',
+            onSignIn: null,
+          ),
         ),
       ],
     );
