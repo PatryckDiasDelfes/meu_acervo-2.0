@@ -62,7 +62,7 @@ class GuestCopy {
 
   Map<String, dynamic> toJson() => {
     'inventory': inventory.toJson(),
-    if (workId != null && workId!.trim().isNotEmpty) 'workId': workId,
+    if (workId?.trim().isNotEmpty ?? false) 'workId': workId,
     'id': id,
     'title': title,
     'author': author,
