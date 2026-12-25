@@ -194,9 +194,9 @@ class WorkspaceLibraryView {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(
-                  '${library.seriesCollections.length} séries · '
+                  '${library.seriesCollections.length} séries carregadas · '
                   '${library.seriesCollections.fold<int>(0, (sum, series) => sum + series.coveredOriginalVolumes.length)} volumes originais identificados · '
-                  '${library.seriesCollections.fold<int>(0, (sum, series) => sum + series.gaps.length)} lacunas',
+                  '${library.seriesCollections.fold<int>(0, (sum, series) => sum + series.gaps.length)} lacunas nos exemplares carregados',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
