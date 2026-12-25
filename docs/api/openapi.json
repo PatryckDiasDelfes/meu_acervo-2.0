@@ -515,6 +515,44 @@
         ]
       }
     },
+    "/collection/acervos/{acervoId}/batch-condition": {
+      "put": {
+        "operationId": "CollectionController_batchCondition",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchConditionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
     "/collection/acervos/{acervoId}/copies/{copy}/inventory/{id}": {
       "put": {
         "operationId": "CollectionController_saveInventory",
@@ -5444,6 +5482,43 @@
         "required": [
           "email",
           "role"
+        ]
+      },
+      "BatchConditionItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "expectedCondition": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "condition",
+          "expectedCondition"
+        ]
+      },
+      "BatchConditionInput": {
+        "type": "object",
+        "properties": {
+          "operationId": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchConditionItem"
+            }
+          }
+        },
+        "required": [
+          "operationId",
+          "items"
         ]
       }
     }
