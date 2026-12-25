@@ -190,6 +190,16 @@ class WorkspaceLibraryView {
                   library.loadCopies();
                 },
               ),
+            if (library.groupBySeries)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  '${library.seriesCollections.length} séries · '
+                  '${library.seriesCollections.fold<int>(0, (sum, series) => sum + series.coveredOriginalVolumes.length)} volumes originais identificados · '
+                  '${library.seriesCollections.fold<int>(0, (sum, series) => sum + series.gaps.length)} lacunas',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             if (working || library.isLoadingAcervos && library.acervos.isEmpty)
               const LinearProgressIndicator(),
             if (library.collectionCategory case final Category category)
