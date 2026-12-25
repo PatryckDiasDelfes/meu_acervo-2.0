@@ -64,7 +64,7 @@ class WorkspaceLibraryView {
     VoidCallback? editAppearance,
   ) {
     final items = library.collection?.items ?? const <Copy>[];
-    final groups = library.visibleGroups;
+    final groups = library.displayGroups;
     Copy at(int i) => groups[i].first;
     final browse = store?.browse;
 
@@ -148,6 +148,23 @@ class WorkspaceLibraryView {
           resize: resizeColumns,
           messages: [
             ?syncNotice,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () =>
+                    library.setGroupBySeries(!library.groupBySeries),
+                icon: Icon(
+                  library.groupBySeries
+                      ? Icons.menu_book_outlined
+                      : Icons.collections_bookmark_outlined,
+                ),
+                label: Text(
+                  library.groupBySeries
+                      ? 'Agrupar por edição'
+                      : 'Agrupar por série',
+                ),
+              ),
+            ),
             if (browse != null &&
                 store!.browseByTitle &&
                 !empty &&
