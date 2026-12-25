@@ -24,6 +24,8 @@ class LoansPage extends StatefulWidget {
 
 class _LoansPageState extends State<LoansPage> {
   late final LoansController _controller;
+  String _query = '';
+  String _stateFilter = 'all';
 
   @override
   void initState() {
@@ -81,12 +83,28 @@ class _LoansPageState extends State<LoansPage> {
     final code = context.read<SessionController>().session?.user.id;
     final pending = c.notifications.where((n) => !n.read).toList();
 
-    final active = c.loans
+    final activeAll = c.loans
         .where((loan) => loan.state != 'returned' && loan.state != 'cancelled')
         .toList()
       ..sort((a, b) => b.daysOverdue.compareTo(a.daysOverdue));
-    final overdue = active.where((loan) => loan.isOverdue).length;
-    final history = c.loans.where(
+    final overdue = activeAll.where((loan) => loan.isOverdue).length;
+    final filtered = c.loans.where((loan) {
+      final query = _query.trim().toLowerCase();
+      final matchesQuery = query.isEmpty ||
+          loan.title.toLowerCase().contains(query) ||
+          loan.edition.toLowerCase().contains(query);
+      final matchesState = switch (_stateFilter) {
+        'overdue' => loan.isOverdue,
+        'all' => true,
+        _ => loan.state == _stateFilter,
+      };
+      return matchesQuery && matchesState;
+    }).toList();
+    final active = filtered
+        .where((loan) => loan.state != 'returned' && loan.state != 'cancelled')
+        .toList()
+      ..sort((a, b) => b.daysOverdue.compareTo(a.daysOverdue));
+    final history = filtered.where(
       (loan) => loan.state == 'returned' || loan.state == 'cancelled',
     );
     final text = Theme.of(context).textTheme;
@@ -130,6 +148,34 @@ class _LoansPageState extends State<LoansPage> {
                 ),
                 const SizedBox(height: 12),
               ],
+              TextField(
+                maxLength: 100,
+                decoration: const InputDecoration(
+                  labelText: 'Buscar por livro ou edição',
+                  prefixIcon: Icon(Icons.search),
+                  counterText: '',
+                ),
+                onChanged: (value) => setState(() => _query = value),
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final option in const [
+                    ('all', 'Todos'),
+                    ('pending_receipt', 'Aguardando'),
+                    ('borrowed', 'Emprestados'),
+                    ('return_requested', 'Devolução'),
+                    ('overdue', 'Atrasados'),
+                  ])
+                    ChoiceChip(
+                      label: Text(option.$2),
+                      selected: _stateFilter == option.$1,
+                      onSelected: (_) =>
+                          setState(() => _stateFilter = option.$1),
+                    ),
+                ],
+              ),
               if (code != null)
                 OutlinedButton(
                   onPressed: () async {
@@ -182,6 +228,10 @@ class _LoansPageState extends State<LoansPage> {
                 const SizedBox(height: 8),
                 for (final loan in active) _loanCard(loan),
               ],
+              if (filtered.isEmpty && c.loans.isNotEmpty)
+                const ListTile(
+                  title: Text('Nenhum empréstimo corresponde aos filtros.'),
+                ),
               if (history.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text('Histórico', style: text.titleLarge),
