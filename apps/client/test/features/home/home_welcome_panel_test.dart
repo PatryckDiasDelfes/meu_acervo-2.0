@@ -26,8 +26,8 @@ void main() {
   });
 
   testWidgets('mantém a ilustração visível em largura mobile', (tester) async {
-    await tester.view.physicalSize = const Size(390, 844);
-    await tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
