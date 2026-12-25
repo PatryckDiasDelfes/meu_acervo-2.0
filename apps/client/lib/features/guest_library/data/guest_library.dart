@@ -31,6 +31,7 @@ class GuestCopy {
   });
 
   final Inventory inventory;
+
   /// Canonical catalog work identity, when known. Null for legacy/manual rows.
   final String? workId;
   final String id;
