@@ -435,17 +435,17 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-                onPressed: canEdit
-                    ? () => setState(() => c.setGroupBySeries(!c.groupBySeries))
-                    : null,
-                icon: Icon(
-                  c.groupBySeries
-                      ? Icons.menu_book_outlined
-                      : Icons.collections_bookmark_outlined,
-                ),
-                label: Text(
-                  c.groupBySeries ? 'Agrupar por edição' : 'Agrupar por série',
-                ),
+              onPressed: canEdit
+                  ? () => setState(() => c.setGroupBySeries(!c.groupBySeries))
+                  : null,
+              icon: Icon(
+                c.groupBySeries
+                    ? Icons.menu_book_outlined
+                    : Icons.collections_bookmark_outlined,
+              ),
+              label: Text(
+                c.groupBySeries ? 'Agrupar por edição' : 'Agrupar por série',
+              ),
             ),
           ),
           if (c.groupBySeries)
