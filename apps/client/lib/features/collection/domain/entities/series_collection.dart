@@ -33,6 +33,7 @@ class SeriesCollection {
       source,
       (copy) => LibraryGrouping.key(
         workId: copy.edition.workId,
+        series: copy.series,
         editionId: copy.edition.id,
       ),
     );
