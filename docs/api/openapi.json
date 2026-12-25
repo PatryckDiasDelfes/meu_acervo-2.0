@@ -369,7 +369,9 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["1"]
+              "enum": [
+                "1"
+              ]
             }
           }
         ],
