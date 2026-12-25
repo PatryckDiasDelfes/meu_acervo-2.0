@@ -16,6 +16,24 @@ abstract final class LibraryGrouping {
     return 'edition:$editionId';
   }
 
+  /// Stable edition identity shared by local snapshots and API projections.
+  /// ISBN is preferred; without it, use the same normalized title/author pair.
+  static String editionKey({
+    String? isbn,
+    required String title,
+    String? author,
+    required String editionId,
+  }) {
+    final normalizedIsbn = (isbn ?? '').replaceAll(RegExp(r'[\\s-]'), '').toUpperCase();
+    if (normalizedIsbn.isNotEmpty) return 'isbn:$normalizedIsbn';
+    final normalizedTitle = title.trim().toLowerCase();
+    final normalizedAuthor = (author ?? '').trim().toLowerCase();
+    if (normalizedTitle.isNotEmpty || normalizedAuthor.isNotEmpty) {
+      return 'work-edition:$normalizedTitle|$normalizedAuthor';
+    }
+    return 'edition:$editionId';
+  }
+
   static Map<K, List<T>> groupBy<T, K>(
     Iterable<T> items,
     K Function(T item) keyOf,
