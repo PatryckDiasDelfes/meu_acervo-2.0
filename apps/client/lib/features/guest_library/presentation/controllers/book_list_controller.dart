@@ -92,11 +92,8 @@ class BookListController implements Organizer {
   ) async {
     final collection = selected.id;
     final previous = await library.setCopySeriesMetadata(collection, {
-      for (final id in ids) id: {
-        'series': series,
-        'volume': volume,
-        'total': total,
-      },
+      for (final id in ids)
+        id: {'series': series, 'volume': volume, 'total': total},
     });
     await load();
     return () async {
