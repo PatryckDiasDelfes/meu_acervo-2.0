@@ -196,7 +196,8 @@ class PageMeter extends StatelessWidget {
                   childAspectRatio: 1.15,
                   children: [
                     for (var index = 0; index < calendarCells; index++)
-                      if (index < leadingDays || index >= leadingDays + monthDays)
+                      if (index < leadingDays ||
+                          index >= leadingDays + monthDays)
                         const SizedBox.shrink()
                       else
                         Builder(
