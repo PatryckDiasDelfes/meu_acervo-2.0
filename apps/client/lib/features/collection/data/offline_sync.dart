@@ -262,6 +262,7 @@ extension _OfflineSync on OfflineLibrary {
               path.endsWith('/location') ||
               path.endsWith('/batch') ||
               path.endsWith('/batch-condition') ||
+              path.endsWith('/batch-series-metadata') ||
               path.contains('/destination/');
         }
       }
