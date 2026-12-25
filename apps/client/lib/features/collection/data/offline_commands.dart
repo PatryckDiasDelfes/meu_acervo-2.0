@@ -198,8 +198,7 @@ extension _OfflineCommands on OfflineLibrary {
           'shelf': target['name'],
         };
         result = {'shelf': target, 'loaned': false};
-      } else if (parts.length == 4 &&
-          parts.last == 'batch-condition') {
+      } else if (parts.length == 4 && parts.last == 'batch-condition') {
         final items = body['items'] as List;
         final ids = <String>{};
         for (final raw in items) {
