@@ -231,3 +231,21 @@ A migração não copia nem altera linhas de `acquisition_history`, não fabrica
 O teste `supabase/tests/security_inventory.test.sql` ganhou quatro verificações para RLS, políticas de propriedade, grants mínimos e caráter append-only do histórico.
 
 Próxima etapa: implementar leitura com fallback para `acquisition_history`, incluir a nova versão no fingerprint de sincronização, e criar operação transacional/idempotente de atualização em lote com controle de versão e undo por nova transição.
+
+
+## 7.9 F2 — API de metadados de série integrada
+
+**Implementação de servidor adicionada; CI e validação com banco ainda pendentes.**
+
+- Novo contrato `BatchSeriesMetadataInput`, com até 100 exemplares, UUID de operação, série/volume/total e versão esperada por exemplar.
+- Novo endpoint autenticado `PUT /collection/acervos/:acervoId/batch-series-metadata`.
+- A operação valida os exemplares dentro do acervo e do proprietário, rejeita seleção duplicada, valida coerência de série/volume/total e verifica a versão esperada.
+- A gravação é transacional, serializada por exemplar e idempotente por `operationId` + fingerprint.
+- Cada alteração incrementa a versão do estado atual e acrescenta uma linha no histórico próprio. Nenhuma linha de aquisição, avaliação ou conservação é criada/alterada.
+- As consultas de inventário e sincronização agora preferem `copy_series_metadata`; exemplares antigos continuam usando os campos da última aquisição como fallback.
+- A revisão de sincronização inclui a versão dos metadados, para propagar alterações mesmo quando o restante do exemplar não muda.
+- A prontidão da API verifica os grants das duas tabelas; o contrato OpenAPI foi atualizado.
+
+**Cobertura adicionada:** teste de integração da API para isolamento entre contas, gravação em lote, repetição idempotente, conflito por versão obsoleta, leitura do inventário, sincronização e preservação de valores/eventos de aquisição.
+
+**Ainda não entregue:** undo por nova transição, integração do cliente Flutter (visitante e autenticado), fila offline/reconciliação e teste real com migração aplicada. A CI deve validar build/typecheck e os testes; o teste com PostgreSQL/Supabase configurado é necessário para provar a execução transacional de ponta a ponta.
