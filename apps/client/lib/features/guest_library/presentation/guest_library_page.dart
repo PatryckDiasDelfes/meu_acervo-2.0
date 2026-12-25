@@ -432,6 +432,27 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
         resize: (n) => setState(() => c.display.changeColumns(n)),
         messages: [
           if (c.copies?.isNotEmpty == true)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: canEdit
+                    ? () => setState(
+                        () => c.setGroupBySeries(!c.groupBySeries),
+                      )
+                    : null,
+                icon: Icon(
+                  c.groupBySeries
+                      ? Icons.menu_book_outlined
+                      : Icons.collections_bookmark_outlined,
+                ),
+                label: Text(
+                  c.groupBySeries
+                      ? 'Agrupar por edição'
+                      : 'Agrupar por série',
+                ),
+              ),
+            ),
+          if (c.copies?.isNotEmpty == true)
             BookReadingFilters(
               key: ValueKey(c.selected.id),
               scope: 'guest:',
