@@ -371,6 +371,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
     header: [
       LibraryHeader(
         status: 'Salvo neste dispositivo',
+        debounceSearch: false,
         editAppearance: editAppearance,
         collections: {for (final item in c.collections) item.id: item.name},
         selected: c.selected.id,
@@ -431,10 +432,9 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
         columns: columns,
         resize: (n) => setState(() => c.display.changeColumns(n)),
         messages: [
-          if (c.copies?.isNotEmpty == true)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
                 onPressed: canEdit
                     ? () => setState(() => c.setGroupBySeries(!c.groupBySeries))
                     : null,
@@ -446,8 +446,8 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
                 label: Text(
                   c.groupBySeries ? 'Agrupar por edição' : 'Agrupar por série',
                 ),
-              ),
             ),
+          ),
           if (c.groupBySeries)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
