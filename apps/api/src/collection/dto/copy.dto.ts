@@ -13,5 +13,8 @@ export class Copy {
   @ApiProperty({ type: String, nullable: true }) declare shelf: string | null;
   @ApiProperty({type:String,nullable:true}) declare shelfId: string | null;
   @ApiProperty() declare loaned: boolean;
+  @ApiProperty() declare series: string;
+  @ApiProperty() declare volume: number;
+  @ApiProperty() declare total: number;
   @ApiProperty({ type: Edition }) declare edition: Edition;
 }
