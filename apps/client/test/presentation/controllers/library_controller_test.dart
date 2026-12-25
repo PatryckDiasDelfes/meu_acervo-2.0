@@ -49,6 +49,40 @@ void main() {
     verify(repository.copies(acervo.id, null, 0)).called(1);
   });
 
+  test('propaga filtro de estante e ordenação ao repositório remoto', () async {
+    final repository = MockLibraryRepository();
+    final controller = LibraryController(repository, accountId: 'account');
+    addTearDown(controller.dispose);
+    const acervo = Acervo(id: 'a', name: 'Estante');
+    when(repository.copies(acervo.id, null, 0))
+        .thenAnswer((_) async => const LibraryPage(items: []));
+    when(
+      repository.copies(
+        acervo.id,
+        null,
+        0,
+        query: '',
+        shelf: 'Estante A',
+        descending: true,
+      ),
+    ).thenAnswer((_) async => const LibraryPage(items: []));
+
+    await controller.select(acervo);
+    controller.setBrowseOptions(shelf: 'Estante A', descending: true);
+    await controller.loadCopies();
+
+    verify(
+      repository.copies(
+        acervo.id,
+        null,
+        0,
+        query: '',
+        shelf: 'Estante A',
+        descending: true,
+      ),
+    ).called(1);
+  });
+
   test('paginação reutiliza grupos intactos e acrescenta exemplares à edição certa', () async {
     final repository = MockLibraryRepository();
     final controller = LibraryController(repository, accountId: 'account');
