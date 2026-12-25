@@ -70,6 +70,11 @@ export class Database implements OnModuleDestroy {
             has_column_privilege('catalog.works','subtitle','SELECT') and
             has_column_privilege('collection.acquisition_history','series','SELECT') and
             has_table_privilege('collection.copy_revisions','INSERT') and
+            has_table_privilege('collection.copy_series_metadata','SELECT') and
+            has_table_privilege('collection.copy_series_metadata','INSERT') and
+            has_table_privilege('collection.copy_series_metadata','UPDATE') and
+            has_table_privilege('collection.copy_series_metadata_history','SELECT') and
+            has_table_privilege('collection.copy_series_metadata_history','INSERT') and
             has_table_privilege('collection.batch_receipts','INSERT') and
             has_table_privilege('collection.batch_receipts','SELECT') and
             has_table_privilege('collection.imported_copy_payloads','SELECT') and
