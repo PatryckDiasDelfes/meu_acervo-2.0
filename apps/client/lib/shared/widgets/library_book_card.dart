@@ -73,10 +73,7 @@ class LibraryBookCard extends StatelessWidget {
             color: colors.outlineVariant.withValues(alpha: .65),
           ),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(7),
-          child: cover,
-        ),
+        child: ClipRRect(borderRadius: BorderRadius.circular(7), child: cover),
       ),
     );
     final action =
