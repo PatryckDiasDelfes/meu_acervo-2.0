@@ -4244,15 +4244,6 @@
             "type": "string",
             "format": "date"
           },
-          "read": {
-            "type": "boolean"
-          },
-          "chapterIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "from": {
             "type": "string",
             "format": "date",
@@ -4262,6 +4253,15 @@
             "type": "string",
             "format": "date",
             "description": "Fim inclusivo do intervalo do calendário."
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "chapterIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -4277,6 +4277,16 @@
             "type": "string",
             "format": "date"
           },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "Início inclusivo do intervalo do calendário."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Fim inclusivo do intervalo do calendário."
+          },
           "read": {
             "type": "boolean"
           },
@@ -4287,16 +4297,6 @@
           "lastChapterId": {
             "type": "string",
             "format": "uuid"
-          },
-          "from": {
-            "type": "string",
-            "format": "date",
-            "description": "Início inclusivo do intervalo do calendário."
-          },
-          "to": {
-            "type": "string",
-            "format": "date",
-            "description": "Fim inclusivo do intervalo do calendário."
           }
         },
         "required": [
@@ -4313,9 +4313,6 @@
             "type": "string",
             "format": "date"
           },
-          "read": {
-            "type": "boolean"
-          },
           "from": {
             "type": "string",
             "format": "date",
@@ -4325,6 +4322,9 @@
             "type": "string",
             "format": "date",
             "description": "Fim inclusivo do intervalo do calendário."
+          },
+          "read": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -4412,11 +4412,6 @@
             "type": "string",
             "format": "date"
           },
-          "pages": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1000000
-          },
           "from": {
             "type": "string",
             "format": "date",
@@ -4426,6 +4421,11 @@
             "type": "string",
             "format": "date",
             "description": "Fim inclusivo do intervalo do calendário."
+          },
+          "pages": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
           }
         },
         "required": [
