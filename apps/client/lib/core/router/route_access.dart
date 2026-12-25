@@ -1,6 +1,7 @@
 const _localPages = {
   '/',
   '/acervo',
+  '/entrar',
   '/leitura',
   '/perfil',
   '/configuracoes',
