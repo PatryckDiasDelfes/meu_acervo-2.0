@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:crypto/crypto.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/data/inventory.dart';
@@ -285,6 +286,24 @@ void main() {
       expect(copies.single.workId, isNull);
     },
   );
+
+  test('lê capas gravadas com a chave de edição da versão anterior', () async {
+    final box = await Hive.openBox<String>('guest_library');
+    const title = 'Livro antigo';
+    const author = 'Autora';
+    final legacyKey = jsonEncode([title.toLowerCase(), author.toLowerCase()]);
+    final bytes = Uint8List.fromList([1, 2, 3, 4]);
+    final coverId = 'cover-${sha256.convert(utf8.encode(legacyKey))}';
+    await box.put(coverId, base64Encode(bytes));
+
+    final copy = GuestCopy(
+      id: 'legacy-cover',
+      title: title,
+      author: author,
+      location: '',
+    );
+    expect(await GuestLibrary.local().cover(copy.editionKey), bytes);
+  });
 
   test('preserva o snapshot ao encontrar um formato desconhecido', () async {
     final box = await Hive.openBox<String>('guest_library');
