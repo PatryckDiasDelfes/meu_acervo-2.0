@@ -336,5 +336,4 @@ void main() {
     expect(loaded.single.id, saved.single.id);
     expect(loaded.single.workId, 'work-one-piece');
   });
-
 }

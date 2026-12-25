@@ -164,10 +164,15 @@ void main() {
     expect(sameWork.single.physicalCopyCount, 2);
 
     final unknownWorks = SeriesCollection.fromCopies([
-      copy('copy-3', edition(id: 'edition-3', workId: '', title: 'Mesmo título')),
-      copy('copy-4', edition(id: 'edition-4', workId: '', title: 'Mesmo título')),
+      copy(
+        'copy-3',
+        edition(id: 'edition-3', workId: '', title: 'Mesmo título'),
+      ),
+      copy(
+        'copy-4',
+        edition(id: 'edition-4', workId: '', title: 'Mesmo título'),
+      ),
     ]);
     expect(unknownWorks, hasLength(2));
   });
-
 }

@@ -251,30 +251,30 @@ void main() {
     },
   );
   test('prioriza workId canônico ao agrupar visitante, igual à conta', () {
-    final controller = BookListController(
-      GuestLibrary(() async => throw UnimplementedError()),
-    )..copies = const [
-      GuestCopy(
-        id: 'one',
-        title: 'One Piece 3 em 1',
-        author: 'Eiichiro Oda',
-        location: '',
-        workId: 'work-one-piece',
-      ),
-      GuestCopy(
-        id: 'two',
-        title: 'One Piece 3 em 1 - outra edição',
-        author: 'Eiichiro Oda',
-        location: '',
-        workId: ' WORK-ONE-PIECE ',
-      ),
-      GuestCopy(
-        id: 'three',
-        title: 'Obra sem identidade',
-        author: 'Autora',
-        location: '',
-      ),
-    ];
+    final controller =
+        BookListController(GuestLibrary(() async => throw UnimplementedError()))
+          ..copies = const [
+            GuestCopy(
+              id: 'one',
+              title: 'One Piece 3 em 1',
+              author: 'Eiichiro Oda',
+              location: '',
+              workId: 'work-one-piece',
+            ),
+            GuestCopy(
+              id: 'two',
+              title: 'One Piece 3 em 1 - outra edição',
+              author: 'Eiichiro Oda',
+              location: '',
+              workId: ' WORK-ONE-PIECE ',
+            ),
+            GuestCopy(
+              id: 'three',
+              title: 'Obra sem identidade',
+              author: 'Autora',
+              location: '',
+            ),
+          ];
 
     controller.setGroupBySeries(true);
 
@@ -287,6 +287,4 @@ void main() {
       {'one', 'two'},
     );
   });
-
 }
-

@@ -22,10 +22,11 @@ void main() {
   });
 
   test('agrupa sem fundir ou perder exemplares', () {
-    final groups = LibraryGrouping.groupBy(
-      ['c1', 'c2', 'c3'],
-      (id) => id == 'c3' ? 'work:b' : 'work:a',
-    );
+    final groups = LibraryGrouping.groupBy([
+      'c1',
+      'c2',
+      'c3',
+    ], (id) => id == 'c3' ? 'work:b' : 'work:a');
     expect(groups['work:a'], ['c1', 'c2']);
     expect(groups['work:b'], ['c3']);
     expect(groups.values.expand((items) => items).length, 3);
