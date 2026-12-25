@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID, IsIn } from 'class-validator';
+import { IsOptional, IsUUID, IsIn, IsString, MaxLength } from 'class-validator';
 import { CatalogQuery } from '../../catalog/dto/catalog-query.dto.js';
 
 export class CopiesQuery extends CatalogQuery {
@@ -9,4 +9,15 @@ export class CopiesQuery extends CatalogQuery {
   @IsOptional()
   @IsUUID()
   editionId?: string;
+
+  @ApiPropertyOptional({ maxLength: 120 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  shelf?: string;
+
+  @ApiPropertyOptional({ enum: ['1'] })
+  @IsOptional()
+  @IsIn(['1'])
+  descending?: string;
 }
