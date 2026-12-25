@@ -212,3 +212,22 @@ Arquivos cobertos:
 - apps/api/test/library.test.mjs
 
 Esses testes são uma caracterização inicial do comportamento existente. Ainda não substituem os testes de integração da futura tabela de metadados nem a validação de sincronização offline em Android físico. Nenhuma migração ou endpoint de edição de série foi criado nesta etapa.
+
+
+## 7.8 F2 — migração aditiva de metadados de série
+
+**Estrutura criada; integração da leitura/escrita pela API ainda pendente.**
+
+Migração `20261224160000_copy_series_metadata.sql` adiciona:
+
+- `collection.copy_series_metadata`: estado atual de série, volume e total por exemplar, com versão otimista e `updated_at`.
+- `collection.copy_series_metadata_history`: trilha de auditoria com operação, versão e estados anterior/seguinte.
+- Chave estrangeira composta `(copy_id, owner_id)`, mantendo o vínculo com o proprietário do exemplar.
+- RLS e políticas por `meu_acervo.account_id` nas duas tabelas.
+- Grants mínimos: a API pode consultar/inserir/atualizar o estado atual, mas não apagá-lo; o histórico permite apenas consulta e inserção.
+
+A migração não copia nem altera linhas de `acquisition_history`, não fabrica eventos de compra e não remove os campos legados. Até a próxima etapa, os leitores continuam usando a projeção antiga; a nova tabela ainda não é consumida pelo serviço.
+
+O teste `supabase/tests/security_inventory.test.sql` ganhou quatro verificações para RLS, políticas de propriedade, grants mínimos e caráter append-only do histórico.
+
+Próxima etapa: implementar leitura com fallback para `acquisition_history`, incluir a nova versão no fingerprint de sincronização, e criar operação transacional/idempotente de atualização em lote com controle de versão e undo por nova transição.
