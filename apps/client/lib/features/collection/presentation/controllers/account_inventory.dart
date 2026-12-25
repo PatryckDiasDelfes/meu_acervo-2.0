@@ -141,7 +141,9 @@ class AccountInventory implements Organizer {
     if (condition.length > 80 || ids.isEmpty || ids.length > 100) {
       throw const LibraryFailure('Confira a seleção e a conservação.');
     }
-    final selectedCopies = copies.where((copy) => ids.contains(copy.id)).toList();
+    final selectedCopies = copies
+        .where((copy) => ids.contains(copy.id))
+        .toList();
     if (selectedCopies.length != ids.length) {
       throw const LibraryFailure('A seleção mudou. Atualize os exemplares.');
     }
@@ -164,6 +166,7 @@ class AccountInventory implements Organizer {
         },
       );
     }
+
     await apply({for (final id in ids) id: condition});
     return () => apply(previous, expected: condition);
   }
