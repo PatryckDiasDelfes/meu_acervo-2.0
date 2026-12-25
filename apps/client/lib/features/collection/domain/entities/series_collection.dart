@@ -57,7 +57,14 @@ class SeriesCollection {
         final start = edition.originalVolumeStart;
         final end = edition.originalVolumeEnd;
         if (start == null && end == null) {
-          unclassified++;
+          final singleVolume = format == EditorialFormat.standard
+              ? int.tryParse(edition.volumeNumber?.trim() ?? '')
+              : null;
+          if (singleVolume != null && singleVolume > 0) {
+            covered.add(singleVolume);
+          } else {
+            unclassified++;
+          }
           continue;
         }
         if (start == null || end == null || start < 1 || end < start) {
