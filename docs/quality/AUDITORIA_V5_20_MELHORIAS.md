@@ -44,9 +44,9 @@ Legenda:
 
 | ID | Escopo | Estado na V5 |
 |---|---|---|
-| V1 | Home editorial | Não iniciado; inventariar a Home autenticada e visitante |
-| V2 | Cartões e capas | Não iniciado; inventariar componentes compartilhados e cache |
-| V3 | Toolbar do Acervo | Não iniciado; inventariar lista/grade, filtros e ações |
+| V1 | Home editorial | Parcial: hero editorial responsivo na Home visitante; Home autenticada e restante da composição ainda pendentes |
+| V2 | Cartões e capas | Parcial: acabamento de superfície e semântica acessível no componente compartilhado; revisar cache e demais variações |
+| V3 | Toolbar do Acervo | Parcial: limpeza imediata da busca com cancelamento do debounce; demais controles ainda pendentes |
 | V4 | Detalhes do livro | Não iniciado; considerar a unificação já integrada no PR #60 |
 | V5 | Biblioteca EPUB | Não iniciado; biblioteca existente localizada |
 | V6 | Acabamento do leitor EPUB | Não iniciado; mapear leitor, controles, temas e acessibilidade |
@@ -106,6 +106,6 @@ Portanto, a CI da base ainda não deve ser registrada como totalmente concluída
 6. Executar CI em cada entrega. Builds e testes físicos que não puderem ser observados remotamente devem permanecer explicitamente pendentes.
 7. Só propor integração à `main` depois de revisão do diff, CI verde e aceite das pendências de plataforma.
 
-## 7.1 Sincronização após PR #61\n\n- `main` recebeu a PR #61 no commit `0ce04e9061cbbe832ceb203b506ec57c992d6cb3`.\n- A branch `V5` foi sincronizada por commit de merge `622c612095d72c7521ca2f75ff3d04adecc02995`, mantendo os históricos de `V5` e `main`.\n- A árvore de arquivos de `V5` e `main` era idêntica antes da sincronização; nenhuma alteração de conteúdo foi descartada.\n- A implementação das 20 melhorias ocorre exclusivamente na `V5`; `main` não será modificada.\n\n## 7. Limitação desta auditoria
+## 7.1 Progresso inicial da implementação\n\n- V1: hero editorial da Home visitante com conteúdo mais claro, CTA e composição adaptada a telas estreitas. Testes de widget adicionados.\n- V2: acabamento de superfície e descrição semântica das capas no componente compartilhado. Teste de acessibilidade adicionado.\n- V3: ação para limpar a busca imediatamente, cancelando consulta pendente. Teste de regressão adicionado.\n- Os três itens permanecem parciais; não foram marcados como concluídos.\n- F1–F10 e V4–V10 ainda não foram declarados concluídos.\n\n## 7.2 Sincronização após PR #61\n\n- `main` recebeu a PR #61 no commit `0ce04e9061cbbe832ceb203b506ec57c992d6cb3`.\n- A branch `V5` foi sincronizada por commit de merge `622c612095d72c7521ca2f75ff3d04adecc02995`, mantendo os históricos de `V5` e `main`.\n- A árvore de arquivos de `V5` e `main` era idêntica antes da sincronização; nenhuma alteração de conteúdo foi descartada.\n- A implementação das 20 melhorias ocorre exclusivamente na `V5`; `main` não será modificada.\n\n## 7.3 Limitação desta auditoria
 
 A auditoria foi feita pela API do GitHub e leitura de arquivos/PRs. Não houve clone nem execução de Flutter/Dart neste ambiente. A inspeção de estrutura ainda é parcial; caminhos e comportamentos não confirmados não foram presumidos.
