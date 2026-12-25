@@ -63,7 +63,10 @@ void main() {
           idB: b.id,
         ),
       );
-      expect(rows.map((row) => row.id), ['copy-a', 'copy-a', 'copy-c', 'copy-b']);
+      expect(
+        rows.map((row) => row.id),
+        ['copy-a', 'copy-a', 'copy-c', 'copy-b'],
+      );
     });
   });
 }
