@@ -1,7 +1,7 @@
 import { SyncInput } from './dto/sync.dto.js';
 import { RevisionInput } from './dto/revision.dto.js';
 import { PageQuery } from '../catalog/dto/page-query.dto.js';
-import { InventoryInput, BatchInput, BatchConditionInput } from './dto/inventory.dto.js';
+import { InventoryInput, BatchInput, BatchConditionInput, BatchSeriesMetadataInput } from './dto/inventory.dto.js';
 import { Acervo } from './dto/acervo.dto.js';
 import { AcervoInput } from './dto/acervo-input.dto.js';
 import { ApiBearerAuth, ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
@@ -85,6 +85,15 @@ export class CollectionController {
     @Body() input: BatchInput,
   ) {
     return this.collection.batch(request.accountId, acervoId, input);
+  }
+
+  @Put(':acervoId/batch-series-metadata')
+  batchSeriesMetadata(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) acervoId: string,
+    @Body() input: BatchSeriesMetadataInput,
+  ) {
+    return this.collection.batchSeriesMetadata(request.accountId, acervoId, input);
   }
 
   @Put(':acervoId/batch-condition')
