@@ -5,6 +5,12 @@ name: CI
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      build_debug_apk:
+        description: "Gerar APK debug (somente na homologação final)"
+        required: false
+        type: boolean
+        default: false
   push:
     branches: [main, dev, dev-off, v3, V3.2]
 
@@ -143,7 +149,7 @@ jobs:
       - name: Regressão de navegação e consultas
         run: flutter test --no-pub --reporter expanded benchmark/navigation_test.dart benchmark/filtered_pages_test.dart
       - name: Build Android debug
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.build_debug_apk == true
         run: flutter build apk --debug
       - name: Publicar APK de homologação
         if: github.event_name == 'workflow_dispatch'
