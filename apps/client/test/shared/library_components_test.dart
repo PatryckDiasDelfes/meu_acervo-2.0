@@ -8,7 +8,9 @@ import 'package:meu_acervo/shared/widgets/library_screen.dart';
 import 'package:meu_acervo/shared/widgets/library_notice.dart';
 import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 
-void _retry() {}\n\nvoid main() {
+void _retry() {}
+
+void main() {
   testWidgets('busca aguarda a pausa de digitação e consolida consultas', (
     tester,
   ) async {
