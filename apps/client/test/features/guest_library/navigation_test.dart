@@ -6,6 +6,8 @@ import 'package:meu_acervo/core/router/app_router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
@@ -47,6 +49,8 @@ void main() {
   testWidgets('voltar da Home preserva busca do acervo sem reler a caixa', (
     tester,
   ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
     await SharedPreferencesAsync().clear();
     final box = await Hive.openBox<String>('tabs', bytes: Uint8List(0));
     addTearDown(box.close);
