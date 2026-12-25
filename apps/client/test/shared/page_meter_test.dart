@@ -68,4 +68,46 @@ void main() {
     expect(find.text('Últimos 7 dias'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('exibe calendário mensal e permite navegar e selecionar dias', (
+    tester,
+  ) async {
+    String? selected;
+    DateTime? changedMonth;
+    final history = List.generate(
+      30,
+      (index) => ReadingDayEntry(
+        day: '2026-11-${(index + 1).toString().padLeft(2, '0')}',
+        pages: index == 26 ? 20 : 0,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PageMeter(
+            pages: ReadingPages(
+              today: 20,
+              dailyTotal: false,
+              history: history,
+            ),
+            showHistory: true,
+            calendarMonth: DateTime(2026, 11),
+            selectedDay: '2026-11-27',
+            onSelectDay: (day) => selected = day,
+            onChangeMonth: (month) => changedMonth = month,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('novembro 2026'), findsOneWidget);
+    await tester.tap(find.byTooltip('27 · 20 páginas'));
+    expect(selected, '2026-11-27');
+
+    await tester.tap(find.byTooltip('Próximo mês'));
+    expect(changedMonth, DateTime(2026, 12));
+    expect(tester.takeException(), isNull);
+  });
+
 }
