@@ -35,8 +35,9 @@ class Loan {
     final due = dueDate;
     if (due == null) return 0;
     final today = DateTime.now();
-    final todayDate = DateTime(today.year, today.month, today.day);
-    final difference = todayDate.difference(due).inDays;
+    final todayDate = DateTime.utc(today.year, today.month, today.day);
+    final dueDate = DateTime.utc(due.year, due.month, due.day);
+    final difference = todayDate.difference(dueDate).inDays;
     return difference > 0 ? difference : 0;
   }
 
