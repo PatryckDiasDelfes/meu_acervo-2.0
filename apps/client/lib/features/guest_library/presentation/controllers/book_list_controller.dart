@@ -164,7 +164,15 @@ class BookListController implements Organizer {
   List<GuestCopy>? _source;
   List<(GuestCopy, String, String)> _sorted = [];
   List<(GuestCopy, String, String)>? _matches;
-  (String, String?, bool)? _selection;
+  (String, String?, bool, bool)? _selection;
+  bool groupBySeries = false;
+
+  void setGroupBySeries(bool value) {
+    if (groupBySeries == value) return;
+    groupBySeries = value;
+    _selection = null;
+    _refreshGroups();
+  }
   Map<String, List<GuestCopy>> _groups = {};
   List<List<GuestCopy>> _visible = [];
   List<List<GuestCopy>> get visible {
@@ -211,7 +219,7 @@ class BookListController implements Organizer {
       _matches = null;
     }
     final term = filter.trim().toLowerCase();
-    final selection = (term, shelf, descending);
+    final selection = (term, shelf, descending, groupBySeries);
     final last = _selection;
     if (last == selection) return;
     final refine = last != null && last.$2 == shelf && term.startsWith(last.$1);
@@ -227,7 +235,11 @@ class BookListController implements Organizer {
     _matches = identical(matches, _sorted) ? null : matches;
     _selection = selection;
     final result = <String, List<GuestCopy>>{};
-    for (final (copy, key, _) in descending ? matches.reversed : matches) {
+    for (final (copy, editionKey, _) in descending ? matches.reversed : matches) {
+      final series = copy.inventory.series.trim().toLowerCase();
+      final key = groupBySeries && series.isNotEmpty
+          ? 'series:$series'
+          : editionKey;
       (result[key] ??= []).add(copy);
     }
     _groups = result;
