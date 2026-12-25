@@ -67,4 +67,65 @@ void main() {
       expect(controller.report.count, 1);
     },
   );
+
+  test('metadados de série não alteram os totais financeiros do relatório', () {
+    final original = [
+      GuestCopy(
+        id: 'copy-1',
+        title: 'Volume 1',
+        author: '',
+        location: 'Estante A',
+        inventory: const Inventory(
+          series: 'Coleção antiga',
+          volume: 1,
+          total: 3,
+          paid: 2590,
+          value: 4000,
+        ),
+      ),
+      GuestCopy(
+        id: 'copy-2',
+        title: 'Volume 2',
+        author: '',
+        location: 'Estante A',
+        inventory: const Inventory(
+          series: 'Coleção antiga',
+          volume: 2,
+          total: 3,
+          paid: 3190,
+          value: 4500,
+        ),
+      ),
+    ];
+    final changedMetadata = [
+      for (final copy in original)
+        GuestCopy(
+          id: copy.id,
+          title: copy.title,
+          author: copy.author,
+          location: copy.location,
+          inventory: Inventory(
+            series: 'Coleção revisada',
+            volume: copy.id == 'copy-1' ? 3 : 1,
+            total: 4,
+            paid: copy.inventory.paid,
+            value: copy.inventory.value,
+            paidCurrency: copy.inventory.paidCurrency,
+            valueCurrency: copy.inventory.valueCurrency,
+            date: copy.inventory.date,
+            source: copy.inventory.source,
+            history: copy.inventory.history,
+          ),
+        ),
+    ];
+
+    final before = InventoryReport(original);
+    final after = InventoryReport(changedMetadata);
+
+    expect(after.paid.display, before.paid.display);
+    expect(after.value.display, before.value.display);
+    expect(after.valued, before.valued);
+    expect(after.missing['coleção revisada'], '2, 4');
+  });
+
 }
