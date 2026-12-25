@@ -326,6 +326,7 @@ void main() {
       title: 'One Piece',
       author: 'Eiichiro Oda',
       location: '',
+      isbn: '978-85-12345678',
       workId: 'work-one-piece',
     );
 
