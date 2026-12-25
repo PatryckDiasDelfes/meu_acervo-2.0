@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'dart:developer' as developer;
 
 import 'package:meu_acervo/core/performance/worker.dart';
+import 'package:meu_acervo/shared/domain/library_search.dart';
 
 import 'organizer.dart';
 import '../../data/guest_library.dart';
@@ -219,7 +220,7 @@ class BookListController implements Organizer {
       _sorted = _index(copies ?? []);
       _matches = null;
     }
-    final term = filter.trim().toLowerCase();
+    final term = LibrarySearch.normalize(filter);
     final selection = (term, shelf, descending, groupBySeries);
     final last = _selection;
     if (last == selection) return;
@@ -230,7 +231,7 @@ class BookListController implements Organizer {
         : [
             for (final entry in source)
               if ((shelf == null || entry.$1.location == shelf) &&
-                  entry.$3.contains(term))
+                  LibrarySearch.contains(entry.$3, term))
                 entry,
           ];
     _matches = identical(matches, _sorted) ? null : matches;
@@ -270,8 +271,8 @@ class BookListController implements Organizer {
   }
 
   static List<(GuestCopy, String, String)> _index(List<GuestCopy> books) {
-    final titles = [for (final b in books) (b, b.title.toLowerCase())]
-      ..sort((a, b) => a.$2.compareTo(b.$2));
+    final titles = [for (final b in books) (b, LibrarySearch.normalize(b.title))]
+      ..sort((a, b) => LibrarySearch.compareTitles(a.$2, b.$2));
     return titles
         .map((item) {
           final (book, title) = item;
@@ -279,13 +280,15 @@ class BookListController implements Organizer {
           return (
             book,
             key,
-            [
+            LibrarySearch.document([
               title,
               book.author,
-              book.location,
+              book.editionLabel,
+              book.publisher,
               book.isbn,
+              book.location,
               key,
-            ].join(' ').toLowerCase(),
+            ]),
           );
         })
         .toList(growable: false);

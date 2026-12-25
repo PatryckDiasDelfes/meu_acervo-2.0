@@ -60,7 +60,13 @@ void main() {
     await tester.pumpAndSettle();
     router.go('/acervo');
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).first, 'livro');
+    final searchField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextFormField &&
+          widget.decoration.labelText == 'Buscar no meu acervo',
+    );
+    expect(searchField, findsOneWidget);
+    await tester.enterText(searchField, 'livro');
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
     expect(find.text('Livro'), findsOneWidget);

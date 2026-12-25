@@ -14,6 +14,7 @@ import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
 import 'package:meu_acervo/features/collection/domain/entities/series_collection.dart';
 import 'package:meu_acervo/features/collection/domain/repositories/library_repository.dart';
 import 'package:meu_acervo/shared/domain/library_page.dart';
+import 'package:meu_acervo/shared/domain/library_search.dart';
 
 class LibraryController extends ChangeNotifier {
   LibraryController(this.repository, {required this.accountId, this.display});
@@ -107,7 +108,7 @@ class LibraryController extends ChangeNotifier {
     _notify();
     try {
       final page = await repository.search(
-        query.trim(),
+        LibrarySearch.normalize(query),
         searchCategory,
         offset,
       );
@@ -145,7 +146,7 @@ class LibraryController extends ChangeNotifier {
         acervo.id,
         collectionCategory,
         offset,
-        query: filter,
+        query: LibrarySearch.normalize(filter),
       );
       if (version != _collectionVersion) return;
       final canReuseGroups = append && identical(collection, _groupSource);
