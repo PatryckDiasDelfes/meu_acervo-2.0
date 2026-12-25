@@ -57,6 +57,50 @@ void main() {
     expect(moved.condition, 'Bom');
   });
 
+  test('edita conservação de vários exemplares atomicamente e permite desfazer', () async {
+    final library = GuestLibrary.local();
+    final saved = await library.save(
+      title: 'Coleção',
+      author: 'Autora',
+      location: 'Estante A',
+      quantity: 2,
+    );
+    final ids = saved.map((copy) => copy.id).toSet();
+
+    final previous = await library.setCopyConditions(
+      defaultGuestCollection.id,
+      {for (final id in ids) id: 'Muito bom'},
+    );
+    expect(previous, {for (final copy in saved) copy.id: ''});
+    expect(
+      (await library.load()).map((copy) => copy.condition),
+      everyElement('Muito bom'),
+    );
+
+    await expectLater(
+      library.setCopyConditions(
+        defaultGuestCollection.id,
+        previous,
+        expected: 'Bom',
+      ),
+      throwsStateError,
+    );
+    expect(
+      (await library.load()).map((copy) => copy.condition),
+      everyElement('Muito bom'),
+    );
+
+    await library.setCopyConditions(
+      defaultGuestCollection.id,
+      previous,
+      expected: 'Muito bom',
+    );
+    expect(
+      (await library.load()).map((copy) => copy.condition),
+      everyElement(''),
+    );
+  });
+
   test('persiste bytes da capa no cadastro e na edição após reabrir', () async {
     final library = GuestLibrary.local();
     final bytes = Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]);
