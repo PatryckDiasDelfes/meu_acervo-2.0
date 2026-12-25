@@ -83,7 +83,6 @@ class BookListController implements Organizer {
     };
   }
 
-
   @override
   Future<UndoOrganization> updateSeriesSelected(
     Set<String> ids,
@@ -103,11 +102,13 @@ class BookListController implements Organizer {
     return () async {
       await library.setCopySeriesMetadata(
         collection,
-        previous.map((id, values) => MapEntry(id, {
-          'series': values['series'],
-          'volume': values['volume'],
-          'total': values['total'],
-        })),
+        previous.map(
+          (id, values) => MapEntry(id, {
+            'series': values['series'],
+            'volume': values['volume'],
+            'total': values['total'],
+          }),
+        ),
         expectedVersions: {
           for (final entry in previous.entries)
             entry.key: entry.value['expectedVersion'] as int,
