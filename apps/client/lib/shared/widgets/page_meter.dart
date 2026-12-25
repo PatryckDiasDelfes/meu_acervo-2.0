@@ -128,38 +128,42 @@ class PageMeter extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: selectedDay == day.day
-                                  ? colors.primaryContainer.withValues(alpha: .65)
+                                  ? colors.primaryContainer.withValues(
+                                      alpha: .65,
+                                    )
                                   : null,
                               borderRadius: BorderRadius.circular(8),
                               border: selectedDay == day.day
                                   ? Border.all(
-                                      color: colors.primary.withValues(alpha: .55),
+                                      color: colors.primary.withValues(
+                                        alpha: .55,
+                                      ),
                                     )
                                   : null,
                             ),
                             child: Column(
-                            children: [
-                              Text(
-                                '${day.pages}',
-                                style: theme.textTheme.labelSmall,
-                              ),
-                              const SizedBox(height: 4),
-                              FractionallySizedBox(
-                                widthFactor: .72,
-                                child: Container(
-                                  height: max(4, 48 * day.pages / highest),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(4),
-                                    color: colors.primaryContainer,
+                              children: [
+                                Text(
+                                  '${day.pages}',
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                                const SizedBox(height: 4),
+                                FractionallySizedBox(
+                                  widthFactor: .72,
+                                  child: Container(
+                                    height: max(4, 48 * day.pages / highest),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(4),
+                                      color: colors.primaryContainer,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                day.day.substring(8),
-                                style: theme.textTheme.labelSmall,
-                              ),
-                            ],
+                                const SizedBox(height: 4),
+                                Text(
+                                  day.day.substring(8),
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                              ],
                             ),
                           ),
                         ),
