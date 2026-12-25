@@ -30,7 +30,10 @@ class SeriesCollection {
   static List<SeriesCollection> fromCopies(Iterable<Copy> source) {
     final grouped = <String, List<Copy>>{};
     for (final copy in source) {
-      (grouped[copy.edition.workId] ??= []).add(copy);
+      final workId = copy.edition.workId.trim().isEmpty
+          ? 'edition:${copy.edition.id}'
+          : copy.edition.workId;
+      (grouped[workId] ??= []).add(copy);
     }
 
     final result = <SeriesCollection>[];
