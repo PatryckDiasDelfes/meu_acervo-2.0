@@ -64,6 +64,25 @@ class BookListController implements Organizer {
     };
   }
 
+  @override
+  Future<UndoOrganization> updateConditionSelected(
+    Set<String> ids,
+    String condition,
+  ) async {
+    final collection = selected.id;
+    final previous = await library.setCopyConditions(collection, {
+      for (final id in ids) id: condition,
+    });
+    return () async {
+      await library.setCopyConditions(
+        collection,
+        previous,
+        expected: condition,
+      );
+      if (selected.id == collection) await load();
+    };
+  }
+
   BookListController(this.library, {LibraryDisplayController? display})
     : display =
           display ?? LibraryDisplayController(DisplayPreferences('guest'));
