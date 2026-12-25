@@ -515,6 +515,44 @@
         ]
       }
     },
+    "/collection/acervos/{acervoId}/batch-series-metadata": {
+      "put": {
+        "operationId": "CollectionController_batchSeriesMetadata",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchSeriesMetadataInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
     "/collection/acervos/{acervoId}/batch-condition": {
       "put": {
         "operationId": "CollectionController_batchCondition",
@@ -3539,44 +3577,6 @@
           "Administração"
         ]
       }
-    },
-    "/collection/acervos/{acervoId}/batch-series-metadata": {
-      "put": {
-        "operationId": "CollectionController_batchSeriesMetadata",
-        "parameters": [
-          {
-            "name": "acervoId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BatchSeriesMetadataInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Acervo"
-        ]
-      }
     }
   },
   "info": {
@@ -3957,6 +3957,51 @@
           "ids",
           "destination",
           "shelf"
+        ]
+      },
+      "SeriesMetadataItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "series": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "expectedVersion": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "series",
+          "volume",
+          "total",
+          "expectedVersion"
+        ]
+      },
+      "BatchSeriesMetadataInput": {
+        "type": "object",
+        "properties": {
+          "operationId": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeriesMetadataItem"
+            }
+          }
+        },
+        "required": [
+          "operationId",
+          "items"
         ]
       },
       "BatchConditionItem": {
@@ -5557,62 +5602,6 @@
         "required": [
           "email",
           "role"
-        ]
-      },
-      "BatchSeriesMetadataInput": {
-        "type": "object",
-        "properties": {
-          "operationId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "items": {
-            "type": "array",
-            "maxItems": 100,
-            "minItems": 1,
-            "items": {
-              "$ref": "#/components/schemas/SeriesMetadataItem"
-            }
-          }
-        },
-        "required": [
-          "operationId",
-          "items"
-        ]
-      },
-      "SeriesMetadataItem": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "series": {
-            "type": "string",
-            "maxLength": 120
-          },
-          "volume": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 10000
-          },
-          "total": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 10000
-          },
-          "expectedVersion": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 1000000
-          }
-        },
-        "required": [
-          "id",
-          "series",
-          "volume",
-          "total",
-          "expectedVersion"
         ]
       }
     }
