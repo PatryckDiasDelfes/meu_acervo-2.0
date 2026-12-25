@@ -175,7 +175,6 @@ class _OrganizePageState extends State<OrganizePage> {
     }
   });
 
-
   Future<void> updateSeriesSelected() => run(() async {
     var series = '';
     var volumeText = '1';
@@ -183,9 +182,15 @@ class _OrganizePageState extends State<OrganizePage> {
     final selectedCopies = c.copies!
         .where((copy) => selected.contains(copy.id))
         .toList();
-    final sameSeries = selectedCopies.map((copy) => copy.inventory.series).toSet();
-    final sameVolume = selectedCopies.map((copy) => copy.inventory.volume).toSet();
-    final sameTotal = selectedCopies.map((copy) => copy.inventory.total).toSet();
+    final sameSeries = selectedCopies
+        .map((copy) => copy.inventory.series)
+        .toSet();
+    final sameVolume = selectedCopies
+        .map((copy) => copy.inventory.volume)
+        .toSet();
+    final sameTotal = selectedCopies
+        .map((copy) => copy.inventory.total)
+        .toSet();
     if (sameSeries.length == 1) series = sameSeries.single;
     if (sameVolume.length == 1 && sameVolume.single > 0) {
       volumeText = sameVolume.single.toString();
