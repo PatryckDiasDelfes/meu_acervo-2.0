@@ -3539,6 +3539,44 @@
           "Administração"
         ]
       }
+    },
+    "/collection/acervos/{acervoId}/batch-series-metadata": {
+      "put": {
+        "operationId": "CollectionController_batchSeriesMetadata",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchSeriesMetadataInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
     }
   },
   "info": {
@@ -5519,6 +5557,62 @@
         "required": [
           "email",
           "role"
+        ]
+      },
+      "BatchSeriesMetadataInput": {
+        "type": "object",
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/SeriesMetadataItem"
+            }
+          }
+        },
+        "required": [
+          "operationId",
+          "items"
+        ]
+      },
+      "SeriesMetadataItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "series": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "volume": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "required": [
+          "id",
+          "series",
+          "volume",
+          "total",
+          "expectedVersion"
         ]
       }
     }
