@@ -49,6 +49,8 @@ class RestLibraryRepository implements LibraryRepository {
     int offset, {
     String query = "",
     String? editionId,
+    String? shelf,
+    bool descending = false,
   }) async {
     final response = await api.request(
       'collection/acervos/$acervoId/copies',
@@ -56,6 +58,8 @@ class RestLibraryRepository implements LibraryRepository {
         if (query.isNotEmpty) 'q': query,
         'editionId': ?editionId,
         'offset': '$offset',
+        'shelf': ?shelf,
+        if (descending) 'descending': '1',
         if (category != null) 'category': category.name,
       },
     );
