@@ -78,6 +78,24 @@ void main() {
           .map((entry) => entry.value),
       ['', ''],
     );
+    await tap('Organizar');
+    await tap('Selecionar resultados');
+    await tap('Editar conservação');
+    await tester.enterText(
+      find.byType(TextFormField).last,
+      'Excelente',
+    );
+    await tap('Revisar e aplicar');
+    expect(
+      (await lib.load()).every((copy) => copy.condition == 'Excelente'),
+      isTrue,
+    );
+    await tap('Desfazer');
+    expect(
+      (await lib.load()).every((copy) => copy.condition.isEmpty),
+      isTrue,
+    );
+
     await tap('Resumo');
     expect(find.text('Investimento registrado'), findsOneWidget);
   });
