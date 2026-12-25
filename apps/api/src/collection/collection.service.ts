@@ -196,8 +196,8 @@ export class CollectionService {
       if (!rows.length) throw new NotFoundException('Exemplar não encontrado.');
       const history = await db.query(
         `select recorded_at::date as day,origin,acquired_at::text as date,
-                paid_value,paid_value*100::numeric as paid,h.condition,
-                avg_value,avg_value*100::numeric as value,
+                paid_value,(paid_value*100)::float8 as paid,h.condition,
+                avg_value,(avg_value*100)::float8 as value,
                 a.currency as "paidCurrency",v.currency as "valueCurrency"
          from collection.acquisition_history a
          left join collection.item_condition_history h using(id,copy_id,owner_id,recorded_at)
