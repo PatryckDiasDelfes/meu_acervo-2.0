@@ -99,6 +99,7 @@ class LibraryController extends ChangeNotifier {
     if (remember) unawaited(display?.rememberCollection(acervo.id));
     collectionCategory = null;
     filter = '';
+    shelfFilter = null;
     selected = acervo;
     collection = null;
     await loadCopies();
