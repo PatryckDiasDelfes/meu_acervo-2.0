@@ -290,7 +290,6 @@ class BookListController implements Organizer {
               book.publisher,
               book.isbn,
               book.location,
-              key,
             ]),
           );
         })
