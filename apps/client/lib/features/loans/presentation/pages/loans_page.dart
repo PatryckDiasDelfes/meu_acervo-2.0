@@ -83,7 +83,9 @@ class _LoansPageState extends State<LoansPage> {
 
     final active = c.loans
         .where((loan) => loan.state != 'returned' && loan.state != 'cancelled')
-        .toList();
+        .toList()
+      ..sort((a, b) => b.daysOverdue.compareTo(a.daysOverdue));
+    final overdue = active.where((loan) => loan.isOverdue).length;
     final history = c.loans.where(
       (loan) => loan.state == 'returned' || loan.state == 'cancelled',
     );
@@ -119,7 +121,11 @@ class _LoansPageState extends State<LoansPage> {
                     title: Text(
                       '${active.length} ${active.length == 1 ? 'empréstimo ativo' : 'empréstimos ativos'}',
                     ),
-                    subtitle: const Text('Acompanhe recebimentos e devoluções'),
+                    subtitle: Text(
+                      overdue == 0
+                          ? 'Acompanhe recebimentos e devoluções'
+                          : '$overdue ${overdue == 1 ? 'empréstimo atrasado' : 'empréstimos atrasados'}',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -222,7 +228,17 @@ class _LoansPageState extends State<LoansPage> {
             Text('${loan.edition} · ${loan.isLender ? 'Enviado' : 'Recebido'}'),
             Text(title),
             if (loan.dueAt != null)
-              Text('Vencimento em ${_loanDate(loan.dueAt!)}'),
+              Text(
+                loan.isOverdue
+                    ? 'Atrasado há ${loan.daysOverdue} ${loan.daysOverdue == 1 ? 'dia' : 'dias'} · venceu em ${_loanDate(loan.dueAt!)}'
+                    : 'Vencimento em ${_loanDate(loan.dueAt!)}',
+                style: loan.isOverdue
+                    ? TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontWeight: FontWeight.w600,
+                      )
+                    : null,
+              ),
             if (action != null)
               FilledButton(
                 onPressed: _controller.busy
