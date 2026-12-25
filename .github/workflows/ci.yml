@@ -124,7 +124,9 @@ jobs:
             lib/features/collection/presentation/pages/edition_details_page.dart \
             lib/features/contributions/presentation/widgets/manual_edition_dialog.dart \
             test/features/admin/admin_controller_test.dart \
-            lib/features/guest_library/presentation/controllers/book_list_controller.dart; do
+            lib/features/guest_library/presentation/controllers/book_list_controller.dart \
+            lib/shared/domain/library_search.dart \
+            test/shared/library_search_test.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
           done
