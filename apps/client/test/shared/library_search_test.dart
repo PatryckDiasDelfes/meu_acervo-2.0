@@ -29,10 +29,11 @@ void main() {
     });
 
     test('agrupa sem perder nem duplicar os itens de cada edição', () {
-      final groups = LibrarySearch.groupBy(
-        ['edicao-a-1', 'edicao-b-1', 'edicao-a-2'],
-        (item) => item.substring(0, 8),
-      );
+      final groups = LibrarySearch.groupBy([
+        'edicao-a-1',
+        'edicao-b-1',
+        'edicao-a-2',
+      ], (item) => item.substring(0, 8));
       expect(groups.keys, ['edicao-a', 'edicao-b']);
       expect(groups['edicao-a'], ['edicao-a-1', 'edicao-a-2']);
       expect(groups.values.expand((items) => items).length, 3);
@@ -45,27 +46,30 @@ void main() {
     });
 
     test('ordena por título, edição, ISBN e exemplar como o SQL', () {
-      final rows = [
-        (title: 'One Piece', label: 'Vol. 2', isbn: '9782', id: 'copy-b'),
-        (title: 'One Piece', label: 'Vol. 1', isbn: '9781', id: 'copy-c'),
-        (title: 'Bleach', label: 'Vol. 1', isbn: '9780', id: 'copy-a'),
-        (title: 'One Piece', label: 'Vol. 1', isbn: '9781', id: 'copy-a'),
-      ]..sort(
-        (a, b) => LibrarySearch.compareLibraryEntries(
-          titleA: a.title,
-          labelA: a.label,
-          isbnA: a.isbn,
-          idA: a.id,
-          titleB: b.title,
-          labelB: b.label,
-          isbnB: b.isbn,
-          idB: b.id,
-        ),
-      );
-      expect(
-        rows.map((row) => row.id),
-        ['copy-a', 'copy-a', 'copy-c', 'copy-b'],
-      );
+      final rows =
+          [
+            (title: 'One Piece', label: 'Vol. 2', isbn: '9782', id: 'copy-b'),
+            (title: 'One Piece', label: 'Vol. 1', isbn: '9781', id: 'copy-c'),
+            (title: 'Bleach', label: 'Vol. 1', isbn: '9780', id: 'copy-a'),
+            (title: 'One Piece', label: 'Vol. 1', isbn: '9781', id: 'copy-a'),
+          ]..sort(
+            (a, b) => LibrarySearch.compareLibraryEntries(
+              titleA: a.title,
+              labelA: a.label,
+              isbnA: a.isbn,
+              idA: a.id,
+              titleB: b.title,
+              labelB: b.label,
+              isbnB: b.isbn,
+              idB: b.id,
+            ),
+          );
+      expect(rows.map((row) => row.id), [
+        'copy-a',
+        'copy-a',
+        'copy-c',
+        'copy-b',
+      ]);
     });
   });
 }
