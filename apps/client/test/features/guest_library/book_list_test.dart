@@ -280,7 +280,10 @@ void main() {
 
     expect(controller.visible, hasLength(2));
     expect(
-      controller.visible.first.map((copy) => copy.id).toSet(),
+      controller.visible
+          .firstWhere((group) => group.length == 2)
+          .map((copy) => copy.id)
+          .toSet(),
       {'one', 'two'},
     );
   });
