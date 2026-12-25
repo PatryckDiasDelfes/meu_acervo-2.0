@@ -139,7 +139,17 @@ class BookListController implements Organizer {
   List<GuestCollection> collections = [];
   @override
   GuestCollection selected = defaultGuestCollection;
-  String filter = '';
+  String _filter = '';
+  String get filter => _filter;
+  set filter(String value) {
+    final normalized = LibrarySearch.normalize(value);
+    if (_filter == normalized) return;
+    _filter = normalized;
+    _selection = null;
+    _matches = null;
+    _readingGroupsSource = null;
+  }
+
   String? shelf;
   bool descending = false;
   bool grid = false;
@@ -321,6 +331,12 @@ class BookListController implements Organizer {
       _selection = null;
       return;
     }
+    // Explicitly invalidate every derived view when a repository snapshot is
+    // replaced. Do not rely only on list identity: adapters may reuse lists.
+    _source = null;
+    _selection = null;
+    _matches = null;
+    _readingGroupsSource = null;
     copies = rows;
   }
 
