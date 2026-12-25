@@ -132,7 +132,8 @@ jobs:
           dart format --output=write lib test
           git diff --name-only
           git diff --stat
-          git diff -- lib/features/guest_library/presentation/controllers/book_list_controller.dart
+          echo "Diff completo dos arquivos que o formatador corrigiu:"
+          git diff
           echo "Arquivo corrigido pelo formatador:"
           cat lib/features/guest_library/presentation/controllers/book_list_controller.dart
           echo "Teste do paginômetro após o formatador:"
