@@ -4,7 +4,11 @@ import 'package:meu_acervo/shared/domain/library_grouping.dart';
 void main() {
   test('usa workId canônico antes de série manual', () {
     expect(
-      LibraryGrouping.key(workId: ' WORK-1 ', series: 'Saga', editionId: 'e1'),
+      LibraryGrouping.key(
+        workId: ' WORK-1 ',
+        series: 'Saga',
+        editionId: 'e1',
+      ),
       'work:work-1',
     );
   });
@@ -24,7 +28,10 @@ void main() {
   test('prioriza ISBN e normaliza a identidade da edição nos dois modos', () {
     expect(
       LibraryGrouping.editionKey(
-        isbn: '978-85 123', title: 'Título', author: 'Autor', editionId: 'e1',
+        isbn: '978-85 123',
+        title: 'Título',
+        author: 'Autor',
+        editionId: 'e1',
       ),
       'isbn:97885123',
     );
