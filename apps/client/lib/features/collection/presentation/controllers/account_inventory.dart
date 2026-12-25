@@ -287,4 +287,3 @@ class AccountInventory implements Organizer {
       ..addAll(results);
   }
 }
-
