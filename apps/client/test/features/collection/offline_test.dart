@@ -163,10 +163,9 @@ void main() {
         throwsA(isA<LibraryFailure>()),
       );
       expect(db.pending, before + 1);
-      final inventoryPath =
-          '$base/copies/local-reg-1/inventory/33333333-3333-4333-8333-333333333333';
+      final inventoryPath = '$base/copies/local-reg-1/inventory';
       final saved = await db.request(
-        inventoryPath,
+        '$inventoryPath/33333333-3333-4333-8333-333333333333',
         body: {
           'series': 'Coleção revisada',
           'volume': 2,
@@ -189,7 +188,7 @@ void main() {
       expect(revised['metadataVersion'], 2);
       await expectLater(
         db.request(
-          '$base/copies/local-reg-1/inventory/44444444-4444-4444-8444-444444444444',
+          '$inventoryPath/44444444-4444-4444-8444-444444444444',
           body: {
             'series': 'Sobrescrita antiga',
             'volume': 1,
@@ -207,9 +206,10 @@ void main() {
         throwsA(isA<LibraryFailure>()),
       );
       expect(db.pending, before + 2);
-    });
+    },
+  );
 
-    test('pausa mantém a fila gravada e retoma pelo mesmo worker', () async {
+  test('pausa mantém a fila gravada e retoma pelo mesmo worker', () async {
       final db = OfflineLibrary(api, 'paused')..pause();
       addTearDown(db.dispose);
       await fill(db);
