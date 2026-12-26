@@ -114,7 +114,9 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
   Future<void> _preview() => _run(() async {
     final source = _source!;
     final destination = _destination!;
-    final mapping = _editions.map((id, edition) => MapEntry(id, edition.id));
+    final mapping = _editions.map(
+      (id, edition) => MapEntry(id, edition.id),
+    );
     for (final copy in _copies) {
       final edition = _editions[copy.id];
       final knownWork = copy.workId?.trim();
@@ -193,7 +195,10 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
           entry.key: entry.value.workId,
     };
     if (canonicalWorks.isNotEmpty) {
-      await widget.library.assignCanonicalWorkIds(source.id, canonicalWorks);
+      await widget.library.assignCanonicalWorkIds(
+        source.id,
+        canonicalWorks,
+      );
       _copies = await widget.library.load(collectionId: source.id);
     }
     if (mounted) {
