@@ -68,6 +68,7 @@ void main() {
         author: 'Autora',
         location: 'Estante A',
         quantity: 2,
+        workId: 'work-condition-test',
       );
       final ids = saved.map((copy) => copy.id).toSet();
 
@@ -76,10 +77,9 @@ void main() {
         {for (final id in ids) id: 'Muito bom'},
       );
       expect(previous, {for (final copy in saved) copy.id: ''});
-      expect(
-        (await library.load()).map((copy) => copy.condition),
-        everyElement('Muito bom'),
-      );
+      final conditioned = await library.load();
+      expect(conditioned.map((copy) => copy.condition), everyElement('Muito bom'));
+      expect(conditioned.map((copy) => copy.workId), everyElement('work-condition-test'));
 
       await expectLater(
         library.setCopyConditions(
@@ -114,6 +114,7 @@ void main() {
         title: 'Volume inicial',
         author: 'Autora',
         location: 'Estante A',
+        workId: 'work-series-test',
         inventory: const Inventory(
           series: 'Série antiga',
           volume: 1,
@@ -139,6 +140,7 @@ void main() {
       expect(updated.inventory.volume, 2);
       expect(updated.inventory.total, 4);
       expect(updated.metadataVersion, 1);
+      expect(updated.workId, 'work-series-test');
       expect(updated.inventory.paid, 2590);
       expect(updated.inventory.value, 4000);
       expect(updated.inventory.source, 'Livraria');
@@ -182,6 +184,7 @@ void main() {
       );
       updated = (await library.load()).single;
       expect(updated.inventory.series, 'Série antiga');
+      expect(updated.workId, 'work-series-test');
       expect(updated.inventory.volume, 1);
       expect(updated.metadataVersion, 2);
       expect(updated.inventory.history, beforeEvents);
