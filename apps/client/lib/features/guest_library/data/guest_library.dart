@@ -37,6 +37,7 @@ class GuestCopy {
 
   /// Canonical catalog work identity, when known. Null for legacy/manual rows.
   final String? workId;
+
   /// Stable local edition identity shared by copies registered together.
   final String? localEditionId;
   final String id;
