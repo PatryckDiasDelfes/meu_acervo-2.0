@@ -32,6 +32,8 @@ class GuestTransfer {
             'editionId': editions[copy.id],
             'title': copy.title,
             'author': copy.author,
+            if (copy.editionLabel.isNotEmpty) 'edition': copy.editionLabel,
+            if (copy.publisher.isNotEmpty) 'publisher': copy.publisher,
             'location': copy.location,
             'condition': copy.condition,
             'inventory': copy.inventory.toJson(),
