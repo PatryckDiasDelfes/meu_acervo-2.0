@@ -176,7 +176,9 @@ A matriz de operações e a revisão de sincronização ainda precisam ser valid
 A revisão da matriz encontrou outros pontos em que duas representações podiam divergir ou perder metadados:
 
 - [x] O agrupamento autenticado usa o ID real da edição do catálogo, não uma aproximação por ISBN/título/autor.
-- [x] O agrupamento visitante usa ISBN normalizado quando disponível; sem ISBN, cada exemplar permanece isolado até existir identidade confiável. A chave antiga de capa continua separada e retrocompatível.
+- [x] O agrupamento visitante usa ISBN normalizado; sem ISBN, usa uma identidade local compartilhada apenas pelas cópias criadas na mesma operação de quantidade. Exemplares legados sem essa identidade permanecem isolados. A chave antiga de capa continua separada e retrocompatível.
+
+- [x] Novos exemplares visitantes recebem `localEditionId` estável por operação de cadastro em quantidade; snapshots antigos sem esse campo continuam legíveis e isolados, sem inferência por título/autor.
 - [x] O formulário conectado recebe o `workId` da edição catalográfica ao carregar o exemplar.
 - [x] O formulário de inventário conectado envia a versão esperada dos metadados de série; a API atualiza o registro canônico e o histórico auditável na mesma transação.
 - [x] A edição offline aplica a mesma validação de versão e mantém a operação na fila para sincronização idempotente.
