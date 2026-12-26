@@ -16,6 +16,7 @@ class _RecordingApi extends AcervoApi {
     : super('https://example.invalid', _UnusedClient(), () => 'test-token');
 
   final calls = <({String path, Map<String, Object?>? body})>[];
+  int metadataVersion = 0;
 
   @override
   Future<Object?> request(
@@ -28,7 +29,7 @@ class _RecordingApi extends AcervoApi {
     Duration timeout = const Duration(seconds: 15),
   }) async {
     calls.add((path: path, body: body));
-    return {'events': <Object>[]};
+    return {'events': <Object>[], 'metadataVersion': metadataVersion};
   }
 }
 
@@ -43,6 +44,16 @@ void main() {
       api.calls.single.path,
       'collection/acervos/collection-1/copies/copy-2/inventory',
     );
+  });
+
+  test('envia a versão de metadados carregada para evitar sobrescrita', () async {
+    final api = _RecordingApi()..metadataVersion = 4;
+    final record = InventoryRecord(api, 'collection-1', 'copy-2');
+
+    await record.load();
+    await record.save(Inventory(), 'Bom');
+
+    expect(api.calls.last.body?['expectedMetadataVersion'], 4);
   });
 
   test('writes inventory without legacy history payload', () async {
