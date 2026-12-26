@@ -41,6 +41,28 @@ void main() {
     );
   });
 
+  test('usa ISBN normalizado ou identidade local explícita para visitante', () {
+    expect(
+      LibraryGrouping.guestEditionKey(
+        isbn: '978-85 123',
+        localEditionId: 'local-1',
+        copyId: 'copy-1',
+      ),
+      'isbn:97885123',
+    );
+    expect(
+      LibraryGrouping.guestEditionKey(
+        localEditionId: 'local-1',
+        copyId: 'copy-1',
+      ),
+      'local-edition:local-1',
+    );
+    expect(
+      LibraryGrouping.guestEditionKey(copyId: 'copy-2'),
+      'copy:copy-2',
+    );
+  });
+
   test('agrupa sem fundir ou perder exemplares', () {
     final groups = LibraryGrouping.groupBy([
       'c1',
