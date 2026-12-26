@@ -115,6 +115,18 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
     final source = _source!;
     final destination = _destination!;
     final mapping = _editions.map((id, edition) => MapEntry(id, edition.id));
+    for (final copy in _copies) {
+      final edition = _editions[copy.id];
+      final knownWork = copy.workId?.trim();
+      if (edition != null &&
+          knownWork != null &&
+          knownWork.isNotEmpty &&
+          knownWork.toLowerCase() != edition.workId.toLowerCase()) {
+        throw const LibraryFailure(
+          'A edição selecionada não corresponde à identidade de obra já vinculada ao exemplar.',
+        );
+      }
+    }
     final counts = await _transfer.send(
       destination.id,
       _copies,
@@ -175,6 +187,15 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
       mapping,
       preview: false,
     );
+    final canonicalWorks = {
+      for (final entry in _editions.entries)
+        if (entry.value.workId.trim().isNotEmpty)
+          entry.key: entry.value.workId,
+    };
+    if (canonicalWorks.isNotEmpty) {
+      await widget.library.assignCanonicalWorkIds(source.id, canonicalWorks);
+      _copies = await widget.library.load(collectionId: source.id);
+    }
     if (mounted) {
       setState(
         () => _message =
