@@ -7,6 +7,7 @@ import {
   IsArray,
   IsInt,
   IsIn,
+  IsOptional,
   IsString,
   IsUUID,
   Max,
@@ -22,6 +23,7 @@ export class InventoryInput {
   @ApiProperty() @IsString() @MaxLength(120) series!: string;
   @ApiProperty() @IsInt() @Min(0) @Max(10000) volume!: number;
   @ApiProperty() @IsInt() @Min(0) @Max(10000) total!: number;
+  @ApiProperty({ required: false }) @IsOptional() @IsInt() @Min(0) @Max(1000000) expectedMetadataVersion?: number;
   @ApiProperty() @IsInt() @Min(0) @Max(9999999999) paid!: number;
   @ApiProperty() @IsInt() @Min(0) @Max(9999999999) value!: number;
   @ApiProperty({ required: false, enum: ['BRL','USD'] })
