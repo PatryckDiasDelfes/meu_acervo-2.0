@@ -626,6 +626,7 @@ class GuestLibrary {
             publisher: copy.publisher,
             editionLabel: copy.editionLabel,
             condition: conditions[copy.id]!,
+            metadataVersion: copy.metadataVersion,
           ),
     ];
     if (!available.containsAll(conditions.keys)) {
