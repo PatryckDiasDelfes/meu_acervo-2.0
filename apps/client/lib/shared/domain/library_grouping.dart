@@ -23,14 +23,16 @@ abstract final class LibraryGrouping {
   /// that matching titles/authors represent the same edition.
   static String guestEditionKey({
     String? isbn,
+    String? localEditionId,
     required String copyId,
   }) {
     final normalizedIsbn = (isbn ?? '')
         .replaceAll(RegExp(r'[\\s-]'), '')
         .toUpperCase();
-    return normalizedIsbn.isNotEmpty
-        ? 'isbn:$normalizedIsbn'
-        : 'copy:$copyId';
+    if (normalizedIsbn.isNotEmpty) return 'isbn:$normalizedIsbn';
+    final localId = localEditionId?.trim();
+    if (localId != null && localId.isNotEmpty) return 'local-edition:$localId';
+    return 'copy:$copyId';
   }
 
   /// Stable edition identity shared by local snapshots and API projections.
