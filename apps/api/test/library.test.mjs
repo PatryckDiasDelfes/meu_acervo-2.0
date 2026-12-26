@@ -456,6 +456,12 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       paid: 123450, paidCurrency: 'USD', value: 2200, valueCurrency: 'BRL',
       history: ['2026-12-01 · Compra original'],
     });
+    Object.assign(file.body.items[0], {
+      title: 'Título local revisado',
+      author: 'Autora local revisada',
+      edition: 'Edição local revisada',
+      publisher: 'Editora local revisada',
+    });
     assert.equal((await request(`${acervo}/transfer/json`, two)).status, 404);
     assert.match((await request(`${acervo}/transfer/csv`, one)).body, /^exemplar_id,edicao_id/);
     assert.deepEqual((await request(`${acervo}/transfer/preview`, one, file.body)).body, {
@@ -534,7 +540,12 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     const movedInventory = await request(`/collection/acervos/${movedAcervoId}/copies/${importedHistoryCopyId}/inventory`, two);
     assert.deepEqual(movedInventory.body.history, ['2026-12-01 · Compra original']);
     const movedExport = await request(`/collection/acervos/${movedAcervoId}/transfer/json`, two);
-    assert.deepEqual(movedExport.body.items.find(item => item.id === importedHistoryCopyId).inventory.history, ['2026-12-01 · Compra original']);
+    const roundTripped = movedExport.body.items.find(item => item.id === importedHistoryCopyId);
+    assert.deepEqual(roundTripped.inventory.history, ['2026-12-01 · Compra original']);
+    assert.equal(roundTripped.title, 'Título local revisado');
+    assert.equal(roundTripped.author, 'Autora local revisada');
+    assert.equal(roundTripped.edition, 'Edição local revisada');
+    assert.equal(roundTripped.publisher, 'Editora local revisada');
 
     const moderator = await createToken(randomUUID(), { app_metadata: {
       meu_acervo_catalog_moderator: true, meu_acervo_social_moderator: true,
