@@ -343,6 +343,7 @@ class GuestLibrary {
       );
       final index = copies.indexWhere((item) => item.id == entry.key);
       copies[index] = GuestCopy(
+        workId: copy.workId,
         id: copy.id,
         title: copy.title,
         author: copy.author,
@@ -554,6 +555,7 @@ class GuestLibrary {
           copy
         else
           GuestCopy(
+            workId: copy.workId,
             id: copy.id,
             title: copy.title,
             author: copy.author,
