@@ -50,12 +50,12 @@ void main() {
     'envia a versão de metadados carregada para evitar sobrescrita',
     () async {
     final api = _RecordingApi()..metadataVersion = 4;
-    final record = InventoryRecord(api, 'collection-1', 'copy-2');
+      final record = InventoryRecord(api, 'collection-1', 'copy-2');
 
-    await record.load();
-    await record.save(Inventory(), 'Bom');
+      await record.load();
+      await record.save(Inventory(), 'Bom');
 
-      expect(api.calls.last.body?['expectedMetadataVersion'], 4);
+        expect(api.calls.last.body?['expectedMetadataVersion'], 4);
     },
   );
 
