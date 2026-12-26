@@ -183,12 +183,6 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
       ),
     );
     if (!mounted || confirmed != true) return;
-    final result = await _transfer.send(
-      destination.id,
-      _copies,
-      mapping,
-      preview: false,
-    );
     final canonicalWorks = {
       for (final entry in _editions.entries)
         if (entry.value.workId.trim().isNotEmpty)
@@ -201,6 +195,12 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
       );
       _copies = await widget.library.load(collectionId: source.id);
     }
+    final result = await _transfer.send(
+      destination.id,
+      _copies,
+      mapping,
+      preview: false,
+    );
     if (mounted) {
       setState(
         () => _message =
