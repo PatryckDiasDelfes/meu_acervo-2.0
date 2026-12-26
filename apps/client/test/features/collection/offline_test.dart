@@ -113,84 +113,64 @@ void main() {
     await repo.registerCopies(collection, 'reg', 'ed', 1);
   }
 
-  test('edição de série funciona offline, incrementa versão e rejeita estado obsoleto', () async {
+  test(
+    'edição de série funciona offline, incrementa versão e rejeita estado obsoleto',
+    () async {
     final db = OfflineLibrary(api, 'series-offline')..pause();
-    addTearDown(db.dispose);
-    await fill(db);
-    final base = 'collection/acervos/$collection';
-    final before = db.pending;
-    final result = await db.request(
-      '$base/batch-series-metadata',
-      body: {
-        'operationId': '11111111-1111-4111-8111-111111111111',
-        'items': [
-          {
-            'id': 'local-reg-1',
-            'series': 'Coleção offline',
-            'volume': 1,
-            'total': 3,
-            'expectedVersion': 0,
-          },
-        ],
-      },
-    ) as Map<String, dynamic>;
-    expect(result['updated'], 1);
-    expect(db.pending, before + 1);
-    final inventory = await db.request(
-      '$base/copies/local-reg-1/inventory',
-    ) as Map<String, dynamic>;
-    expect(inventory['series'], 'Coleção offline');
-    expect(inventory['volume'], 1);
-    expect(inventory['metadataVersion'], 1);
-    await expectLater(
-      db.request(
+      addTearDown(db.dispose);
+      await fill(db);
+      final base = 'collection/acervos/$collection';
+      final before = db.pending;
+      final result = await db.request(
         '$base/batch-series-metadata',
         body: {
-          'operationId': '22222222-2222-4222-8222-222222222222',
+          'operationId': '11111111-1111-4111-8111-111111111111',
           'items': [
             {
               'id': 'local-reg-1',
-              'series': 'Outra coleção',
-              'volume': 2,
+              'series': 'Coleção offline',
+              'volume': 1,
               'total': 3,
               'expectedVersion': 0,
             },
           ],
         },
-      ),
-      throwsA(isA<LibraryFailure>()),
-    );
-    expect(db.pending, before + 1);
-    final inventoryPath = '$base/copies/local-reg-1/inventory/33333333-3333-4333-8333-333333333333';
-    final saved = await db.request(
-      inventoryPath,
-      body: {
-        'series': 'Coleção revisada',
-        'volume': 2,
-        'total': 3,
-        'paid': 0,
-        'value': 0,
-        'paidCurrency': 'BRL',
-        'valueCurrency': 'BRL',
-        'source': '',
-        'date': '',
-        'condition': '',
-        'expectedMetadataVersion': 1,
-      },
-    ) as Map<String, dynamic>;
-    expect(saved['metadataVersion'], 2);
-    final revised = await db.request(
-      '$base/copies/local-reg-1/inventory',
-    ) as Map<String, dynamic>;
-    expect(revised['series'], 'Coleção revisada');
-    expect(revised['metadataVersion'], 2);
-    await expectLater(
-      db.request(
-        '$base/copies/local-reg-1/inventory/44444444-4444-4444-8444-444444444444',
+      ) as Map<String, dynamic>;
+      expect(result['updated'], 1);
+      expect(db.pending, before + 1);
+      final inventory = await db.request(
+        '$base/copies/local-reg-1/inventory',
+      ) as Map<String, dynamic>;
+      expect(inventory['series'], 'Coleção offline');
+      expect(inventory['volume'], 1);
+      expect(inventory['metadataVersion'], 1);
+      await expectLater(
+        db.request(
+          '$base/batch-series-metadata',
+          body: {
+            'operationId': '22222222-2222-4222-8222-222222222222',
+            'items': [
+              {
+                'id': 'local-reg-1',
+                'series': 'Outra coleção',
+                'volume': 2,
+                'total': 3,
+                'expectedVersion': 0,
+              },
+            ],
+          },
+        ),
+        throwsA(isA<LibraryFailure>()),
+      );
+      expect(db.pending, before + 1);
+      final inventoryPath =
+          '$base/copies/local-reg-1/inventory/33333333-3333-4333-8333-333333333333';
+      final saved = await db.request(
+        inventoryPath,
         body: {
-          'series': 'Sobrescrita antiga',
-          'volume': 1,
-          'total': 2,
+          'series': 'Coleção revisada',
+          'volume': 2,
+          'total': 3,
           'paid': 0,
           'value': 0,
           'paidCurrency': 'BRL',
@@ -200,68 +180,91 @@ void main() {
           'condition': '',
           'expectedMetadataVersion': 1,
         },
-      ),
-      throwsA(isA<LibraryFailure>()),
-    );
-    expect(db.pending, before + 2);
-  });
-
-  test('pausa mantém a fila gravada e retoma pelo mesmo worker', () async {
-    final db = OfflineLibrary(api, 'paused')..pause();
-    addTearDown(db.dispose);
-    await fill(db);
-    online = true;
-    final queued = db.pending;
-    expect(queued, greaterThan(0));
-    await db.sync();
-    expect(db.pending, queued);
-    expect(sent, isEmpty);
-    db.resume();
-    await db.sync();
-    expect(db.pending, 0);
-    expect(sent, hasLength(queued));
-    final firstClose = db.shutdown();
-    expect(db.shutdown(), same(firstClose));
-    await firstClose;
-  });
-
-  test(
-    'resposta tardia do upload de A não altera B ou apaga a fila de A',
-    () async {
-      final started = Completer<void>();
-      final finish = Completer<void>();
-      final delayed = AcervoApi(
-        'https://test.invalid',
-        MockClient((r) async {
-          started.complete();
-          await finish.future;
-          return http.Response('{}', 200);
-        }),
-        () => 'mock',
-      );
-      final a = OfflineLibrary(delayed, 'a')..pause();
-      await fill(a);
-      final pending = a.pending;
-      a.resume();
-      final upload = a.sync();
-      await started.future.timeout(const Duration(seconds: 3));
-      await a.shutdown();
-      final b = OfflineLibrary(api, 'b')..pause();
-      addTearDown(b.dispose);
-      final repo = RestLibraryRepository(b);
-      final other = (await repo.acervos()).single.id;
-      finish.complete();
-      await upload;
-      expect((await repo.copies(other, null, 0)).items, isEmpty);
+      ) as Map<String, dynamic>;
+      expect(saved['metadataVersion'], 2);
+      final revised = await db.request(
+        '$base/copies/local-reg-1/inventory',
+      ) as Map<String, dynamic>;
+      expect(revised['series'], 'Coleção revisada');
+      expect(revised['metadataVersion'], 2);
       await expectLater(
-        a.request('collection/acervos'),
+        db.request(
+          '$base/copies/local-reg-1/inventory/44444444-4444-4444-8444-444444444444',
+          body: {
+            'series': 'Sobrescrita antiga',
+            'volume': 1,
+            'total': 2,
+            'paid': 0,
+            'value': 0,
+            'paidCurrency': 'BRL',
+            'valueCurrency': 'BRL',
+            'source': '',
+            'date': '',
+            'condition': '',
+            'expectedMetadataVersion': 1,
+          },
+        ),
         throwsA(isA<LibraryFailure>()),
       );
-      a.dispose();
-      final reopened = OfflineLibrary(api, 'a')..pause();
-      addTearDown(reopened.dispose);
-      await reopened.open();
-      expect(reopened.pending, pending);
+      expect(db.pending, before + 2);
+    });
+
+    test('pausa mantém a fila gravada e retoma pelo mesmo worker', () async {
+      final db = OfflineLibrary(api, 'paused')..pause();
+      addTearDown(db.dispose);
+      await fill(db);
+      online = true;
+      final queued = db.pending;
+      expect(queued, greaterThan(0));
+      await db.sync();
+      expect(db.pending, queued);
+      expect(sent, isEmpty);
+      db.resume();
+      await db.sync();
+      expect(db.pending, 0);
+      expect(sent, hasLength(queued));
+      final firstClose = db.shutdown();
+      expect(db.shutdown(), same(firstClose));
+      await firstClose;
+    });
+
+    test(
+      'resposta tardia do upload de A não altera B ou apaga a fila de A',
+      () async {
+        final started = Completer<void>();
+        final finish = Completer<void>();
+        final delayed = AcervoApi(
+          'https://test.invalid',
+          MockClient((r) async {
+            started.complete();
+            await finish.future;
+            return http.Response('{}', 200);
+          }),
+          () => 'mock',
+        );
+        final a = OfflineLibrary(delayed, 'a')..pause();
+        await fill(a);
+        final pending = a.pending;
+        a.resume();
+        final upload = a.sync();
+        await started.future.timeout(const Duration(seconds: 3));
+        await a.shutdown();
+        final b = OfflineLibrary(api, 'b')..pause();
+        addTearDown(b.dispose);
+        final repo = RestLibraryRepository(b);
+        final other = (await repo.acervos()).single.id;
+        finish.complete();
+        await upload;
+        expect((await repo.copies(other, null, 0)).items, isEmpty);
+        await expectLater(
+          a.request('collection/acervos'),
+          throwsA(isA<LibraryFailure>()),
+        );
+        a.dispose();
+        final reopened = OfflineLibrary(api, 'a')..pause();
+        addTearDown(reopened.dispose);
+        await reopened.open();
+        expect(reopened.pending, pending);
     },
   );
   test(
