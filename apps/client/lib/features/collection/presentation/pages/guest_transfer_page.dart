@@ -167,7 +167,8 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
           'Possíveis correspondências não serão descartadas: cada exemplar físico '
           'será preservado separadamente. A origem local continua intacta; '
           'localização, conservação e inventário selecionados serão copiados '
-          'para o acervo da conta.'
+          'para o acervo da conta. Capas pessoais permanecem neste dispositivo; '
+          'capas compartilhadas do catálogo não serão alteradas.'
           '${matchReview.isEmpty ? '' : '\n\nCandidatos encontrados para revisão:\n$matchReview'}',
         ),
         actions: [
