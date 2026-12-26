@@ -150,3 +150,22 @@ A Rodada 1 foi iniciada na branch `feature/library-parity-contract`. Nenhuma alt
 ### Estado da rodada
 
 **Rodada 1 avançou, mas ainda não está concluída.** Foram alinhados busca, filtro de estante, ordenação e projeção de metadados da série; foram adicionados testes de integração para a resposta da listagem e testes do controlador remoto. A identidade canônica ainda não pode ser atribuída a um novo cadastro visitante sem uma fonte interna confiável, pois os provedores ISBN retornam metadados editoriais externos, não o UUID de `catalog.works`. O comportamento seguro é preservar `workId` quando conhecido e manter a série manual separada quando não conhecido. Ainda faltam a matriz completa dos dois adaptadores, a validação de sincronização sem perda/duplicação e CI verde no HEAD atual. A Rodada 2 permanece bloqueada até essas validações.
+
+
+## 9. Rodada sequencial — correções de preservação e contrato de incorporação
+
+Na revisão dos caminhos de mutação local foram encontrados dois construtores de `GuestCopy` que não copiavam `workId`: atualização em lote de metadados de série e atualização de conservação. Ambos foram corrigidos para preservar a identidade da obra, além dos demais campos já preservados.
+
+- [x] Testes de regressão confirmam que série e conservação não apagam `workId`.
+- [x] Teste confirma que movimentação, lixeira e restauração mantêm a identidade do exemplar.
+- [x] Teste do formulário compartilhado verifica o mesmo payload de edição nos modos visitante e conectado, inclusive `workId`.
+- [x] Novo método local atribui `workId` somente a partir de uma edição escolhida no catálogo interno; valida todos os IDs antes de gravar e rejeita identidade conflitante sem alterar o snapshot.
+- [x] Fluxo de incorporação valida conflito entre identidade já conhecida e edição selecionada; após incorporação confirmada, grava o `workId` retornado pela edição interna no snapshot visitante.
+- [x] Teste de integração da API garante que a prévia não grava exemplares e que uma origem já incorporada não pode ser reassociada silenciosamente a outra edição.
+- [x] Repetição da incorporação continua idempotente; a origem local não é apagada pelo fluxo.
+
+### Limites que permanecem explícitos
+
+Os provedores externos de ISBN continuam sem autoridade para emitir o UUID interno de `catalog.works`. Um cadastro visitante feito apenas com ISBN/metadados externos permanece sem `workId` até que o usuário associe uma edição do catálogo interno (por exemplo, na incorporação). Não há inferência por título/autor/ISBN e nenhuma identidade conflitante é sobrescrita.
+
+A matriz de operações e a revisão de sincronização ainda precisam ser validadas em CI no HEAD atualizado. Os testes existentes cobrem operações locais e rotas autenticadas em suítes separadas; isso ainda não equivale a um contrato parametrizado único executado contra ambos os adaptadores. A paridade funcional, portanto, não está declarada como concluída.
