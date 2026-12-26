@@ -267,8 +267,13 @@ class GuestLibrary {
         'Local: ${_collections(box).firstWhere((c) => c.id == target).name} · ${location.trim().isEmpty ? "Sem estante" : location.trim()}',
     ];
     final updated = changes.isEmpty ? meta : meta.record(changes.join(' • '));
-    final localEditionId = previous?.localEditionId ??
-        (id == null ? const Uuid().v4() : null);
+    final sameLocalIdentity =
+        previous != null &&
+        previous.title.trim().toLowerCase() == title.trim().toLowerCase() &&
+        previous.author.trim().toLowerCase() == author.trim().toLowerCase();
+    final localEditionId = sameLocalIdentity
+        ? previous.localEditionId
+        : (id == null ? const Uuid().v4() : null);
     GuestCopy build() => GuestCopy(
       inventory: updated,
       workId: workId ?? previous?.workId,
