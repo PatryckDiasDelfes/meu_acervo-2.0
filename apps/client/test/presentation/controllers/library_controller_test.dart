@@ -116,10 +116,10 @@ void main() {
       await controller.select(acervo);
 
       expect(controller.visibleGroups, hasLength(2));
-      expect(
-        controller.visibleGroups.map((group) => group.single.edition.id),
-        ['edition-one', 'edition-two'],
-      );
+      expect(controller.visibleGroups.map((group) => group.single.edition.id), [
+        'edition-one',
+        'edition-two',
+      ]);
     },
   );
 
