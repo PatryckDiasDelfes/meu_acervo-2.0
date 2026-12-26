@@ -481,6 +481,8 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
         candidate.title && candidate.copyId,
       ),
     ));
+    assert.equal((await request(`${otherAcervo}/copies`, two)).body.items.length, 1,
+      'a prévia não pode gravar exemplares');
     const imported = await request(`${otherAcervo}/transfer/merge`, two, file.body);
     assert.equal(imported.body.newItems, 3);
     assert.equal(imported.body.existingItems, 0);
@@ -501,7 +503,15 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal(repeated.body.existingItems, 3);
     assert.equal(repeated.body.possibleMatches, 0);
     assert.deepEqual(repeated.body.possibleMatchItems, []);
+    const conflictingFile = structuredClone(file.body);
+    conflictingFile.items[0].editionId = catalog.body.items[1].id;
+    assert.equal(
+      (await request(`${otherAcervo}/transfer/merge`, two, conflictingFile)).status,
+      409,
+      'uma origem já incorporada não pode ser reassociada silenciosamente a outra edição',
+    );
     const importedCopies = (await request(`${otherAcervo}/copies`, two)).body.items;
+    assert.equal(importedCopies.length, 4);
     assert.equal(importedCopies.length, 4);
     let importedInventory;
     let importedHistoryCopyId;
