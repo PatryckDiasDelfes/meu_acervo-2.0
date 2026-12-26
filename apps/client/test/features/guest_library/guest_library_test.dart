@@ -445,7 +445,7 @@ void main() {
       copies = await library.load();
       expect(copies.first.workId, 'work-catalog-1');
       expect(copies.last.workId, isNull);
-        expect(copies, hasLength(2));
+      expect(copies, hasLength(2));
     },
   );
 
