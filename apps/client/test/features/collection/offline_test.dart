@@ -161,6 +161,49 @@ void main() {
       throwsA(isA<LibraryFailure>()),
     );
     expect(db.pending, before + 1);
+    final inventoryPath = '$base/copies/local-reg-1/inventory/33333333-3333-4333-8333-333333333333';
+    final saved = await db.request(
+      inventoryPath,
+      body: {
+        'series': 'Coleção revisada',
+        'volume': 2,
+        'total': 3,
+        'paid': 0,
+        'value': 0,
+        'paidCurrency': 'BRL',
+        'valueCurrency': 'BRL',
+        'source': '',
+        'date': '',
+        'condition': '',
+        'expectedMetadataVersion': 1,
+      },
+    ) as Map<String, dynamic>;
+    expect(saved['metadataVersion'], 2);
+    final revised = await db.request(
+      '$base/copies/local-reg-1/inventory',
+    ) as Map<String, dynamic>;
+    expect(revised['series'], 'Coleção revisada');
+    expect(revised['metadataVersion'], 2);
+    await expectLater(
+      db.request(
+        '$base/copies/local-reg-1/inventory/44444444-4444-4444-8444-444444444444',
+        body: {
+          'series': 'Sobrescrita antiga',
+          'volume': 1,
+          'total': 2,
+          'paid': 0,
+          'value': 0,
+          'paidCurrency': 'BRL',
+          'valueCurrency': 'BRL',
+          'source': '',
+          'date': '',
+          'condition': '',
+          'expectedMetadataVersion': 1,
+        },
+      ),
+      throwsA(isA<LibraryFailure>()),
+    );
+    expect(db.pending, before + 2);
   });
 
   test('pausa mantém a fila gravada e retoma pelo mesmo worker', () async {
