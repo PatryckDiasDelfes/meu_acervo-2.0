@@ -234,11 +234,33 @@ export class CollectionService {
         [copy, acervo],
       );
       if (!found.rowCount) throw new NotFoundException('Exemplar não encontrado.');
+      const metadata = await db.query<{ series: string; volume: number; total: number; version: number }>(
+        'select series,volume,total,version from collection.copy_series_metadata where copy_id=$1 and owner_id=$2 for update',
+        [copy, owner],
+      );
+      const currentMetadata = metadata.rows[0];
+      const currentVersion = Number(currentMetadata?.version ?? 0);
       const prior = await db.query('select copy_id from collection.acquisition_history where id=$1', [id]);
       if (prior.rowCount) {
         if (prior.rows[0].copy_id !== copy.toLowerCase()) throw new ConflictException('Registro em uso.');
-        return { id };
+        return { id, metadataVersion: currentVersion };
       }
+      const expectedVersion = input.expectedMetadataVersion ?? 0;
+      if (expectedVersion !== currentVersion) {
+        throw new ConflictException({
+          message: 'Os metadados da série mudaram em outro aparelho. Atualize o exemplar antes de salvar.',
+          current: {
+            series: currentMetadata?.series ?? '',
+            volume: Number(currentMetadata?.volume ?? 0),
+            total: Number(currentMetadata?.total ?? 0),
+            version: currentVersion,
+          },
+        });
+      }
+      const seriesChanged =
+        (currentMetadata?.series ?? '') !== series ||
+        Number(currentMetadata?.volume ?? 0) !== volume ||
+        Number(currentMetadata?.total ?? 0) !== total;
       await db.query(
         `insert into collection.acquisition_history(id,owner_id,copy_id,series,volume,total,paid_value,origin,acquired_at,currency)
         values($1,$2,$3,$4,$5,$6,$7::numeric/100,$8,$9,
@@ -257,7 +279,19 @@ export class CollectionService {
             where copy_id=$3 and status='ok' order by queried_at desc limit 1),'BRL'))`,
         [id, owner, copy, value, valueCurrency],
       );
-      return { id };
+      let metadataVersion = currentVersion;
+      if (seriesChanged) {
+        const savedMetadata = await db.query<{ version: number }>(
+          `insert into collection.copy_series_metadata(copy_id,owner_id,series,volume,total,version)
+           values($1,$2,$3,$4,$5,1)
+           on conflict(copy_id) do update set series=excluded.series,volume=excluded.volume,total=excluded.total,
+             version=collection.copy_series_metadata.version+1,updated_at=now()
+           returning version`,
+          [copy, owner, series, volume, total],
+        );
+        metadataVersion = Number(savedMetadata.rows[0].version);
+      }
+      return { id, metadataVersion };
     });
   }
 
