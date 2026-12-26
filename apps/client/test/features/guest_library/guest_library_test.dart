@@ -82,8 +82,14 @@ void main() {
       );
       expect(previous, {for (final copy in saved) copy.id: ''});
       final conditioned = await library.load();
-      expect(conditioned.map((copy) => copy.condition), everyElement('Muito bom'));
-      expect(conditioned.map((copy) => copy.workId), everyElement('work-condition-test'));
+      expect(
+        conditioned.map((copy) => copy.condition),
+        everyElement('Muito bom'),
+      );
+      expect(
+        conditioned.map((copy) => copy.workId),
+        everyElement('work-condition-test'),
+      );
 
       await expectLater(
         library.setCopyConditions(
@@ -400,8 +406,10 @@ void main() {
     final copyId = saved.single.id;
     await library.remove(copyId);
     expect(await library.load(), isEmpty);
-    expect((await library.trash(defaultGuestCollection.id)).single.workId,
-        'work-trash-test');
+    expect(
+      (await library.trash(defaultGuestCollection.id)).single.workId,
+      'work-trash-test',
+    );
     await library.restore(defaultGuestCollection.id, copyId);
     final restored = await library.load();
     expect(restored, hasLength(1));
@@ -409,8 +417,10 @@ void main() {
     expect(restored.single.workId, 'work-trash-test');
   });
 
-  test('atribui workId apenas pela edição interna e rejeita conflito sem perda', () async {
-    final library = GuestLibrary.local();
+  test(
+    'atribui workId apenas pela edição interna e rejeita conflito sem perda',
+    () async {
+      final library = GuestLibrary.local();
     final saved = await library.save(
       title: 'Livro local',
       author: 'Autora',
@@ -435,8 +445,9 @@ void main() {
     copies = await library.load();
     expect(copies.first.workId, 'work-catalog-1');
     expect(copies.last.workId, isNull);
-    expect(copies, hasLength(2));
-  });
+      expect(copies, hasLength(2));
+    },
+  );
 
   test('persiste workId canônico sem quebrar snapshots antigos', () async {
     final library = GuestLibrary.local();
