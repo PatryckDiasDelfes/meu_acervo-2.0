@@ -361,9 +361,29 @@ extension _OfflineCommands on OfflineLibrary {
         if (copy == null || copy['collection'] != parts[2]) {
           throw const LibraryFailure('Atualize o exemplar.');
         }
+        final previousInventory = copy['inventory'] as _Row? ?? {};
+        final currentMetadataVersion =
+            previousInventory['metadataVersion'] as int? ?? 0;
+        final expectedMetadataVersion =
+            body['expectedMetadataVersion'] as int? ?? 0;
+        if (expectedMetadataVersion != currentMetadataVersion) {
+          throw const LibraryFailure(
+            'Os metadados da série mudaram. Atualize o exemplar.',
+            statusCode: 409,
+          );
+        }
+        final seriesChanged =
+            (previousInventory['series'] ?? '') != body['series'] ||
+            (previousInventory['volume'] ?? 0) != body['volume'] ||
+            (previousInventory['total'] ?? 0) != body['total'];
+        final nextMetadataVersion =
+            currentMetadataVersion + (seriesChanged ? 1 : 0);
+        final savedInventory = Map<String, dynamic>.from(body)
+          ..remove('expectedMetadataVersion')
+          ..['metadataVersion'] = nextMetadataVersion;
         _copies[parts[4]] = {
           ...copy,
-          'inventory': body,
+          'inventory': savedInventory,
           'events': [
             {
               'day': DateTime.now().toIso8601String(),
@@ -378,6 +398,7 @@ extension _OfflineCommands on OfflineLibrary {
             ...?copy['events'] as List?,
           ],
         };
+        result = {'id': parts.last, 'metadataVersion': nextMetadataVersion};
       } else if (parts.length == 7 && parts[5] == 'destination') {
         final copy = _copies[parts[4]];
         if (copy == null || copy['collection'] != parts[2]) {
