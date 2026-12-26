@@ -33,6 +33,7 @@ void main() {
       workId: 'work-move-test',
     );
     expect(copies.map((c) => c.id).toSet(), hasLength(2));
+    expect(copies.map((c) => c.localEditionId).toSet(), hasLength(1));
     final first = copies.first;
     await expectLater(
       library.save(
@@ -59,6 +60,7 @@ void main() {
     expect(moved.location, 'A');
     expect(moved.condition, 'Bom');
     expect(moved.workId, 'work-move-test');
+    expect(moved.localEditionId, copies.last.localEditionId);
   });
 
   test(
