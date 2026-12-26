@@ -148,6 +148,12 @@ void main() {
       expect(updated.inventory.source, 'Livraria');
       expect(updated.inventory.date, '2026-12-01');
       expect(updated.inventory.history, beforeEvents);
+      await library.setCopyConditions(defaultGuestCollection.id, {
+        original.id: 'Muito bom',
+      });
+      updated = (await library.load()).single;
+      expect(updated.metadataVersion, 1);
+      expect(updated.workId, 'work-series-test');
       await library.save(
         id: original.id,
         title: original.title,
