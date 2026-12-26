@@ -51,6 +51,11 @@ class GuestCopy {
     editionId: id,
   );
 
+  String get groupingKey => LibraryGrouping.guestEditionKey(
+    isbn: isbn,
+    copyId: id,
+  );
+
   factory GuestCopy.fromJson(Map<String, dynamic> row) => GuestCopy(
     inventory: Inventory.fromJson(row['inventory'] ?? {}),
     workId: row['workId'] as String?,
