@@ -79,6 +79,7 @@ class ConnectedBookEditController {
       shelves: names,
       book: GuestCopy(
         id: copy.id,
+        workId: edition.workId,
         title: edition.title,
         author: edition.author ?? '',
         isbn: edition.isbn ?? '',
