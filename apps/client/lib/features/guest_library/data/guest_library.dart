@@ -288,6 +288,55 @@ class GuestLibrary {
     return source;
   });
 
+  /// Applies canonical work IDs only when they came from a selected internal
+  /// catalog edition. Existing conflicting identities are never overwritten.
+  Future<void> assignCanonicalWorkIds(
+    String collection,
+    Map<String, String> assignments,
+  ) => _write((box) async {
+    if (assignments.isEmpty) return;
+    if (assignments.length > 1000 ||
+        assignments.values.any((id) => id.trim().isEmpty)) {
+      throw ArgumentError('Identidade de obra inválida.');
+    }
+    final copies = _read(box, collection);
+    final byId = {for (final copy in copies) copy.id: copy};
+    for (final entry in assignments.entries) {
+      final copy = byId[entry.key];
+      if (copy == null) throw StateError('O exemplar local não existe mais.');
+      final current = copy.workId?.trim();
+      if (current != null &&
+          current.isNotEmpty &&
+          current.toLowerCase() != entry.value.trim().toLowerCase()) {
+        throw StateError('O exemplar já possui outra identidade de obra.');
+      }
+    }
+    var changed = false;
+    final updated = [
+      for (final copy in copies)
+        if (!assignments.containsKey(copy.id) ||
+            copy.workId?.trim().toLowerCase() ==
+                assignments[copy.id]!.trim().toLowerCase())
+          copy
+        else
+          GuestCopy(
+            id: copy.id,
+            workId: assignments[copy.id]!.trim(),
+            title: copy.title,
+            author: copy.author,
+            location: copy.location,
+            inventory: copy.inventory,
+            isbn: copy.isbn,
+            publisher: copy.publisher,
+            editionLabel: copy.editionLabel,
+            condition: copy.condition,
+            metadataVersion: copy.metadataVersion,
+          ),
+    ];
+    changed = updated.any((copy) => !identical(copy, byId[copy.id]));
+    if (changed) await box.put(collection, await _encodeAsync(updated));
+  });
+
   Future<Map<String, Map<String, dynamic>>> setCopySeriesMetadata(
     String collection,
     Map<String, Map<String, dynamic>> metadata, {
