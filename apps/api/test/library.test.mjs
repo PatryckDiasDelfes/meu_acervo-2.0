@@ -233,7 +233,7 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal((await request(`${acervo}/shelves/${secondShelf}/name`,two,{name:'Outra'})).status,404);
     assert.equal((await request(`${acervo}/shelves/${secondShelf}/name`,one,{name:'Estante B'})).status,200);
     const inventory = `${acervo}/copies/${copy}/inventory`;
-    const record = { series:'Teste',volume:1,total:4,condition:'Bom',paid:2999,value:4500,source:'Loja',date:'2025-02-02' };
+    const record = { series:'Teste',volume:1,total:4,condition:'Bom',paid:2999,value:4500,source:'Loja',date:'2025-02-02',expectedMetadataVersion:0 };
     const recordPath = `${inventory}/${randomUUID()}`;
     assert.equal((await request(recordPath,two,record)).status,404);
     assert.equal((await request(recordPath,one,record)).status,200);
@@ -243,7 +243,7 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal(saved.body.paid,2999);
     assert.equal(saved.body.value,4500);
     assert.equal(saved.body.paidCurrency,'BRL');
-    const USDRecord = { ...record, paidCurrency:'USD', valueCurrency:'BRL' };
+    const USDRecord = { ...record, expectedMetadataVersion:1, paidCurrency:'USD', valueCurrency:'BRL' };
     assert.equal((await request(`${inventory}/${randomUUID()}`,one,{...USDRecord,paidCurrency:'EUR'})).status,400);
     assert.equal((await request(`${inventory}/${randomUUID()}`,one,USDRecord)).status,200);
     const withCurrency = (await request(inventory,one)).body;
@@ -260,7 +260,7 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     const seriesItems = [];
     for (let index = 0; index < seriesTargets.length; index++) {
       const current = await request(`${acervo}/copies/${seriesTargets[index].id}/inventory`,one);
-      seriesBefore.push({ paid: current.body.paid, events: current.body.events.length });
+      seriesBefore.push({ paid: current.body.paid, events: current.body.events.length, metadataVersion: current.body.metadataVersion ?? 0 });
       seriesItems.push({
         id: seriesTargets[index].id,
         series: 'Coleção revisada',
@@ -281,7 +281,7 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       assert.equal(current.body.series,'Coleção revisada');
       assert.equal(current.body.volume,index + 1);
       assert.equal(current.body.total,4);
-      assert.equal(current.body.metadataVersion,1);
+      assert.equal(current.body.metadataVersion,seriesBefore[index].metadataVersion + 1);
       assert.equal(current.body.paid,seriesBefore[index].paid);
       assert.equal(current.body.events.length,seriesBefore[index].events);
     }
@@ -300,9 +300,17 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     for (const item of seriesItems) {
       const synced = seriesSync.body.items.find(row => row.id === item.id);
       assert.equal(synced.inventory.series,'Coleção revisada');
-      assert.equal(synced.inventory.metadataVersion,1);
+      assert.equal(synced.inventory.metadataVersion,seriesBefore[seriesItems.findIndex(item => item.id === synced.id)].metadataVersion + 1);
     }
-    assert.equal((await request(`${inventory}/${randomUUID()}`,one,{...record,condition:'Ótimo'})).status,200);
+    const beforeConditionEdit = (await request(inventory,one)).body;
+    assert.equal((await request(`${inventory}/${randomUUID()}`,one,{
+      ...record,
+      series: beforeConditionEdit.series,
+      volume: beforeConditionEdit.volume,
+      total: beforeConditionEdit.total,
+      expectedMetadataVersion: beforeConditionEdit.metadataVersion,
+      condition:'Ótimo',
+    })).status,200);
     assert.equal((await request(inventory,one)).body.paidCurrency,'USD');
     assert.equal((await request(inventory,two)).status,404);
     const selectedForCondition = copies.body.items.slice(0,2);
