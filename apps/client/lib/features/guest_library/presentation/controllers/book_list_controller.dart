@@ -163,10 +163,10 @@ class BookListController implements Organizer {
       _readingSource = copies;
       _readingIds = {};
       for (final candidate in copies ?? const <GuestCopy>[]) {
-        _readingIds.putIfAbsent(candidate.editionKey, () => candidate.id);
+        _readingIds.putIfAbsent(candidate.groupingKey, () => candidate.id);
       }
     }
-    return _readingIds[copy.editionKey] ?? copy.id;
+    return _readingIds[copy.groupingKey] ?? copy.id;
   }
 
   bool get canEdit => !busy && copies != null;
@@ -254,7 +254,7 @@ class BookListController implements Organizer {
       return LibraryGrouping.key(
         workId: copy.workId,
         series: copy.inventory.series,
-        editionId: editionKey,
+        editionId: copy.groupingKey,
       );
     });
     _groups = {
@@ -302,7 +302,7 @@ class BookListController implements Organizer {
     return titles
         .map((item) {
           final (book, title) = item;
-          final key = book.editionKey;
+          final key = book.groupingKey;
           return (
             book,
             key,
