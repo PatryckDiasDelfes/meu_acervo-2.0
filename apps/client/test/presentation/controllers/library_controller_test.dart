@@ -83,6 +83,38 @@ void main() {
     ).called(1);
   });
 
+  test('mantém edições catalográficas distintas mesmo com ISBN igual', () async {
+    final repository = MockLibraryRepository();
+    final controller = LibraryController(repository, accountId: 'account');
+    addTearDown(controller.dispose);
+    const acervo = Acervo(id: 'a', name: 'Estante');
+    Copy copy(String editionId, String copyId) => Copy(
+      id: copyId,
+      ordinal: 1,
+      quantity: 1,
+      edition: Edition(
+        id: editionId,
+        title: 'Mesmo título',
+        author: 'Mesma autora',
+        isbn: '9780000000000',
+        category: Category.book,
+        label: 'Edição',
+        workId: 'work-same',
+      ),
+    );
+    when(repository.copies('a', null, 0)).thenAnswer(
+      (_) async => LibraryPage(
+        items: [copy('edition-one', 'copy-one'), copy('edition-two', 'copy-two')],
+      ),
+    );
+
+    await controller.select(acervo);
+
+    expect(controller.visibleGroups, hasLength(2));
+    expect(controller.visibleGroups.map((group) => group.single.edition.id),
+        ['edition-one', 'edition-two']);
+  });
+
   test('paginação reutiliza grupos intactos e acrescenta exemplares à edição certa', () async {
     final repository = MockLibraryRepository();
     final controller = LibraryController(repository, accountId: 'account');
