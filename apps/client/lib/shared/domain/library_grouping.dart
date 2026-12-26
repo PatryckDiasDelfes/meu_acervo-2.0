@@ -18,6 +18,21 @@ abstract final class LibraryGrouping {
     return 'edition:$editionId';
   }
 
+  /// Safe grouping key for visitor copies. An ISBN is a stable edition
+  /// identity; without one, keep physical copies separate instead of guessing
+  /// that matching titles/authors represent the same edition.
+  static String guestEditionKey({
+    String? isbn,
+    required String copyId,
+  }) {
+    final normalizedIsbn = (isbn ?? '')
+        .replaceAll(RegExp(r'[\\s-]'), '')
+        .toUpperCase();
+    return normalizedIsbn.isNotEmpty
+        ? 'isbn:$normalizedIsbn'
+        : 'copy:$copyId';
+  }
+
   /// Stable edition identity shared by local snapshots and API projections.
   /// ISBN is preferred; without it, use the same normalized title/author pair.
   static String editionKey({
