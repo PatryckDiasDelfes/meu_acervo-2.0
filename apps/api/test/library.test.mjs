@@ -302,6 +302,24 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       assert.equal(synced.inventory.series,'Coleção revisada');
       assert.equal(synced.inventory.metadataVersion,seriesBefore[seriesItems.findIndex(item => item.id === synced.id)].metadataVersion + 1);
     }
+    const beforeFormSeriesEdit = (await request(inventory,one)).body;
+    const formSeriesEdit = {
+      ...record,
+      series: 'Série atualizada pelo formulário',
+      volume: 2,
+      total: 4,
+      expectedMetadataVersion: beforeFormSeriesEdit.metadataVersion,
+    };
+    assert.equal((await request(`${inventory}/${randomUUID()}`,one,formSeriesEdit)).status,200);
+    const afterFormSeriesEdit = (await request(inventory,one)).body;
+    assert.equal(afterFormSeriesEdit.series,'Série atualizada pelo formulário');
+    assert.equal(afterFormSeriesEdit.metadataVersion,beforeFormSeriesEdit.metadataVersion + 1);
+    assert.equal((await request(`${inventory}/${randomUUID()}`,one,{
+      ...formSeriesEdit,
+      series:'Tentativa obsoleta',
+      expectedMetadataVersion:beforeFormSeriesEdit.metadataVersion,
+    })).status,409);
+    assert.equal((await request(inventory,one)).body.series,'Série atualizada pelo formulário');
     const beforeConditionEdit = (await request(inventory,one)).body;
     assert.equal((await request(`${inventory}/${randomUUID()}`,one,{
       ...record,
