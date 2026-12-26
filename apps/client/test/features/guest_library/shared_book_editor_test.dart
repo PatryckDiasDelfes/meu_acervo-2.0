@@ -33,6 +33,7 @@ void main() {
                           author: 'Autora',
                           location: 'Sala',
                           condition: 'Bom',
+                          workId: 'work-shared-editor',
                         ),
                         currentCover: const SizedBox(width: 88, height: 132),
                         saveConnected: connected
@@ -93,6 +94,7 @@ void main() {
       }
       expect(result?.book.condition, 'Ótimo');
       expect(result?.book.location, 'Sala');
+      expect(result?.book.workId, 'work-shared-editor');
     });
   }
 }
