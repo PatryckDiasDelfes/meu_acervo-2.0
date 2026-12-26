@@ -342,6 +342,35 @@ void main() {
     expect((await reopened.load()).single.id, original.single.id);
     expect((await reopened.load(collectionId: added.id)).single.title, 'Outro');
   });
+  test('atribui workId apenas pela edição interna e rejeita conflito sem perda', () async {
+    final library = GuestLibrary.local();
+    final saved = await library.save(
+      title: 'Livro local',
+      author: 'Autora',
+      location: 'Estante A',
+      quantity: 2,
+    );
+    await library.assignCanonicalWorkIds(defaultGuestCollection.id, {
+      saved.first.id: 'work-catalog-1',
+    });
+    var copies = await library.load();
+    expect(copies.first.workId, 'work-catalog-1');
+    expect(copies.last.workId, isNull);
+    expect(copies.first.location, 'Estante A');
+
+    await expectLater(
+      library.assignCanonicalWorkIds(defaultGuestCollection.id, {
+        saved.first.id: 'work-different',
+        saved.last.id: 'work-catalog-2',
+      }),
+      throwsStateError,
+    );
+    copies = await library.load();
+    expect(copies.first.workId, 'work-catalog-1');
+    expect(copies.last.workId, isNull);
+    expect(copies, hasLength(2));
+  });
+
   test('persiste workId canônico sem quebrar snapshots antigos', () async {
     final library = GuestLibrary.local();
     final saved = await library.save(
