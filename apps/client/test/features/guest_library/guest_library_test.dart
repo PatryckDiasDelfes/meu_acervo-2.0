@@ -375,7 +375,7 @@ void main() {
       location: '',
     );
     final box = await Hive.openBox<String>('guest_library');
-    await box.put('snapshot', library.export([saved.single]));
+    await box.put(defaultGuestCollection.id, library.export([saved.single]));
 
     await expectLater(
       library.save(
