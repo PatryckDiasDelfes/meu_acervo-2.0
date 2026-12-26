@@ -46,7 +46,7 @@ export class Portability {
         `select c.id,r.edition_id "editionId",
                 coalesce(nullif(p.payload->>'title',''),w.title) title,
                 coalesce(nullif(p.payload->>'edition',''),e.label) edition,
-                coalesce(nullif(p.payload->>'publisher',''),e.publisher) publisher,
+                coalesce(nullif(p.payload->>'publisher',''),e.publisher,'') publisher,
                 w.category,
                 coalesce(nullif(p.payload->>'author',''),e.author,'') author,
                 coalesce(s.name,nullif(p.payload->>'location',''),'') location,
