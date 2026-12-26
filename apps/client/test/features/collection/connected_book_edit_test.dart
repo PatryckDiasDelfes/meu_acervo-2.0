@@ -56,6 +56,7 @@ void main() {
       ),
     );
     final initial = await editor.load();
+    expect(initial.book.workId, 'work');
     final bytes = [1, 2, 3, 4, 5];
     await editor.save((
       book: initial.book,
@@ -104,6 +105,7 @@ void main() {
       );
       final initial = await editor.load();
       expect(initial.book.location, 'Sala');
+      expect(initial.book.workId, 'work');
 
       await editor.save((
         book: initial.book,
