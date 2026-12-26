@@ -250,6 +250,29 @@ void main() {
       expect(find.text('Sem estante'), findsNWidgets(2));
     },
   );
+  test('não presume mesma edição por título e autor sem ISBN', () {
+    final controller =
+        BookListController(GuestLibrary(() async => throw UnimplementedError()))
+          ..copies = const [
+            GuestCopy(
+              id: 'copy-a',
+              title: 'O mesmo título',
+              author: 'A mesma autora',
+              location: '',
+            ),
+            GuestCopy(
+              id: 'copy-b',
+              title: 'O mesmo título',
+              author: 'A mesma autora',
+              location: '',
+            ),
+          ];
+
+    expect(controller.visible, hasLength(2));
+    controller.setGroupBySeries(true);
+    expect(controller.visible, hasLength(2));
+  });
+
   test('prioriza workId canônico ao agrupar visitante, igual à conta', () {
     final controller =
         BookListController(GuestLibrary(() async => throw UnimplementedError()))
