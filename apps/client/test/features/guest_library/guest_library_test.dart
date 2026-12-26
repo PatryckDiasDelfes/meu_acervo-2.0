@@ -344,6 +344,43 @@ void main() {
     expect((await reopened.load()).single.id, original.single.id);
     expect((await reopened.load(collectionId: added.id)).single.title, 'Outro');
   });
+  test('não move um exemplar se o destino já contém o mesmo ID', () async {
+    final library = GuestLibrary.local();
+    final destination = await library.createCollection('Destino');
+    final saved = await library.save(
+      title: 'Exemplar único',
+      author: 'Autora',
+      location: '',
+    );
+    await library.save(
+      id: saved.single.id,
+      collectionId: defaultGuestCollection.id,
+      destination: destination.id,
+      title: saved.single.title,
+      author: saved.single.author,
+      location: '',
+    );
+    final box = await Hive.openBox<String>('guest_library');
+    await box.put('snapshot', library.export([saved.single]));
+
+    await expectLater(
+      library.save(
+        id: saved.single.id,
+        collectionId: destination.id,
+        destination: defaultGuestCollection.id,
+        title: saved.single.title,
+        author: saved.single.author,
+        location: '',
+      ),
+      throwsStateError,
+    );
+    expect((await library.load()).single.id, saved.single.id);
+    expect(
+      (await library.load(collectionId: destination.id)).single.id,
+      saved.single.id,
+    );
+  });
+
   test('lixeira e restauração preservam identidade e exemplar único', () async {
     final library = GuestLibrary.local();
     final saved = await library.save(
