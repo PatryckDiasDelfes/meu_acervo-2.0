@@ -4105,6 +4105,9 @@
           "total": {
             "type": "number"
           },
+          "expectedMetadataVersion": {
+            "type": "number"
+          },
           "paid": {
             "type": "number"
           },
@@ -4133,9 +4136,6 @@
           },
           "date": {
             "type": "string"
-          },
-          "expectedMetadataVersion": {
-            "type": "number"
           }
         },
         "required": [
