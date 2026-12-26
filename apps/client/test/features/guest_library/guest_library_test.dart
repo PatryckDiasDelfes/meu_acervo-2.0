@@ -30,6 +30,7 @@ void main() {
       author: '',
       location: 'Sala',
       quantity: 2,
+      workId: 'work-move-test',
     );
     expect(copies.map((c) => c.id).toSet(), hasLength(2));
     final first = copies.first;
@@ -57,6 +58,7 @@ void main() {
     expect(moved.id, first.id);
     expect(moved.location, 'A');
     expect(moved.condition, 'Bom');
+    expect(moved.workId, 'work-move-test');
   });
 
   test(
@@ -342,6 +344,26 @@ void main() {
     expect((await reopened.load()).single.id, original.single.id);
     expect((await reopened.load(collectionId: added.id)).single.title, 'Outro');
   });
+  test('lixeira e restauração preservam identidade e exemplar único', () async {
+    final library = GuestLibrary.local();
+    final saved = await library.save(
+      title: 'Livro restaurável',
+      author: 'Autora',
+      location: 'Estante A',
+      workId: 'work-trash-test',
+    );
+    final copyId = saved.single.id;
+    await library.remove(copyId);
+    expect(await library.load(), isEmpty);
+    expect((await library.trash(defaultGuestCollection.id)).single.workId,
+        'work-trash-test');
+    await library.restore(defaultGuestCollection.id, copyId);
+    final restored = await library.load();
+    expect(restored, hasLength(1));
+    expect(restored.single.id, copyId);
+    expect(restored.single.workId, 'work-trash-test');
+  });
+
   test('atribui workId apenas pela edição interna e rejeita conflito sem perda', () async {
     final library = GuestLibrary.local();
     final saved = await library.save(
