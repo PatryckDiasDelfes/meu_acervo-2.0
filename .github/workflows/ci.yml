@@ -111,6 +111,9 @@ jobs:
             lib/features/collection/presentation/pages/sync_page.dart \
             test/features/collection/sync_diagnostic_test.dart \
             test/features/collection/connected_book_edit_test.dart \
+  test/features/collection/offline_test.dart \
+  test/presentation/controllers/library_controller_test.dart \
+  lib/features/collection/presentation/pages/guest_transfer_page.dart \
             test/features/settings/book_currency_settings_test.dart \
             lib/features/collection/presentation/widgets/catalog_panel.dart \
             lib/features/contributions/data/datasources/contributions_remote_datasource.dart \
