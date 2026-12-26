@@ -57,10 +57,7 @@ void main() {
       ),
       'local-edition:local-1',
     );
-    expect(
-      LibraryGrouping.guestEditionKey(copyId: 'copy-2'),
-      'copy:copy-2',
-    );
+    expect(LibraryGrouping.guestEditionKey(copyId: 'copy-2'), 'copy:copy-2');
   });
 
   test('agrupa sem fundir ou perder exemplares', () {
