@@ -27,7 +27,7 @@ abstract final class LibraryGrouping {
     required String copyId,
   }) {
     final normalizedIsbn = (isbn ?? '')
-        .replaceAll(RegExp(r'[\\s-]'), '')
+        .replaceAll(RegExp(r'[\s-]'), '')
         .toUpperCase();
     if (normalizedIsbn.isNotEmpty) return 'isbn:$normalizedIsbn';
     final localId = localEditionId?.trim();
