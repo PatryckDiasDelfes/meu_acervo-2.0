@@ -25,6 +25,7 @@ class GuestCopy {
     required this.location,
     this.inventory = const Inventory(),
     this.workId,
+    this.localEditionId,
     this.isbn = '',
     this.publisher = '',
     this.editionLabel = '',
@@ -36,6 +37,8 @@ class GuestCopy {
 
   /// Canonical catalog work identity, when known. Null for legacy/manual rows.
   final String? workId;
+  /// Stable local edition identity shared by copies registered together.
+  final String? localEditionId;
   final String id;
   final String title;
   final String author;
@@ -53,12 +56,14 @@ class GuestCopy {
 
   String get groupingKey => LibraryGrouping.guestEditionKey(
     isbn: isbn,
+    localEditionId: localEditionId,
     copyId: id,
   );
 
   factory GuestCopy.fromJson(Map<String, dynamic> row) => GuestCopy(
     inventory: Inventory.fromJson(row['inventory'] ?? {}),
     workId: row['workId'] as String?,
+    localEditionId: row['localEditionId'] as String?,
     id: row['id'] as String,
     title: row['title'] as String,
     author: row['author'] as String,
@@ -73,6 +78,8 @@ class GuestCopy {
   Map<String, dynamic> toJson() => {
     'inventory': inventory.toJson(),
     if (workId?.trim().isNotEmpty ?? false) 'workId': workId,
+    if (localEditionId?.trim().isNotEmpty ?? false)
+      'localEditionId': localEditionId,
     'id': id,
     'title': title,
     'author': author,
@@ -260,9 +267,12 @@ class GuestLibrary {
         'Local: ${_collections(box).firstWhere((c) => c.id == target).name} · ${location.trim().isEmpty ? "Sem estante" : location.trim()}',
     ];
     final updated = changes.isEmpty ? meta : meta.record(changes.join(' • '));
+    final localEditionId = previous?.localEditionId ??
+        (id == null ? const Uuid().v4() : null);
     GuestCopy build() => GuestCopy(
       inventory: updated,
       workId: workId ?? previous?.workId,
+      localEditionId: localEditionId,
       id: id ?? const Uuid().v4(),
       title: title.trim(),
       author: author.trim(),
@@ -332,6 +342,7 @@ class GuestLibrary {
           GuestCopy(
             id: copy.id,
             workId: assignments[copy.id]!.trim(),
+            localEditionId: copy.localEditionId,
             title: copy.title,
             author: copy.author,
             location: copy.location,
@@ -403,6 +414,7 @@ class GuestLibrary {
       final index = copies.indexWhere((item) => item.id == entry.key);
       copies[index] = GuestCopy(
         workId: copy.workId,
+        localEditionId: copy.localEditionId,
         id: copy.id,
         title: copy.title,
         author: copy.author,
@@ -615,6 +627,7 @@ class GuestLibrary {
         else
           GuestCopy(
             workId: copy.workId,
+            localEditionId: copy.localEditionId,
             id: copy.id,
             title: copy.title,
             author: copy.author,
