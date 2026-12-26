@@ -290,6 +290,24 @@ export class CollectionService {
           [copy, owner, series, volume, total],
         );
         metadataVersion = Number(savedMetadata.rows[0].version);
+        await db.query(
+          `insert into collection.copy_series_metadata_history(
+             copy_id,owner_id,operation_id,version,previous_state,next_state
+           ) values($1,$2,$3,$4,$5::jsonb,$6::jsonb)`,
+          [
+            copy,
+            owner,
+            id,
+            metadataVersion,
+            JSON.stringify({
+              series: currentMetadata?.series ?? '',
+              volume: Number(currentMetadata?.volume ?? 0),
+              total: Number(currentMetadata?.total ?? 0),
+              version: currentVersion,
+            }),
+            JSON.stringify({ series, volume, total, version: metadataVersion }),
+          ],
+        );
       }
       return { id, metadataVersion };
     });
