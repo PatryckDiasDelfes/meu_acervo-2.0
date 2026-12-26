@@ -4872,6 +4872,9 @@
           "edition": {
             "type": "string"
           },
+          "publisher": {
+            "type": "string"
+          },
           "category": {
             "type": "string"
           },
