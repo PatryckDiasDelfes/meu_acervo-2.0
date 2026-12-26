@@ -169,3 +169,25 @@ Na revisão dos caminhos de mutação local foram encontrados dois construtores 
 Os provedores externos de ISBN continuam sem autoridade para emitir o UUID interno de `catalog.works`. Um cadastro visitante feito apenas com ISBN/metadados externos permanece sem `workId` até que o usuário associe uma edição do catálogo interno (por exemplo, na incorporação). Não há inferência por título/autor/ISBN e nenhuma identidade conflitante é sobrescrita.
 
 A matriz de operações e a revisão de sincronização ainda precisam ser validadas em CI no HEAD atualizado. Os testes existentes cobrem operações locais e rotas autenticadas em suítes separadas; isso ainda não equivale a um contrato parametrizado único executado contra ambos os adaptadores. A paridade funcional, portanto, não está declarada como concluída.
+
+
+## 10. Correções adicionais de identidade, inventário e incorporação
+
+A revisão da matriz encontrou outros pontos em que duas representações podiam divergir ou perder metadados:
+
+- [x] O agrupamento autenticado usa o ID real da edição do catálogo, não uma aproximação por ISBN/título/autor.
+- [x] O agrupamento visitante usa ISBN normalizado quando disponível; sem ISBN, cada exemplar permanece isolado até existir identidade confiável. A chave antiga de capa continua separada e retrocompatível.
+- [x] O formulário conectado recebe o `workId` da edição catalográfica ao carregar o exemplar.
+- [x] O formulário de inventário conectado envia a versão esperada dos metadados de série; a API atualiza o registro canônico e o histórico auditável na mesma transação.
+- [x] A edição offline aplica a mesma validação de versão e mantém a operação na fila para sincronização idempotente.
+- [x] Testes cobrem conflito de versão offline, envio da versão pelo datasource e rejeição de atualização remota obsoleta.
+- [x] A incorporação preserva título, autor, rótulo de edição e editora fornecidos no acervo local, sem alterar a edição compartilhada do catálogo; exportação round-trip coberta na integração.
+
+### Pendências de aceite
+
+- [ ] Confirmar CI integral no HEAD atual, incluindo gerador OpenAPI, banco Supabase e integração real da API.
+- [ ] Rever a persistência de capas pessoais na incorporação: as capas locais permanecem no dispositivo e não são descartadas, mas ainda não há uma representação remota por exemplar que permita copiá-las sem sobrescrever uma capa compartilhada do catálogo.
+- [ ] Completar a matriz parametrizada única dos adaptadores Hive e REST para todas as operações; hoje há cobertura complementar em suítes locais, offline, API e Supabase, mas não uma única suíte executada sobre ambos.
+- [ ] Revisão final de RLS, grants, sincronização concorrente e conflito de propriedade única do exemplar.
+
+**Estado:** as correções reduzem riscos concretos de perda de identidade, sobrescrita de metadados e importação incompleta. A paridade total ainda não está homologada. Não mesclar esta PR nem gerar APK antes da conclusão dos itens acima.
