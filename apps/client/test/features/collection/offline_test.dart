@@ -116,7 +116,7 @@ void main() {
   test(
     'edição de série funciona offline, incrementa versão e rejeita estado obsoleto',
     () async {
-    final db = OfflineLibrary(api, 'series-offline')..pause();
+      final db = OfflineLibrary(api, 'series-offline')..pause();
       addTearDown(db.dispose);
       await fill(db);
       final base = 'collection/acervos/$collection';
