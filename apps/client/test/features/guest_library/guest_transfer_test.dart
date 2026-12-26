@@ -17,6 +17,8 @@ void main() {
       title: 'Livro',
       author: 'Autora',
       location: 'Estante',
+      editionLabel: '2ª edição',
+      publisher: 'Editora local',
       inventory: Inventory(paid: 2499, paidCurrency: BookCurrency.usd),
     );
     final httpClient = MockClient((request) async {
@@ -30,6 +32,8 @@ void main() {
             'editionId': 'edicao-remota',
             'title': 'Livro',
             'author': 'Autora',
+            'edition': '2ª edição',
+            'publisher': 'Editora local',
             'location': 'Estante',
             'condition': '',
             'inventory': {
