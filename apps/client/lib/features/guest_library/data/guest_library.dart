@@ -231,6 +231,11 @@ class GuestLibrary {
     final previous = id == null
         ? null
         : source.where((c) => c.id == id).firstOrNull;
+    if (id != null &&
+        target != collectionId &&
+        copies.any((copy) => copy.id == id)) {
+      throw StateError('Exemplar já existe no acervo de destino.');
+    }
     final meta = inventory ?? previous?.inventory ?? const Inventory();
     final changes = [
       if (previous == null ||
