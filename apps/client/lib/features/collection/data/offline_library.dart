@@ -70,7 +70,22 @@ class OfflineLibrary extends ChangeNotifier
   final Future<void> Function(String owner)? schedule;
   LibraryVault? _vault;
 
-  Future<Uint8List?> readCover(String id) async => _vault?.readCover(id);
+  Future<Uint8List?> readCover(String id) async {
+    await open();
+    return _vault?.readCover(id);
+  }
+
+  Future<Uint8List?> pendingCopyCover(String id) async {
+    await open();
+    final path = 'collection/copies/$id/cover';
+    final operation = _queue.lastWhere(
+      (item) => item['path'] == path,
+      orElse: () => const {},
+    );
+    final data = (operation['body'] as Map?)?['data'];
+    return data is String ? compute(base64Decode, data) : null;
+  }
+
   Future<void> storeCover(String id, Uint8List? bytes) async {
     await _vault?.storeCover(id, bytes);
   }
@@ -552,8 +567,7 @@ class OfflineLibrary extends ChangeNotifier
         parts[1] == 'copies' &&
         parts[3] == 'cover' &&
         body != null) {
-      final id = _resolve(parts[2]);
-      return remote.request('collection/copies/$id/cover', body: body);
+      return _queueCover(path, parts[2], body);
     }
 
     final collection =

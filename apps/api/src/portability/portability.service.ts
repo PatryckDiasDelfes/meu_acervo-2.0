@@ -206,7 +206,12 @@ export class Portability {
         }));
       const possibleMatches = possibleMatchItems.length;
 
+      const copyIds: Record<string, string> = {};
       if (!preview) {
+        for (const row of rows) {
+          const copyId = row.originCopyId;
+          if (copyId) copyIds[row.source] = copyId;
+        }
         for (const row of additions) {
           const item = itemsById.get(row.source.toLowerCase());
           if (!item) {
@@ -217,6 +222,7 @@ export class Portability {
 
           const registrationId = randomUUID();
           const copyId = randomUUID();
+          copyIds[row.source] = copyId;
           await db.query(
             `insert into collection.registrations
               (id,acervo_id,edition_id,quantity)
@@ -266,6 +272,7 @@ export class Portability {
         existingItems: rows.length - additions.length,
         possibleMatches,
         possibleMatchItems,
+        ...(!preview ? { copyIds } : {}),
       };
     });
   }

@@ -3270,7 +3270,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CoverInput"
+                "$ref": "#/components/schemas/CopyCoverInput"
               }
             }
           }
@@ -5046,6 +5046,13 @@
       "TransferResult": {
         "type": "object",
         "properties": {
+          "copyIds": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "newItems": {
             "type": "number"
           },
@@ -5704,6 +5711,22 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "CopyCoverInput": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "format": "byte"
+          },
+          "ifMissing": {
+            "type": "boolean",
+            "description": "Preserva a capa individual que já existe."
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "DeletionConfirmation": {

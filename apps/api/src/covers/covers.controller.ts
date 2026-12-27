@@ -1,6 +1,6 @@
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Put, Req, StreamableFile, UseGuards } from '@nestjs/common';
-import { CoverInput } from './dto/cover-input.dto.js';
+import { CoverInput, CopyCoverInput } from './dto/cover-input.dto.js';
 import { Covers } from './covers.service.js';
 import { SupabaseAuthGuard, type AccountRequest } from '../auth/auth.module.js';
 import { productConfig } from '../config/product.js';
@@ -50,7 +50,7 @@ export class CopyCoversController {
   }
 
   @Put()
-  save(@Req() req: AccountRequest, @Param('copy', ParseUUIDPipe) copy: string, @Body() input: CoverInput) {
-    return this.covers.save(req.accountId, copy, input, 'copy');
+  save(@Req() req: AccountRequest, @Param('copy', ParseUUIDPipe) copy: string, @Body() input: CopyCoverInput) {
+    return this.covers.save(req.accountId, copy, input, 'copy', input.ifMissing);
   }
 }

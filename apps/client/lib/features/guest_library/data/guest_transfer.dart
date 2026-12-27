@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
 
@@ -9,6 +10,7 @@ typedef GuestTransferCount = ({
   int newItems,
   int existingItems,
   int possibleMatches,
+  int pendingCovers,
   List<Map<String, dynamic>> possibleMatchItems,
 });
 
@@ -25,6 +27,7 @@ class GuestTransfer {
     List<GuestCopy> copies,
     Map<String, String> editions, {
     required bool preview,
+    Future<Uint8List?> Function(GuestCopy)? readPersonalCover,
   }) async {
     final selected = [
       for (final copy in copies)
@@ -62,6 +65,8 @@ class GuestTransfer {
     var newItems = 0;
     var existingItems = 0;
     var possibleMatches = 0;
+    var pendingCovers = 0;
+    final receivedIds = <String, String>{};
     final possibleMatchItems = <Map<String, dynamic>>[];
     final action = preview ? 'preview' : 'merge';
 
@@ -82,6 +87,15 @@ class GuestTransfer {
           kind: failure.kind,
         );
       }
+      if (result['copyIds'] case final Map ids) {
+        for (final entry in ids.entries) {
+          if (entry.key case final String source) {
+            if (entry.value case final String destinationId) {
+              receivedIds[source.toLowerCase()] = destinationId;
+            }
+          }
+        }
+      }
       newItems += result['newItems'] as int;
       existingItems += result['existingItems'] as int;
       possibleMatches += result['possibleMatches'] as int? ?? 0;
@@ -93,10 +107,39 @@ class GuestTransfer {
       );
     }
 
+    if (!preview && readPersonalCover != null) {
+      var uploadsUnavailable = false;
+      for (final copy in copies) {
+        if (!editions.containsKey(copy.id)) continue;
+        try {
+          final image = await readPersonalCover(copy);
+          if (image == null) continue;
+          final remoteId = receivedIds[copy.id.toLowerCase()];
+          if (uploadsUnavailable || remoteId == null) {
+            pendingCovers++;
+            continue;
+          }
+          await api.request(
+            'collection/copies/$remoteId/cover',
+            body: {'data': base64Encode(image), 'ifMissing': true},
+          );
+        } on LibraryFailure catch (failure) {
+          pendingCovers++;
+          uploadsUnavailable =
+              failure.kind == LibraryFailureKind.network ||
+              failure.kind == LibraryFailureKind.auth ||
+              failure.statusCode == 503;
+        } catch (_) {
+          pendingCovers++;
+        }
+      }
+    }
+
     return (
       newItems: newItems,
       existingItems: existingItems,
       possibleMatches: possibleMatches,
+      pendingCovers: pendingCovers,
       possibleMatchItems: possibleMatchItems,
     );
   }

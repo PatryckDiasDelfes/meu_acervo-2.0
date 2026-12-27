@@ -12,7 +12,13 @@ class RestCoverRepository
         SharedEditionCoverRepository,
         CatalogCoverRepository,
         CopyCoverRepository {
-  RestCoverRepository(this._api, {this.readCover, this.storeCover});
+  RestCoverRepository(
+    this._api, {
+    this.readCover,
+    this.storeCover,
+    this.pendingCopyCover,
+  });
+  final Future<Uint8List?> Function(String)? pendingCopyCover;
   final Future<Uint8List?> Function(String)? readCover;
   final Future<void> Function(String, Uint8List?)? storeCover;
 
@@ -27,9 +33,11 @@ class RestCoverRepository
       _loadPrivate('catalog/editions/$editionId/cover', editionId);
 
   @override
-  Future<Uint8List?> loadCopy(String copyId) => copyId.startsWith('local-')
-      ? Future.value(null)
-      : _loadPrivate('collection/copies/$copyId/cover', 'copy:$copyId');
+  Future<Uint8List?> loadCopy(String copyId) async {
+    final pending = await pendingCopyCover?.call(copyId);
+    if (pending != null || copyId.startsWith('local-')) return pending;
+    return _loadPrivate('collection/copies/$copyId/cover', 'copy:$copyId');
+  }
 
   Future<Uint8List?> _loadPrivate(String path, String cacheKey) async {
     Uint8List? result;

@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class TransferCandidate {
   @ApiProperty() declare copyId: string;
@@ -16,6 +16,9 @@ export class TransferPossibleMatch {
 }
 
 export class TransferResult {
+  @ApiPropertyOptional({ type: 'object', additionalProperties: { type: 'string', format: 'uuid' } })
+  declare copyIds?: Record<string, string>;
+
   @ApiProperty() declare newItems: number;
   @ApiProperty() declare existingItems: number;
   @ApiProperty({

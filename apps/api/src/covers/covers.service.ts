@@ -147,7 +147,7 @@ export class Covers {
     }
   }
 
-  async save(owner: string, id: string, input: CoverInput, target: CoverTarget = 'edition'): Promise<{ saved: boolean }> {
+  async save(owner: string, id: string, input: CoverInput, target: CoverTarget = 'edition', ifMissing = false): Promise<{ saved: boolean }> {
     const source = Buffer.from(input.data,'base64');
     if (!source.length || source.length > productConfig().coverMaxBytes) {
       throw new BadRequestException('A imagem excede o limite de tamanho configurado para capas.');
@@ -167,6 +167,17 @@ export class Covers {
 
     return this.database.asUser(owner, async db => {
       const key = await this.key(db, owner, id, target);
+      if (target === 'copy') {
+        await db.query('select pg_advisory_xact_lock(hashtextextended($1, 9812))', [key]);
+        if (ifMissing) {
+          try {
+            await this.readKey(key);
+            return { saved: false };
+          } catch (error) {
+            if (!(error instanceof NotFoundException)) throw error;
+          }
+        }
+      }
       const directory = process.env.COVERS_DIRECTORY;
       if (directory) {
         const destination = join(directory,key);

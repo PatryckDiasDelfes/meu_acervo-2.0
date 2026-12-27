@@ -165,8 +165,9 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
           'Possíveis correspondências não serão descartadas: cada exemplar físico '
           'será preservado separadamente. A origem local continua intacta; '
           'localização, conservação e inventário selecionados serão copiados '
-          'para o acervo da conta. Capas pessoais permanecem neste dispositivo; '
-          'capas compartilhadas do catálogo não serão alteradas.'
+          'para o acervo da conta. As capas pessoais serão copiadas para a conta '
+          'quando o exemplar ainda não tiver uma capa individual. '
+          'As capas compartilhadas do catálogo serão preservadas.'
           '${matchReview.isEmpty ? '' : '\n\nCandidatos encontrados para revisão:\n$matchReview'}',
         ),
         actions: [
@@ -191,7 +192,12 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
       _copies,
       mapping,
       preview: false,
+      readPersonalCover: widget.library.personalCoverFor,
     );
+    final coverWarning = result.pendingCovers == 0
+        ? ''
+        : ' ${result.pendingCovers} capas continuam só neste dispositivo. '
+              'Repita a incorporação neste acervo para tentar novamente.';
     var localWarning = '';
     try {
       if (canonicalWorks.isNotEmpty) {
@@ -205,7 +211,7 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
       setState(
         () => _message =
             '${result.newItems} incorporados, ${result.existingItems} já existentes. '
-            '${result.possibleMatches} possíveis correspondências foram mantidas separadas.$localWarning',
+            '${result.possibleMatches} possíveis correspondências foram mantidas separadas.$coverWarning$localWarning',
       );
     }
   });

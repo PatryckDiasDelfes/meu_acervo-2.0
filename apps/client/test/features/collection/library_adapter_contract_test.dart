@@ -1,4 +1,10 @@
 import 'dart:io';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:cryptography/cryptography.dart';
+import 'package:drift/native.dart';
+import 'package:meu_acervo/features/collection/data/local/vault.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -10,6 +16,11 @@ import 'package:meu_acervo/features/collection/data/repositories/rest_library_re
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/presentation/controllers/book_list_controller.dart';
 import 'package:uuid/uuid.dart';
+import 'package:meu_acervo/core/money/book_currency.dart';
+import 'package:meu_acervo/features/collection/data/datasources/inventory_record_data_source.dart';
+import 'package:meu_acervo/features/guest_library/data/inventory.dart';
+import 'package:meu_acervo/features/loans/data/datasources/organization_remote_datasource.dart';
+import 'package:meu_acervo/features/loans/data/repositories/rest_organization_repository.dart';
 
 typedef _Adapter = ({
   String source,
@@ -22,6 +33,10 @@ typedef _Adapter = ({
   Future<void> Function(String) restore,
   Future<void> Function() reopen,
   Future<Set<String>> Function(String) search,
+  Future<void> Function(String) createShelf,
+  Future<List<String>> Function() shelves,
+  Future<void> Function(String, Inventory) saveInventory,
+  Future<Inventory> Function(String) readInventory,
 });
 
 Future<_Adapter> _guest() async {
@@ -35,6 +50,25 @@ Future<_Adapter> _guest() async {
     quantity: 2,
   );
   return (
+    createShelf: (name) => library.customizeShelf(destination, null, name),
+    shelves: () => library.shelves(destination),
+    saveInventory: (id, inventory) async {
+      final copy = (await library.load(collectionId: destination))
+          .firstWhere((copy) => copy.id == id);
+      await library.save(
+        collectionId: destination,
+        id: id,
+        title: copy.title,
+        author: copy.author,
+        location: copy.location,
+        condition: copy.condition,
+        inventory: inventory,
+      );
+    },
+    readInventory: (id) async =>
+        (await library.load(collectionId: destination))
+            .firstWhere((copy) => copy.id == id)
+            .inventory,
     source: source,
     destination: destination,
     ids: (collection) async =>
@@ -98,6 +132,27 @@ Future<_Adapter> _account() async {
   );
   await repository.registerCopies(source, 'registro', 'edicao', 2);
   return (
+    createShelf: (name) async {
+      final organization = RestOrganizationRepository(
+        OrganizationRemoteDataSource(db),
+      );
+      await organization.createShelf(destination, const Uuid().v4(), name);
+    },
+    shelves: () async {
+      final organization = RestOrganizationRepository(
+        OrganizationRemoteDataSource(db),
+      );
+      return (await organization.loadShelves(destination))
+          .map((shelf) => shelf.name)
+          .toList();
+    },
+    saveInventory: (id, inventory) async {
+      final record = InventoryRecord(db, destination, id);
+      final existing = await record.load();
+      await record.save(inventory, existing['condition'] as String);
+    },
+    readInventory: (id) async =>
+        Inventory.fromJson(await InventoryRecord(db, destination, id).load()),
     source: source,
     destination: destination,
     ids: (collection) async => (await repository.copies(
@@ -142,6 +197,59 @@ Future<_Adapter> _account() async {
 }
 
 void main() {
+  test(
+    'capa pendente sobrevive à reabertura e sai da fila ao sincronizar',
+    () async {
+      final directory = await Directory.systemTemp.createTemp();
+      Hive.init(directory.path);
+      addTearDown(() async {
+        await Hive.close();
+        await directory.delete(recursive: true);
+      });
+      const copy = '4aacfe07-f934-45c7-9e17-cc7d6129893f';
+      final uploads = <Map<String, dynamic>>[];
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/cover')) {
+          uploads.add(jsonDecode(request.body) as Map<String, dynamic>);
+        }
+        return http.Response('{"saved":true}', 200);
+      });
+      addTearDown(client.close);
+      final api = AcervoApi('https://test.invalid', client, () => 'ficticio');
+      final file = File('${directory.path}/account.sqlite');
+      final key = await AesGcm.with256bits().newSecretKey();
+      final seed = LibraryVault(NativeDatabase(file), key);
+      await seed.write({
+        for (final group in LibraryVault.groups) group: [],
+        'queue': [],
+      });
+      await seed.close();
+      OfflineLibrary open() => OfflineLibrary(
+        api,
+        'cover-contract',
+        background: true,
+        vaultFactory: () async => LibraryVault(NativeDatabase(file), key),
+      )..pause();
+      var db = open();
+      addTearDown(() => db.shutdown());
+      await db.request('collection/copies/$copy/cover', body: {'data': 'AQID'});
+      expect(uploads, isEmpty);
+      expect(await db.pendingCopyCover(copy), [1, 2, 3]);
+      await db.shutdown();
+      db.dispose();
+      db = open();
+      expect(await db.pendingCopyCover(copy), [1, 2, 3]);
+      db.resume();
+      await db.sync();
+      expect(uploads, [
+        {'data': 'AQID'},
+      ]);
+      expect(await db.pendingCopyCover(copy), isNull);
+      expect(db.pending, 0);
+      expect(await db.readCover('copy:$copy'), [1, 2, 3]);
+    },
+  );
+
   for (final entry in {
     'visitante': _guest,
     'conta offline': _account,
@@ -181,7 +289,22 @@ void main() {
         await adapter.archive(first);
         expect(await adapter.ids(adapter.destination), isEmpty);
         await adapter.restore(first);
+        await adapter.createShelf('Estante principal');
+        await adapter.saveInventory(
+          first,
+          const Inventory(
+            paid: 2500,
+            value: 3100,
+            valueCurrency: BookCurrency.usd,
+          ),
+        );
         await adapter.reopen();
+        expect(await adapter.shelves(), ['Estante principal']);
+        final inventory = await adapter.readInventory(first);
+        expect(inventory.paid, 2500);
+        expect(inventory.paidCurrency, BookCurrency.brl);
+        expect(inventory.value, 3100);
+        expect(inventory.valueCurrency, BookCurrency.usd);
         expect(await adapter.ids(adapter.source), [second]);
         expect(await adapter.ids(adapter.destination), [first]);
         expect(await adapter.condition(adapter.destination, first), 'Bom');

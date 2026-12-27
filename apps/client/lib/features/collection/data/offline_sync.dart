@@ -84,6 +84,10 @@ extension _OfflineSync on OfflineLibrary {
         final parts = path.split('/');
         _activeSyncOperation = SyncOperation.fromPath(path);
         _syncStage = _SyncStage.queue;
+        final isCover = _activeSyncOperation == SyncOperation.updateCover;
+        if (isCover) {
+          parts[2] = _resolve(parts[2]);
+        }
         if (parts.length >= 6 && parts[3] == 'copies') {
           parts[4] = _resolve(parts[4]);
         }
@@ -129,6 +133,11 @@ extension _OfflineSync on OfflineLibrary {
           _syncStage = _SyncStage.queue;
           continue;
         }
+        if (isCover && (response is! Map || response['saved'] != true)) {
+          throw const LibraryFailure(
+            'O servidor não confirmou a gravação da capa.',
+          );
+        }
         if (_closed) return;
         await _locked(() async {
           if (_closed) return;
@@ -171,6 +180,10 @@ extension _OfflineSync on OfflineLibrary {
           _queue.removeAt(0);
           try {
             _syncStage = _SyncStage.localStorage;
+            if (isCover) {
+              final image = await compute(base64Decode, body['data'] as String);
+              await storeCover('copy:${parts[2]}', image);
+            }
             await _save(patch);
             if (previous.isNotEmpty) revision++;
           } catch (_) {

@@ -520,6 +520,9 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal(imported.body.existingItems, 0);
     assert.equal(imported.body.possibleMatches, 3);
     assert.equal(imported.body.possibleMatchItems.length, 3);
+    assert.deepEqual(Object.keys(imported.body.copyIds).sort(),
+      file.body.items.map(item => item.id).sort());
+    assert.equal(new Set(Object.values(imported.body.copyIds)).size, 3);
 
     const importingAccount = decodeJwt(two).sub;
     const unrelatedAccount = decodeJwt(one).sub;
@@ -533,6 +536,7 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     const repeated = await request(`${otherAcervo}/transfer/merge`, two, file.body);
     assert.equal(repeated.body.newItems, 0);
     assert.equal(repeated.body.existingItems, 3);
+    assert.deepEqual(repeated.body.copyIds, imported.body.copyIds);
     assert.equal(repeated.body.possibleMatches, 0);
     assert.deepEqual(repeated.body.possibleMatchItems, []);
     const conflictingFile = structuredClone(file.body);
@@ -766,6 +770,9 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       const personalImage = await request(personal, one);
       assert.equal(personalImage.status, 200);
       assert.notDeepEqual(personalImage.body, image.body);
+      assert.deepEqual((await request(personal, one, {data, ifMissing: true})).body,
+        {saved: false});
+      assert.deepEqual((await request(personal, one)).body, personalImage.body);
       assert.equal((await request(sibling, one)).status, 404);
       assert.equal((await request(personal, two)).status, 404);
       assert.equal((await request(personal, two, {data})).status, 404);

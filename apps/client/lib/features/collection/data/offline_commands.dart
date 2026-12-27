@@ -1,6 +1,26 @@
 part of 'offline_library.dart';
 
 extension _OfflineCommands on OfflineLibrary {
+  Future<_Row> _queueCover(String path, String id, _Row body) async {
+    await _locked(() async {
+      if (_closed) throw const LibraryFailure('Conta desconectada.');
+      if (id.startsWith('local-') && !_copies.containsKey(id)) {
+        throw const LibraryFailure('Exemplar indisponível.');
+      }
+      _queue.add({'path': path, 'body': Map.of(body)});
+      try {
+        await _save({});
+      } catch (_) {
+        _queue.removeLast();
+        rethrow;
+      }
+    });
+    _signal();
+    if (!background) unawaited(schedule?.call(owner));
+    _schedule(0);
+    return {'queued': true};
+  }
+
   Future<Map<String, String>> _tagCopies(
     String collection,
     Map<String, String> tags,

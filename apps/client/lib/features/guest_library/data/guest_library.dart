@@ -103,6 +103,11 @@ class GuestLibrary {
   String _coverId(String key) => 'cover-${sha256.convert(utf8.encode(key))}';
   String _coverReference(String id) => 'personal-cover:$id';
 
+  Future<Uint8List?> personalCoverFor(GuestCopy copy) async {
+    final key = (await _open()).get(_coverReference(copy.id));
+    return key == null ? null : cover(key);
+  }
+
   Future<Uint8List?> coverFor(GuestCopy copy) async {
     final personal = (await _open()).get(_coverReference(copy.id));
     return cover(personal ?? copy.editionKey);

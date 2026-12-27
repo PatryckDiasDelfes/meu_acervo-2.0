@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
@@ -11,6 +12,47 @@ import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_transfer.dart';
 
 void main() {
+  test(
+    'retoma o envio da capa pessoal sem permitir substituir outra capa',
+    () async {
+      const copy = GuestCopy(
+        id: 'origem',
+        title: 'Livro',
+        author: '',
+        location: '',
+      );
+      var submissions = 0;
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/cover')) {
+          expect(request.url.path, '/collection/copies/destino/cover');
+          expect(jsonDecode(request.body), {'data': 'AQID', 'ifMissing': true});
+          if (submissions++ == 0) throw http.ClientException('offline');
+          return http.Response('{"saved":false}', 200);
+        }
+        return http.Response(
+          '{"newItems":0,"existingItems":1,"copyIds":{"origem":"destino"}}',
+          200,
+        );
+      });
+      addTearDown(client.close);
+      final transfer = GuestTransfer(
+        AcervoApi('https://api.example.test', client, () => 'token-ficticio'),
+      );
+      Future<GuestTransferCount> send({required bool preview}) => transfer.send(
+        'acervo',
+        [copy],
+        {'origem': 'edicao'},
+        preview: preview,
+        readPersonalCover: (_) async => Uint8List.fromList([1, 2, 3]),
+      );
+      expect((await send(preview: true)).pendingCovers, 0);
+      expect(submissions, 0);
+      expect((await send(preview: false)).pendingCovers, 1);
+      expect((await send(preview: false)).pendingCovers, 0);
+      expect(submissions, 2);
+    },
+  );
+
   test('retoma lotes com os mesmos IDs após perder uma resposta', () async {
     final acknowledged = <String>{};
     final copies = [
