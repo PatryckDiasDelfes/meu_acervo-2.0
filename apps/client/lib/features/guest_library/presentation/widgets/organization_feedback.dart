@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../controllers/organizer.dart';
+import '../../domain/library_organization.dart';
 
 void showOrganizationUndo(
   BuildContext context,

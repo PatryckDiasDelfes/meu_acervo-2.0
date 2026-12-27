@@ -3,7 +3,7 @@ import 'package:meu_acervo/shared/widgets/shelf_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/guest_library.dart';
-import '../controllers/organizer.dart';
+import '../../domain/library_organization.dart';
 import '../widgets/remove_shelf_dialog.dart';
 
 import 'package:meu_acervo/core/errors/library_failure.dart';

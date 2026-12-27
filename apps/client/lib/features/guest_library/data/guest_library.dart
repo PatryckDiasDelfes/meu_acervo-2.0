@@ -7,7 +7,8 @@ import 'package:flutter/foundation.dart' show compute;
 
 import 'inventory.dart';
 
-import 'package:meu_acervo/shared/domain/library_grouping.dart';
+import '../domain/entities/guest_copy.dart';
+import '../domain/library_organization.dart' show destinationShelf;
 
 import 'package:crypto/crypto.dart';
 
@@ -17,84 +18,7 @@ import 'dart:convert';
 import 'package:hive_ce/hive.dart';
 import 'package:uuid/uuid.dart';
 
-class GuestCopy {
-  const GuestCopy({
-    required this.id,
-    required this.title,
-    required this.author,
-    required this.location,
-    this.inventory = const Inventory(),
-    this.workId,
-    this.localEditionId,
-    this.isbn = '',
-    this.publisher = '',
-    this.editionLabel = '',
-    this.condition = '',
-    this.metadataVersion = 0,
-  });
-
-  final Inventory inventory;
-
-  /// Canonical catalog work identity, when known. Null for legacy/manual rows.
-  final String? workId;
-
-  /// Stable local edition identity shared by copies registered together.
-  final String? localEditionId;
-  final String id;
-  final String title;
-  final String author;
-  final String location;
-  final String isbn, publisher, editionLabel;
-  final String condition;
-  final int metadataVersion;
-
-  String get editionKey => LibraryGrouping.editionKey(
-    isbn: isbn,
-    title: title,
-    author: author,
-    editionId: id,
-  );
-
-  String get groupingKey => LibraryGrouping.guestEditionKey(
-    isbn: isbn13(isbn) ?? isbn,
-    localEditionId: localEditionId,
-    copyId: id,
-  );
-
-  factory GuestCopy.fromJson(Map<String, dynamic> row) => GuestCopy(
-    inventory: Inventory.fromJson(row['inventory'] ?? {}),
-    workId: row['workId'] as String?,
-    localEditionId: row['localEditionId'] as String?,
-    id: row['id'] as String,
-    title: row['title'] as String,
-    author: row['author'] as String,
-    isbn: row['isbn'] as String? ?? '',
-    publisher: row['publisher'] as String? ?? '',
-    editionLabel: row['editionLabel'] as String? ?? '',
-    condition: row['condition'] as String? ?? '',
-    metadataVersion: row['metadataVersion'] as int? ?? 0,
-    location: row['location'] as String,
-  );
-
-  Map<String, dynamic> toJson() => {
-    'inventory': inventory.toJson(),
-    if (workId?.trim().isNotEmpty ?? false) 'workId': workId,
-    if (localEditionId?.trim().isNotEmpty ?? false)
-      'localEditionId': localEditionId,
-    'id': id,
-    'title': title,
-    'author': author,
-    'location': location,
-    'isbn': isbn,
-    if (publisher.isNotEmpty) 'publisher': publisher,
-    if (editionLabel.isNotEmpty) 'editionLabel': editionLabel,
-    'condition': condition,
-    'metadataVersion': metadataVersion,
-  };
-}
-
-const defaultGuestCollection = (id: 'snapshot', name: 'Meu Acervo');
-typedef GuestCollection = ({String id, String name});
+export '../domain/entities/guest_copy.dart';
 
 class GuestLibrary {
   GuestLibrary(this._open);
@@ -497,8 +421,12 @@ class GuestLibrary {
     if (to.any((c) => ids.contains(c.id))) {
       throw StateError('Exemplar repetido');
     }
+    final availableShelves = (await shelves(target)).toSet();
     for (final copy in selected) {
-      final location = restoreShelves?[copy.id] ?? shelf;
+      final location = destinationShelf(
+        restoreShelves?[copy.id] ?? shelf,
+        availableShelves,
+      );
       to.add(
         GuestCopy.fromJson({
           ...copy.toJson(),
@@ -608,26 +536,44 @@ class GuestLibrary {
     });
   });
 
-  Future<int> importBooks(String collection, List<GuestCopy> data) =>
-      _write((box) async {
-        final books = _read(box, collection);
-        final ids = {
-          for (final item in _collections(box))
-            for (final c in [
-              ..._read(box, item.id),
-              ..._read(box, 'trash:${item.id}'),
-            ])
-              c.id,
-        };
-        final added = data.where((c) => ids.add(c.id)).toList();
-        if (added.isNotEmpty) {
-          await box.putAll({
-            'backup:$collection': export(books),
-            collection: export([...books, ...added]),
-          });
+  Future<int> importBooks(
+    String collection,
+    List<GuestCopy> data, {
+    Map<String, Uint8List> covers = const {},
+  }) => _write((box) async {
+    final books = _read(box, collection);
+    final ids = {
+      for (final item in _collections(box))
+        for (final c in [
+          ..._read(box, item.id),
+          ..._read(box, 'trash:${item.id}'),
+        ])
+          c.id,
+    };
+    final added = data.where((c) => ids.add(c.id)).toList();
+    if (added.isNotEmpty) {
+      final coverWrites = <String, String>{};
+      for (final book in added) {
+        final image = covers[book.id];
+        if (image == null) continue;
+        final key = 'personal:${sha256.convert(image)}';
+        final storageKey = _coverId(key);
+        if (!box.containsKey(storageKey) &&
+            !coverWrites.containsKey(storageKey)) {
+          coverWrites[storageKey] = base64Encode(image);
         }
-        return added.length;
+        coverWrites[_coverReference(book.id)] = key;
+        _cache.remove(storageKey);
+      }
+      await box.putAll({
+        ...coverWrites,
+        'backup:$collection': export(books),
+        collection: export([...books, ...added]),
       });
+      if (coverWrites.isNotEmpty) coverRevision++;
+    }
+    return added.length;
+  });
   Future<Map<String, String>> setCopyTags(
     String collection,
     Map<String, String> tags, {

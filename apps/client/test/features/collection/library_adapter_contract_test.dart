@@ -21,7 +21,10 @@ import 'package:meu_acervo/features/guest_library/presentation/controllers/book_
 import 'package:uuid/uuid.dart';
 import 'package:meu_acervo/features/catalog/domain/isbn.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/registration_edition.dart';
-import 'package:meu_acervo/features/collection/presentation/controllers/connected_book_registration.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/connected_registration_draft.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/account_inventory.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
+import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
 import 'package:meu_acervo/core/money/book_currency.dart';
 import 'package:meu_acervo/features/collection/data/datasources/inventory_record_data_source.dart';
 import 'package:meu_acervo/features/guest_library/data/inventory.dart';
@@ -129,7 +132,8 @@ Future<_Adapter> _guest() async {
         id: 'Bom',
       }, expected: expected);
     },
-    move: (id) async => library.moveMany(source, destination, {id}, ''),
+    move: (id) async =>
+        library.moveMany(source, destination, {id}, 'Estante inexistente'),
     archive: (id) async => library.remove(id, collectionId: destination),
     restore: (id) => library.restore(destination, id),
     reopen: () async {
@@ -332,7 +336,21 @@ Future<_Adapter> _account({bool authenticated = false}) async {
         },
       );
     },
-    move: (id) => repository.move(source, id, destination),
+    move: (id) async {
+      final controller = LibraryController(repository, accountId: 'contract')
+        ..selected = Acervo(id: source, name: 'Origem');
+      final inventory = AccountInventory(
+        db,
+        RestOrganizationRepository(OrganizationRemoteDataSource(db)),
+        controller,
+      );
+      try {
+        await inventory.load(true);
+        await inventory.moveSelected(destination, {id}, 'Estante inexistente');
+      } finally {
+        controller.dispose();
+      }
+    },
     archive: (id) => archive(id, true),
     restore: (id) => archive(id, false),
     reopen: () async {
@@ -619,10 +637,22 @@ void main() {
       await api.request(editionPath, body: {'data': previousImage});
       final editionCover = await api.request(editionPath, bytes: true);
 
-      final registration = ConnectedBookRegistration(
+      final directory = await Directory.systemTemp.createTemp();
+      Hive.init(directory.path);
+      addTearDown(() async {
+        await Hive.close();
+        await directory.delete(recursive: true);
+      });
+      final store = GuestLibrary.accountDrafts('registro');
+      final draft = await ConnectedRegistrationDraft.prepare(store, acervo, (
+        book: book,
+        cover: cover,
+        quantity: 2,
+        destination: acervo,
+      ));
+      final registration = draft.registration(
         _authenticatedApi(interrupted),
-        (book: book, cover: cover, quantity: 2, destination: acervo),
-        const Uuid().v4(),
+        store,
       );
       expect(await registration.submit(), 1);
       expect(registration.registered, isTrue);
@@ -650,7 +680,25 @@ void main() {
       );
       final newerImage = await personalCover(savedId);
 
-      expect(await registration.submit(), 0);
+      await Hive.close();
+      final reopened = GuestLibrary.accountDrafts('registro');
+      expect(
+        await ConnectedRegistrationDraft.load(
+          GuestLibrary.accountDrafts('outra-conta'),
+        ),
+        isNull,
+      );
+      final restored = (await ConnectedRegistrationDraft.load(reopened))!;
+      expect(restored.operation, draft.operation);
+      expect(restored.details.cover, cover);
+      expect(restored.editionId, edition.id);
+      final retry = restored.registration(
+        _authenticatedApi(interrupted),
+        reopened,
+      );
+      expect(await retry.submit(), 0);
+      await restored.clear(reopened);
+      expect(await ConnectedRegistrationDraft.load(reopened), isNull);
       expect(await newCopies(), unorderedEquals(copies));
       expect(await personalCover(savedId), newerImage);
       expect(
@@ -762,13 +810,10 @@ void main() {
         expect(await adapter.condition(adapter.source, first), 'Bom');
 
         await adapter.move(first);
-        if (entry.key == 'API autenticada') {
-          await adapter.move(first);
-        } else {
-          await expectLater(adapter.move(first), conflict);
-        }
+        await expectLater(adapter.move(first), conflict);
         expect(await adapter.search('livro'), {second});
         expect(await adapter.ids(adapter.destination), [first]);
+        expect(await adapter.location(first), isEmpty);
         expect(await adapter.condition(adapter.destination, first), 'Bom');
 
         await adapter.archive(first);

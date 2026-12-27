@@ -1,5 +1,6 @@
-import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+import 'entities/guest_copy.dart';
 
+/// Organization and inventory operations shared by both library modes.
 abstract interface class Organizer {
   GuestCollection get selected;
   List<GuestCollection> get collections;
@@ -7,6 +8,7 @@ abstract interface class Organizer {
   List<String> get locations;
   bool get canRename;
   int? get limit;
+  Future<List<GuestCopy>> copiesFor(String collection);
   Future<List<String>> shelves(String target);
   Future<void> customize(String target, String? old, String name);
   Future<void> removeShelf(String target, String name);
@@ -36,3 +38,6 @@ typedef OrganizationResult = ({
   String message,
   String undoMessage,
 });
+
+String destinationShelf(String requested, Iterable<String> available) =>
+    available.contains(requested) ? requested : '';

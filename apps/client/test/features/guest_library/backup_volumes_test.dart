@@ -12,6 +12,76 @@ import 'package:meu_acervo/features/guest_library/data/sheet.dart';
 
 void main() {
   test(
+    'backup restaura capas por exemplar sem trocar uma capa existente',
+    () async {
+      final sourceBox = await Hive.openBox<String>(
+        'cover-backup-source',
+        bytes: Uint8List(0),
+      );
+      final targetBox = await Hive.openBox<String>(
+        'cover-backup-target',
+        bytes: Uint8List(0),
+      );
+      addTearDown(sourceBox.close);
+      addTearDown(targetBox.close);
+      final source = GuestLibrary(() async => sourceBox);
+      final target = GuestLibrary(() async => targetBox);
+      final red = Uint8List.fromList(List.filled(300, 64));
+      final blue = Uint8List.fromList(List.filled(300, 128));
+      final copies = await source.save(
+        title: 'Livro',
+        author: '',
+        location: '',
+        quantity: 2,
+        coverBytes: red,
+      );
+      await source.save(
+        id: copies.last.id,
+        title: 'Livro',
+        author: '',
+        location: '',
+        coverBytes: blue,
+      );
+      final volumes = await backupVolumes(
+        await source.load(),
+        byteLimit: 1200,
+        readPersonalCover: source.personalCoverFor,
+      ).toList();
+      expect(volumes, hasLength(2));
+      for (final bytes in volumes) {
+        final preview = previewSheet(('capas.json', bytes));
+        expect(
+          await target.importBooks(
+            'snapshot',
+            preview.books,
+            covers: preview.covers,
+          ),
+          1,
+        );
+      }
+      expect(await target.personalCoverFor(copies.first), red);
+      expect(await target.personalCoverFor(copies.last), blue);
+      await target.save(
+        id: copies.first.id,
+        title: 'Livro',
+        author: '',
+        location: '',
+        coverBytes: blue,
+      );
+      final preview = previewSheet(('capas.json', volumes.first));
+      expect(
+        await target.importBooks(
+          'snapshot',
+          preview.books,
+          covers: preview.covers,
+        ),
+        0,
+      );
+      expect(await target.personalCoverFor(copies.first), blue);
+    },
+  );
+
+  test(
     'backup preserva moedas por valor e restaura registros em BRL',
     () async {
       final bytes = await exportBackup(const [

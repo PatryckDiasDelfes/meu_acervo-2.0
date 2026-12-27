@@ -21,7 +21,7 @@ import 'controllers/book_list_controller.dart';
 import 'pages/book_details_page.dart';
 import 'pages/book_form_page.dart';
 import 'widgets/book_cover.dart';
-import 'controllers/organizer.dart';
+import '../domain/library_organization.dart';
 import 'widgets/organization_feedback.dart';
 
 class GuestLibraryPage extends StatefulWidget {
@@ -280,7 +280,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
     if (_exporting) return;
     _exporting = true;
     try {
-      final message = await saveBackupFiles('meu-acervo-visitante', c.copies!);
+      final message = await saveGuestBackup(widget.library, c.copies!);
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(message)));
@@ -419,7 +419,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
                       c.copies!,
                       collections: c.collections,
                       selected: c.selected.id,
-                      load: (id) => widget.library.load(collectionId: id),
+                      load: c.copiesFor,
                     ),
                   ),
                 ),

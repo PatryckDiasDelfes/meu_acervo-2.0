@@ -8,12 +8,13 @@ import 'guest_library.dart';
 
 const maxBackupBytes = 32000000;
 const maxBackupCopies = 50000;
+const _maxCoverBytes = 4000000;
 
 String backupDigest(List<dynamic> copies) =>
     sha256.convert(utf8.encode(jsonEncode(copies))).toString();
 
-Uint8List? _serialize((List<GuestCopy>, int) input) {
-  final (books, limit) = input;
+Uint8List? _serialize((List<GuestCopy>, int, Map<String, Uint8List>) input) {
+  final (books, limit, covers) = input;
   if (books.length > maxBackupCopies) {
     throw const FormatException('O backup excede 50 mil exemplares.');
   }
@@ -24,6 +25,7 @@ Uint8List? _serialize((List<GuestCopy>, int) input) {
   for (var i = 0; i < books.length; i += 500) {
     final rows = books.skip(i).take(500).map((b) {
       final v = b.inventory;
+      final cover = covers[b.id];
       return [
         b.id,
         b.title,
@@ -41,15 +43,19 @@ Uint8List? _serialize((List<GuestCopy>, int) input) {
         v.history,
         if (v.paidCurrency.code != 'BRL' ||
             v.valueCurrency.code != 'BRL' ||
+            cover != null ||
             b.publisher.isNotEmpty ||
             b.editionLabel.isNotEmpty) ...[
           v.paidCurrency.code,
           v.valueCurrency.code,
         ],
-        if (b.publisher.isNotEmpty || b.editionLabel.isNotEmpty) ...[
+        if (cover != null ||
+            b.publisher.isNotEmpty ||
+            b.editionLabel.isNotEmpty) ...[
           b.publisher,
           b.editionLabel,
         ],
+        if (cover != null) base64Encode(cover),
       ];
     }).toList();
     final payload = jsonEncode(rows);
@@ -60,7 +66,7 @@ Uint8List? _serialize((List<GuestCopy>, int) input) {
   final bytes = utf8.encode(
     jsonEncode({
       'format': 'meu-acervo-visitante',
-      'version': 2,
+      'version': covers.isEmpty ? 2 : 3,
       'count': books.length,
       'blocks': blocks,
     }),
@@ -71,7 +77,11 @@ Uint8List? _serialize((List<GuestCopy>, int) input) {
 String _hash(int index, String payload) =>
     sha256.convert(utf8.encode('$index|$payload')).toString();
 
-typedef ImportPreview = ({List<GuestCopy> books, int rejected});
+typedef ImportPreview = ({
+  List<GuestCopy> books,
+  int rejected,
+  Map<String, Uint8List> covers,
+});
 
 ImportPreview decodeBlocks(Map<String, dynamic> doc) {
   const invalid = FormatException('Backup inválido ou incompleto.');
@@ -86,6 +96,7 @@ ImportPreview decodeBlocks(Map<String, dynamic> doc) {
   }
   final books = <GuestCopy>[];
   final ids = <String>{};
+  final covers = <String, Uint8List>{};
   for (var i = 0; i < blocks.length; i++) {
     final block = blocks[i];
     if (block is! Map) continue;
@@ -96,7 +107,9 @@ ImportPreview decodeBlocks(Map<String, dynamic> doc) {
       throw invalid;
     }
     for (final r in rows) {
-      if (r is! List || (r.length != 14 && r.length != 16 && r.length != 18)) {
+      if (r is! List ||
+          (!const {14, 16, 18}.contains(r.length) &&
+              !(doc['version'] == 3 && r.length == 19))) {
         throw invalid;
       }
       final b = GuestCopy.fromJson({
@@ -106,8 +119,8 @@ ImportPreview decodeBlocks(Map<String, dynamic> doc) {
         'location': r[3],
         'isbn': r[4],
         'condition': r[5],
-        if (r.length == 18) 'publisher': r[16],
-        if (r.length == 18) 'editionLabel': r[17],
+        if (r.length >= 18) 'publisher': r[16],
+        if (r.length >= 18) 'editionLabel': r[17],
         'inventory': {
           'series': r[6],
           'volume': r[7],
@@ -124,15 +137,29 @@ ImportPreview decodeBlocks(Map<String, dynamic> doc) {
       if (b.id.trim().isEmpty || b.title.trim().isEmpty || !ids.add(b.id)) {
         throw invalid;
       }
+      if (r.length == 19) {
+        final encoded = r[18];
+        if (encoded is! String ||
+            encoded.length > 4 * ((_maxCoverBytes + 2) ~/ 3)) {
+          throw invalid;
+        }
+        final bytes = base64Decode(encoded);
+        if (bytes.isEmpty || bytes.length > _maxCoverBytes) throw invalid;
+        covers[b.id] = bytes;
+      }
       books.add(b);
     }
   }
   if (count > 0 && books.isEmpty) throw invalid;
-  return (books: books, rejected: count - books.length);
+  return (books: books, rejected: count - books.length, covers: covers);
 }
 
 Future<Uint8List> exportBackup(List<GuestCopy> books) async {
-  final bytes = await compute(_serialize, (books, maxBackupBytes));
+  final bytes = await compute(_serialize, (
+    books,
+    maxBackupBytes,
+    const <String, Uint8List>{},
+  ));
   if (bytes == null) {
     throw const FormatException('O backup excede o limite por arquivo.');
   }
@@ -143,16 +170,41 @@ Future<Uint8List> exportBackup(List<GuestCopy> books) async {
 Stream<Uint8List> backupVolumes(
   List<GuestCopy> books, {
   int byteLimit = maxBackupBytes,
+  Future<Uint8List?> Function(GuestCopy)? readPersonalCover,
 }) async* {
   RangeError.checkValueInInterval(byteLimit, 1, maxBackupBytes);
   final snapshot = List<GuestCopy>.of(books, growable: false);
   var start = 0;
   do {
     var end = (start + maxBackupCopies).clamp(0, snapshot.length);
+    final covers = <String, Uint8List>{};
+    if (readPersonalCover != null) {
+      var imageBytes = 0;
+      for (var i = start; i < end; i++) {
+        final image = await readPersonalCover(snapshot[i]);
+        if (image == null) continue;
+        if (image.isEmpty || image.length > _maxCoverBytes) {
+          throw FormatException(
+            'A capa do exemplar ${i + 1} excede o limite do backup ou está vazia.',
+          );
+        }
+        final encodedBytes = 4 * ((image.length + 2) ~/ 3);
+        if (i > start && imageBytes + encodedBytes > byteLimit ~/ 2) {
+          end = i;
+          break;
+        }
+        covers[snapshot[i].id] = image;
+        imageBytes += encodedBytes;
+      }
+    }
     while (true) {
       final bytes = await compute(_serialize, (
         snapshot.sublist(start, end),
         byteLimit,
+        {
+          for (final book in snapshot.getRange(start, end))
+            book.id: ?covers[book.id],
+        },
       ));
       if (bytes != null) {
         yield bytes;

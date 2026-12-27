@@ -3,21 +3,26 @@ import 'dart:async';
 import '../../../collection/data/local/display_preferences.dart';
 import '../../../collection/presentation/controllers/library_display_controller.dart';
 
-import 'dart:typed_data';
 import 'dart:developer' as developer;
 
 import 'package:meu_acervo/core/performance/worker.dart';
 import 'package:meu_acervo/shared/domain/library_search.dart';
 import 'package:meu_acervo/shared/domain/library_grouping.dart';
 
-import 'organizer.dart';
+import '../../domain/library_organization.dart';
 import '../../data/guest_library.dart';
+
+import '../../domain/book_edit.dart';
+export '../../domain/book_edit.dart';
 
 class BookListController implements Organizer {
   @override
   bool get canRename => true;
   @override
   int? get limit => 100;
+  @override
+  Future<List<GuestCopy>> copiesFor(String collection) =>
+      library.load(collectionId: collection);
   @override
   Future<List<String>> shelves(String target) => library.shelves(target);
   @override
@@ -40,11 +45,12 @@ class BookListController implements Organizer {
     String destination,
   ) async {
     final source = selected.id;
+    final resolved = destinationShelf(destination, await shelves(target));
     final locations = {
       for (final copy in copies!)
         if (ids.contains(copy.id)) copy.id: copy.location,
     };
-    await _replace(await library.moveMany(source, target, ids, destination));
+    await _replace(await library.moveMany(source, target, ids, resolved));
     shelf = null;
     return () async {
       await library.moveMany(
@@ -53,7 +59,7 @@ class BookListController implements Organizer {
         ids,
         '',
         restoreShelves: locations,
-        expectedShelf: destination,
+        expectedShelf: resolved,
       );
       if (selected.id == source) await load();
     };
@@ -464,10 +470,3 @@ class BookListController implements Organizer {
     }
   }
 }
-
-typedef BookEdit = ({
-  GuestCopy book,
-  Uint8List? cover,
-  int quantity,
-  String destination,
-});

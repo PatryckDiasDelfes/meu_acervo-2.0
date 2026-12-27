@@ -7,7 +7,7 @@ import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/data/inventory.dart';
 import 'package:meu_acervo/features/loans/domain/repositories/organization_repository.dart';
 
-import '../../../guest_library/presentation/controllers/organizer.dart';
+import '../../../guest_library/domain/library_organization.dart';
 import 'library_controller.dart';
 
 export '../../data/datasources/inventory_record_data_source.dart'
@@ -93,7 +93,10 @@ class AccountInventory implements Organizer {
         ids.length) {
       throw const LibraryFailure('A seleção mudou. Atualize os exemplares.');
     }
-    final destination = shelf.isEmpty ? null : _ids[target]![shelf]!;
+    final resolved = shelf.isEmpty
+        ? ''
+        : destinationShelf(shelf, await shelves(target));
+    final destination = _ids[target]?[resolved];
     await _move(selected.id, target, ids.toList(), destination, [
       for (final id in ids) _copyShelves[id] ?? '-',
     ]);
@@ -255,6 +258,7 @@ class AccountInventory implements Organizer {
 
   final _copyShelves = <String, String?>{};
 
+  @override
   Future<List<GuestCopy>> copiesFor(String collection) async {
     final results = <GuestCopy>[];
     final slice = Stopwatch()..start();

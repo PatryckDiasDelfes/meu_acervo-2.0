@@ -211,3 +211,14 @@ A matriz local roda com `flutter test test/features/collection/library_adapter_c
 - O formulário compartilhado envia a imagem ao recurso privado de cada exemplar confirmado pela incorporação, assim como a edição. Em cadastros de várias cópias, cada exemplar recebe sua própria capa. A edição e os exemplares cadastrados anteriormente conservam suas capas.
 - Se o envio parar após confirmar o cadastro, o diálogo informa quantas capas ficaram pendentes. Uma nova tentativa reaproveita os mesmos IDs de origem e preenche apenas capas ausentes, preservando mudanças feitas após o primeiro envio.
 - A matriz autenticada testa o cadastro de dois exemplares da mesma edição, a falha no segundo upload, o reenvio sem duplicação e a preservação da capa da edição, de um exemplar anterior e de uma capa individual atualizada entre tentativas.
+
+## 18. Backup, retomada e contrato de organização
+
+| Ponto | Comportamento |
+|---|---|
+| Backup visitante | Arquivos com imagens pessoais usam JSON v3, com a capa vinculada ao ID do exemplar no mesmo bloco de integridade. A importação mantém a leitura de JSON v1/v2 e nunca troca a capa de um exemplar que já está no acervo. Exportações grandes continuam divididas em partes. |
+| Retomada de capas | O cadastro autenticado grava no armazenamento local da conta a imagem, o destino, o identificador da operação e a edição resolvida antes dos envios. Ao reabrir **Adicionar livro**, o app retoma o mesmo cadastro. O reenvio usa os mesmos IDs e preserva as capas que já foram gravadas. É possível descartar a pendência após confirmação. |
+| Estante ausente | A organização resolve a estante a partir do acervo de destino. Se o nome não estiver disponível, o exemplar continua no destino como **Sem estante**. Os testes conferem o estado persistido nos três modos. |
+| Contrato compartilhado | O contrato de organização, a leitura de exemplares para inventário e os dados da edição ficam no domínio, sem dependência de Hive ou HTTP. Visitante e conta implementam o mesmo contrato de estantes, movimentação, conservação e metadados de série. A camada de tela usa as mesmas operações para os dois modos. |
+
+A [CI integral de `8f5e9e83`](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/52181540770) já passou. O cenário autenticado desta rodada reabre o armazenamento de rascunhos após falhar o segundo envio de capa e confirma que a retomada usa os mesmos exemplares e a mesma edição, sem duplicar nem sobrescrever capas. A validação em aparelhos físicos e a revisão ampliada de permissões continuam abertas.

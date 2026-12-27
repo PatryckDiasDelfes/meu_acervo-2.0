@@ -30,7 +30,8 @@ class GuestLibraryImportCoordinator {
     required GuestLibrary library,
     required String collectionId,
     required List<GuestCopy> books,
+    Map<String, Uint8List> covers = const {},
   }) {
-    return library.importBooks(collectionId, books);
+    return library.importBooks(collectionId, books, covers: covers);
   }
 }
