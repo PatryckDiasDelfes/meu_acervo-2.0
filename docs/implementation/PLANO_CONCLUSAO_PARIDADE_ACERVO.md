@@ -205,3 +205,9 @@ A matriz local roda com `flutter test test/features/collection/library_adapter_c
 - Para reproduzir a etapa de CI, use o Compose local de `tooling/dev`, aplique as migrações de `apply-post-auth-migrations.sh`, carregue o `.env` local, compile a API com `npm --prefix apps/api run build` e execute `node tooling/dev/run-library-contract.mjs` após preparar as dependências Flutter. O script recusa serviços fora do loopback.
 - A [CI integral anterior no SHA `c4aac7ea`](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/52178024764) passou, inclusive Android release unsigned e Web. A nova matriz deve ser confirmada no SHA atual pelo job `fluxo-catalogo-acervo`.
 - Pendências de aceite: câmera e sincronização real em dois aparelhos, logout/login e rede instável, equivalência visual das mensagens e dos filtros, edição de vínculos entre obra e exemplar, estante inexistente no destino e revisão ampliada de permissões e compatibilidade. Antes de publicar a remoção de estantes, confirmar a migração correspondente no ambiente de destino.
+
+## 17. Capa manual no cadastro autenticado
+
+- O formulário compartilhado envia a imagem ao recurso privado de cada exemplar confirmado pela incorporação, assim como a edição. Em cadastros de várias cópias, cada exemplar recebe sua própria capa. A edição e os exemplares cadastrados anteriormente conservam suas capas.
+- Se o envio parar após confirmar o cadastro, o diálogo informa quantas capas ficaram pendentes. Uma nova tentativa reaproveita os mesmos IDs de origem e preenche apenas capas ausentes, preservando mudanças feitas após o primeiro envio.
+- A matriz autenticada testa o cadastro de dois exemplares da mesma edição, a falha no segundo upload, o reenvio sem duplicação e a preservação da capa da edição, de um exemplar anterior e de uma capa individual atualizada entre tentativas.

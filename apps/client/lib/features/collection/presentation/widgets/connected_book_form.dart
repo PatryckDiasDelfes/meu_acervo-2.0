@@ -5,13 +5,11 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/acervo_api.dart';
 import '../../../../core/errors/library_failure.dart';
-import '../../../catalog/domain/entities/edition.dart';
 import '../../../guest_library/data/guest_library.dart';
-import '../../../guest_library/data/guest_transfer.dart';
 import '../../../guest_library/presentation/controllers/book_list_controller.dart';
 import '../../../guest_library/presentation/pages/book_form_page.dart';
 import '../controllers/library_controller.dart';
-import '../controllers/registration_edition.dart';
+import '../controllers/connected_book_registration.dart';
 
 Future<void> openConnectedBookForm({
   required BuildContext context,
@@ -106,9 +104,11 @@ class _ConfirmConnectedBook extends StatefulWidget {
 }
 
 class _ConfirmConnectedBookState extends State<_ConfirmConnectedBook> {
-  String get _operation => widget.operation;
-  Edition? _edition;
-  bool _registered = false;
+  late final _registration = ConnectedBookRegistration(
+    widget.api,
+    widget.details,
+    widget.operation,
+  );
   bool _busy = true;
   String? _error;
 
@@ -123,42 +123,25 @@ class _ConfirmConnectedBookState extends State<_ConfirmConnectedBook> {
       _busy = true;
       _error = null;
     });
-    final details = widget.details;
-    final book = details.book;
     try {
-      final edition = _edition ??= await resolveRegistrationEdition(
-        widget.api,
-        book,
-        _operation,
-      );
-      if (!_registered) {
-        final copies = [
-          for (int i = 0; i < details.quantity; i++)
-            GuestCopy.fromJson({
-              ...book.toJson(),
-              'id': const Uuid().v5(Namespace.url.value, '$_operation/$i'),
-            }),
-        ];
-        await GuestTransfer(widget.api).send(details.destination, copies, {
-          for (final copy in copies) copy.id: edition.id,
-        }, preview: false);
-        _registered = true;
+      final pendingCovers = await _registration.submit();
+      if (!mounted) return;
+      if (pendingCovers > 0) {
+        setState(() {
+          _busy = false;
+          _error =
+              'Cadastro confirmado. Faltou salvar a capa de '
+              '$pendingCovers exemplar(es). Tente novamente para concluir.';
+        });
+        return;
       }
-      if (details.cover case final bytes?) {
-        await widget.api.request(
-          'catalog/editions/${edition.id}/cover',
-          body: {'data': base64Encode(bytes)},
-        );
-      }
-      if (mounted) {
-        setState(() => _busy = false);
-        Navigator.pop(context, true);
-      }
+      setState(() => _busy = false);
+      Navigator.pop(context, true);
     } catch (error) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = _registered
+          _error = _registration.registered
               ? 'Livro cadastrado. Não foi possível salvar a capa. ${error is LibraryFailure ? error.message : 'Tente novamente.'}'
               : 'Não foi possível concluir o cadastro. Tente novamente.';
         });
@@ -175,8 +158,10 @@ class _ConfirmConnectedBookState extends State<_ConfirmConnectedBook> {
       actions: [
         if (!_busy) ...[
           TextButton(
-            onPressed: () => Navigator.pop(context, _registered),
-            child: Text(_registered ? 'Concluir sem capa' : 'Fechar'),
+            onPressed: () => Navigator.pop(context, _registration.registered),
+            child: Text(
+              _registration.registered ? 'Concluir cadastro' : 'Fechar',
+            ),
           ),
           FilledButton(
             onPressed: _submit,

@@ -21,6 +21,7 @@ import 'package:meu_acervo/features/guest_library/presentation/controllers/book_
 import 'package:uuid/uuid.dart';
 import 'package:meu_acervo/features/catalog/domain/isbn.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/registration_edition.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/connected_book_registration.dart';
 import 'package:meu_acervo/core/money/book_currency.dart';
 import 'package:meu_acervo/features/collection/data/datasources/inventory_record_data_source.dart';
 import 'package:meu_acervo/features/guest_library/data/inventory.dart';
@@ -570,6 +571,96 @@ void main() {
   }
 
   if (_liveUrl != null) {
+    test('cadastro grava capas por exemplar e retoma envio parcial na API autenticada', () async {
+      final client = http.Client();
+      addTearDown(client.close);
+      var uploads = 0;
+      final interrupted = MockClient((request) async {
+        if (request.method == 'PUT' &&
+            request.url.path.startsWith('/collection/copies/') &&
+            request.url.path.endsWith('/cover') &&
+            ++uploads == 2) {
+          return http.Response(
+            '{"code":"database_unavailable"}',
+            503,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        final outgoing = http.Request(request.method, request.url)
+          ..headers.addAll(request.headers)
+          ..bodyBytes = request.bodyBytes;
+        return http.Response.fromStream(await client.send(outgoing));
+      });
+      addTearDown(interrupted.close);
+      final api = _authenticatedApi(client);
+      final repository = RestLibraryRepository(api);
+      final acervo = const Uuid().v4(), seed = const Uuid().v4();
+      const book = GuestCopy(
+        id: 'cadastro',
+        title: 'Livro com capa manual',
+        author: 'Autora',
+        isbn: '9780140328721',
+        location: '',
+      );
+      await repository.createAcervo(acervo, 'Capas no cadastro');
+      final edition = await resolveRegistrationEdition(api, book, seed);
+      await repository.registerCopies(acervo, const Uuid().v4(), edition.id, 1);
+      final original = (await repository.copies(
+        acervo,
+        null,
+        0,
+      )).items.single.id;
+      const previousImage =
+          'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGO4Gq8CRAwQCgAocgVhAwKMJQAAAABJRU5ErkJggg==';
+      final cover = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGMQiLkPRAwQCgAhBgUtKNYqrAAAAABJRU5ErkJggg==',
+      );
+      final editionPath = 'catalog/editions/${edition.id}/cover';
+      await api.request(editionPath, body: {'data': previousImage});
+      final editionCover = await api.request(editionPath, bytes: true);
+
+      final registration = ConnectedBookRegistration(
+        _authenticatedApi(interrupted),
+        (book: book, cover: cover, quantity: 2, destination: acervo),
+        const Uuid().v4(),
+      );
+      expect(await registration.submit(), 1);
+      expect(registration.registered, isTrue);
+      Future<List<String>> newCopies() async => [
+        for (final copy in (await repository.copies(acervo, null, 0)).items)
+          if (copy.id != original) copy.id,
+      ];
+      Future<Object?> personalCover(String id) => api.request(
+        'collection/copies/$id/cover',
+        bytes: true,
+        acceptMissing: true,
+      );
+      final copies = await newCopies();
+      expect(copies.toSet(), hasLength(2));
+      final firstCovers = await Future.wait(copies.map(personalCover));
+      final savedIndex = firstCovers.indexWhere((image) => image != null);
+      expect(firstCovers.whereType<Uint8List>(), hasLength(1));
+
+      final savedId = copies[savedIndex];
+      final path = 'collection/copies/$savedId/cover';
+      final current = await api.request('$path/version') as Map;
+      await api.request(
+        path,
+        body: {'data': previousImage, 'expectedVersion': current['version']},
+      );
+      final newerImage = await personalCover(savedId);
+
+      expect(await registration.submit(), 0);
+      expect(await newCopies(), unorderedEquals(copies));
+      expect(await personalCover(savedId), newerImage);
+      expect(
+        await personalCover(copies[1 - savedIndex]),
+        firstCovers[savedIndex],
+      );
+      expect(await personalCover(original), isNull);
+      expect(await api.request(editionPath, bytes: true), editionCover);
+    });
+
     test('recupera backup antigo sem campos novos — API autenticada', () async {
       final client = http.Client();
       addTearDown(client.close);
