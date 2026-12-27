@@ -1,3 +1,5 @@
+import 'package:meu_acervo/shared/domain/library_search.dart';
+
 import 'dart:developer' as developer;
 
 import 'local/library_storage.dart';

@@ -182,5 +182,5 @@ O agente deve devolver:
 
 - A API mantém capas privadas por exemplar, com chave separada da capa de edição e leitura autorizada pela propriedade do exemplar. Os arquivos entram na exportação ZIP da conta. A edição da capa compartilhada continua no fluxo do catálogo.
 - Editar um exemplar conectado grava nesse recurso. A lista e os detalhes consultam primeiro a capa individual e usam a capa existente da edição como fallback. O cache local segue o isolamento da conta.
-- A matriz parametrizada executa cadastro de duas cópias, conservação com conflito de estado obsoleto, movimentação sem duplicação, lixeira e restauração contra visitante e adaptador autenticado offline. A CI mantém os testes específicos da API autenticada e do Supabase.
+- A matriz parametrizada executa cadastro de duas cópias, busca normalizada, conservação com conflito de estado obsoleto, movimentação sem duplicação, lixeira, restauração e reabertura contra visitante e adaptador autenticado offline. A CI mantém os testes específicos da API autenticada e do Supabase.
 - Permanecem pendentes o envio explícito de capas da incorporação, a fila de escrita offline de capas e a ampliação da matriz para os outros cenários da seção 4. A CI deve validar esta rodada no SHA publicado.

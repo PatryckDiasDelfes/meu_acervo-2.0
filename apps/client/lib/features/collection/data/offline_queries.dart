@@ -94,7 +94,7 @@ extension _OfflineQueries on OfflineLibrary {
         _signal();
       }
     }
-    final q = query?['q']?.toLowerCase() ?? '';
+    final q = LibrarySearch.normalize(query?['q'] ?? '');
 
     final edition = query?['editionId'], category = query?['category'];
     final rows = catalog

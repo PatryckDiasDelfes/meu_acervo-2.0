@@ -3,10 +3,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:http/testing.dart';
+import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/collection/data/offline_library.dart';
 import 'package:meu_acervo/features/collection/data/repositories/rest_library_repository.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+import 'package:meu_acervo/features/guest_library/presentation/controllers/book_list_controller.dart';
 import 'package:uuid/uuid.dart';
 
 typedef _Adapter = ({
@@ -18,10 +20,12 @@ typedef _Adapter = ({
   Future<void> Function(String) move,
   Future<void> Function(String) archive,
   Future<void> Function(String) restore,
+  Future<void> Function() reopen,
+  Future<Set<String>> Function(String) search,
 });
 
 Future<_Adapter> _guest() async {
-  final library = GuestLibrary.local();
+  var library = GuestLibrary.local();
   const source = 'snapshot';
   final destination = (await library.createCollection('Destino')).id;
   await library.save(
@@ -49,6 +53,19 @@ Future<_Adapter> _guest() async {
     move: (id) async => library.moveMany(source, destination, {id}, ''),
     archive: (id) async => library.remove(id, collectionId: destination),
     restore: (id) => library.restore(destination, id),
+    reopen: () async {
+      await Hive.close();
+      library = GuestLibrary.local();
+    },
+    search: (query) async {
+      final list = BookListController(library);
+      await list.load();
+      list.filter = query;
+      return {
+        for (final group in list.visible)
+          for (final copy in group) copy.id,
+      };
+    },
   );
 }
 
@@ -56,12 +73,14 @@ Future<_Adapter> _account() async {
   final client = MockClient((_) async => throw StateError('sem conexão'));
   addTearDown(client.close);
   final api = AcervoApi('https://test.invalid', client, () => 'ficticio');
-  final db = OfflineLibrary(api, 'contract')..pause();
+  OfflineLibrary open() =>
+      OfflineLibrary(api, 'contract', browseByTitle: true)..pause();
+  var db = open();
   addTearDown(() async {
     await db.shutdown();
     db.dispose();
   });
-  final repository = RestLibraryRepository(db);
+  var repository = RestLibraryRepository(db);
   const source = 'origem';
   const destination = 'destino';
   await repository.acervos();
@@ -106,6 +125,19 @@ Future<_Adapter> _account() async {
     move: (id) => repository.move(source, id, destination),
     archive: (id) => db.archive(id, true),
     restore: (id) => db.archive(id, false),
+    reopen: () async {
+      await db.shutdown();
+      db.dispose();
+      db = open();
+      repository = RestLibraryRepository(db);
+      await repository.acervos();
+    },
+    search: (query) async => (await repository.copies(
+      source,
+      null,
+      0,
+      query: query,
+    )).items.map((copy) => copy.id).toSet(),
   );
 }
 
@@ -126,17 +158,22 @@ void main() {
         final adapter = await entry.value();
         final ids = await adapter.ids(adapter.source);
         expect(ids.toSet(), hasLength(2));
+        expect(await adapter.search('  aUtOrA  '), ids.toSet());
+        expect(await adapter.search('termo ausente'), isEmpty);
+        final conflict = throwsA(
+          anyOf(isA<StateError>(), isA<LibraryFailure>()),
+        );
         final first = ids.first;
         final second = ids.last;
         await adapter.updateCondition(adapter.source, first, '');
         await expectLater(
           adapter.updateCondition(adapter.source, first, ''),
-          throwsA(anything),
+          conflict,
         );
         expect(await adapter.condition(adapter.source, first), 'Bom');
 
         await adapter.move(first);
-        await expectLater(adapter.move(first), throwsA(anything));
+        await expectLater(adapter.move(first), conflict);
         expect(await adapter.ids(adapter.source), [second]);
         expect(await adapter.ids(adapter.destination), [first]);
         expect(await adapter.condition(adapter.destination, first), 'Bom');
@@ -144,6 +181,8 @@ void main() {
         await adapter.archive(first);
         expect(await adapter.ids(adapter.destination), isEmpty);
         await adapter.restore(first);
+        await adapter.reopen();
+        expect(await adapter.ids(adapter.source), [second]);
         expect(await adapter.ids(adapter.destination), [first]);
         expect(await adapter.condition(adapter.destination, first), 'Bom');
       },
