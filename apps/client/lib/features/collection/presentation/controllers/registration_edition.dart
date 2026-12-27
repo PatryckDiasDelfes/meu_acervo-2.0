@@ -15,8 +15,7 @@ Future<Edition> resolveRegistrationEdition(
   final isbn = isbn13(book.isbn);
   if (isbn != null) {
     final catalog = RestLibraryRepository(api);
-    final alternate = isbn10(isbn);
-    for (final code in [isbn, if (alternate != null) alternate]) {
+    for (final code in [isbn, ?isbn10(isbn)]) {
       final found = await catalog.search(code, null, 0);
       final exact = found.items.where((edition) {
         return isbn13(edition.isbn ?? '') == isbn &&
