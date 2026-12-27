@@ -7,11 +7,19 @@ extension _OfflineCommands on OfflineLibrary {
       if (id.startsWith('local-') && !_copies.containsKey(id)) {
         throw const LibraryFailure('Exemplar indisponível.');
       }
+      final previous = List<_Row>.of(_queue);
+      final inFlight = syncing ? _queue.firstOrNull : null;
+      _queue.removeWhere(
+        (operation) =>
+            !identical(operation, inFlight) && operation['path'] == path,
+      );
       _queue.add({'path': path, 'body': Map.of(body)});
       try {
         await _save({});
       } catch (_) {
-        _queue.removeLast();
+        _queue
+          ..clear()
+          ..addAll(previous);
         rethrow;
       }
     });

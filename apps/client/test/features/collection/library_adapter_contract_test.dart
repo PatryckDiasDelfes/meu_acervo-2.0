@@ -232,7 +232,9 @@ void main() {
       )..pause();
       var db = open();
       addTearDown(() => db.shutdown());
+      await db.request('collection/copies/$copy/cover', body: {'data': 'BAUG'});
       await db.request('collection/copies/$copy/cover', body: {'data': 'AQID'});
+      expect(db.pending, 1);
       expect(uploads, isEmpty);
       expect(await db.pendingCopyCover(copy), [1, 2, 3]);
       await db.shutdown();
