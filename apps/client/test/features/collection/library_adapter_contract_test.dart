@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:cryptography/cryptography.dart';
@@ -10,12 +11,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:http/testing.dart';
 import 'package:meu_acervo/core/errors/library_failure.dart';
+import 'package:meu_acervo/core/errors/app_failure.dart';
+import 'package:meu_acervo/features/guest_library/data/sheet.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/collection/data/offline_library.dart';
 import 'package:meu_acervo/features/collection/data/repositories/rest_library_repository.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/presentation/controllers/book_list_controller.dart';
 import 'package:uuid/uuid.dart';
+import 'package:meu_acervo/features/catalog/domain/isbn.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/registration_edition.dart';
 import 'package:meu_acervo/core/money/book_currency.dart';
 import 'package:meu_acervo/features/collection/data/datasources/inventory_record_data_source.dart';
 import 'package:meu_acervo/features/guest_library/data/inventory.dart';
@@ -38,6 +43,12 @@ typedef _Adapter = ({
   Future<void> Function(String) removeShelf,
   Future<void> Function(String, Inventory) saveInventory,
   Future<Inventory> Function(String) readInventory,
+  Future<List<String>> Function(String) financialHistory,
+  Future<void> Function(String title, String isbn, int quantity) register,
+  Future<List<({String title, String isbn, String editionGroup})>> Function()
+  registered,
+  Future<void> Function(String id, String expected, String target) moveShelf,
+  Future<String> Function(String id) location,
 });
 
 Future<_Adapter> _guest() async {
@@ -51,6 +62,37 @@ Future<_Adapter> _guest() async {
     quantity: 2,
   );
   return (
+    register: (title, isbn, quantity) async {
+      await library.save(
+        title: title,
+        author: 'Autora',
+        location: '',
+        isbn: isbn,
+        quantity: quantity,
+      );
+    },
+    registered: () async => [
+      for (final copy in await library.load())
+        (title: copy.title, isbn: copy.isbn, editionGroup: copy.groupingKey),
+    ],
+    financialHistory: (id) async =>
+        (await library.load(collectionId: destination))
+            .singleWhere((copy) => copy.id == id)
+            .inventory
+            .history,
+    moveShelf: (id, expected, target) async {
+      await library.moveMany(
+        destination,
+        destination,
+        {id},
+        target,
+        expectedShelf: expected,
+      );
+    },
+    location: (id) async =>
+        (await library.load(collectionId: destination))
+            .singleWhere((copy) => copy.id == id)
+            .location,
     createShelf: (name) => library.customizeShelf(destination, null, name),
     shelves: () => library.shelves(destination),
     removeShelf: (name) => library.removeShelf(destination, name),
@@ -134,6 +176,66 @@ Future<_Adapter> _account() async {
   );
   await repository.registerCopies(source, 'registro', 'edicao', 2);
   return (
+    register: (title, isbn, quantity) async {
+      final id = const Uuid().v4();
+      final edition = await resolveRegistrationEdition(
+        db,
+        GuestCopy(
+          id: id,
+          title: title,
+          author: 'Autora',
+          isbn: isbn,
+          location: '',
+        ),
+        id,
+      );
+      await repository.registerCopies(
+        source,
+        const Uuid().v4(),
+        edition.id,
+        quantity,
+      );
+    },
+    registered: () async => [
+      for (final copy in (await repository.copies(source, null, 0)).items)
+        (
+          title: copy.edition.title,
+          isbn: copy.edition.isbn ?? '',
+          editionGroup: copy.edition.id,
+        ),
+    ],
+    financialHistory: (id) async {
+      final row = await InventoryRecord(db, destination, id).load();
+      return [
+        for (final event in row['events'] as List)
+          '${BookCurrency.fromCode(event['paidCurrency']).format((event['paid_value'] * 100).round())}'
+              ' · ${BookCurrency.fromCode(event['valueCurrency']).format((event['avg_value'] * 100).round())}',
+      ];
+    },
+    moveShelf: (id, expected, target) async {
+      final organization = RestOrganizationRepository(
+        OrganizationRemoteDataSource(db),
+      );
+      final shelves = await organization.loadShelves(destination);
+      String shelfId(String name) =>
+          shelves.singleWhere((shelf) => shelf.name == name).id;
+      await organization.moveCopy(
+        destination,
+        id,
+        shelfId(target),
+        expected.isEmpty ? null : shelfId(expected),
+      );
+    },
+    location: (id) async {
+      final organization = RestOrganizationRepository(
+        OrganizationRemoteDataSource(db),
+      );
+      return (await organization.loadCopyLocation(
+            destination,
+            id,
+          )).shelf?.name ??
+          '';
+    },
     createShelf: (name) async {
       final organization = RestOrganizationRepository(
         OrganizationRemoteDataSource(db),
@@ -304,12 +406,134 @@ void main() {
     },
   );
 
+  for (final guest in [true, false]) {
+    test(
+      'recupera backup antigo sem campos novos — ${guest ? "visitante" : "conta"}',
+      () async {
+        final directory = await Directory.systemTemp.createTemp();
+        Hive.init(directory.path);
+        addTearDown(() async {
+          await Hive.close();
+          await directory.delete(recursive: true);
+        });
+        const id = 'exemplar-legado';
+        const title = 'Livro legado';
+        const inventory = {'paid': 1750, 'value': 2800};
+        if (guest) {
+          final oldBackup = jsonEncode({
+            'format': 'meu-acervo-visitante',
+            'version': 1,
+            'copies': [
+              {
+                'id': id,
+                'title': title,
+                'author': 'Autora',
+                'location': '',
+                'inventory': inventory,
+              },
+            ],
+          });
+          final books = parseSheet((
+            'legado.json',
+            Uint8List.fromList(utf8.encode(oldBackup)),
+          ));
+          final library = GuestLibrary.local();
+          expect(await library.importBooks('snapshot', books), 1);
+          expect(await library.importBooks('snapshot', books), 0);
+          await Hive.close();
+          final recovered = (await GuestLibrary.local().load()).single;
+          expect((recovered.id, recovered.title), (id, title));
+          expect(
+            (recovered.inventory.paid, recovered.inventory.value),
+            (1750, 2800),
+          );
+          expect(
+            (
+              recovered.inventory.paidCurrency,
+              recovered.inventory.valueCurrency,
+            ),
+            (BookCurrency.brl, BookCurrency.brl),
+          );
+          expect(recovered.inventory.history, isEmpty);
+          return;
+        }
+
+        const owner = 'legacy-contract';
+        const acervo = 'legacy';
+        const edition = {
+          'id': 'edicao',
+          'workId': 'obra',
+          'title': title,
+          'category': 'book',
+          'label': 'Edição',
+        };
+        final box = await Hive.openBox<String>('library_v1_$owner');
+        await box.put(
+          'state',
+          jsonEncode({
+            'collections': [
+              {'id': acervo, 'name': 'Meu Acervo'},
+            ],
+            'copies': [
+              {
+                'id': id,
+                'collection': acervo,
+                'edition': edition,
+                'ordinal': 1,
+                'quantity': 1,
+                'inventory': inventory,
+              },
+            ],
+            'editions': [edition],
+            'queue': [
+              {
+                'path': 'collection/acervos/$acervo',
+                'body': {'name': 'Meu Acervo'},
+              },
+            ],
+          }),
+        );
+        final file = File('${directory.path}/legacy.sqlite');
+        final key = await AesGcm.with256bits().newSecretKey();
+        final client = MockClient((_) async => throw StateError('sem conexão'));
+        addTearDown(client.close);
+        final api = AcervoApi('https://test.invalid', client, () => 'ficticio');
+        OfflineLibrary open() => OfflineLibrary(
+          api,
+          owner,
+          vaultFactory: () async => LibraryVault(NativeDatabase(file), key),
+        )..pause();
+        var db = open();
+        addTearDown(() => db.shutdown());
+        await db.open();
+        expect(box.get('state'), isNull);
+        await db.shutdown();
+        db.dispose();
+        db = open();
+        final recovered = (await RestLibraryRepository(
+          db,
+        ).copies(acervo, null, 0)).items.single;
+        expect((recovered.id, recovered.edition.title), (id, title));
+        final values = Inventory.fromJson(
+          await InventoryRecord(db, acervo, id).load(),
+        );
+        expect((values.paid, values.value), (1750, 2800));
+        expect(
+          (values.paidCurrency, values.valueCurrency),
+          (BookCurrency.brl, BookCurrency.brl),
+        );
+        expect(values.history, isEmpty);
+        expect(db.pending, 1);
+      },
+    );
+  }
+
   for (final entry in {
     'visitante': _guest,
     'conta offline': _account,
   }.entries) {
     test(
-      'contrato de exemplar, conservação, mudança e lixeira — ${entry.key}',
+      'cadastro, estantes, histórico e ciclo do exemplar — ${entry.key}',
       () async {
         final directory = await Directory.systemTemp.createTemp();
         Hive.init(directory.path);
@@ -318,9 +542,31 @@ void main() {
           await directory.delete(recursive: true);
         });
         final adapter = await entry.value();
-        final ids = await adapter.ids(adapter.source);
+        await adapter.register('Cadastro manual', '', 1);
+        await adapter.register('Cadastro por ISBN', '0306406152', 1);
+        await adapter.register('Cadastro por ISBN', '9780306406157', 1);
+        await adapter.reopen();
+        final registered = await adapter.registered();
+        expect(
+          registered
+              .where((copy) => copy.title == 'Cadastro manual')
+              .single
+              .isbn,
+          isEmpty,
+        );
+        final byIsbn = registered.where(
+          (copy) => copy.title == 'Cadastro por ISBN',
+        );
+        expect(byIsbn, hasLength(2));
+        expect(byIsbn.map((copy) => isbn13(copy.isbn)).toSet(), {
+          '9780306406157',
+        });
+        expect(byIsbn.map((copy) => copy.editionGroup).toSet(), hasLength(1));
+        final newIds = await adapter.ids(adapter.source);
+        expect(newIds.toSet(), hasLength(5));
+        final ids = (await adapter.search('livro')).toList();
         expect(ids.toSet(), hasLength(2));
-        expect(await adapter.search('  aUtOrA  '), ids.toSet());
+        expect(await adapter.search('  aUtOrA  '), newIds.toSet());
         expect(await adapter.search('termo ausente'), isEmpty);
         final conflict = throwsA(
           anyOf(isA<StateError>(), isA<LibraryFailure>()),
@@ -336,7 +582,7 @@ void main() {
 
         await adapter.move(first);
         await expectLater(adapter.move(first), conflict);
-        expect(await adapter.ids(adapter.source), [second]);
+        expect(await adapter.search('livro'), {second});
         expect(await adapter.ids(adapter.destination), [first]);
         expect(await adapter.condition(adapter.destination, first), 'Bom');
 
@@ -344,25 +590,64 @@ void main() {
         expect(await adapter.ids(adapter.destination), isEmpty);
         await adapter.restore(first);
         await adapter.createShelf('Estante principal');
+        await adapter.createShelf('Estante secundária');
+        await adapter.moveShelf(first, '', 'Estante principal');
+        await adapter.moveShelf(
+          first,
+          'Estante principal',
+          'Estante secundária',
+        );
+        await expectLater(
+          adapter.moveShelf(first, '', 'Estante principal'),
+          throwsA(anyOf(isA<StateError>(), isA<ConflictFailure>())),
+        );
         await adapter.saveInventory(
           first,
           const Inventory(
+            paid: 1800,
+            value: 2000,
+            valueCurrency: BookCurrency.usd,
+          ),
+        );
+        final previous = await adapter.readInventory(first);
+        await adapter.saveInventory(
+          first,
+          Inventory(
+            history: previous.history,
             paid: 2500,
             value: 3100,
             valueCurrency: BookCurrency.usd,
           ),
         );
         await adapter.reopen();
-        expect(await adapter.shelves(), ['Estante principal']);
+        expect(
+          await adapter.shelves(),
+          unorderedEquals(['Estante principal', 'Estante secundária']),
+        );
+        expect(await adapter.location(first), 'Estante secundária');
+        final history = await adapter.financialHistory(first);
+        for (final (paid, value) in [(1800, 2000), (2500, 3100)]) {
+          expect(
+            history,
+            contains(
+              allOf(
+                contains(BookCurrency.brl.format(paid)),
+                contains(BookCurrency.usd.format(value)),
+              ),
+            ),
+          );
+        }
         final inventory = await adapter.readInventory(first);
         expect(inventory.paid, 2500);
         expect(inventory.paidCurrency, BookCurrency.brl);
         expect(inventory.value, 3100);
         expect(inventory.valueCurrency, BookCurrency.usd);
         await adapter.removeShelf('Estante principal');
+        await adapter.removeShelf('Estante secundária');
         await adapter.reopen();
         expect(await adapter.shelves(), isEmpty);
-        expect(await adapter.ids(adapter.source), [second]);
+        expect(await adapter.location(first), isEmpty);
+        expect(await adapter.search('livro'), {second});
         expect(await adapter.ids(adapter.destination), [first]);
         expect(await adapter.condition(adapter.destination, first), 'Bom');
       },

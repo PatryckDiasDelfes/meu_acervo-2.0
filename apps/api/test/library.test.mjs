@@ -482,6 +482,10 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       paid: 123450, paidCurrency: 'USD', value: 2200, valueCurrency: 'BRL',
       history: ['2026-12-01 · Compra original'],
     });
+    const legacyItem = file.body.items[1];
+    Object.assign(legacyItem.inventory, { paid: 1750, value: 2800 });
+    delete legacyItem.inventory.paidCurrency;
+    delete legacyItem.inventory.valueCurrency;
     Object.assign(file.body.items[0], {
       title: 'Título local revisado',
       author: 'Autora local revisada',
@@ -546,6 +550,13 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       409,
       'uma origem já incorporada não pode ser reassociada silenciosamente a outra edição',
     );
+    const legacyCopyId = imported.body.copyIds[legacyItem.id];
+    const legacyInventory = await request(`${otherAcervo}/copies/${legacyCopyId}/inventory`, two);
+    assert.equal(legacyInventory.status, 200);
+    assert.equal(legacyInventory.body.paid, legacyItem.inventory.paid);
+    assert.equal(legacyInventory.body.value, legacyItem.inventory.value);
+    assert.equal(legacyInventory.body.paidCurrency, 'BRL');
+    assert.equal(legacyInventory.body.valueCurrency, 'BRL');
     const importedCopies = (await request(`${otherAcervo}/copies`, two)).body.items;
     assert.equal(importedCopies.length, 4);
     assert.equal(importedCopies.length, 4);

@@ -255,7 +255,10 @@ extension _OfflineCommands on OfflineLibrary {
             target['collection'] != parts[2] ||
             c['shelfId'] != body['expectedShelfId'] ||
             c['loaned'] == true) {
-          throw const LibraryFailure('Confira a localização ou o empréstimo.');
+          throw const LibraryFailure(
+            'Confira a localização ou o empréstimo.',
+            statusCode: 409,
+          );
         }
         _copies[parts[4]] = {
           ...c,

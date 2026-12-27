@@ -56,7 +56,7 @@ class GuestCopy {
   );
 
   String get groupingKey => LibraryGrouping.guestEditionKey(
-    isbn: isbn,
+    isbn: isbn13(isbn) ?? isbn,
     localEditionId: localEditionId,
     copyId: id,
   );

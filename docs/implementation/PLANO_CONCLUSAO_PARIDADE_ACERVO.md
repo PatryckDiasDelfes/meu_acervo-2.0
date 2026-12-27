@@ -185,7 +185,7 @@ O agente deve devolver:
 - A matriz parametrizada executa cadastro de duas cópias, busca normalizada, conservação com conflito de estado obsoleto, movimentação sem duplicação, lixeira, restauração e reabertura contra visitante e adaptador autenticado offline. A CI mantém os testes específicos da API autenticada e do Supabase.
 - A incorporação devolve a correspondência entre o ID de origem e o exemplar da conta. Depois de confirmar o lote, o app envia somente capas referenciadas como pessoais e preserva qualquer capa individual já existente. Uma falha mantém a imagem no visitante e orienta repetir no mesmo acervo.
 - Edições de capa na conta usam a fila persistente do acervo. O app mostra a imagem pendente e resolve o ID de um exemplar criado offline antes de enviar. A edição explícita da capa requer a versão observada pelo aparelho e abre revisão quando há divergência.
-- A matriz também cobre criação e persistência de estantes. Ainda falta ampliar o contrato compartilhado para os demais cenários da seção 4, incluindo cadastro por ISBN e histórico financeiro, e validar a experiência em aparelhos físicos. A CI deve validar esta rodada no SHA publicado.
+- A matriz também cobre criação e persistência de estantes. A cobertura posterior de cadastro por ISBN e histórico financeiro consta na seção 15. A validação em aparelhos físicos permanece aberta. A CI deve validar esta rodada no SHA publicado.
 
 
 ## 14. Conflito de capas e remoções
@@ -194,3 +194,15 @@ O agente deve devolver:
 - O editor compartilhado permite remover a capa pessoal. No visitante, remove a referência do exemplar. Na conta, a remoção entra na fila, usa a mesma verificação de versão e deixa as capas de edição e de outros exemplares disponíveis.
 - A tela Organizar permite remover uma estante nos dois modos. A confirmação explica que os exemplares ficam no mesmo acervo, sem estante. A migração `20261227180000_remove_shelf.sql` desfaz apenas os vínculos de localização quando a estante é excluída. A migração precisa preceder a publicação da API que usa essa operação.
 - A validação inclui conflito com duas versões, tentativa de alteração de outra conta, remoção idempotente, preservação de exemplares e reabertura da fila offline. Permanecem pendentes a validação em aparelhos físicos e os demais cenários de paridade das seções 4 a 8.
+
+
+## 15. Matriz de cadastro, estantes, histórico e backups
+
+| Cenário | Evidência na matriz Flutter |
+|---|---|
+| Cadastro manual e por ISBN | Em ambos os modos, confirma cadastro manual sem ISBN, criação quando falta correspondência interna, agrupamento de ISBN-10 e ISBN-13 equivalentes, quantidade e reabertura. O adaptador autenticado offline usa a mesma resolução de edição que o formulário conectado. |
+| Movimentação entre estantes | Confirma a mudança dentro do mesmo acervo, rejeita origem obsoleta, mantém o exemplar na estante correta após reabrir e preserva o exemplar ao remover a estante. |
+| Histórico financeiro | Confirma dois lançamentos, cada um com valores e moedas de compra e avaliação, além dos valores atuais após reabrir. O visitante armazena mensagens e a conta armazena eventos estruturados. |
+| Backups antigos | Importa JSON visitante v1 sem moedas e sem identidade editorial nova. Migra snapshot Hive da conta sem lista de estantes para o SQLite protegido, preservando valores e fila após reabrir. O teste da API também importa um backup sem campos de moeda. |
+
+A matriz roda com `flutter test test/features/collection/library_adapter_contract_test.dart`. A CI executa o fluxo autenticado com Postgres e GoTrue e testa permissões e portabilidade. Continuam abertas a validação física e a comparação dos demais casos da seção 4, como falhas de provedores de ISBN no aparelho e filtros de todas as telas.
