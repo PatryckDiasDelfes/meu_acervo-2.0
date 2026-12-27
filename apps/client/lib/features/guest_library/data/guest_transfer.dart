@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:meu_acervo/core/errors/library_failure.dart';
+
 import 'package:meu_acervo/core/network/acervo_api.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 
@@ -64,10 +66,22 @@ class GuestTransfer {
     final action = preview ? 'preview' : 'merge';
 
     for (final batch in batches) {
-      final result = await api.request(
-        'collection/acervos/$destination/transfer/$action',
-        body: {'version': 1, 'items': batch},
-      ) as Map<String, dynamic>;
+      final Map<String, dynamic> result;
+      try {
+        result = await api.request(
+          'collection/acervos/$destination/transfer/$action',
+          body: {'version': 1, 'items': batch},
+        ) as Map<String, dynamic>;
+      } on LibraryFailure catch (failure) {
+        if (preview || newItems + existingItems == 0) rethrow;
+        throw LibraryFailure(
+          'O servidor confirmou ${newItems + existingItems} exemplares antes da interrupção. '
+          'Repita a incorporação neste acervo para retomar. '
+          '${failure.message}',
+          statusCode: failure.statusCode,
+          kind: failure.kind,
+        );
+      }
       newItems += result['newItems'] as int;
       existingItems += result['existingItems'] as int;
       possibleMatches += result['possibleMatches'] as int? ?? 0;

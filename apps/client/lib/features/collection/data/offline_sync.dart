@@ -255,7 +255,9 @@ extension _OfflineSync on OfflineLibrary {
       if ([400, 401, 403, 404, 409].contains(e.statusCode) ||
           e.kind == LibraryFailureKind.auth) {
         conflict = e.message;
-        if (pending > 0 && [404, 409].contains(e.statusCode)) {
+        if (_syncStage == _SyncStage.queue &&
+            pending > 0 &&
+            [404, 409].contains(e.statusCode)) {
           final path = _queue.first['path'] as String;
           _rejectedMove =
               path.contains('/revisions/') ||

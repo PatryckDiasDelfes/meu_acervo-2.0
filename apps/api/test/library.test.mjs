@@ -565,6 +565,12 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal((await request(`${otherAcervo}/copies/${importedHistoryCopyId}/destination/${movedAcervoId}`, two, {})).status, 200);
     const movedInventory = await request(`/collection/acervos/${movedAcervoId}/copies/${importedHistoryCopyId}/inventory`, two);
     assert.deepEqual(movedInventory.body.history, ['2026-12-01 · Compra original']);
+    for (const action of ['preview', 'merge']) {
+      const elsewhere = await request(
+        `/collection/acervos/${movedAcervoId}/transfer/${action}`, two, file.body,
+      );
+      assert.equal(elsewhere.status, 409, 'uma origem não pode ser incorporada de novo em outro acervo');
+    }
     const movedExport = await request(`/collection/acervos/${movedAcervoId}/transfer/json`, two);
     const roundTripped = movedExport.body.items.find(item => item.id === importedHistoryCopyId);
     assert.deepEqual(roundTripped.inventory.history, ['2026-12-01 · Compra original']);

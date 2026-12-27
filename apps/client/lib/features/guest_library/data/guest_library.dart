@@ -101,6 +101,13 @@ class GuestLibrary {
   final _cache = CoverCache();
   int coverRevision = 0;
   String _coverId(String key) => 'cover-${sha256.convert(utf8.encode(key))}';
+  String _coverReference(String id) => 'personal-cover:$id';
+
+  Future<Uint8List?> coverFor(GuestCopy copy) async {
+    final personal = (await _open()).get(_coverReference(copy.id));
+    return cover(personal ?? copy.editionKey);
+  }
+
   Future<Uint8List?> cover(String key) async {
     final exact = await _readCover(key);
     if (exact != null) return exact;
@@ -289,28 +296,44 @@ class GuestLibrary {
       condition: condition.trim(),
       metadataVersion: previous?.metadataVersion ?? 0,
     );
+    final saved = id == null
+        ? List.generate(quantity, (_) => build())
+        : [build()];
     if (id == null) {
-      copies.addAll(List.generate(quantity, (_) => build()));
+      copies.addAll(saved);
     } else {
       final index = source.indexWhere((item) => item.id == id);
       if (index < 0) throw StateError('Exemplar removido.');
       if (target == collectionId) {
-        source[index] = build();
+        source[index] = saved.single;
       } else {
         source.removeAt(index);
-        copies.add(build());
+        copies.add(saved.single);
       }
     }
+    final coverWrites = <String, String>{};
+    if (coverBytes != null) {
+      final key = 'personal:${sha256.convert(coverBytes)}';
+      final storageKey = _coverId(key);
+      if (!box.containsKey(storageKey)) {
+        coverWrites[storageKey] = base64Encode(coverBytes);
+      }
+      for (final copy in saved) {
+        coverWrites[_coverReference(copy.id)] = key;
+      }
+      _cache.remove(storageKey);
+    } else if (previous != null &&
+        previous.editionKey != saved.single.editionKey &&
+        !box.containsKey(_coverReference(previous.id)) &&
+        await cover(previous.editionKey) != null) {
+      coverWrites[_coverReference(previous.id)] = previous.editionKey;
+    }
     await box.putAll({
-      if (coverBytes != null)
-        _coverId(build().editionKey): base64Encode(coverBytes),
+      ...coverWrites,
       collectionId: await _encodeAsync(source),
       if (target != collectionId) target: await _encodeAsync(copies),
     });
-    if (coverBytes != null) {
-      coverRevision++;
-      _cache.remove(_coverId(build().editionKey));
-    }
+    if (coverWrites.isNotEmpty) coverRevision++;
     return source;
   });
 

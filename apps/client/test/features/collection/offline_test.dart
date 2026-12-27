@@ -25,6 +25,8 @@ void main() {
   late String revision;
   bool disconnectOnAck = false;
   Map<String, dynamic>? remoteChange;
+  Completer<void>? manifestStarted;
+  Completer<void>? failManifest;
 
   const edition = {
     'title': 'Teste',
@@ -38,6 +40,8 @@ void main() {
     Hive.init(dir.path);
     disconnectOnAck = false;
     remoteChange = null;
+    manifestStarted = null;
+    failManifest = null;
     sent = [];
     pages = 0;
     revision = 'v1';
@@ -79,6 +83,11 @@ void main() {
           return reply({});
         }
         if (path.endsWith('/acervos')) {
+          if (failManifest case final gate?) {
+            manifestStarted!.complete();
+            await gate.future;
+            return reply({'message': 'Falha ao baixar acervo'}, 409);
+          }
           return reply([
             {'id': collection, 'name': 'Meu Acervo', 'revision': revision},
           ]);
@@ -112,6 +121,37 @@ void main() {
     await db.request('catalog/contributions/work', body: edition);
     await repo.registerCopies(collection, 'reg', 'ed', 1);
   }
+
+  test(
+    'falha na consulta remota não oferece descartar comando local novo',
+    () async {
+      final db = OfflineLibrary(api, 'a');
+      addTearDown(db.dispose);
+      await fill(db);
+      online = true;
+      await db.sync();
+      manifestStarted = Completer<void>();
+      failManifest = Completer<void>();
+
+      final synchronizing = db.sync();
+      await manifestStarted!.future;
+      await db.request(
+        'collection/acervos/$collection/batch',
+        body: {
+          'destination': collection,
+          'ids': ['real'],
+          'shelf': null,
+        },
+      );
+      failManifest!.complete();
+      await synchronizing;
+      expect(db.pending, 1);
+      expect(db.canCancelMove, isFalse);
+      failManifest = null;
+      await db.sync();
+      expect(db.pending, 0);
+    },
+  );
 
   test('edição de série funciona offline, incrementa versão e rejeita estado obsoleto', () async {
     final db = OfflineLibrary(api, 'series-offline')..pause();

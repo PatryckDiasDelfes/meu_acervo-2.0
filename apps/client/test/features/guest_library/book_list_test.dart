@@ -179,7 +179,7 @@ void main() {
       final reopened = GuestLibrary(() async => box);
       final copy = (await reopened.load()).single;
       expect(copy.title, 'Edição fictícia sem capa');
-      expect(await reopened.cover(copy.editionKey), bytes);
+      expect(await reopened.coverFor(copy), bytes);
     },
   );
 

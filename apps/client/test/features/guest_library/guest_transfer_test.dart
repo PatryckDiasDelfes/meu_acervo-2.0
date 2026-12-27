@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meu_acervo/core/errors/library_failure.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:meu_acervo/core/network/acervo_api.dart';
@@ -10,6 +11,57 @@ import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_transfer.dart';
 
 void main() {
+  test('retoma lotes com os mesmos IDs após perder uma resposta', () async {
+    final acknowledged = <String>{};
+    final copies = [
+      for (var i = 0; i < 101; i++)
+        GuestCopy(id: '$i', title: 'Livro $i', author: '', location: ''),
+    ];
+    var interrupt = true;
+    final client = MockClient((request) async {
+      final items = (jsonDecode(request.body)['items'] as List);
+      var additions = 0;
+      for (final item in items) {
+        if (acknowledged.add(item['id'] as String)) additions++;
+      }
+      if (items.length == 1 && interrupt) {
+        interrupt = false;
+        throw http.ClientException('resposta perdida');
+      }
+      return http.Response(
+        jsonEncode({
+          'newItems': additions,
+          'existingItems': items.length - additions,
+        }),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    final transfer = GuestTransfer(
+      AcervoApi('https://api.example.test', client, () => 'token-ficticio'),
+    );
+    final mapping = {for (final copy in copies) copy.id: 'edition'};
+    await expectLater(
+      transfer.send('target', copies, mapping, preview: false),
+      throwsA(
+        isA<LibraryFailure>().having(
+          (error) => error.message,
+          'message',
+          contains('confirmou 100 exemplares'),
+        ),
+      ),
+    );
+    final result = await transfer.send(
+      'target',
+      copies,
+      mapping,
+      preview: false,
+    );
+    expect(result.newItems, 0);
+    expect(result.existingItems, 101);
+    expect(acknowledged, hasLength(101));
+  });
+
   test('usa os mesmos IDs na prévia, no envio e na repetição', () async {
     final calls = <String>[];
     const copy = GuestCopy(

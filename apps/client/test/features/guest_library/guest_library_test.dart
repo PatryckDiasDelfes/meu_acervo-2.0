@@ -207,6 +207,43 @@ void main() {
     },
   );
 
+  test(
+    'capa pessoal permanece por exemplar após mudar título, ISBN e acervo',
+    () async {
+      final lib = GuestLibrary.local();
+      final copies = await lib.save(
+        title: 'Original',
+        author: 'Autora',
+        location: '',
+        quantity: 2,
+        isbn: '9788535914849',
+        coverBytes: Uint8List.fromList([1, 2, 3]),
+      );
+      final target = await lib.createCollection('Destino');
+      final id = copies.first.id;
+      await lib.save(
+        id: id,
+        title: 'Revisado',
+        author: 'Autora',
+        isbn: '',
+        destination: target.id,
+        location: '',
+      );
+      final moved = (await lib.load(collectionId: target.id)).single;
+      expect(await lib.coverFor(moved), [1, 2, 3]);
+      final changed = await lib.save(
+        collectionId: target.id,
+        id: id,
+        title: 'Revisado',
+        author: 'Autora',
+        location: '',
+        coverBytes: Uint8List.fromList([9, 8]),
+      );
+      expect(await lib.coverFor(changed.single), [9, 8]);
+      expect(await lib.coverFor((await lib.load()).single), [1, 2, 3]);
+    },
+  );
+
   test('persiste bytes da capa no cadastro e na edição após reabrir', () async {
     final library = GuestLibrary.local();
     final bytes = Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -217,12 +254,11 @@ void main() {
       isbn: '9788535914849',
       coverBytes: bytes,
     );
-    final key = copies.single.editionKey;
-    expect(await library.cover(key), bytes);
+    expect(await library.coverFor(copies.single), bytes);
 
     await Hive.close();
     final reopened = GuestLibrary.local();
-    expect(await reopened.cover(key), bytes);
+    expect(await reopened.coverFor(copies.single), bytes);
     copies = await reopened.save(
       id: copies.single.id,
       title: 'Livro com capa revisado',
@@ -232,7 +268,7 @@ void main() {
       coverBytes: Uint8List.fromList([1, 2, 3, 4]),
     );
     expect(copies.single.title, 'Livro com capa revisado');
-    expect(await reopened.cover(key), [1, 2, 3, 4]);
+    expect(await reopened.coverFor(copies.single), [1, 2, 3, 4]);
   });
 
   test(

@@ -186,21 +186,26 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
       for (final entry in _editions.entries)
         if (entry.value.workId.trim().isNotEmpty) entry.key: entry.value.workId,
     };
-    if (canonicalWorks.isNotEmpty) {
-      await widget.library.assignCanonicalWorkIds(source.id, canonicalWorks);
-      _copies = await widget.library.load(collectionId: source.id);
-    }
     final result = await _transfer.send(
       destination.id,
       _copies,
       mapping,
       preview: false,
     );
+    var localWarning = '';
+    try {
+      if (canonicalWorks.isNotEmpty) {
+        await widget.library.assignCanonicalWorkIds(source.id, canonicalWorks);
+        _copies = await widget.library.load(collectionId: source.id);
+      }
+    } catch (_) {
+      localWarning = ' A incorporação foi concluída, mas os vínculos locais não puderam ser atualizados.';
+    }
     if (mounted) {
       setState(
         () => _message =
             '${result.newItems} incorporados, ${result.existingItems} já existentes. '
-            '${result.possibleMatches} possíveis correspondências foram mantidas separadas.',
+            '${result.possibleMatches} possíveis correspondências foram mantidas separadas.$localWarning',
       );
     }
   });

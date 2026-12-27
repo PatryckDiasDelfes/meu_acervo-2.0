@@ -12,6 +12,7 @@ import { TransferItem } from './dto/transfer-item.dto.js';
 import { TransferResult } from './dto/transfer-result.dto.js';
 
 type MergeRow = {
+  alreadyElsewhere: boolean;
   source: string;
   edition: string;
   known: boolean;
@@ -107,7 +108,7 @@ export class Portability {
       await this.name(db, acervoId);
       await db.query(
         'select pg_advisory_xact_lock(hashtextextended($1, 9811))',
-        [`${owner}:${acervoId.toLowerCase()}`],
+        [owner.toLowerCase()],
       );
 
       const { rows } = await db.query<MergeRow>(
@@ -132,6 +133,12 @@ export class Portability {
          select i.source,i.edition,i.known,
            coalesce(direct.edition_id,imported_registration.edition_id) existing,
            imported_copy.id "originCopyId",
+           (
+             exists(select 1 from collection.imported_copy_origins prior
+               where prior.original_id=i.source and prior.acervo_id<>$1)
+             or exists(select 1 from account_copies prior_copy
+               where prior_copy.id=i.source and prior_copy.acervo_id<>$1)
+           ) "alreadyElsewhere",
            coalesce((
              select json_agg(json_build_object(
                'copyId',candidate.id,
@@ -177,6 +184,12 @@ export class Portability {
       )) {
         throw new ConflictException(
           'O arquivo conflita com exemplares existentes.',
+        );
+      }
+
+      if (rows.some((row) => row.existing === null && row.alreadyElsewhere)) {
+        throw new ConflictException(
+          'Um exemplar já foi incorporado em outro acervo da conta. Localize-o antes de continuar.',
         );
       }
 
