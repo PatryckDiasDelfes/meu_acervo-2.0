@@ -1,0 +1,179 @@
+# Plano de conclusão — paridade entre acervo visitante e autenticado
+
+> Documento de execução para o agente responsável pelo repositório.
+> PR de trabalho: #65 — `feature/library-parity-contract`
+> Base atual: `feature/series-collections-f3`
+> Repositório: `PatryckDiasDelfes/meu_acervo-2.0`
+
+## 1. Objetivo
+
+Concluir a equivalência funcional entre o acervo visitante (persistência local) e o acervo autenticado (persistência remota protegida), sem criar uma segunda tela de cadastro e sem perder dados existentes.
+
+**Regra central:** `BookFormPage` já é compartilhado pelos dois modos. Não criar outra tela, fluxo paralelo ou duplicação de regras. Corrigir as diferenças nos serviços, controllers, adaptadores, contratos e sincronização.
+
+O estado local/offline deve continuar utilizável. A autenticação não pode substituir silenciosamente o acervo local nem apagar dados da conta.
+
+## 2. Estado conhecido no início
+
+- PR #65: aberta, draft, branch `feature/library-parity-contract`, head conhecido `ab4546b52e9424a3c37fe2e21377c5f7b5eff0be`.
+- CI da PR #65 no run [#52000854734](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/52000854734): todos os seis jobs concluídos com sucesso — arquitetura, fluxo de catálogo, Flutter, Supabase, secrets e API.
+- No job Flutter: formatação, análise estática, bateria completa de testes, regressão de navegação/consultas, Android App Bundle release unsigned e Web release passaram.
+- Build Android debug e publicação do APK de homologação foram ignorados intencionalmente. Não gerar/publicar APK nesta etapa.
+- CI verde valida o commit testado; **não** comprova, por si só, os itens de aceite ainda abertos abaixo.
+- A PR #65 permanece draft e não está liberada para merge. O head/base precisam ser atualizados e revalidados se houver novos commits.
+
+## 3. Restrições obrigatórias
+
+1. Não fazer merge de nenhuma PR, não alterar `main`, não fazer deploy e não publicar APK.
+2. Trabalhar na branch `feature/library-parity-contract`, respeitando a base da PR #65. Não reescrever histórico compartilhado.
+3. Antes de alterar arquivos, inspecionar implementação, migrations, schema real, contratos REST/OpenAPI, RLS/grants e testes existentes. Não presumir nomes de tabelas, colunas ou políticas.
+4. Preservar compatibilidade com snapshots locais antigos e dados existentes.
+5. Não inferir `workId` canônico a partir de provedores ISBN externos. Só atribuir quando houver associação interna confiável com `catalog.works`.
+6. Não permitir que uma capa pessoal substitua a capa compartilhada da obra/edição, nem perder a referência local da capa pessoal.
+7. Um exemplar físico pertence a exatamente um acervo por vez. Transferência deve ser atômica ou ter compensação segura.
+8. Conflitos de versão devem ser explícitos; nunca aplicar “last write wins” silencioso em dados divergentes.
+9. Não enfraquecer RLS, grants ou validações para fazer testes passarem. Operações privilegiadas devem ter escopo e autorização verificados.
+10. Não marcar tarefas como concluídas sem teste reproduzível e evidência (comando, resultado e arquivos cobertos).
+
+## 4. Etapa A — auditoria e matriz de paridade
+
+Primeiro, mapear os fluxos e adaptadores atuais, incluindo persistência local, API, domínio compartilhado e sincronização. Criar/atualizar uma matriz parametrizada para executar os mesmos casos de uso contra os dois adaptadores sempre que o contrato permitir.
+
+Cobrir, no mínimo:
+
+- [ ] Cadastro manual e por ISBN; validações e mensagens de erro equivalentes.
+- [ ] Edição de obra/edição/exemplar; preservar IDs e relações existentes.
+- [ ] Quantidade de exemplares e invariantes de unicidade.
+- [ ] Capa: selecionar, importar, câmera quando suportada, salvar, reabrir, editar e excluir.
+- [ ] Estantes: criar/selecionar/alterar/remover e comportamento quando a estante não existe no destino.
+- [ ] Conservação e metadados de inventário, incluindo controle de versão e conflito obsoleto.
+- [ ] Busca, filtros, ordenação e agrupamento com resultados semanticamente equivalentes.
+- [ ] Transferência entre acervos e entre estantes.
+- [ ] Exclusão, lixeira, restauração e idempotência.
+- [ ] Persistência após reinício e funcionamento offline.
+- [ ] Importação/exportação e compatibilidade com snapshots antigos.
+
+Para cada caso, verificar estado final persistido, não apenas a interface. Comparar os resultados normalizados dos dois adaptadores, ignorando apenas campos que legitimamente diferem (por exemplo, timestamps ou IDs gerados por adaptador), com justificativa explícita.
+
+## 5. Etapa B — capas pessoais e compartilhadas
+
+- [ ] Identificar o modelo atual de capa compartilhada e de capa pessoal/local.
+- [ ] Definir precedência de exibição sem sobrescrever o recurso compartilhado.
+- [ ] Preservar arquivo/URI local e metadados necessários após edição, exportação, logout/login e sincronização.
+- [ ] Tratar arquivo ausente, formato inválido, falha de upload/download, permissão negada e conflito.
+- [ ] Garantir que editar a capa pessoal de um exemplar não altere a capa de outros usuários ou de outras cópias.
+- [ ] Adicionar testes unitários, de integração e de regressão para os cenários acima.
+
+Critério de aceite: a capa pessoal continua vinculada ao exemplar correto e a capa compartilhada permanece intacta em todos os fluxos.
+
+## 6. Etapa C — contrato parametrizado dos adaptadores
+
+- [ ] Definir interface/port de operações de acervo sem acoplar domínio à Hive, HTTP ou Supabase.
+- [ ] Executar a mesma suíte de contrato contra o adaptador local e o remoto.
+- [ ] Cobrir sucesso, validação, ausência de dados, falha de persistência, repetição/idempotência e concorrência.
+- [ ] Garantir semântica consistente para cadastro, edição, quantidade, capas, estantes, conservação, inventário, transferência, exclusão e restauração.
+- [ ] Manter testes específicos de cada adaptador para comportamento técnico que não é compartilhado.
+- [ ] Evitar abstrações genéricas sem uso real; manter arquitetura Feature-First e arquivos de página abaixo de 500 linhas.
+
+Critério de aceite: a suíte compartilhada passa nos dois adaptadores e as diferenças inevitáveis estão documentadas, não escondidas por condicionais de tela.
+
+## 7. Etapa D — sincronização sem perda, duplicação ou sobrescrita
+
+Testar os sentidos visitante → conta e conta → dispositivo, incluindo:
+
+- [ ] Conta vazia com acervo visitante preenchido.
+- [ ] Conta já preenchida e visitante também preenchido.
+- [ ] Mesmo exemplar/origem enviado mais de uma vez (idempotência).
+- [ ] Livros semelhantes, mas edições/exemplares distintos.
+- [ ] Duplicidade real e regra explícita de resolução.
+- [ ] Alterações concorrentes no mesmo exemplar.
+- [ ] Falha parcial de rede, timeout, retry e retomada.
+- [ ] Logout/login, troca de dispositivo e reinício do app.
+- [ ] Conflito de exclusão/restauração e transferência.
+- [ ] Snapshot antigo sem os campos adicionados recentemente.
+
+Requisitos de implementação:
+
+- [ ] Operação de incorporação com prévia antes de gravar quando houver risco de conflito.
+- [ ] Chave de idempotência/origem estável; não deduplicar apenas por título/autor.
+- [ ] Transação ou estratégia de compensação para operações compostas.
+- [ ] Conflitos apresentados/registrados de modo recuperável; nenhuma sobrescrita silenciosa.
+- [ ] Logs sem tokens, dados pessoais desnecessários ou conteúdo sensível.
+- [ ] Testes de integração cobrindo falhas e repetição, não apenas o caminho feliz.
+
+Critério de aceite: nenhuma operação de sincronização causa perda, duplicação indevida ou substituição silenciosa; retries são seguros e conflitos podem ser resolvidos sem descartar dados.
+
+## 8. Etapa E — revisão de Supabase, RLS e API
+
+- [ ] Revisar migrations e estado real do schema usado pela API, especialmente joins/colunas de metadados de série e histórico de aquisição.
+- [ ] Confirmar ownership e isolamento entre contas em todas as operações de leitura/escrita.
+- [ ] Verificar RLS, grants, policies e funções SECURITY DEFINER: menor privilégio, search_path seguro e validação do chamador.
+- [ ] Testar usuário A tentando ler/alterar dados do usuário B.
+- [ ] Testar operações privilegiadas e cenários sem autenticação.
+- [ ] Confirmar que a API não confia em user_id enviado livremente pelo cliente quando a identidade deve vir do token.
+- [ ] Validar contratos DTO/OpenAPI e compatibilidade de clientes antigos.
+- [ ] Não introduzir bypass de RLS nem credenciais privilegiadas no cliente.
+
+Critério de aceite: isolamento entre contas demonstrado por testes negativos e positivos; migrations, API e schema estão consistentes.
+
+## 9. Etapa F — bateria final e evidências
+
+Depois de concluir A–E, executar na branch da PR:
+
+1. Formatação Dart e análise estática.
+2. Suíte completa Flutter, incluindo matriz de contrato e regressões.
+3. Testes/lint/typecheck da API e verificação OpenAPI.
+4. Testes de integração do fluxo de catálogo e isolamento entre contas.
+5. Supabase start, db lint e `supabase test db`.
+6. Verificações de arquitetura e secrets.
+7. Build Android App Bundle release unsigned e Web release.
+
+Não executar build debug para homologação nem publicar APK nesta rodada. Registrar os IDs/links das execuções e confirmar que todos os jobs do commit HEAD terminaram em sucesso. Se algum job falhar, corrigir e repetir a bateria relevante; depois, executar novamente o CI integral no HEAD final.
+
+## 10. Critérios para concluir a PR #65
+
+A PR só pode sair de draft para revisão final quando:
+
+- [ ] Etapas A–E concluídas com evidências.
+- [ ] Matriz compartilhada passa nos dois adaptadores.
+- [ ] Capas pessoais e compartilhadas preservadas.
+- [ ] Sincronização visitante ↔ conta testada sem perda, duplicação indevida ou sobrescrita silenciosa.
+- [ ] RLS/isolamento entre contas aprovado.
+- [ ] CI integral verde no HEAD final.
+- [ ] Documentação e descrição da PR atualizadas com resultados e limitações.
+- [ ] Revisão final do diff confirma ausência de mudanças não relacionadas.
+
+Mesmo após esses critérios, **não fazer merge** sem autorização explícita do proprietário do projeto.
+
+## 11. Estratégia de merge da cadeia de PRs
+
+As PRs estão empilhadas (stacked), não são quatro PRs independentes:
+
+| PR | Base | Head | Situação observada |
+|---|---|---|---|
+| #62 — V5 | `main` | `V5` | aberta, draft |
+| #63 — F2 | `V5` | `feature/edicao-massa-f2` | aberta, draft |
+| #64 — F3–F5 | `feature/edicao-massa-f2` | `feature/series-collections-f3` | aberta, draft |
+| #65 — paridade | `feature/series-collections-f3` | `feature/library-parity-contract` | aberta, draft |
+
+Sequência segura proposta, sujeita à revisão e autorização:
+
+1. Revisar e validar CI no HEAD atual da #62; só então considerar #62 → `main`.
+2. Após #62 entrar na `main`, atualizar/rebasear a base da #63 para `main`, resolver conflitos e validar CI; então considerar #63.
+3. Após #63, atualizar a #64 para a nova base, validar novamente e considerar #64.
+4. Concluir esta lista de pendências, atualizar a #65 para a base resultante, resolver conflitos e executar CI integral; só então considerar #65.
+5. Não fazer merge em lote sem validar cada etapa e seus efeitos na base seguinte.
+
+**Não assumir que uma PR está pronta para merge apenas porque aparece como mergeable ou porque um CI antigo passou.** Confirmar CI no SHA exato, revisão de diff, checks obrigatórios, dependências, conflitos e estado da branch no momento da decisão.
+
+## 12. Relatório obrigatório ao terminar
+
+O agente deve devolver:
+
+- Resumo das alterações e commits criados.
+- Arquivos alterados por etapa.
+- Matriz de testes executada, com comandos e resultados.
+- Evidências de sincronização, idempotência, conflito e isolamento RLS.
+- Link e SHA do CI integral no HEAD final.
+- Pendências remanescentes, riscos e justificativas.
+- Confirmação explícita: nenhuma PR mesclada, `main` não alterada, nenhum deploy e nenhum APK de homologação publicado.
