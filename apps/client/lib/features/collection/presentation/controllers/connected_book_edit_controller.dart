@@ -116,7 +116,7 @@ class ConnectedBookEditController {
     if (edit.cover case final bytes?) {
       if (!identical(_savedCover, bytes)) {
         await api.request(
-          'catalog/editions/${copy.edition.id}/cover',
+          'collection/copies/${copy.id}/cover',
           body: {'data': base64Encode(bytes)},
         );
         _savedCover = bytes;

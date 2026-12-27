@@ -755,6 +755,22 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       assert.equal(image.status,200);
       assert.equal((await sharp(Buffer.from(image.body)).metadata()).format,'webp');
       assert.equal((await request(cover,two)).status,404);
+      const secondRegistration = await request(`${acervo}/registrations/${randomUUID()}`, one, {
+        editionId: manual.editionId, quantity: 1,
+      });
+      assert.equal(secondRegistration.status, 200);
+      const personal = `/collection/copies/${manualCopies.body.items[0].id}/cover`;
+      const sibling = `/collection/copies/${secondRegistration.body.copyIds[0]}/cover`;
+      const personalData = (await sharp({create:{width:12,height:20,channels:3,background:'#3344cc'}}).png().toBuffer()).toString('base64');
+      assert.equal((await request(personal, one, {data: personalData})).status, 200);
+      const personalImage = await request(personal, one);
+      assert.equal(personalImage.status, 200);
+      assert.notDeepEqual(personalImage.body, image.body);
+      assert.equal((await request(sibling, one)).status, 404);
+      assert.equal((await request(personal, two)).status, 404);
+      assert.equal((await request(personal, two, {data})).status, 404);
+      assert.deepEqual((await request(personal, one)).body, personalImage.body);
+      assert.deepEqual((await request(cover, one)).body, image.body);
       if (process.env.TEST_LIVE_AUTH === '1') {
         const shared = `/catalog/shared-covers/${manual.editionId}`;
         assert.equal((await request(shared, two)).status, 404);

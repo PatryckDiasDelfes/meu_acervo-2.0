@@ -97,6 +97,7 @@ class WorkspaceLibraryView {
           height: width * bookCoverHeightFactor,
           child: CoverThumbnail(
             editionId: edition.id,
+            copyId: at(i).id,
             allowExternal: edition.allowsExternalCover,
             coverIsbn: edition.isbn,
             coverAuthor: edition.author,

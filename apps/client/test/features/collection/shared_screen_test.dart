@@ -330,12 +330,15 @@ void main() {
             await tester.pumpAndSettle();
             await tester.tap(find.byTooltip('Ações do exemplar 1'));
             await tester.pumpAndSettle();
-            await tester.tap(find.text('Alterar capa'));
+            await tester.tap(find.text('Alterar capa da edição'));
             await tester.pumpAndSettle();
-            expect(workspaceApi.paths, [
-              'catalog/covers/settings',
-              'catalog/editions/edition/cover',
-            ]);
+            expect(
+              workspaceApi.paths,
+              containsAllInOrder([
+                'catalog/covers/settings',
+                'catalog/editions/edition/cover',
+              ]),
+            );
             expect(find.text('Capa privada da edição'), findsOneWidget);
             await tester.tap(find.text('Fechar'));
             await tester.pumpAndSettle();

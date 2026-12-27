@@ -33,3 +33,24 @@ export class CoverSettingsController {
   @Get('settings')
   settings() { return { maxBytes: productConfig().coverMaxBytes }; }
 }
+
+@ApiTags('Capas privadas')
+@ApiBearerAuth()
+@UseGuards(SupabaseAuthGuard)
+@Controller('collection/copies/:copy/cover')
+export class CopyCoversController {
+  constructor(private readonly covers: Covers) {}
+
+  @Get()
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  async get(@Req() req: AccountRequest, @Param('copy', ParseUUIDPipe) copy: string) {
+    const image = await this.covers.get(req.accountId, copy, 'copy');
+    return new StreamableFile(image, { type: 'image/webp' });
+  }
+
+  @Put()
+  save(@Req() req: AccountRequest, @Param('copy', ParseUUIDPipe) copy: string, @Body() input: CoverInput) {
+    return this.covers.save(req.accountId, copy, input, 'copy');
+  }
+}

@@ -13,3 +13,7 @@ abstract interface class SharedEditionCoverRepository
   Future<Uint8List?> loadPrivate(String editionId);
   Future<Uint8List?> loadShared(String editionId);
 }
+
+abstract interface class CopyCoverRepository {
+  Future<Uint8List?> loadCopy(String copyId);
+}

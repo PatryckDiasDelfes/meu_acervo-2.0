@@ -545,6 +545,15 @@ class OfflineLibrary extends ChangeNotifier
       return remote.request(path, body: body);
     }
 
+    if (parts.length == 4 &&
+        parts[0] == 'collection' &&
+        parts[1] == 'copies' &&
+        parts[3] == 'cover' &&
+        body != null) {
+      final id = _resolve(parts[2]);
+      return remote.request('collection/copies/$id/cover', body: body);
+    }
+
     final collection =
         path.startsWith('$root/') && parts.length >= 3 && !parts.contains('');
     final copy = collection && parts.length == 6 && parts[3] == 'copies';

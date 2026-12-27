@@ -44,7 +44,34 @@ class _SharedCoverRepository implements SharedEditionCoverRepository {
   Future<Uint8List?> loadShared(String id) async => publishedCover;
 }
 
+class _CopyCoverRepository extends _SharedCoverRepository
+    implements CopyCoverRepository {
+  final covers = <String, Uint8List>{};
+
+  @override
+  Future<Uint8List?> loadCopy(String copyId) async => covers[copyId];
+}
+
 void main() {
+  test(
+    'capa do exemplar tem precedência sem mudar a capa de outra cópia',
+    () async {
+      final repository = _CopyCoverRepository()
+        ..publishedCover = Uint8List.fromList([1])
+        ..covers['a'] = Uint8List.fromList([2]);
+      final controller = CoverPreviewsController(repository);
+      addTearDown(controller.dispose);
+
+      expect(await controller.thumbnail('edition', null, copyId: 'a'), [2]);
+      expect(await controller.thumbnail('edition', null, copyId: 'b'), [1]);
+      repository.covers['a'] = Uint8List.fromList([3]);
+      controller.invalidate('edition', copyId: 'a');
+      expect(await controller.thumbnail('edition', null, copyId: 'a'), [3]);
+      expect(await controller.thumbnail('edition', null, copyId: 'b'), [1]);
+      expect(await controller.load('edition'), [1]);
+    },
+  );
+
   test('reabrir a edição reflete a publicação e a retirada da capa', () async {
     final repository = _SharedCoverRepository();
     final controller = CoverPreviewsController(repository);

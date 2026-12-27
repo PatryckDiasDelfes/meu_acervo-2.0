@@ -3218,6 +3218,78 @@
         ]
       }
     },
+    "/collection/copies/{copy}/cover": {
+      "get": {
+        "operationId": "CopyCoversController_get",
+        "parameters": [
+          {
+            "name": "copy",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas privadas"
+        ]
+      },
+      "put": {
+        "operationId": "CopyCoversController_save",
+        "parameters": [
+          {
+            "name": "copy",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas privadas"
+        ]
+      }
+    },
     "/account/deletion": {
       "put": {
         "operationId": "AccountController_erase",

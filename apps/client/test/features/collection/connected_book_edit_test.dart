@@ -65,7 +65,7 @@ void main() {
       quantity: 1,
     ));
     expect(writes, hasLength(1));
-    expect(writes.single.path, endsWith('/catalog/editions/edition/cover'));
+    expect(writes.single.path, endsWith('/collection/copies/copy/cover'));
     expect(writes.single.body['data'], base64Encode(bytes));
   });
 

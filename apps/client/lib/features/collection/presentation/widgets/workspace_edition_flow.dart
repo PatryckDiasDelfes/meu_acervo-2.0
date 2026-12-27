@@ -173,6 +173,7 @@ class WorkspaceEditionFlow {
               height: 88 * bookCoverHeightFactor,
               child: CoverThumbnail(
                 editionId: edition.id,
+                copyId: copy.id,
                 allowExternal: edition.allowsExternalCover,
                 coverIsbn: edition.isbn,
                 coverAuthor: edition.author,
@@ -185,7 +186,7 @@ class WorkspaceEditionFlow {
       ),
     );
     if (!context.mounted || result == null) return;
-    previews.invalidate(edition.id);
+    previews.invalidate(edition.id, copyId: copy.id);
     await library.loadCopies();
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
