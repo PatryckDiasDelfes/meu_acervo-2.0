@@ -10,10 +10,10 @@ class ConnectedBookRegistration {
   ConnectedBookRegistration(
     this._api,
     this._details,
-    this._operation, {
-    String? editionId,
+    this._operation,
+    this._editionId,
     this.persistEdition,
-  }) : _editionId = editionId;
+  );
 
   final AcervoApi _api;
   final BookEdit _details;

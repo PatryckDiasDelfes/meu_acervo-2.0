@@ -26,8 +26,8 @@ class ConnectedRegistrationDraft {
         api,
         details,
         operation,
-        editionId: editionId,
-        persistEdition: (id) => save(store, resolvedEdition: id),
+        editionId,
+        (id) => save(store, resolvedEdition: id),
       );
 
   static Future<ConnectedRegistrationDraft?> load(GuestLibrary store) async {

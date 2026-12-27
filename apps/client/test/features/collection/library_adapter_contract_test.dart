@@ -22,7 +22,8 @@ import 'package:uuid/uuid.dart';
 import 'package:meu_acervo/features/catalog/domain/isbn.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/registration_edition.dart';
 import 'package:meu_acervo/features/collection/presentation/controllers/connected_registration_draft.dart';
-import 'package:meu_acervo/features/collection/presentation/controllers/account_inventory.dart';
+import 'package:meu_acervo/features/collection/presentation/controllers/account_inventory.dart'
+    show AccountInventory;
 import 'package:meu_acervo/features/collection/presentation/controllers/library_controller.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
 import 'package:meu_acervo/core/money/book_currency.dart';
