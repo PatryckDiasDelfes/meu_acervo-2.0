@@ -1,12 +1,12 @@
 import sharp from 'sharp';
 import type { PoolClient } from 'pg';
-import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { CoverInput } from './dto/cover-input.dto.js';
 import { Database } from '../database/database.module.js';
 import { dirname, join } from 'node:path';
 import { mkdir, opendir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { productConfig } from '../config/product.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 type CoverTarget = 'edition' | 'copy';
 
@@ -27,7 +27,7 @@ export class Covers {
     return `${owner.toLowerCase()}/${target === 'copy' ? 'copy-' : ''}${id.toLowerCase()}.webp`;
   }
 
-  private async storage(method: 'GET' | 'POST', key: string, body?: Buffer, signal?: AbortSignal): Promise<Response> {
+  private async storage(method: 'GET' | 'POST' | 'DELETE', key: string, body?: Buffer, signal?: AbortSignal): Promise<Response> {
     const secret = process.env.SUPABASE_STORAGE_SERVICE_ROLE_KEY;
     const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
     if (!secret || !url) throw new ServiceUnavailableException('Armazenamento de capas indisponível.');
@@ -147,7 +147,63 @@ export class Covers {
     }
   }
 
-  async save(owner: string, id: string, input: CoverInput, target: CoverTarget = 'edition', ifMissing = false): Promise<{ saved: boolean }> {
+  private async copyKey(db: PoolClient, owner: string, id: string) {
+    const key = await this.key(db, owner, id, 'copy');
+    await db.query('select pg_advisory_xact_lock(hashtextextended($1, 9812))', [key]);
+    return key;
+  }
+
+  private version(image: Buffer) {
+    return createHash('sha256').update(image).digest('hex');
+  }
+
+  private async currentVersion(key: string) {
+    try {
+      return this.version(await this.readKey(key));
+    } catch (error) {
+      if (error instanceof NotFoundException) return 'none';
+      throw error;
+    }
+  }
+
+  copyVersion(owner: string, id: string) {
+    return this.database.asUser(owner, async db => ({
+      version: await this.currentVersion(await this.copyKey(db, owner, id)),
+    }));
+  }
+
+  private checkVersion(expected: string, version: string) {
+    if (expected !== version) {
+      throw new ConflictException({
+        message: 'A capa pessoal mudou. Confira a versão na sincronização.',
+        current: { coverVersion: version },
+      });
+    }
+  }
+
+  removeCopy(owner: string, id: string, expectedVersion: string) {
+    return this.database.asUser(owner, async db => {
+      const key = await this.copyKey(db, owner, id);
+      const current = await this.currentVersion(key);
+      if (current !== 'none') {
+        this.checkVersion(expectedVersion, current);
+        const directory = process.env.COVERS_DIRECTORY;
+        try {
+          if (directory) {
+            await rm(join(directory, key), {force: true});
+          } else {
+            const response = await this.storage('DELETE', key);
+            if (!response.ok && response.status !== 404) throw new Error('Delete failed');
+          }
+        } catch {
+          throw new ServiceUnavailableException('Não foi possível excluir a capa pessoal.');
+        }
+      }
+      return { saved: true, version: 'none' };
+    });
+  }
+
+  async save(owner: string, id: string, input: CoverInput, target: CoverTarget = 'edition', ifMissing = false, expectedVersion = 'none'): Promise<{ saved: boolean; version?: string }> {
     const source = Buffer.from(input.data,'base64');
     if (!source.length || source.length > productConfig().coverMaxBytes) {
       throw new BadRequestException('A imagem excede o limite de tamanho configurado para capas.');
@@ -166,17 +222,15 @@ export class Covers {
     }
 
     return this.database.asUser(owner, async db => {
-      const key = await this.key(db, owner, id, target);
-      if (target === 'copy') {
-        await db.query('select pg_advisory_xact_lock(hashtextextended($1, 9812))', [key]);
-        if (ifMissing) {
-          try {
-            await this.readKey(key);
-            return { saved: false };
-          } catch (error) {
-            if (!(error instanceof NotFoundException)) throw error;
-          }
-        }
+      const key = target === 'copy'
+        ? await this.copyKey(db, owner, id)
+        : await this.key(db, owner, id, target);
+      const version = target === 'copy' ? this.version(image) : undefined;
+      if (version !== undefined) {
+        const current = await this.currentVersion(key);
+        if (ifMissing && current !== 'none') return { saved: false };
+        if (current === version) return { saved: true, version };
+        if (!ifMissing) this.checkVersion(expectedVersion, current);
       }
       const directory = process.env.COVERS_DIRECTORY;
       if (directory) {
@@ -195,7 +249,7 @@ export class Covers {
         const response = await this.storage('POST',key,image);
         if (!response.ok) throw new ServiceUnavailableException('Não foi possível salvar a capa.');
       }
-      return { saved: true };
+      return { saved: true, ...(version === undefined ? {} : { version }) };
     });
   }
 }

@@ -27,6 +27,13 @@ class BookListController implements Organizer {
   }
 
   @override
+  Future<void> removeShelf(String target, String name) async {
+    await library.removeShelf(target, name);
+    if (shelf == name) shelf = null;
+    await load();
+  }
+
+  @override
   Future<UndoOrganization> moveSelected(
     String target,
     Set<String> ids,

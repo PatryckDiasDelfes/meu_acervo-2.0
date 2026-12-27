@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
+
 import '../../../guest_library/presentation/pages/collector_page.dart';
 import '../../../guest_library/presentation/controllers/collector.dart';
 import '../../../guest_library/data/guest_library.dart';
@@ -131,9 +133,16 @@ class LibraryAccountMenu extends StatelessWidget {
           ),
         );
       } else if (value == 'sync') {
+        final previews = context.read<CoverPreviewsController?>();
         await Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => SyncPage(store!)),
+          MaterialPageRoute(
+            builder: (_) => SyncPage(
+              store!,
+              onCoverResolved: (edition, copy) =>
+                  previews?.invalidate(edition, copyId: copy),
+            ),
+          ),
         );
       } else if (value == 'exit') {
         await signOut();

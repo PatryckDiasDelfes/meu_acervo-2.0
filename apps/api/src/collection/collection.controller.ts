@@ -57,6 +57,15 @@ export class CollectionController {
     return this.collection.copies(request.accountId, id, query);
   }
 
+  @Put(':acervoId/shelves/:shelfId/remove')
+  removeShelf(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) acervoId: string,
+    @Param('shelfId', ParseUUIDPipe) shelfId: string,
+  ) {
+    return this.collection.removeShelf(request.accountId, acervoId, shelfId);
+  }
+
   @Put(':acervoId/shelves/:shelfId/name')
   renameShelf(
     @Req() request: AccountRequest,

@@ -35,6 +35,7 @@ typedef _Adapter = ({
   Future<Set<String>> Function(String) search,
   Future<void> Function(String) createShelf,
   Future<List<String>> Function() shelves,
+  Future<void> Function(String) removeShelf,
   Future<void> Function(String, Inventory) saveInventory,
   Future<Inventory> Function(String) readInventory,
 });
@@ -52,6 +53,7 @@ Future<_Adapter> _guest() async {
   return (
     createShelf: (name) => library.customizeShelf(destination, null, name),
     shelves: () => library.shelves(destination),
+    removeShelf: (name) => library.removeShelf(destination, name),
     saveInventory: (id, inventory) async {
       final copy = (await library.load(collectionId: destination))
           .firstWhere((copy) => copy.id == id);
@@ -138,6 +140,17 @@ Future<_Adapter> _account() async {
       );
       await organization.createShelf(destination, const Uuid().v4(), name);
     },
+    removeShelf: (name) async {
+      final organization = RestOrganizationRepository(
+        OrganizationRemoteDataSource(db),
+      );
+      final shelf = (await organization.loadShelves(destination))
+          .singleWhere((shelf) => shelf.name == name);
+      await db.request(
+        'collection/acervos/$destination/shelves/${shelf.id}/remove',
+        body: {},
+      );
+    },
     shelves: () async {
       final organization = RestOrganizationRepository(
         OrganizationRemoteDataSource(db),
@@ -208,9 +221,27 @@ void main() {
       });
       const copy = '4aacfe07-f934-45c7-9e17-cc7d6129893f';
       final uploads = <Map<String, dynamic>>[];
+      final serverVersion = List.filled(64, 'a').join();
+      var removals = 0;
       final client = MockClient((request) async {
+        if (request.url.path.endsWith('/cover/remove')) {
+          expect(jsonDecode(request.body)['expectedVersion'], serverVersion);
+          removals++;
+          return http.Response('{"saved":true,"version":"none"}', 200);
+        }
         if (request.url.path.endsWith('/cover')) {
-          uploads.add(jsonDecode(request.body) as Map<String, dynamic>);
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          uploads.add(body);
+          if (body['expectedVersion'] != serverVersion) {
+            return http.Response(
+              jsonEncode({
+                'message': 'Capa alterada',
+                'current': {'coverVersion': serverVersion},
+              }),
+              409,
+              headers: {'content-type': 'application/json'},
+            );
+          }
         }
         return http.Response('{"saved":true}', 200);
       });
@@ -243,12 +274,33 @@ void main() {
       expect(await db.pendingCopyCover(copy), [1, 2, 3]);
       db.resume();
       await db.sync();
+      expect(db.hasCoverConflict, isTrue);
+      expect(await db.pendingCopyCover(copy), [1, 2, 3]);
+      await db.resolveCoverConflict(keepLocal: true);
       expect(uploads, [
-        {'data': 'AQID'},
+        {'data': 'AQID', 'expectedVersion': 'unknown'},
+        {'data': 'AQID', 'expectedVersion': serverVersion},
       ]);
       expect(await db.pendingCopyCover(copy), isNull);
       expect(db.pending, 0);
       expect(await db.readCover('copy:$copy'), [1, 2, 3]);
+
+      await db.request('collection/copies/$copy/cover', body: {'data': 'BAUG'});
+      await db.sync();
+      expect(db.hasCoverConflict, isTrue);
+      await db.resolveCoverConflict(keepLocal: false);
+      expect(db.pending, 0);
+      expect(await db.readCover('copy:$copy'), [1, 2, 3]);
+
+      await db.request(
+        'collection/copies/$copy/cover/remove',
+        body: {'expectedVersion': serverVersion},
+      );
+      expect(await db.pendingCopyCoverRemoval(copy), isTrue);
+      await db.sync();
+      expect(removals, 1);
+      expect(db.pending, 0);
+      expect(await db.readCover('copy:$copy'), isNull);
     },
   );
 
@@ -307,6 +359,9 @@ void main() {
         expect(inventory.paidCurrency, BookCurrency.brl);
         expect(inventory.value, 3100);
         expect(inventory.valueCurrency, BookCurrency.usd);
+        await adapter.removeShelf('Estante principal');
+        await adapter.reopen();
+        expect(await adapter.shelves(), isEmpty);
         expect(await adapter.ids(adapter.source), [second]);
         expect(await adapter.ids(adapter.destination), [first]);
         expect(await adapter.condition(adapter.destination, first), 'Bom');

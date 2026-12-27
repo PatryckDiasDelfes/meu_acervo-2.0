@@ -161,6 +161,15 @@ export class CollectionService {
     });
   }
 
+  removeShelf(owner: string, acervo: string, id: string) {
+    return this.database.asUser(owner, async db => {
+      await db.query('delete from collection.shelves where id=$1 and acervo_id=$2 and owner_id=$3', [
+        id, acervo, owner,
+      ]);
+      return { removed: true };
+    });
+  }
+
   renameShelf(owner: string, acervo: string, id: string, name: string) {
     return this.database.asUser(owner, async (db) => {
       const result = await db.query('update collection.shelves set name=$3 where id=$1 and acervo_id=$2', [

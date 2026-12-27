@@ -77,6 +77,7 @@ class AccountLibraryScope extends StatelessWidget {
               api,
               readCover: library.readCover,
               pendingCopyCover: library.pendingCopyCover,
+              pendingCopyCoverRemoval: library.pendingCopyCoverRemoval,
               storeCover: library.storeCover,
             ),
           );

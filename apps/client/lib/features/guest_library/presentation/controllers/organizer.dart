@@ -9,6 +9,7 @@ abstract interface class Organizer {
   int? get limit;
   Future<List<String>> shelves(String target);
   Future<void> customize(String target, String? old, String name);
+  Future<void> removeShelf(String target, String name);
   bool get canTag;
   Future<UndoOrganization> tagSelected(Set<String> ids, String tag);
   Future<UndoOrganization> updateConditionSelected(

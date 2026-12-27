@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/guest_library.dart';
 import '../controllers/organizer.dart';
+import '../widgets/remove_shelf_dialog.dart';
 
 import 'package:meu_acervo/core/errors/library_failure.dart';
 
@@ -79,6 +80,17 @@ class _OrganizePageState extends State<OrganizePage> {
       await c.customize(target, old, saved);
       names = await c.shelves(target);
       shelf = saved;
+    });
+  }
+
+  Future<void> removeShelf() async {
+    final name = shelf;
+    final confirmed = await confirmShelfRemoval(context, name);
+    if (!mounted || confirmed != true) return;
+    await run(() async {
+      await c.removeShelf(target, name);
+      names = await c.shelves(target);
+      shelf = '';
     });
   }
 
@@ -350,6 +362,11 @@ class _OrganizePageState extends State<OrganizePage> {
                           TextButton(
                             onPressed: () => editShelf(shelf),
                             child: const Text('Renomear'),
+                          ),
+                        if (shelf.isNotEmpty)
+                          TextButton(
+                            onPressed: busy ? null : removeShelf,
+                            child: const Text('Remover estante'),
                           ),
                       ],
                     ),

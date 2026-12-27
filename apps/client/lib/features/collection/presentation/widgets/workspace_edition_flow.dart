@@ -148,6 +148,7 @@ class WorkspaceEditionFlow {
       copy: copy,
     );
     final initial = await controller.load();
+    await controller.loadCoverVersion();
     if (!context.mounted || library.selected?.id != collection.id) return;
     final edition = copy.edition;
     final result = await Navigator.push<BookEdit>(
@@ -168,6 +169,10 @@ class WorkspaceEditionFlow {
             locationLocked: controller.locationLocked,
             editMetadata: editMetadata,
             saveConnected: controller.save,
+            removePersonalCover: () async {
+              await controller.removeCover();
+              previews.invalidate(edition.id, copyId: copy.id);
+            },
             currentCover: SizedBox(
               width: 88,
               height: 88 * bookCoverHeightFactor,

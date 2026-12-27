@@ -33,7 +33,8 @@ enum SyncOperation {
     if (path == null || path.isEmpty) return unknown;
     if (path.contains('contributions')) return createEdition;
     if (path.contains('registrations')) return registerCopies;
-    if (path.startsWith('collection/copies/') && path.endsWith('/cover')) {
+    if (path.startsWith('collection/copies/') &&
+        (path.endsWith('/cover') || path.endsWith('/cover/remove'))) {
       return updateCover;
     }
     if (path.contains('/revisions/')) return updateCopy;

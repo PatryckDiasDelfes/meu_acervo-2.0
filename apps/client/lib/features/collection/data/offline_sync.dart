@@ -54,6 +54,7 @@ extension _OfflineSync on OfflineLibrary {
     _activeSyncOperation = null;
     _syncStage = _SyncStage.localStorage;
     _review = null;
+    _coverConflict = null;
     downloaded = 0;
     retrySeconds = null;
     syncError = null;
@@ -98,6 +99,8 @@ extension _OfflineSync on OfflineLibrary {
             timeout: Duration(seconds: background ? 4 : 15),
             body: {
               ...body,
+              if (isCover && body['expectedVersion'] == null)
+                'expectedVersion': 'unknown',
               if (body['ids'] != null)
                 'ids': [for (final id in body['ids']) _resolve(id)],
               if (body['items'] != null)
@@ -109,6 +112,12 @@ extension _OfflineSync on OfflineLibrary {
           );
         } on LibraryFailure catch (failure) {
           final current = failure.current;
+          if (isCover && current?['coverVersion'] is String) {
+            _coverConflict = (
+              operation: op,
+              version: current!['coverVersion'] as String,
+            );
+          }
           if (_closed ||
               current == null ||
               op['base'] == null ||
@@ -181,8 +190,18 @@ extension _OfflineSync on OfflineLibrary {
           try {
             _syncStage = _SyncStage.localStorage;
             if (isCover) {
-              final image = await compute(base64Decode, body['data'] as String);
+              final data = body['data'];
+              final image = data is String
+                  ? await compute(base64Decode, data)
+                  : null;
               await storeCover('copy:${parts[2]}', image);
+              final version = (response as Map)['version'];
+              if (version is String) {
+                await storeCover(
+                  'copy-version:${parts[2]}',
+                  Uint8List.fromList(utf8.encode(version)),
+                );
+              }
             }
             await _save(patch);
             if (previous.isNotEmpty) revision++;

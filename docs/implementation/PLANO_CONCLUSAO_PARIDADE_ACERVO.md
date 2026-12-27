@@ -2,7 +2,7 @@
 
 > Documento de execução para o agente responsável pelo repositório.
 > PR de trabalho: #65 — `feature/library-parity-contract`
-> Base atual: `feature/series-collections-f3`
+> Base atual: `main`
 > Repositório: `PatryckDiasDelfes/meu_acervo-2.0`
 
 ## 1. Objetivo
@@ -184,5 +184,13 @@ O agente deve devolver:
 - Editar um exemplar conectado grava nesse recurso. A lista e os detalhes consultam primeiro a capa individual e usam a capa existente da edição como fallback. O cache local segue o isolamento da conta.
 - A matriz parametrizada executa cadastro de duas cópias, busca normalizada, conservação com conflito de estado obsoleto, movimentação sem duplicação, lixeira, restauração e reabertura contra visitante e adaptador autenticado offline. A CI mantém os testes específicos da API autenticada e do Supabase.
 - A incorporação devolve a correspondência entre o ID de origem e o exemplar da conta. Depois de confirmar o lote, o app envia somente capas referenciadas como pessoais e preserva qualquer capa individual já existente. Uma falha mantém a imagem no visitante e orienta repetir no mesmo acervo.
-- Edições de capa na conta usam a fila persistente do acervo. O app mostra a imagem pendente e resolve o ID de um exemplar criado offline antes de enviar. A edição explícita da capa usa a ordem de gravação no servidor quando aparelhos diferentes alteram o mesmo exemplar.
+- Edições de capa na conta usam a fila persistente do acervo. O app mostra a imagem pendente e resolve o ID de um exemplar criado offline antes de enviar. A edição explícita da capa requer a versão observada pelo aparelho e abre revisão quando há divergência.
 - A matriz também cobre criação e persistência de estantes. Ainda falta ampliar o contrato compartilhado para os demais cenários da seção 4, incluindo cadastro por ISBN e histórico financeiro, e validar a experiência em aparelhos físicos. A CI deve validar esta rodada no SHA publicado.
+
+
+## 14. Conflito de capas e remoções
+
+- A API compara a versão da capa individual sob o mesmo lock de gravação e remoção. Alterações obsoletas recebem conflito. A fila conserva os dados locais até a escolha entre manter a capa da conta e aplicar a própria alteração. Uma edição iniciada sem versão conhecida exige revisão se o estado do servidor divergir.
+- O editor compartilhado permite remover a capa pessoal. No visitante, remove a referência do exemplar. Na conta, a remoção entra na fila, usa a mesma verificação de versão e deixa as capas de edição e de outros exemplares disponíveis.
+- A tela Organizar permite remover uma estante nos dois modos. A confirmação explica que os exemplares ficam no mesmo acervo, sem estante. A migração `20261227180000_remove_shelf.sql` desfaz apenas os vínculos de localização quando a estante é excluída. A migração precisa preceder a publicação da API que usa essa operação.
+- A validação inclui conflito com duas versões, tentativa de alteração de outra conta, remoção idempotente, preservação de exemplares e reabertura da fila offline. Permanecem pendentes a validação em aparelhos físicos e os demais cenários de paridade das seções 4 a 8.

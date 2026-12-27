@@ -241,6 +241,9 @@ void main() {
       );
       expect(await lib.coverFor(changed.single), [9, 8]);
       expect(await lib.coverFor((await lib.load()).single), [1, 2, 3]);
+      await lib.removePersonalCover(changed.single.id);
+      expect(await lib.personalCoverFor(changed.single), isNull);
+      expect(await lib.coverFor((await lib.load()).single), [1, 2, 3]);
     },
   );
 

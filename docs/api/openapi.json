@@ -397,6 +397,42 @@
         ]
       }
     },
+    "/collection/acervos/{acervoId}/shelves/{shelfId}/remove": {
+      "put": {
+        "operationId": "CollectionController_removeShelf",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "shelfId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
     "/collection/acervos/{acervoId}/shelves/{shelfId}/name": {
       "put": {
         "operationId": "CollectionController_renameShelf",
@@ -3290,6 +3326,72 @@
         ]
       }
     },
+    "/collection/copies/{copy}/cover/version": {
+      "get": {
+        "operationId": "CopyCoversController_version",
+        "parameters": [
+          {
+            "name": "copy",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas privadas"
+        ]
+      }
+    },
+    "/collection/copies/{copy}/cover/remove": {
+      "put": {
+        "operationId": "CopyCoversController_remove",
+        "parameters": [
+          {
+            "name": "copy",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveCopyCoverInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas privadas"
+        ]
+      }
+    },
     "/account/deletion": {
       "put": {
         "operationId": "AccountController_erase",
@@ -5713,6 +5815,17 @@
           "status"
         ]
       },
+      "RemoveCopyCoverInput": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
       "CopyCoverInput": {
         "type": "object",
         "properties": {
@@ -5723,6 +5836,9 @@
           "ifMissing": {
             "type": "boolean",
             "description": "Preserva a capa individual que já existe."
+          },
+          "expectedVersion": {
+            "type": "string"
           }
         },
         "required": [

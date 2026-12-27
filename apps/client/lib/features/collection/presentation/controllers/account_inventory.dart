@@ -64,6 +64,17 @@ class AccountInventory implements Organizer {
   }
 
   @override
+  Future<void> removeShelf(String target, String name) async {
+    final id = _ids[target]?[name];
+    if (id == null) throw const LibraryFailure('Estante indisponível.');
+    await api.request(
+      'collection/acervos/$target/shelves/$id/remove',
+      body: {},
+    );
+    if (target == selected.id) await load(true);
+  }
+
+  @override
   Future<UndoOrganization> moveSelected(
     String target,
     Set<String> ids,

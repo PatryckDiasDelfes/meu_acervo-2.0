@@ -103,6 +103,11 @@ class GuestLibrary {
   String _coverId(String key) => 'cover-${sha256.convert(utf8.encode(key))}';
   String _coverReference(String id) => 'personal-cover:$id';
 
+  Future<void> removePersonalCover(String id) => _write((box) async {
+    await box.delete(_coverReference(id));
+    coverRevision++;
+  });
+
   Future<Uint8List?> personalCoverFor(GuestCopy copy) async {
     final key = (await _open()).get(_coverReference(copy.id));
     return key == null ? null : cover(key);
@@ -526,6 +531,25 @@ class GuestLibrary {
           .where((s) => s.isNotEmpty),
     }.toList()..sort();
   }
+
+  Future<void> removeShelf(String collection, String name) =>
+      _write((box) async {
+        final names = await shelves(collection);
+        if (!names.remove(name)) return;
+        Future<String> clearLocation(String key) => _encodeAsync([
+          for (final copy in _read(box, key))
+            if (copy.location == name)
+              GuestCopy.fromJson({...copy.toJson(), 'location': ''})
+            else
+              copy,
+        ]);
+        final trash = 'trash:$collection';
+        await box.putAll({
+          'shelves:$collection': jsonEncode(names),
+          collection: await clearLocation(collection),
+          if (box.containsKey(trash)) trash: await clearLocation(trash),
+        });
+      });
 
   Future<void> customizeShelf(String collection, String? old, String name) =>
       _write((box) async {

@@ -9,9 +9,12 @@ extension _OfflineCommands on OfflineLibrary {
       }
       final previous = List<_Row>.of(_queue);
       final inFlight = syncing ? _queue.firstOrNull : null;
+      final coverPath = 'collection/copies/$id/cover';
       _queue.removeWhere(
         (operation) =>
-            !identical(operation, inFlight) && operation['path'] == path,
+            !identical(operation, inFlight) &&
+            (operation['path'] == coverPath ||
+                operation['path'] == '$coverPath/remove'),
       );
       _queue.add({'path': path, 'body': Map.of(body)});
       try {
@@ -219,9 +222,24 @@ extension _OfflineCommands on OfflineLibrary {
       } else if (parts.length >= 5 && parts[3] == 'shelves') {
         final id = parts[4];
         final old = _shelves[id];
-        result = {'id': id, 'collection': parts[2], 'name': body['name']};
-        _shelves[id] = result!;
-        if (old != null) {
+        if (parts.length == 6 && parts.last == 'remove') {
+          if (old != null && old['collection'] != parts[2]) {
+            throw const LibraryFailure('Estante indisponível neste acervo.');
+          }
+          _shelves.remove(id);
+          for (final copyId in affected) {
+            final row = _copies[copyId]!;
+            if (row['collection'] == parts[2]) {
+              _copies[copyId] = {...row, 'shelf': null, 'shelfId': null}
+                ..remove('digest');
+            }
+          }
+          result = {'removed': true};
+        } else {
+          result = {'id': id, 'collection': parts[2], 'name': body['name']};
+          _shelves[id] = result!;
+        }
+        if (old != null && parts.last != 'remove') {
           for (final c in _copies.values.toList()) {
             if (c['collection'] == parts[2] && c['shelfId'] == id) {
               _copies[c['id']] = {...c, 'shelf': body['name']};
@@ -508,7 +526,11 @@ extension _OfflineCommands on OfflineLibrary {
           final id = body['editionId'];
           patch['editions:$id'] = _editions[id];
         }
-        await _save(patch);
+        await _save(
+          parts.length == 6 && parts[3] == 'shelves' && parts.last == 'remove'
+              ? null
+              : patch,
+        );
       } catch (_) {
         _index.invalidate();
         _queue.removeRange(queueLength, _queue.length);

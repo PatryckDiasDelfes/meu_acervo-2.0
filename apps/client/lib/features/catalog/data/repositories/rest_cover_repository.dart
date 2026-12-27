@@ -17,8 +17,10 @@ class RestCoverRepository
     this.readCover,
     this.storeCover,
     this.pendingCopyCover,
+    this.pendingCopyCoverRemoval,
   });
   final Future<Uint8List?> Function(String)? pendingCopyCover;
+  final Future<bool> Function(String)? pendingCopyCoverRemoval;
   final Future<Uint8List?> Function(String)? readCover;
   final Future<void> Function(String, Uint8List?)? storeCover;
 
@@ -34,6 +36,7 @@ class RestCoverRepository
 
   @override
   Future<Uint8List?> loadCopy(String copyId) async {
+    if (await pendingCopyCoverRemoval?.call(copyId) == true) return null;
     final pending = await pendingCopyCover?.call(copyId);
     if (pending != null || copyId.startsWith('local-')) return pending;
     return _loadPrivate('collection/copies/$copyId/cover', 'copy:$copyId');

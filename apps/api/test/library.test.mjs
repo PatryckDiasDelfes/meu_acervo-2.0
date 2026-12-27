@@ -765,6 +765,18 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       assert.equal(secondRegistration.status, 200);
       const personal = `/collection/copies/${manualCopies.body.items[0].id}/cover`;
       const sibling = `/collection/copies/${secondRegistration.body.copyIds[0]}/cover`;
+      const removableShelf = randomUUID();
+      const siblingId = secondRegistration.body.copyIds[0];
+      const removablePath = `${acervo}/shelves/${removableShelf}`;
+      const siblingLocation = `${acervo}/copies/${siblingId}/location`;
+      assert.equal((await request(removablePath, one, {name: 'Estante removível'})).status, 200);
+      assert.equal((await request(siblingLocation, one, {shelfId: removableShelf, expectedShelfId: null})).status, 200);
+      await request(removablePath + '/remove', two, {});
+      assert.equal((await request(siblingLocation, one)).body.shelf.id, removableShelf);
+      assert.equal((await request(removablePath + '/remove', one, {})).status, 200);
+      assert.equal((await request(siblingLocation, one)).body.shelf, null);
+      assert.ok((await request(`${acervo}/copies`, one)).body.items.some(copy => copy.id === siblingId));
+
       const personalData = (await sharp({create:{width:12,height:20,channels:3,background:'#3344cc'}}).png().toBuffer()).toString('base64');
       assert.equal((await request(personal, one, {data: personalData})).status, 200);
       const personalImage = await request(personal, one);
@@ -777,6 +789,20 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       assert.equal((await request(personal, two)).status, 404);
       assert.equal((await request(personal, two, {data})).status, 404);
       assert.deepEqual((await request(personal, one)).body, personalImage.body);
+      assert.deepEqual((await request(cover, one)).body, image.body);
+      const version = (await request(personal + '/version', one)).body.version;
+      assert.equal((await request(personal + '/version', two)).status, 404);
+      const replacement = await request(personal, one, {data, expectedVersion: version});
+      assert.equal(replacement.status, 200);
+      assert.notEqual(replacement.body.version, version);
+      const concurrent = await request(personal, one, {data: personalData, expectedVersion: version});
+      assert.equal(concurrent.status, 409);
+      assert.equal(concurrent.body.current.coverVersion, replacement.body.version);
+      assert.equal((await request(personal + '/remove', one, {expectedVersion: version})).status, 409);
+      assert.equal((await request(personal + '/remove', two, {expectedVersion: replacement.body.version})).status, 404);
+      assert.equal((await request(personal + '/remove', one, {expectedVersion: replacement.body.version})).status, 200);
+      assert.equal((await request(personal + '/remove', one, {expectedVersion: replacement.body.version})).status, 200);
+      assert.equal((await request(personal, one)).status, 404);
       assert.deepEqual((await request(cover, one)).body, image.body);
       if (process.env.TEST_LIVE_AUTH === '1') {
         const shared = `/catalog/shared-covers/${manual.editionId}`;

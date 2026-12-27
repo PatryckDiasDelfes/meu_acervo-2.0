@@ -133,6 +133,13 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
       MaterialPageRoute(
         builder: (_) => BookFormPage(
           copy: copy,
+          removePersonalCover: copy == null
+              ? null
+              : () async {
+                  await widget.library.removePersonalCover(copy.id);
+                  await c.load();
+                  if (mounted) setState(() {});
+                },
           seed: seed ?? local,
           scan: local == null ? isbn : null,
           position: position,
