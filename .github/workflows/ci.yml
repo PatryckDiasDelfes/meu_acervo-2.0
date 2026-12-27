@@ -202,6 +202,14 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: apps/api/package-lock.json
+      - id: flutter-version
+        run: echo "flutter=$(cat .flutter-version)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.flutter-version.outputs.flutter }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+        working-directory: apps/client
       - run: npm ci --prefix apps/api
       - run: node tooling/dev/create-env.mjs
       - run: docker compose -f tooling/dev/compose.yaml up -d
@@ -217,6 +225,12 @@ jobs:
           . tooling/dev/.env
           set +a
           TEST_LIVE_AUTH=1 npm --prefix apps/api test
+      - name: Rodar matriz de paridade contra a API autenticada
+        run: |
+          set -a
+          . tooling/dev/.env
+          set +a
+          node tooling/dev/run-library-contract.mjs
       - if: always()
         run: docker compose -f tooling/dev/compose.yaml down -v
 

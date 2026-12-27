@@ -147,55 +147,94 @@ Future<_Adapter> _guest() async {
   );
 }
 
-Future<_Adapter> _account() async {
-  final client = MockClient((_) async => throw StateError('sem conexão'));
-  addTearDown(client.close);
-  final api = AcervoApi('https://test.invalid', client, () => 'ficticio');
-  OfflineLibrary open() =>
-      OfflineLibrary(api, 'contract', browseByTitle: true)..pause();
+final _liveUrl = Platform.environment['LIBRARY_CONTRACT_API_URL'];
+final _liveToken = Platform.environment['LIBRARY_CONTRACT_ACCESS_TOKEN'];
+
+AcervoApi _authenticatedApi(http.Client client) {
+  final url = _liveUrl;
+  if (url == null || _liveToken == null) {
+    throw StateError('Execute o script de integração com o Supabase local.');
+  }
+  return AcervoApi(url, client, () => _liveToken);
+}
+
+Future<_Adapter> _account({bool authenticated = false}) async {
+  http.Client client = authenticated
+      ? http.Client()
+      : MockClient((_) async => throw StateError('sem conexão'));
+  OfflineLibrary? offline;
+  AcervoApi open() => authenticated
+      ? _authenticatedApi(client)
+      : (offline = OfflineLibrary(
+          AcervoApi('https://test.invalid', client, () => 'ficticio'),
+          'contract',
+          browseByTitle: true,
+        )..pause());
   var db = open();
-  addTearDown(() async {
-    await db.shutdown();
-    db.dispose();
-  });
+  Future<void> close() async {
+    await offline?.shutdown();
+    offline?.dispose();
+    offline = null;
+    client.close();
+  }
+
+  addTearDown(close);
   var repository = RestLibraryRepository(db);
-  const source = 'origem';
-  const destination = 'destino';
-  await repository.acervos();
+  final source = const Uuid().v4();
+  final destination = const Uuid().v4();
   await repository.createAcervo(source, 'Origem');
   await repository.createAcervo(destination, 'Destino');
-  await db.request(
-    'catalog/contributions/obra',
-    body: {
-      'editionId': 'edicao',
-      'title': 'Livro',
-      'author': 'Autora',
-      'category': 'book',
-      'label': 'Primeira',
-    },
-  );
-  await repository.registerCopies(source, 'registro', 'edicao', 2);
+
+  Future<void> register(String title, String isbn, int quantity) async {
+    final id = const Uuid().v4();
+    final edition = await resolveRegistrationEdition(
+      db,
+      GuestCopy(
+        id: id,
+        title: title,
+        author: 'Autora',
+        isbn: isbn,
+        location: '',
+      ),
+      id,
+    );
+    await repository.registerCopies(
+      source,
+      const Uuid().v4(),
+      edition.id,
+      quantity,
+    );
+  }
+
+  await register('Livro', '', 2);
+  final device = const Uuid().v4();
+  Future<void> archive(String id, bool archived) async {
+    final local = offline;
+    if (local != null) {
+      await local.archive(id, archived);
+      return;
+    }
+    final page = await db.request(
+      'collection/acervos/$destination/copies',
+      query: {'includeArchived': '1'},
+    ) as Map;
+    final row = (page['items'] as List).cast<Map>().singleWhere(
+      (row) => row['id'] == id,
+    );
+    await db.request(
+      'collection/acervos/$destination/copies/$id/revisions/${const Uuid().v4()}',
+      body: {
+        'device': device,
+        'version': row['copyVersion'],
+        'archived': archived,
+        'tag': row['tag'] ?? '',
+        'position': row['position'] ?? '',
+      },
+    );
+  }
+
   return (
-    register: (title, isbn, quantity) async {
-      final id = const Uuid().v4();
-      final edition = await resolveRegistrationEdition(
-        db,
-        GuestCopy(
-          id: id,
-          title: title,
-          author: 'Autora',
-          isbn: isbn,
-          location: '',
-        ),
-        id,
-      );
-      await repository.registerCopies(
-        source,
-        const Uuid().v4(),
-        edition.id,
-        quantity,
-      );
-    },
+    register: register,
     registered: () async => [
       for (final copy in (await repository.copies(source, null, 0)).items)
         (
@@ -208,8 +247,8 @@ Future<_Adapter> _account() async {
       final row = await InventoryRecord(db, destination, id).load();
       return [
         for (final event in row['events'] as List)
-          '${BookCurrency.fromCode(event['paidCurrency']).format((event['paid_value'] * 100).round())}'
-              ' · ${BookCurrency.fromCode(event['valueCurrency']).format((event['avg_value'] * 100).round())}',
+          '${BookCurrency.fromCode(event['paidCurrency']).formatDatabaseValue(event['paid_value'])}'
+              ' · ${BookCurrency.fromCode(event['valueCurrency']).formatDatabaseValue(event['avg_value'])}',
       ];
     },
     moveShelf: (id, expected, target) async {
@@ -293,11 +332,13 @@ Future<_Adapter> _account() async {
       );
     },
     move: (id) => repository.move(source, id, destination),
-    archive: (id) => db.archive(id, true),
-    restore: (id) => db.archive(id, false),
+    archive: (id) => archive(id, true),
+    restore: (id) => archive(id, false),
     reopen: () async {
-      await db.shutdown();
-      db.dispose();
+      await close();
+      client = authenticated
+          ? http.Client()
+          : MockClient((_) async => throw StateError('sem conexão'));
       db = open();
       repository = RestLibraryRepository(db);
       await repository.acervos();
@@ -528,9 +569,58 @@ void main() {
     );
   }
 
+  if (_liveUrl != null) {
+    test('recupera backup antigo sem campos novos — API autenticada', () async {
+      final client = http.Client();
+      addTearDown(client.close);
+      final api = _authenticatedApi(client);
+      final repository = RestLibraryRepository(api);
+      final acervo = const Uuid().v4(),
+          source = const Uuid().v4(),
+          operation = const Uuid().v4();
+      const title = 'Livro legado';
+      await repository.createAcervo(acervo, 'Acervo legado');
+      final edition = await resolveRegistrationEdition(
+        api,
+        GuestCopy(id: source, title: title, author: 'Autora', location: ''),
+        operation,
+      );
+      final backup = {
+        'version': 1,
+        'items': [
+          {
+            'id': source,
+            'editionId': edition.id,
+            'inventory': {'paid': 1750, 'value': 2800},
+          },
+        ],
+      };
+      final path = 'collection/acervos/$acervo/transfer/merge';
+      final merged = await api.request(path, body: backup) as Map;
+      final repeated = await api.request(path, body: backup) as Map;
+      expect(merged['newItems'], 1);
+      expect(repeated['newItems'], 0);
+      expect(repeated['copyIds'], merged['copyIds']);
+      final recovered = (await repository.copies(acervo, null, 0)).items.single;
+      expect(recovered.id, (merged['copyIds'] as Map)[source]);
+      expect(recovered.edition.title, title);
+      final values = Inventory.fromJson(
+        await InventoryRecord(api, acervo, recovered.id).load(),
+      );
+      expect((values.paid, values.value), (1750, 2800));
+      expect(
+        (values.paidCurrency, values.valueCurrency),
+        (BookCurrency.brl, BookCurrency.brl),
+      );
+      expect(values.history, isEmpty);
+    });
+  }
+
   for (final entry in {
     'visitante': _guest,
     'conta offline': _account,
+    if (_liveUrl != null)
+      'API autenticada': () => _account(authenticated: true),
   }.entries) {
     test(
       'cadastro, estantes, histórico e ciclo do exemplar — ${entry.key}',
@@ -581,7 +671,11 @@ void main() {
         expect(await adapter.condition(adapter.source, first), 'Bom');
 
         await adapter.move(first);
-        await expectLater(adapter.move(first), conflict);
+        if (entry.key == 'API autenticada') {
+          await adapter.move(first);
+        } else {
+          await expectLater(adapter.move(first), conflict);
+        }
         expect(await adapter.search('livro'), {second});
         expect(await adapter.ids(adapter.destination), [first]);
         expect(await adapter.condition(adapter.destination, first), 'Bom');

@@ -48,20 +48,20 @@ Cobrir, no mínimo:
 - [ ] Estantes: criar/selecionar/alterar/remover e comportamento quando a estante não existe no destino.
 - [ ] Conservação e metadados de inventário, incluindo controle de versão e conflito obsoleto.
 - [ ] Busca, filtros, ordenação e agrupamento com resultados semanticamente equivalentes.
-- [ ] Transferência entre acervos e entre estantes.
-- [ ] Exclusão, lixeira, restauração e idempotência.
-- [ ] Persistência após reinício e funcionamento offline.
+- [x] Transferência entre acervos e entre estantes.
+- [ ] Exclusão, lixeira, restauração e idempotência. A matriz cobre arquivar e restaurar o mesmo exemplar.
+- [x] Persistência após reinício e funcionamento offline.
 - [ ] Importação/exportação e compatibilidade com snapshots antigos.
 
 Para cada caso, verificar estado final persistido, não apenas a interface. Comparar os resultados normalizados dos dois adaptadores, ignorando apenas campos que legitimamente diferem (por exemplo, timestamps ou IDs gerados por adaptador), com justificativa explícita.
 
 ## 5. Etapa B — capas pessoais e compartilhadas
 
-- [ ] Identificar o modelo atual de capa compartilhada e de capa pessoal/local.
-- [ ] Definir precedência de exibição sem sobrescrever o recurso compartilhado.
+- [x] Identificar o modelo atual de capa compartilhada e de capa pessoal/local.
+- [x] Definir precedência de exibição sem sobrescrever o recurso compartilhado.
 - [ ] Preservar arquivo/URI local e metadados necessários após edição, exportação, logout/login e sincronização.
 - [ ] Tratar arquivo ausente, formato inválido, falha de upload/download, permissão negada e conflito.
-- [ ] Garantir que editar a capa pessoal de um exemplar não altere a capa de outros usuários ou de outras cópias.
+- [x] Garantir que editar a capa pessoal de um exemplar não altere a capa de outros usuários ou de outras cópias.
 - [ ] Adicionar testes unitários, de integração e de regressão para os cenários acima.
 
 Critério de aceite: a capa pessoal continua vinculada ao exemplar correto e a capa compartilhada permanece intacta em todos os fluxos.
@@ -69,10 +69,10 @@ Critério de aceite: a capa pessoal continua vinculada ao exemplar correto e a c
 ## 6. Etapa C — contrato parametrizado dos adaptadores
 
 - [ ] Definir interface/port de operações de acervo sem acoplar domínio à Hive, HTTP ou Supabase.
-- [ ] Executar a mesma suíte de contrato contra o adaptador local e o remoto.
+- [x] Executar a mesma suíte de contrato contra o adaptador local e o remoto.
 - [ ] Cobrir sucesso, validação, ausência de dados, falha de persistência, repetição/idempotência e concorrência.
 - [ ] Garantir semântica consistente para cadastro, edição, quantidade, capas, estantes, conservação, inventário, transferência, exclusão e restauração.
-- [ ] Manter testes específicos de cada adaptador para comportamento técnico que não é compartilhado.
+- [x] Manter testes específicos de cada adaptador para comportamento técnico que não é compartilhado.
 - [ ] Evitar abstrações genéricas sem uso real; manter arquitetura Feature-First e arquivos de página abaixo de 500 linhas.
 
 Critério de aceite: a suíte compartilhada passa nos dois adaptadores e as diferenças inevitáveis estão documentadas, não escondidas por condicionais de tela.
@@ -83,19 +83,19 @@ Testar os sentidos visitante → conta e conta → dispositivo, incluindo:
 
 - [ ] Conta vazia com acervo visitante preenchido.
 - [ ] Conta já preenchida e visitante também preenchido.
-- [ ] Mesmo exemplar/origem enviado mais de uma vez (idempotência).
+- [x] Mesmo exemplar/origem enviado mais de uma vez (idempotência).
 - [ ] Livros semelhantes, mas edições/exemplares distintos.
 - [ ] Duplicidade real e regra explícita de resolução.
 - [ ] Alterações concorrentes no mesmo exemplar.
 - [ ] Falha parcial de rede, timeout, retry e retomada.
 - [ ] Logout/login, troca de dispositivo e reinício do app.
 - [ ] Conflito de exclusão/restauração e transferência.
-- [ ] Snapshot antigo sem os campos adicionados recentemente.
+- [x] Snapshot antigo sem os campos adicionados recentemente.
 
 Requisitos de implementação:
 
-- [ ] Operação de incorporação com prévia antes de gravar quando houver risco de conflito.
-- [ ] Chave de idempotência/origem estável; não deduplicar apenas por título/autor.
+- [x] Operação de incorporação com prévia antes de gravar quando houver risco de conflito.
+- [x] Chave de idempotência/origem estável; não deduplicar apenas por título/autor.
 - [ ] Transação ou estratégia de compensação para operações compostas.
 - [ ] Conflitos apresentados/registrados de modo recuperável; nenhuma sobrescrita silenciosa.
 - [ ] Logs sem tokens, dados pessoais desnecessários ou conteúdo sensível.
@@ -108,7 +108,7 @@ Critério de aceite: nenhuma operação de sincronização causa perda, duplica�
 - [ ] Revisar migrations e estado real do schema usado pela API, especialmente joins/colunas de metadados de série e histórico de aquisição.
 - [ ] Confirmar ownership e isolamento entre contas em todas as operações de leitura/escrita.
 - [ ] Verificar RLS, grants, policies e funções SECURITY DEFINER: menor privilégio, search_path seguro e validação do chamador.
-- [ ] Testar usuário A tentando ler/alterar dados do usuário B.
+- [x] Testar usuário A tentando ler/alterar dados do usuário B.
 - [ ] Testar operações privilegiadas e cenários sem autenticação.
 - [ ] Confirmar que a API não confia em user_id enviado livremente pelo cliente quando a identidade deve vir do token.
 - [ ] Validar contratos DTO/OpenAPI e compatibilidade de clientes antigos.
@@ -145,26 +145,16 @@ A PR só pode sair de draft para revisão final quando:
 
 Mesmo após esses critérios, **não fazer merge** sem autorização explícita do proprietário do projeto.
 
-## 11. Estratégia de merge da cadeia de PRs
-
-As PRs estão empilhadas (stacked), não são quatro PRs independentes:
+## 11. Base atual da PR
 
 | PR | Base | Head | Situação observada |
 |---|---|---|---|
-| #62 — V5 | `main` | `V5` | aberta, draft |
-| #63 — F2 | `V5` | `feature/edicao-massa-f2` | aberta, draft |
-| #64 — F3–F5 | `feature/edicao-massa-f2` | `feature/series-collections-f3` | aberta, draft |
-| #65 — paridade | `feature/series-collections-f3` | `feature/library-parity-contract` | aberta, draft |
+| #62 — V5 | `main` | `V5` | fechada |
+| #63 — F2 | `V5` | `feature/edicao-massa-f2` | fechada |
+| #64 — F3–F5 | `feature/edicao-massa-f2` | `feature/series-collections-f3` | fechada |
+| #65 — paridade | `main` | `feature/library-parity-contract` | aberta, draft |
 
-Sequência segura proposta, sujeita à revisão e autorização:
-
-1. Revisar e validar CI no HEAD atual da #62; só então considerar #62 → `main`.
-2. Após #62 entrar na `main`, atualizar/rebasear a base da #63 para `main`, resolver conflitos e validar CI; então considerar #63.
-3. Após #63, atualizar a #64 para a nova base, validar novamente e considerar #64.
-4. Concluir esta lista de pendências, atualizar a #65 para a base resultante, resolver conflitos e executar CI integral; só então considerar #65.
-5. Não fazer merge em lote sem validar cada etapa e seus efeitos na base seguinte.
-
-**Não assumir que uma PR está pronta para merge apenas porque aparece como mergeable ou porque um CI antigo passou.** Confirmar CI no SHA exato, revisão de diff, checks obrigatórios, dependências, conflitos e estado da branch no momento da decisão.
+A pilha acima é histórica. A revisão atual da #65 compara diretamente com `main`. Conferir o diff e os checks no SHA exato antes de avaliar qualquer publicação. O merge depende de autorização explícita.
 
 ## 12. Relatório obrigatório ao terminar
 
@@ -205,4 +195,13 @@ O agente deve devolver:
 | Histórico financeiro | Confirma dois lançamentos, cada um com valores e moedas de compra e avaliação, além dos valores atuais após reabrir. O visitante armazena mensagens e a conta armazena eventos estruturados. |
 | Backups antigos | Importa JSON visitante v1 sem moedas e sem identidade editorial nova. Migra snapshot Hive da conta sem lista de estantes para o SQLite protegido, preservando valores e fila após reabrir. O teste da API também importa um backup sem campos de moeda. |
 
-A matriz roda com `flutter test test/features/collection/library_adapter_contract_test.dart`. A CI executa o fluxo autenticado com Postgres e GoTrue e testa permissões e portabilidade. Continuam abertas a validação física e a comparação dos demais casos da seção 4, como falhas de provedores de ISBN no aparelho e filtros de todas as telas.
+A matriz local roda com `flutter test test/features/collection/library_adapter_contract_test.dart`. O cenário autenticado está documentado na seção 16. Continuam abertas a validação física e a comparação dos demais casos da seção 4, como falhas de provedores de ISBN no aparelho e filtros de todas as telas.
+
+
+## 16. Validação autenticada e pendências
+
+- A mesma matriz de cadastro, busca, histórico BRL/USD, conservação, movimentação, lixeira, restauração e remoção de estantes roda nos modos visitante, conta offline e API autenticada. Cada modo também recupera seu formato de backup antigo. No servidor, o JSON de transferência v1 conserva a identidade de origem em reenvios.
+- A API usa login real no GoTrue descartável e o NestJS atende por HTTP. A reabertura no modo conectado recria o cliente e relê o estado persistido no Postgres. O reenvio da mesma transferência é idempotente na API. Os adaptadores locais sinalizam origem obsoleta. Os três inspecionam o destino e confirmam a existência de um único exemplar.
+- Para reproduzir a etapa de CI, use o Compose local de `tooling/dev`, aplique as migrações de `apply-post-auth-migrations.sh`, carregue o `.env` local, compile a API com `npm --prefix apps/api run build` e execute `node tooling/dev/run-library-contract.mjs` após preparar as dependências Flutter. O script recusa serviços fora do loopback.
+- A [CI integral anterior no SHA `c4aac7ea`](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/52178024764) passou, inclusive Android release unsigned e Web. A nova matriz deve ser confirmada no SHA atual pelo job `fluxo-catalogo-acervo`.
+- Pendências de aceite: câmera e sincronização real em dois aparelhos, logout/login e rede instável, equivalência visual das mensagens e dos filtros, edição de vínculos entre obra e exemplar, estante inexistente no destino e revisão ampliada de permissões e compatibilidade. Antes de publicar a remoção de estantes, confirmar a migração correspondente no ambiente de destino.
