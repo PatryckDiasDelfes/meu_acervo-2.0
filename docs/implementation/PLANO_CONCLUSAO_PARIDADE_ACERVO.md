@@ -247,3 +247,7 @@ A [CI integral de `8ee8548d`](https://github.com/PatryckDiasDelfes/meu_acervo-2.
 - [x] Executar a matriz autenticada em serviços locais descartáveis e verificar os seis jobs da [CI do PR](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/52300662362).
 
 A [tentativa de gerar o APK](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/52300663176) parou na validação de `SUPABASE_URL` antes do build. A matriz local confirmou o cadastro com editora e capa, incluindo retomada de upload. O aceite no Android depende do APK configurado para os serviços de teste.
+
+### Aceite Android com Supabase local
+
+O workflow **Cadastro Android com API local** monta Postgres e GoTrue descartáveis, aplica as migrações e inicia o NestJS. O APK debug se conecta aos serviços do runner pelo loopback com `adb reverse`. O roteiro usa uma conta e uma capa fictícias, testa o formulário e a importação do arquivo no Android, reinicia o app e verifica na API autenticada se há um único exemplar com editora e capa privada. Esse cenário grava as capas no diretório descartável da API, sem usar o bucket hospedado.
