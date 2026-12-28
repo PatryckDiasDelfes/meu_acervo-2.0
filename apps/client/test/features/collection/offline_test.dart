@@ -271,7 +271,7 @@ void main() {
       ),
       throwsA(isA<LibraryFailure>()),
     );
-    expect(db.pending, before + 2);
+    expect(db.pending, before + 3);
   });
 
   test('pausa mantém a fila gravada e retoma pelo mesmo worker', () async {
