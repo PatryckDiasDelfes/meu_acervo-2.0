@@ -29,8 +29,16 @@ def screen():
     return ET.fromstring(adb("shell", "cat", "/sdcard/acervo-ui.xml"))
 
 
-def visible(*labels, scroll=False, editable=False, timeout=45):
+def center(node):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "")))
+    if x1 < x2 and y1 < y2:
+        return (str((x1 + x2) // 2), str((y1 + y2) // 2))
+    return None
+
+
+def visible(*labels, scroll=False, editable=False, field_index=None, timeout=45):
     deadline = time.monotonic() + timeout
+    nodes = []
     while time.monotonic() < deadline:
         try:
             nodes = list(screen().iter("node"))
@@ -40,16 +48,22 @@ def visible(*labels, scroll=False, editable=False, timeout=45):
             for node in nodes:
                 if editable and node.get("class") != "android.widget.EditText":
                     continue
-                names = set((node.get("text", "") + "\n" + node.get("content-desc", "")).splitlines())
-                if label in names and node.get("enabled") == "true":
-                    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "")))
-                    if x1 < x2 and y1 < y2:
-                        return (str((x1 + x2) // 2), str((y1 + y2) // 2))
+                names = (node.get("text", "") + "\n" + node.get("content-desc", "")).splitlines()
+                matches = label in names or (editable and any(label in name for name in names))
+                if matches and node.get("enabled") == "true" and (point := center(node)):
+                    return point
+        if field_index is not None:
+            fields = [point for node in nodes if node.get("class") == "android.widget.EditText"
+                      and (point := center(node))]
+            if len(fields) > field_index:
+                return fields[field_index]
         if scroll:
             size = re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size").decode())[-1]
             w, h = map(int, size)
             adb("shell", "input", "swipe", str(w // 2), str(h * 4 // 5),
                 str(w // 2), str(h * 2 // 5), "400")
+    print("Última tela:", [(n.get("class"), n.get("text"), n.get("content-desc"))
+                            for n in nodes if n.get("text") or n.get("content-desc")])
     raise AssertionError(f"Elemento Android indisponível: {labels}")
 
 
@@ -57,8 +71,8 @@ def tap(*labels, **options):
     adb("shell", "input", "tap", *visible(*labels, **options))
 
 
-def enter(label, value):
-    tap(label, scroll=True, editable=True)
+def enter(label, value, **options):
+    tap(label, scroll=True, editable=True, **options)
     adb("shell", "input", "text", value.replace(" ", "%s"))
 
 
@@ -101,6 +115,7 @@ def main():
     token = session["access_token"]
     adb("reverse", "tcp:55421", "tcp:55421")
     adb("reverse", "tcp:3000", "tcp:3000")
+    adb("shell", "wm", "density", "320")
     adb("install", "apps/client/build/app/outputs/flutter-apk/app-debug.apk")
     with tempfile.TemporaryDirectory() as directory:
         cover = Path(directory) / COVER_NAME
@@ -108,11 +123,12 @@ def main():
         adb("push", str(cover), f"/sdcard/Download/{COVER_NAME}")
     launch()
     tap("Entrar")
-    enter("E-mail", email)
-    enter("Senha", password)
+    visible("Seu universo literário", "Continuar com Google")
+    enter("E-mail", email, field_index=0)
+    enter("Senha", password, field_index=1)
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     tap("Entrar", scroll=True)
-    tap("Acervo")
+    tap("Acervo", "Ver meu acervo")
     tap("Adicionar primeiro livro", "Adicionar livro")
     enter("Título", TITLE)
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
