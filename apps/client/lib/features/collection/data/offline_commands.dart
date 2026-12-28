@@ -413,23 +413,31 @@ extension _OfflineCommands on OfflineLibrary {
         final previousInventory = copy['inventory'] as _Row? ?? {};
         final currentMetadataVersion =
             previousInventory['metadataVersion'] as int? ?? 0;
-        final expectedMetadataVersion =
-            body['expectedMetadataVersion'] as int? ?? 0;
-        if (expectedMetadataVersion != currentMetadataVersion) {
+        final seriesChanged =
+            (previousInventory['series'] ?? '') != body['series'] ||
+            (previousInventory['volume'] ?? 0) != body['volume'] ||
+            (previousInventory['total'] ?? 0) != body['total'];
+        final expectedMetadataVersion = body['expectedMetadataVersion'] as int?;
+        final staleSeries = expectedMetadataVersion == null
+            ? currentMetadataVersion > 0 && seriesChanged
+            : expectedMetadataVersion != currentMetadataVersion;
+        if (staleSeries) {
           throw const LibraryFailure(
             'Os metadados da série mudaram. Atualize o exemplar.',
             statusCode: 409,
           );
         }
-        final seriesChanged =
-            (previousInventory['series'] ?? '') != body['series'] ||
-            (previousInventory['volume'] ?? 0) != body['volume'] ||
-            (previousInventory['total'] ?? 0) != body['total'];
         final nextMetadataVersion =
             currentMetadataVersion + (seriesChanged ? 1 : 0);
         final savedInventory = Map<String, dynamic>.from(body)
           ..remove('expectedMetadataVersion')
-          ..['metadataVersion'] = nextMetadataVersion;
+          ..['metadataVersion'] = nextMetadataVersion
+          ..['paidCurrency'] =
+              body['paidCurrency'] ?? previousInventory['paidCurrency'] ?? 'BRL'
+          ..['valueCurrency'] =
+              body['valueCurrency'] ??
+              previousInventory['valueCurrency'] ??
+              'BRL';
         _copies[parts[4]] = {
           ...copy,
           'inventory': savedInventory,
@@ -441,8 +449,8 @@ extension _OfflineCommands on OfflineLibrary {
               'date': body['date'],
               'paid_value': body['paid'] / 100,
               'avg_value': body['value'] / 100,
-              'paidCurrency': body['paidCurrency'],
-              'valueCurrency': body['valueCurrency'],
+              'paidCurrency': savedInventory['paidCurrency'],
+              'valueCurrency': savedInventory['valueCurrency'],
             },
             ...?copy['events'] as List?,
           ],

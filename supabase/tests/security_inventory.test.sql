@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(13);
+select plan(16);
 
 -- Application schemas are private to the API role; every table must retain RLS.
 select ok(
@@ -17,15 +17,28 @@ select ok(
   'all application tables enable RLS'
 );
 
--- Private application schemas must not be directly reachable by client roles.
+-- Check effective permissions, including PUBLIC, inherited and column grants.
 select ok(
   not exists (
-    select 1 from information_schema.role_table_grants
-    where table_schema in ('catalog','collection','reading','social','loans',
-                           'gamification','notifications','system')
-      and grantee in ('PUBLIC','anon','authenticated')
+    select 1
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    cross join (values ('anon'::name), ('authenticated'::name)) roles(role_name)
+    where c.relkind in ('r', 'p', 'v', 'm', 'f')
+      and n.nspname in ('catalog','collection','reading','social','loans',
+                        'gamification','notifications','system')
+      and (
+        has_any_column_privilege(roles.role_name, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')
+        or has_table_privilege(roles.role_name, c.oid, 'DELETE,TRUNCATE,TRIGGER')
+      )
   ),
-  'client roles have no direct table grants on private application schemas'
+  'client roles have no effective table or column grants on private schemas'
+);
+
+select ok(
+  (select not rolcanlogin and not rolbypassrls and not rolsuper
+     from pg_roles where rolname = 'meu_acervo_api'),
+  'the API role cannot log in or bypass row-level security'
 );
 
 select ok(
@@ -113,7 +126,13 @@ select ok(
 select ok(
   has_table_privilege('meu_acervo_api','collection.copy_series_metadata','SELECT')
   and has_table_privilege('meu_acervo_api','collection.copy_series_metadata','INSERT')
-  and has_table_privilege('meu_acervo_api','collection.copy_series_metadata','UPDATE')
+  and not has_table_privilege('meu_acervo_api','collection.copy_series_metadata','UPDATE')
+  and not exists (
+    select 1 from unnest(array['series','volume','total','version','updated_at']) col
+    where not has_column_privilege('meu_acervo_api','collection.copy_series_metadata',col,'UPDATE')
+  )
+  and not has_column_privilege('meu_acervo_api','collection.copy_series_metadata','copy_id','UPDATE')
+  and not has_column_privilege('meu_acervo_api','collection.copy_series_metadata','owner_id','UPDATE')
   and not has_table_privilege('meu_acervo_api','collection.copy_series_metadata','DELETE'),
   'API can maintain current series metadata without deleting it'
 );
@@ -124,6 +143,23 @@ select ok(
   and not has_table_privilege('meu_acervo_api','collection.copy_series_metadata_history','UPDATE')
   and not has_table_privilege('meu_acervo_api','collection.copy_series_metadata_history','DELETE'),
   'series metadata audit history is append-only for the API role'
+);
+
+select ok(
+  has_table_privilege('meu_acervo_api','collection.shelves','DELETE')
+  and not has_table_privilege('authenticated','collection.shelves','DELETE'),
+  'shelf deletion remains exclusive to the API role under RLS'
+);
+
+select ok(
+  exists (
+    select 1 from pg_constraint
+    where conrelid = 'collection.copy_locations'::regclass
+      and confrelid = 'collection.shelves'::regclass
+      and conname = 'copy_locations_shelf_id_owner_id_fkey'
+      and confdeltype = 'c'
+  ),
+  'removing a shelf cascades only to locations linked by shelf and owner'
 );
 
 select * from finish();

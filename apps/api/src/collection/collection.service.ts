@@ -254,8 +254,17 @@ export class CollectionService {
         if (prior.rows[0].copy_id !== copy.toLowerCase()) throw new ConflictException('Registro em uso.');
         return { id, metadataVersion: currentVersion };
       }
-      const expectedVersion = input.expectedMetadataVersion ?? 0;
-      if (expectedVersion !== currentVersion) {
+      const seriesChanged =
+        (currentMetadata?.series ?? '') !== series ||
+        Number(currentMetadata?.volume ?? 0) !== volume ||
+        Number(currentMetadata?.total ?? 0) !== total;
+      const expectedVersion = input.expectedMetadataVersion;
+      // Legacy clients send the whole form without a version. They can save
+      // other fields with the current series, while stale series stay protected.
+      const staleSeries = expectedVersion == null
+        ? currentVersion > 0 && seriesChanged
+        : expectedVersion !== currentVersion;
+      if (staleSeries) {
         throw new ConflictException({
           message: 'Os metadados da série mudaram em outro aparelho. Atualize o exemplar antes de salvar.',
           current: {
@@ -266,10 +275,6 @@ export class CollectionService {
           },
         });
       }
-      const seriesChanged =
-        (currentMetadata?.series ?? '') !== series ||
-        Number(currentMetadata?.volume ?? 0) !== volume ||
-        Number(currentMetadata?.total ?? 0) !== total;
       await db.query(
         `insert into collection.acquisition_history(id,owner_id,copy_id,series,volume,total,paid_value,origin,acquired_at,currency)
         values($1,$2,$3,$4,$5,$6,$7::numeric/100,$8,$9,

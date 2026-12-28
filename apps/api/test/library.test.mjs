@@ -320,17 +320,52 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       expectedMetadataVersion:beforeFormSeriesEdit.metadataVersion,
     })).status,409);
     assert.equal((await request(inventory,one)).body.series,'Série atualizada pelo formulário');
-    const beforeConditionEdit = (await request(inventory,one)).body;
-    assert.equal((await request(`${inventory}/${randomUUID()}`,one,{
+    // Old clients send the displayed values and omit version and currencies.
+    const legacyForm = {
       ...record,
-      series: beforeConditionEdit.series,
-      volume: beforeConditionEdit.volume,
-      total: beforeConditionEdit.total,
-      expectedMetadataVersion: beforeConditionEdit.metadataVersion,
-      condition:'Ótimo',
-    })).status,200);
-    assert.equal((await request(inventory,one)).body.paidCurrency,'USD');
+      series: afterFormSeriesEdit.series,
+      volume: afterFormSeriesEdit.volume,
+      total: afterFormSeriesEdit.total,
+      condition: 'Ótimo',
+    };
+    delete legacyForm.expectedMetadataVersion;
+    const legacyWrite = await request(`${inventory}/${randomUUID()}`,one,legacyForm);
+    assert.equal(legacyWrite.status, 200);
+    assert.equal(legacyWrite.body.metadataVersion, afterFormSeriesEdit.metadataVersion);
+    const afterLegacyWrite = (await request(inventory,one)).body;
+    assert.equal(afterLegacyWrite.condition, 'Ótimo');
+    assert.equal(afterLegacyWrite.series, afterFormSeriesEdit.series);
+    assert.equal(afterLegacyWrite.paidCurrency, 'USD');
+    assert.equal((await request(`${inventory}/${randomUUID()}`,one,{
+      ...legacyForm, series: 'Série antiga',
+    })).status,409);
+    assert.equal((await request(inventory,one)).body.events.length, afterLegacyWrite.events.length);
     assert.equal((await request(inventory,two)).status,404);
+    assert.equal((await request(`${inventory}/${randomUUID()}`,undefined,legacyForm)).status,401);
+    assert.equal((await request(`${inventory}/${randomUUID()}`,one,{
+      ...legacyForm, ownerId: decodeJwt(two).sub,
+    })).status,400);
+
+    const database = app.get(Database);
+    const readSeries = db => db.query(
+      'select series from collection.copy_series_metadata where copy_id=$1', [copy],
+    );
+    const readHistory = db => db.query(
+      'select version from collection.copy_series_metadata_history where copy_id=$1', [copy],
+    );
+    const owner = decodeJwt(one).sub;
+    const outsider = decodeJwt(two).sub;
+    assert.equal((await database.asUser(owner,readSeries)).rows[0].series, afterLegacyWrite.series);
+    assert.ok((await database.asUser(owner,readHistory)).rowCount > 0);
+    assert.equal((await database.asUser(outsider,readSeries)).rowCount, 0);
+    assert.equal((await database.asUser(outsider,readHistory)).rowCount, 0);
+    await database.asUser(outsider, async db => {
+      const changed = await db.query(
+        'update collection.copy_series_metadata set series=$2 where copy_id=$1', [copy, 'indisponível'],
+      );
+      assert.equal(changed.rowCount, 0);
+    });
+
     const selectedForCondition = copies.body.items.slice(0,2);
     const conditionItems = [];
     for (const item of selectedForCondition) {

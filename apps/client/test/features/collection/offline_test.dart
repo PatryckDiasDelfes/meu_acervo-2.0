@@ -210,7 +210,7 @@ void main() {
         'total': 3,
         'paid': 0,
         'value': 0,
-        'paidCurrency': 'BRL',
+        'paidCurrency': 'USD',
         'valueCurrency': 'BRL',
         'source': '',
         'date': '',
@@ -224,6 +224,34 @@ void main() {
     ) as Map<String, dynamic>;
     expect(revised['series'], 'Coleção revisada');
     expect(revised['metadataVersion'], 2);
+    final legacy = {
+      'series': 'Coleção revisada',
+      'volume': 2,
+      'total': 3,
+      'paid': 1500,
+      'value': 0,
+      'source': '',
+      'date': '',
+      'condition': '',
+    };
+    final savedLegacy = await db.request(
+      '$inventoryPath/55555555-5555-4555-8555-555555555555',
+      body: legacy,
+    ) as Map;
+    expect(savedLegacy['metadataVersion'], 2);
+    final withLegacy = await db.request(inventoryPath) as Map;
+    expect(withLegacy['paid'], 1500);
+    expect(withLegacy['paidCurrency'], 'USD');
+    await expectLater(
+      db.request(
+        '$inventoryPath/66666666-6666-4666-8666-666666666666',
+        body: {...legacy, 'series': 'Série obsoleta'},
+      ),
+      throwsA(
+        isA<LibraryFailure>().having((e) => e.statusCode, 'statusCode', 409),
+      ),
+    );
+
     await expectLater(
       db.request(
         '$inventoryPath/44444444-4444-4444-8444-444444444444',

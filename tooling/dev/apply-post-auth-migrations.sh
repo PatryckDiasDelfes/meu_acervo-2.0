@@ -24,3 +24,7 @@ docker exec -i meu-acervo-dev-db-1 sh -ec \
 docker exec -i meu-acervo-dev-db-1 sh -ec \
   'PGPASSWORD="${POSTGRES_PASSWORD:?}" psql -w -U postgres -d postgres -v ON_ERROR_STOP=1' \
   < supabase/migrations/20261227180000_remove_shelf.sql
+
+docker exec -i meu-acervo-dev-db-1 sh -ec \
+  'PGPASSWORD="${POSTGRES_PASSWORD:?}" psql -w -U postgres -d postgres -v ON_ERROR_STOP=1' \
+  < supabase/migrations/20261229120000_limit_copy_series_update.sql

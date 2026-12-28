@@ -53,6 +53,7 @@ export class Database implements OnModuleDestroy {
             has_table_privilege('social.activities', 'SELECT') and
             has_column_privilege('collection.copies','destination_id','UPDATE') and
             has_column_privilege('collection.shelves','name','UPDATE') and
+            has_table_privilege('collection.shelves','DELETE') and
             has_column_privilege('catalog.editions','author','SELECT') and
             has_column_privilege('catalog.editions','editorial_format','SELECT') and
             has_column_privilege('catalog.editions','volume_number','SELECT') and
@@ -72,7 +73,11 @@ export class Database implements OnModuleDestroy {
             has_table_privilege('collection.copy_revisions','INSERT') and
             has_table_privilege('collection.copy_series_metadata','SELECT') and
             has_table_privilege('collection.copy_series_metadata','INSERT') and
-            has_table_privilege('collection.copy_series_metadata','UPDATE') and
+            has_column_privilege('collection.copy_series_metadata','series','UPDATE') and
+            has_column_privilege('collection.copy_series_metadata','volume','UPDATE') and
+            has_column_privilege('collection.copy_series_metadata','total','UPDATE') and
+            has_column_privilege('collection.copy_series_metadata','version','UPDATE') and
+            has_column_privilege('collection.copy_series_metadata','updated_at','UPDATE') and
             has_table_privilege('collection.copy_series_metadata_history','SELECT') and
             has_table_privilege('collection.copy_series_metadata_history','INSERT') and
             has_table_privilege('collection.batch_receipts','INSERT') and
