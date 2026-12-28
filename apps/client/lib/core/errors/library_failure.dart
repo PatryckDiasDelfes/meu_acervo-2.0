@@ -6,8 +6,10 @@ class LibraryFailure implements Exception {
     this.statusCode,
     this.kind,
     this.current,
+    this.validationIssues = const [],
   });
 
+  final List<String> validationIssues;
   final Map<String, dynamic>? current;
   final String message;
   final int? statusCode;

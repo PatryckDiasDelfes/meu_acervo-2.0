@@ -27,6 +27,7 @@ class GuestTransfer {
     List<GuestCopy> copies,
     Map<String, String> editions, {
     required bool preview,
+    bool publisherAlreadySavedOnEdition = false,
     Future<Uint8List?> Function(GuestCopy)? readPersonalCover,
   }) async {
     final selected = [
@@ -70,13 +71,42 @@ class GuestTransfer {
     final possibleMatchItems = <Map<String, dynamic>>[];
     final action = preview ? 'preview' : 'merge';
 
+    final unsupportedPublisher = RegExp(
+      r'^items\.\d+\.property publisher should not exist$',
+    );
+    var legacyApi = false;
+
+    Future<Map<String, dynamic>> sendBatch(
+      List<Map<String, dynamic>> batch,
+    ) async {
+      final items = legacyApi
+          ? [for (final item in batch) Map.of(item)..remove('publisher')]
+          : batch;
+      return await api.request(
+        'collection/acervos/$destination/transfer/$action',
+        body: {'version': 1, 'items': items},
+      ) as Map<String, dynamic>;
+    }
+
     for (final batch in batches) {
       final Map<String, dynamic> result;
       try {
-        result = await api.request(
-          'collection/acervos/$destination/transfer/$action',
-          body: {'version': 1, 'items': batch},
-        ) as Map<String, dynamic>;
+        Map<String, dynamic> response;
+        try {
+          response = await sendBatch(batch);
+        } on LibraryFailure catch (failure) {
+          if (legacyApi ||
+              !publisherAlreadySavedOnEdition ||
+              failure.statusCode != 400 ||
+              failure.validationIssues.isEmpty ||
+              !failure.validationIssues.every(unsupportedPublisher.hasMatch) ||
+              !batch.any((item) => item.containsKey('publisher'))) {
+            rethrow;
+          }
+          legacyApi = true;
+          response = await sendBatch(batch);
+        }
+        result = response;
       } on LibraryFailure catch (failure) {
         if (preview || newItems + existingItems == 0) rethrow;
         throw LibraryFailure(

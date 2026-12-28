@@ -44,6 +44,7 @@ class ConnectedBookRegistration {
       copies,
       {for (final copy in copies) copy.id: editionId},
       preview: false,
+      publisherAlreadySavedOnEdition: true,
       readPersonalCover: cover == null ? null : (_) async => cover,
     );
     registered = true;

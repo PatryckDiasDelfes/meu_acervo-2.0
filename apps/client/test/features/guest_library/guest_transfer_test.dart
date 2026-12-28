@@ -12,6 +12,68 @@ import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_transfer.dart';
 
 void main() {
+  for (final (allowFallback, otherError) in [
+    (true, false),
+    (false, false),
+    (true, true),
+  ]) {
+    test(
+      'validação legada da editora: fallback=$allowFallback, outro erro=$otherError',
+      () async {
+        const copy = GuestCopy(
+          id: 'origem',
+          title: 'Livro',
+          author: '',
+          publisher: 'Editora',
+          location: '',
+        );
+        final sent = <Map<String, dynamic>>[];
+        final client = MockClient((request) async {
+          expect(request.url.path, '/collection/acervos/acervo/transfer/merge');
+          sent.add(
+            Map<String, dynamic>.from(
+              jsonDecode(request.body)['items'][0] as Map,
+            ),
+          );
+          if (sent.length == 1) {
+            return http.Response(
+              jsonEncode({
+                'message': [
+                  'items.0.property publisher should not exist',
+                  if (otherError) 'items.0.editionId must be a UUID',
+                ],
+              }),
+              400,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response('{"newItems":1,"existingItems":0}', 200);
+        });
+        addTearDown(client.close);
+        final transfer = GuestTransfer(
+          AcervoApi('https://api.example.test', client, () => 'token-ficticio'),
+        );
+        final result = transfer.send(
+          'acervo',
+          [copy],
+          {'origem': 'edicao'},
+          preview: false,
+          publisherAlreadySavedOnEdition: allowFallback,
+          readPersonalCover: (_) async => Uint8List.fromList([1, 2, 3]),
+        );
+        if (allowFallback && !otherError) {
+          expect((await result).pendingCovers, 1);
+          expect(sent, hasLength(2));
+          expect(sent.first['publisher'], 'Editora');
+          expect(sent.last, Map.of(sent.first)..remove('publisher'));
+        } else {
+          await expectLater(result, throwsA(isA<LibraryFailure>()));
+          expect(sent, hasLength(1));
+        }
+      },
+    );
+  }
+
   test(
     'retoma o envio da capa pessoal sem permitir substituir outra capa',
     () async {

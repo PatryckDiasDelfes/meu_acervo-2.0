@@ -62,7 +62,26 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.HOMOLOGACAO_SUPABASE_PUBLISHABLE_KEY }}
           API_BASE_URL: ${{ vars.HOMOLOGACAO_API_BASE_URL }}
           AUTH_RECOVERY_REDIRECT: ${{ vars.HOMOLOGACAO_AUTH_RECOVERY_REDIRECT }}
-        run: bash tooling/build-client.sh
+        run: |
+          bash tooling/build-client.sh --check
+          api_url="$(echo "$API_BASE_URL" | xargs)"
+          api_url="${api_url%/}"
+          if [[ "$api_url" == https://meu-acervo-2-0.vercel.app ]]; then
+            echo "::error::Use o endpoint de homologação e não o domínio de produção."
+            exit 1
+          fi
+          ready="$(curl --silent --max-time 20 --output /dev/null --write-out '%{http_code}' "$api_url/health/ready")"
+          if [[ "$ready" != 200 ]]; then
+            echo "::error::A API de homologação precisa estar pronta antes do build."
+            exit 1
+          fi
+          path=collection/copies/00000000-0000-4000-8000-000000000000/cover/version
+          response="$(curl --silent --max-time 20 "$api_url/$path")"
+          if ! jq -e '.statusCode == 401 and .error == "Unauthorized"' <<< "$response" >/dev/null; then
+            echo "::error::A API de homologação precisa expor a rota autenticada de capas por exemplar."
+            exit 1
+          fi
+          bash tooling/build-client.sh
       - uses: actions/upload-artifact@v4
         with:
           name: meu-acervo-android-${{ inputs.modo }}

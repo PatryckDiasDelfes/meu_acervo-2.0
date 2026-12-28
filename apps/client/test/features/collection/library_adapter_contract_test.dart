@@ -617,12 +617,14 @@ void main() {
       const book = GuestCopy(
         id: 'cadastro',
         title: 'Livro com capa manual',
+        publisher: 'Editora de homologação',
         author: 'Autora',
         isbn: '9780140328721',
         location: '',
       );
       await repository.createAcervo(acervo, 'Capas no cadastro');
       final edition = await resolveRegistrationEdition(api, book, seed);
+      expect(edition.publisher, book.publisher);
       await repository.registerCopies(acervo, const Uuid().v4(), edition.id, 1);
       final original = (await repository.copies(
         acervo,
@@ -657,16 +659,18 @@ void main() {
       );
       expect(await registration.submit(), 1);
       expect(registration.registered, isTrue);
-      Future<List<String>> newCopies() async => [
+      Future<List<(String, String?)>> registeredCopies() async => [
         for (final copy in (await repository.copies(acervo, null, 0)).items)
-          if (copy.id != original) copy.id,
+          if (copy.id != original) (copy.id, copy.edition.publisher),
       ];
       Future<Object?> personalCover(String id) => api.request(
         'collection/copies/$id/cover',
         bytes: true,
         acceptMissing: true,
       );
-      final copies = await newCopies();
+      final registered = await registeredCopies();
+      expect(registered.map((copy) => copy.$2), everyElement(book.publisher));
+      final copies = registered.map((copy) => copy.$1).toList();
       expect(copies.toSet(), hasLength(2));
       final firstCovers = await Future.wait(copies.map(personalCover));
       final savedIndex = firstCovers.indexWhere((image) => image != null);
@@ -700,7 +704,7 @@ void main() {
       expect(await retry.submit(), 0);
       await restored.clear(reopened);
       expect(await ConnectedRegistrationDraft.load(reopened), isNull);
-      expect(await newCopies(), unorderedEquals(copies));
+      expect(await registeredCopies(), unorderedEquals(registered));
       expect(await personalCover(savedId), newerImage);
       expect(
         await personalCover(copies[1 - savedIndex]),

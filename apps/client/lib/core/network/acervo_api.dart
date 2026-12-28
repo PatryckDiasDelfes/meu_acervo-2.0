@@ -58,6 +58,17 @@ class AcervoApi {
               statusCode: 503,
             );
           }
+        } else if (response.statusCode == 400 &&
+            data is Map<String, dynamic> &&
+            data['message'] is List &&
+            (data['message'] as List).every((issue) => issue is String)) {
+          throw LibraryFailure(
+            'Confira os dados informados e tente novamente.',
+            statusCode: 400,
+            validationIssues: List<String>.unmodifiable(
+              data['message'] as List,
+            ),
+          );
         } else if (data is Map<String, dynamic> && data['message'] is String) {
           throw LibraryFailure(
             data['message'] as String,
