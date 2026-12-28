@@ -55,7 +55,8 @@ def visible(*labels, scroll=False, editable=False, field_index=None, timeout=45,
                 if editable and node.get("class") != "android.widget.EditText":
                     continue
                 names = (node.get("text", "") + "\n" + node.get("content-desc", "")).splitlines()
-                matches = label in names or (editable and any(label in name for name in names))
+                matches = any(name == label or name.startswith(f"{label}, ")
+                              or (editable and label in name) for name in names)
                 if matches and node.get("enabled") == "true" and (point := center(node)):
                     return point
         if field_index is not None:
@@ -150,6 +151,7 @@ def main():
     enter("Título", TITLE, resource_id="book-title")
     print("Título preenchido no formulário Android.", flush=True)
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    tap("Capa do livro, Fechado.", scroll=True)
     tap("Importar arquivo", scroll=True)
     try:
         tap(COVER_NAME, timeout=7)
@@ -159,7 +161,7 @@ def main():
         tap(COVER_NAME)
     if not any("Editora" in (node.get("text", "") + node.get("content-desc", "")).splitlines()
                for node in screen().iter("node")):
-        tap("Edição e editora", scroll=True)
+        tap("Edição e editora, Fechado.", scroll=True)
     enter("Editora", PUBLISHER, resource_id="book-publisher")
     print("Capa selecionada e editora preenchida no Android.", flush=True)
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
