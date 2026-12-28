@@ -150,9 +150,12 @@ class _ConfirmConnectedBookState extends State<_ConfirmConnectedBook> {
       if (mounted) {
         setState(() {
           _busy = false;
+          final detail = error is LibraryFailure && error.message.trim().isNotEmpty
+              ? error.message.trim()
+              : 'Tente novamente.';
           _error = _registration.registered
-              ? 'Livro cadastrado. Não foi possível salvar a capa. ${error is LibraryFailure ? error.message : 'Tente novamente.'}'
-              : 'Não foi possível concluir o cadastro. Tente novamente.';
+              ? 'Livro cadastrado. Não foi possível salvar a capa. $detail'
+              : 'Não foi possível concluir o cadastro. $detail';
         });
       }
     }
