@@ -66,10 +66,12 @@ def visible(*labels, scroll=False, editable=False, field_index=None, timeout=45,
         if scroll:
             size = re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size").decode())[-1]
             w, h = map(int, size)
-            adb("shell", "input", "swipe", str(w // 2), str(h * 4 // 5),
-                str(w // 2), str(h * 11 // 20), "420")
-    print("Última tela:", [(n.get("class"), n.get("text"), n.get("content-desc"))
-                            for n in nodes if n.get("text") or n.get("content-desc")])
+            adb("shell", "input", "swipe", str(w // 2), str(h * 7 // 10),
+                str(w // 2), str(h * 9 // 20), "420")
+    print("Última tela:", [
+        (n.get("class"), n.get("resource-id"), n.get("text"),
+         n.get("content-desc"), n.get("bounds")) for n in nodes
+    ], flush=True)
     raise AssertionError(f"Elemento Android indisponível: {labels}")
 
 
@@ -121,7 +123,10 @@ def main():
     token = session["access_token"]
     adb("reverse", "tcp:55421", "tcp:55421")
     adb("reverse", "tcp:3000", "tcp:3000")
-    adb("shell", "wm", "density", "320")
+    # The generic emulator profile can have a 480px-tall display. At
+    # 320dpi the navigation and footer then leave almost no scrollable form.
+    adb("shell", "wm", "size", "1080x2160")
+    adb("shell", "wm", "density", "360")
     adb("install", "apps/client/build/app/outputs/flutter-apk/app-debug.apk")
     with tempfile.TemporaryDirectory() as directory:
         cover = Path(directory) / COVER_NAME
@@ -143,6 +148,7 @@ def main():
     tap("Acervo", "Ver meu acervo")
     tap("Adicionar primeiro livro", "Adicionar livro")
     enter("Título", TITLE, resource_id="book-title")
+    print("Título preenchido no formulário Android.", flush=True)
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     tap("Importar arquivo", scroll=True)
     try:
@@ -155,6 +161,7 @@ def main():
                for node in screen().iter("node")):
         tap("Edição e editora", scroll=True)
     enter("Editora", PUBLISHER, resource_id="book-publisher")
+    print("Capa selecionada e editora preenchida no Android.", flush=True)
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     tap("Salvar livro")
     visible(TITLE)

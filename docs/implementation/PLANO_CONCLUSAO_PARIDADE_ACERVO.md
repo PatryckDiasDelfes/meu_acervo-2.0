@@ -251,3 +251,5 @@ A [tentativa de gerar o APK](https://github.com/PatryckDiasDelfes/meu_acervo-2.0
 ### Aceite Android com Supabase local
 
 O workflow **Cadastro Android com API local** monta Postgres e GoTrue descartáveis, aplica as migrações e inicia o NestJS. O APK debug se conecta aos serviços do runner pelo loopback com `adb reverse`. O roteiro usa uma conta e uma capa fictícias, testa o formulário e a importação do arquivo no Android, reinicia o app e verifica na API autenticada se há um único exemplar com editora e capa privada. Esse cenário grava as capas no diretório descartável da API, sem usar o bucket hospedado.
+
+O roteiro fixa o tamanho e a densidade da tela do emulador para preservar a área rolável do formulário. Os campos de título e editora têm identificadores de acessibilidade. O aceite exige uma execução concluída com a editora e a capa privada recuperadas após reiniciar o app, e exatamente um exemplar na conta fictícia.
