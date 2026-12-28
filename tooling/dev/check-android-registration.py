@@ -36,7 +36,7 @@ def center(node):
     return None
 
 
-def visible(*labels, scroll=False, editable=False, field_index=None, timeout=45):
+def visible(*labels, scroll=False, editable=False, field_index=None, timeout=45, resource_id=None):
     deadline = time.monotonic() + timeout
     nodes = []
     while time.monotonic() < deadline:
@@ -44,6 +44,10 @@ def visible(*labels, scroll=False, editable=False, field_index=None, timeout=45)
             nodes = list(screen().iter("node"))
         except (ET.ParseError, subprocess.SubprocessError):
             continue
+        if resource_id:
+            for node in nodes:
+                if node.get("resource-id", "").split("/")[-1] == resource_id and (point := center(node)):
+                    return point
         for label in labels:
             for node in nodes:
                 if editable and node.get("class") != "android.widget.EditText":
@@ -61,7 +65,7 @@ def visible(*labels, scroll=False, editable=False, field_index=None, timeout=45)
             size = re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size").decode())[-1]
             w, h = map(int, size)
             adb("shell", "input", "swipe", str(w // 2), str(h * 4 // 5),
-                str(w // 2), str(h * 2 // 5), "400")
+                str(w // 2), str(h * 11 // 20), "420")
     print("Última tela:", [(n.get("class"), n.get("text"), n.get("content-desc"))
                             for n in nodes if n.get("text") or n.get("content-desc")])
     raise AssertionError(f"Elemento Android indisponível: {labels}")
@@ -130,7 +134,7 @@ def main():
     tap("Entrar", scroll=True)
     tap("Acervo", "Ver meu acervo")
     tap("Adicionar primeiro livro", "Adicionar livro")
-    enter("Título", TITLE)
+    enter("Título", TITLE, resource_id="book-title")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     tap("Importar arquivo", scroll=True)
     try:
@@ -142,7 +146,7 @@ def main():
     if not any("Editora" in (node.get("text", "") + node.get("content-desc", "")).splitlines()
                for node in screen().iter("node")):
         tap("Edição e editora", scroll=True)
-    enter("Editora", PUBLISHER)
+    enter("Editora", PUBLISHER, resource_id="book-publisher")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     tap("Salvar livro")
     visible(TITLE)
