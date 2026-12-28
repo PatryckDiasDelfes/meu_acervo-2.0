@@ -236,3 +236,14 @@ A [CI integral de `8ee8548d`](https://github.com/PatryckDiasDelfes/meu_acervo-2.
 - A capa manual é vinculada ao exemplar. Se o servidor não devolver o ID do exemplar, a capa fica pendente no rascunho da conta. Em uma API compatível, a retomada envia somente capas ausentes.
 - A matriz autenticada confere a editora após reler os exemplares no servidor, a capa privada por exemplar, a recuperação após falha no upload e a ausência de duplicatas.
 - Para gerar o APK, use **APK Android** na branch `feature/library-parity-contract` com modo `autenticado`. O workflow usa as variáveis do ambiente `homologacao` e verifica a prontidão da API e a presença da rota autenticada de capas antes de empacotar. O teste de aceitação no Android é cadastrar um livro com editora e capa manual, reiniciar o app e reabrir os detalhes do exemplar.
+
+### Checklist de homologação hospedada
+
+- [ ] Provisionar um projeto Supabase de teste, aplicar as migrações da branch em ordem e provisionar o papel `meu_acervo_backend` com `tooling/supabase/provision-backend.sql`. Confirmar o bucket privado `meu-acervo-covers`.
+- [ ] Implantar o código do PR em um projeto Vercel separado. Configurar `SUPABASE_URL`, `DATABASE_URL` com o papel do backend e TLS verificado, e `SUPABASE_STORAGE_SERVICE_ROLE_KEY` nas variáveis privadas dessa API. Se a cadeia TLS exigir CA explícita, configurar `DATABASE_SSL_CA`.
+- [ ] Confirmar HTTP 200 em `/health/ready` e HTTP 401 sem sessão na rota `/collection/copies/:copy/cover/version`, com UUID válido.
+- [ ] Configurar no ambiente GitHub `homologacao` as variáveis `HOMOLOGACAO_SUPABASE_URL`, `HOMOLOGACAO_SUPABASE_PUBLISHABLE_KEY` e `HOMOLOGACAO_API_BASE_URL`. Gerar o APK no modo `autenticado` e registrar o link da execução.
+- [ ] Instalar o APK, entrar com uma conta fictícia e cadastrar um livro com editora e imagem manual. Fechar e reabrir o app, confirmar a editora e a capa do mesmo exemplar e verificar que existe um único registro.
+- [x] Executar a matriz autenticada em serviços locais descartáveis e verificar os seis jobs da [CI do PR](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/52300662362).
+
+A [tentativa de gerar o APK](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/52300663176) parou na validação de `SUPABASE_URL` antes do build. A matriz local confirmou o cadastro com editora e capa, incluindo retomada de upload. O aceite no Android depende do APK configurado para os serviços de teste.
