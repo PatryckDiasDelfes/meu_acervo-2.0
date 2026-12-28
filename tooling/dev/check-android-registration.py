@@ -2,10 +2,12 @@
 import json
 import os
 import re
+import shlex
 import struct
 import subprocess
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
@@ -126,12 +128,18 @@ def main():
         create_cover(cover)
         adb("push", str(cover), f"/sdcard/Download/{COVER_NAME}")
     launch()
-    tap("Entrar")
-    visible("Seu universo literário", "Continuar com Google")
-    enter("E-mail", email, field_index=0)
-    enter("Senha", password, field_index=1)
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    tap("Entrar", scroll=True)
+    visible("Entrar")
+    # Use the app's supported callback with the local GoTrue session. This
+    # keeps the smoke test focused on the book form and native file picker.
+    fragment = urllib.parse.urlencode({
+        key: session[key] for key in ("access_token", "refresh_token", "token_type", "expires_in")
+    })
+    callback = f"app.meuacervo://auth/callback#{fragment}"
+    command = f"am start -W -a android.intent.action.VIEW -d {shlex.quote(callback)} {PACKAGE}"
+    result = subprocess.run(["adb", "shell", command], stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, timeout=25, check=False)
+    assert result.returncode == 0, "Android não abriu o callback de autenticação local"
+    visible("Abrir leitura", "Abrir comunidade", "Acervo")
     tap("Acervo", "Ver meu acervo")
     tap("Adicionar primeiro livro", "Adicionar livro")
     enter("Título", TITLE, resource_id="book-title")
