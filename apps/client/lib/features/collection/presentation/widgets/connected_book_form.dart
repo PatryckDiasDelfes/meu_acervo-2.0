@@ -150,7 +150,8 @@ class _ConfirmConnectedBookState extends State<_ConfirmConnectedBook> {
       if (mounted) {
         setState(() {
           _busy = false;
-          final detail = error is LibraryFailure && error.message.trim().isNotEmpty
+          final detail =
+              error is LibraryFailure && error.message.trim().isNotEmpty
               ? error.message.trim()
               : 'Tente novamente.';
           _error = _registration.registered

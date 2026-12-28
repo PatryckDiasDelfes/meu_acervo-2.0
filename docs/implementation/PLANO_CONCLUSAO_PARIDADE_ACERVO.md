@@ -45,13 +45,13 @@ Cobrir, no mínimo:
 - [ ] Edição de obra/edição/exemplar; preservar IDs e relações existentes.
 - [ ] Quantidade de exemplares e invariantes de unicidade.
 - [ ] Capa: selecionar, importar, câmera quando suportada, salvar, reabrir, editar e excluir.
-- [ ] Estantes: criar/selecionar/alterar/remover e comportamento quando a estante não existe no destino.
+- [ ] Estantes: a matriz já cobre criação, movimentação, remoção e destino sem a estante solicitada. Falta validar seleção e renomeação de ponta a ponta.
 - [ ] Conservação e metadados de inventário, incluindo controle de versão e conflito obsoleto.
 - [ ] Busca, filtros, ordenação e agrupamento com resultados semanticamente equivalentes.
 - [x] Transferência entre acervos e entre estantes.
 - [ ] Exclusão, lixeira, restauração e idempotência. A matriz cobre arquivar e restaurar o mesmo exemplar.
 - [x] Persistência após reinício e funcionamento offline.
-- [ ] Importação/exportação e compatibilidade com snapshots antigos.
+- [ ] Importação/exportação e compatibilidade com snapshots antigos. Já passaram a leitura de backups legados e a exportação e restauração de capas pessoais em JSON v3. Falta validar os demais formatos e fluxos de exportação.
 
 Para cada caso, verificar estado final persistido, não apenas a interface. Comparar os resultados normalizados dos dois adaptadores, ignorando apenas campos que legitimamente diferem (por exemplo, timestamps ou IDs gerados por adaptador), com justificativa explícita.
 
@@ -59,7 +59,7 @@ Para cada caso, verificar estado final persistido, não apenas a interface. Comp
 
 - [x] Identificar o modelo atual de capa compartilhada e de capa pessoal/local.
 - [x] Definir precedência de exibição sem sobrescrever o recurso compartilhado.
-- [ ] Preservar arquivo/URI local e metadados necessários após edição, exportação, logout/login e sincronização.
+- [ ] Preservar arquivo/URI local e metadados necessários após edição, exportação, logout/login e sincronização. Já passaram o backup de capas e a retomada de cadastro após reabrir o armazenamento local. Falta a homologação completa em aparelhos.
 - [ ] Tratar arquivo ausente, formato inválido, falha de upload/download, permissão negada e conflito.
 - [x] Garantir que editar a capa pessoal de um exemplar não altere a capa de outros usuários ou de outras cópias.
 - [ ] Adicionar testes unitários, de integração e de regressão para os cenários acima.
@@ -68,7 +68,7 @@ Critério de aceite: a capa pessoal continua vinculada ao exemplar correto e a c
 
 ## 6. Etapa C — contrato parametrizado dos adaptadores
 
-- [ ] Definir interface/port de operações de acervo sem acoplar domínio à Hive, HTTP ou Supabase.
+- [x] Definir o contrato compartilhado de organização e inventário no domínio, independente de Hive, HTTP e Supabase.
 - [x] Executar a mesma suíte de contrato contra o adaptador local e o remoto.
 - [ ] Cobrir sucesso, validação, ausência de dados, falha de persistência, repetição/idempotência e concorrência.
 - [ ] Garantir semântica consistente para cadastro, edição, quantidade, capas, estantes, conservação, inventário, transferência, exclusão e restauração.
@@ -135,11 +135,11 @@ Não executar build debug para homologação nem publicar APK nesta rodada. Regi
 A PR só pode sair de draft para revisão final quando:
 
 - [ ] Etapas A–E concluídas com evidências.
-- [ ] Matriz compartilhada passa nos dois adaptadores.
+- [x] Matriz compartilhada passa no visitante, na conta offline e na API autenticada.
 - [ ] Capas pessoais e compartilhadas preservadas.
 - [ ] Sincronização visitante ↔ conta testada sem perda, duplicação indevida ou sobrescrita silenciosa.
 - [ ] RLS/isolamento entre contas aprovado.
-- [ ] CI integral verde no HEAD final.
+- [ ] CI integral verde no HEAD final. A execução do commit `8ee8548d` passou. A execução de `d801c5a2` foi interrompida no Flutter pela formatação. O resultado de cada SHA consta no [histórico da branch](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/workflows/ci.yml?query=branch%3Afeature%2Flibrary-parity-contract).
 - [ ] Documentação e descrição da PR atualizadas com resultados e limitações.
 - [ ] Revisão final do diff confirma ausência de mudanças não relacionadas.
 
@@ -204,7 +204,7 @@ A matriz local roda com `flutter test test/features/collection/library_adapter_c
 - A API usa login real no GoTrue descartável e o NestJS atende por HTTP. A reabertura no modo conectado recria o cliente e relê o estado persistido no Postgres. O reenvio da mesma transferência é idempotente na API. Os adaptadores locais sinalizam origem obsoleta. Os três inspecionam o destino e confirmam a existência de um único exemplar.
 - Para reproduzir a etapa de CI, use o Compose local de `tooling/dev`, aplique as migrações de `apply-post-auth-migrations.sh`, carregue o `.env` local, compile a API com `npm --prefix apps/api run build` e execute `node tooling/dev/run-library-contract.mjs` após preparar as dependências Flutter. O script recusa serviços fora do loopback.
 - A [CI integral anterior no SHA `c4aac7ea`](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/52178024764) passou, inclusive Android release unsigned e Web. A nova matriz deve ser confirmada no SHA atual pelo job `fluxo-catalogo-acervo`.
-- Pendências de aceite: câmera e sincronização real em dois aparelhos, logout/login e rede instável, equivalência visual das mensagens e dos filtros, edição de vínculos entre obra e exemplar, estante inexistente no destino e revisão ampliada de permissões e compatibilidade. Antes de publicar a remoção de estantes, confirmar a migração correspondente no ambiente de destino.
+- Pendências de aceite: câmera e sincronização real em dois aparelhos, logout/login e rede instável, equivalência visual das mensagens e dos filtros, edição de vínculos entre obra e exemplar e revisão ampliada de permissões e compatibilidade. Antes de publicar a remoção de estantes, confirmar a migração correspondente no ambiente de destino.
 
 ## 17. Capa manual no cadastro autenticado
 
@@ -221,4 +221,4 @@ A matriz local roda com `flutter test test/features/collection/library_adapter_c
 | Estante ausente | A organização resolve a estante a partir do acervo de destino. Se o nome não estiver disponível, o exemplar continua no destino como **Sem estante**. Os testes conferem o estado persistido nos três modos. |
 | Contrato compartilhado | O contrato de organização, a leitura de exemplares para inventário e os dados da edição ficam no domínio, sem dependência de Hive ou HTTP. Visitante e conta implementam o mesmo contrato de estantes, movimentação, conservação e metadados de série. A camada de tela usa as mesmas operações para os dois modos. |
 
-A [CI integral de `8f5e9e83`](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/52181540770) já passou. O cenário autenticado desta rodada reabre o armazenamento de rascunhos após falhar o segundo envio de capa e confirma que a retomada usa os mesmos exemplares e a mesma edição, sem duplicar nem sobrescrever capas. A validação em aparelhos físicos e a revisão ampliada de permissões continuam abertas.
+A [CI integral de `8ee8548d`](https://github.com/PatryckDiasDelfes/meu_acervo-2.0/actions/runs/52184476844) passou nos seis jobs, com 483 testes Flutter, 34 testes da API e 8 da matriz autenticada na validação local da rodada. O cenário autenticado reabre o armazenamento de rascunhos após falhar o segundo envio de capa e confirma que a retomada usa os mesmos exemplares e a mesma edição, sem duplicar nem sobrescrever capas. A validação em aparelhos físicos e a revisão ampliada de permissões continuam abertas.
