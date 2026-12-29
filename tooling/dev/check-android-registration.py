@@ -183,7 +183,12 @@ def main():
     assert len(matches) == 1, f"Esperado um exemplar, encontrados {len(matches)}"
     assert matches[0]["edition"]["publisher"] == PUBLISHER, "Editora persistida diverge"
     cover = request(f"{API}/collection/copies/{matches[0]['id']}/cover", token=token)
-    assert cover.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")), "Capa privada ausente"
+    assert (
+        len(cover) >= 20
+        and cover[:4] == b"RIFF"
+        and cover[8:12] == b"WEBP"
+        and int.from_bytes(cover[4:8], "little") == len(cover) - 8
+    ), "O endpoint de capa privada não retornou um WebP válido"
     print("APK reaberto: um exemplar, editora persistida e capa privada recuperável.")
 
 
