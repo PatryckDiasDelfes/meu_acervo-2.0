@@ -1,0 +1,72 @@
+name: Android APK startup smoke
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/android-apk-smoke.yml'
+      - '.github/workflows/native.yml'
+      - 'apps/client/lib/**'
+      - 'apps/client/android/**'
+      - 'apps/client/pubspec.yaml'
+      - 'apps/client/pubspec.lock'
+      - '.flutter-version'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install-and-launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - id: version
+        run: echo "flutter=$(cat .flutter-version)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.version.outputs.flutter }}
+          cache: true
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Resolver dependências Flutter
+        working-directory: apps/client
+        run: flutter pub get --enforce-lockfile
+      - name: Compilar APK visitante/offline
+        working-directory: apps/client
+        run: flutter build apk --debug --no-pub
+      - name: Instalar e abrir em emulador Android
+        uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            package=app.meuacervo.meu_acervo
+            apk=apps/client/build/app/outputs/flutter-apk/app-debug.apk
+            test -s "$apk"
+            adb logcat -c
+            adb install -r "$apk"
+            launch_output=$(adb shell am start -W -S -n "$package/.MainActivity" 2>&1)
+            printf '%s\\n' "$launch_output"
+            grep -q 'Status: ok' <<< "$launch_output"
+            sleep 20
+            if ! adb shell pidof "$package" >/dev/null; then
+              adb logcat -d -v threadtime
+              echo 'O processo do Meu Acervo encerrou após a abertura.' >&2
+              exit 1
+            fi
+            if adb logcat -d -v brief | grep -E 'FATAL EXCEPTION|Fatal signal|Process: app.meuacervo.meu_acervo'; then
+              echo 'O Android registrou uma falha fatal durante a inicialização.' >&2
+              exit 1
+            fi
