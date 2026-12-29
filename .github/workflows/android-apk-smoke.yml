@@ -1,0 +1,59 @@
+name: Android APK startup smoke
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/android-apk-smoke.yml'
+      - '.github/workflows/native.yml'
+      - 'tooling/dev/check-android-startup.sh'
+      - 'apps/client/lib/**'
+      - 'apps/client/android/**'
+      - 'apps/client/pubspec.yaml'
+      - 'apps/client/pubspec.lock'
+      - '.flutter-version'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install-and-launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - id: version
+        run: echo "flutter=$(cat .flutter-version)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.version.outputs.flutter }}
+          cache: true
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Resolver dependências Flutter
+        working-directory: apps/client
+        run: flutter pub get --enforce-lockfile
+      - name: Compilar APK visitante/offline
+        working-directory: apps/client
+        run: flutter build apk --debug --no-pub
+      - name: Habilitar KVM no runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Instalar e abrir em emulador Android API 35
+        uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: bash tooling/dev/check-android-startup.sh

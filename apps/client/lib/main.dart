@@ -126,7 +126,13 @@ class _AppBootstrapState extends State<AppBootstrap> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(startSyncWorker());
       });
-    } catch (_) {
+    } catch (error, stackTrace) {
+      developer.log(
+        'Falha ao inicializar serviços conectados; mantendo o modo local.',
+        name: 'app.bootstrap',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       setState(() {
         _notice = 'Os recursos conectados não iniciaram. Seu acervo local continua disponível neste dispositivo.';
