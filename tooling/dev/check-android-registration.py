@@ -171,6 +171,8 @@ def main():
     launch()
     tap("Acervo")
     tap(TITLE)
+    visible("Exemplares (1)")
+    tap("Dados da edição, Fechado.", scroll=True)
     visible(PUBLISHER, scroll=True)
     screenshot("reabertura")
     matches = []
