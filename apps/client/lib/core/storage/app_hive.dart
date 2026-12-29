@@ -29,6 +29,8 @@ abstract final class AppHive {
           developer.log(
             'Falha ao iniciar armazenamento local',
             name: 'app.storage',
+            error: error,
+            stackTrace: stack,
           );
         },
       ),
