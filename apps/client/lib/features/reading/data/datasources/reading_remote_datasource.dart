@@ -20,9 +20,15 @@ class ReadingRemoteDataSource {
     return await _api.request('reading/works/$workId') as Map<String, dynamic>;
   }
 
-  Future<Map<String, dynamic>> loadPages(String day) async {
-    return await _api.request('reading/pages', query: {'day': day})
-        as Map<String, dynamic>;
+  Future<Map<String, dynamic>> loadPages(
+    String day, {
+    String? from,
+    String? to,
+  }) async {
+    return await _api.request(
+      'reading/pages',
+      query: {'day': day, 'from': ?from, 'to': ?to},
+    ) as Map<String, dynamic>;
   }
 
   Future<void> markChapters(

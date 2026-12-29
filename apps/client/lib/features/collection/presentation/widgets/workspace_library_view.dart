@@ -64,7 +64,7 @@ class WorkspaceLibraryView {
     VoidCallback? editAppearance,
   ) {
     final items = library.collection?.items ?? const <Copy>[];
-    final groups = library.visibleGroups;
+    final groups = library.displayGroups;
     Copy at(int i) => groups[i].first;
     final browse = store?.browse;
 
@@ -97,6 +97,7 @@ class WorkspaceLibraryView {
           height: width * bookCoverHeightFactor,
           child: CoverThumbnail(
             editionId: edition.id,
+            copyId: at(i).id,
             allowExternal: edition.allowsExternalCover,
             coverIsbn: edition.isbn,
             coverAuthor: edition.author,
@@ -128,18 +129,30 @@ class WorkspaceLibraryView {
           query: library.filter,
           search: (value) {
             library.filter = value;
+            library.setBrowseOptions(
+              shelf: browse?.shelf,
+              descending: browse?.descending ?? false,
+            );
             library.loadCopies();
           },
           shelves: store?.shelfNames(library.selected?.id) ?? const [],
           shelf: browse?.shelf,
           filter: (value) {
             browse?.selectShelf(value);
+            library.setBrowseOptions(
+              shelf: value,
+              descending: browse?.descending ?? false,
+            );
             library.loadCopies();
           },
           descending: browse?.descending ?? false,
           sort: () {
             unawaited(display.changeDescending(!display.descending));
             browse?.selectOrder(display.descending);
+            library.setBrowseOptions(
+              shelf: browse?.shelf,
+              descending: display.descending,
+            );
             library.loadCopies();
           },
           grid: display.grid,
@@ -148,6 +161,23 @@ class WorkspaceLibraryView {
           resize: resizeColumns,
           messages: [
             ?syncNotice,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () =>
+                    library.setGroupBySeries(!library.groupBySeries),
+                icon: Icon(
+                  library.groupBySeries
+                      ? Icons.menu_book_outlined
+                      : Icons.collections_bookmark_outlined,
+                ),
+                label: Text(
+                  library.groupBySeries
+                      ? 'Agrupar por edição'
+                      : 'Agrupar por série',
+                ),
+              ),
+            ),
             if (browse != null &&
                 store!.browseByTitle &&
                 !empty &&
@@ -161,17 +191,37 @@ class WorkspaceLibraryView {
                 onRestoreSearchAndShelf: (query, shelf) {
                   library.filter = query;
                   browse.selectShelf(shelf);
+                  library.setBrowseOptions(
+                    shelf: shelf,
+                    descending: browse.descending,
+                  );
+                  library.loadCopies();
                 },
                 count: groups.length,
                 clearSearchAndShelf: () {
                   library.filter = '';
                   browse.selectShelf(null);
+                  library.setBrowseOptions(
+                    shelf: null,
+                    descending: browse.descending,
+                  );
+                  library.loadCopies();
                 },
                 more: library.collection?.nextOffset != null,
                 onFilter: (value) {
                   browse.selectReading(value);
                   library.loadCopies();
                 },
+              ),
+            if (library.groupBySeries)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  '${library.seriesCollections.length} séries carregadas · '
+                  '${library.seriesCollections.fold<int>(0, (sum, series) => sum + series.coveredOriginalVolumes.length)} volumes originais identificados · '
+                  '${library.seriesCollections.fold<int>(0, (sum, series) => sum + series.gaps.length)} lacunas nos exemplares carregados',
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             if (working || library.isLoadingAcervos && library.acervos.isEmpty)
               const LinearProgressIndicator(),

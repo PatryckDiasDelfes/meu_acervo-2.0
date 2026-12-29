@@ -61,15 +61,33 @@ class CoverPreviewsController extends ChangeNotifier {
   Future<Uint8List?> thumbnail(
     String id,
     String? isbn, {
+    String? copyId,
     bool allowExternal = false,
     String title = '',
     String author = '',
     String publisher = '',
-  }) {
+  }) async {
+    final repository = _repository;
+    if (copyId != null && repository is CopyCoverRepository) {
+      try {
+        final personal = await _covers.load(
+          'copy:$copyId',
+          () => _resolver.privateCover(
+            () => (repository as CopyCoverRepository).loadCopy(copyId),
+          ),
+        );
+        if (personal != null) return personal;
+      } on LibraryFailure catch (error) {
+        if (error.kind != LibraryFailureKind.network &&
+            error.statusCode != 503) {
+          rethrow;
+        }
+        // A capa individual pode estar fora do cache deste dispositivo.
+      }
+    }
     // Never consult a public cache or provider without consent, even by title.
     if (!allowExternal) return load(id);
     final code = isbn13(isbn ?? '');
-    final repository = _repository;
     return _external.load(
       '$id:${code ?? "meta"}:$title:$author:$publisher',
       () => _resolver.resolve(
@@ -95,7 +113,8 @@ class CoverPreviewsController extends ChangeNotifier {
     );
   }
 
-  void invalidate(String editionId) {
+  void invalidate(String editionId, {String? copyId}) {
+    if (copyId != null) _covers.remove('copy:$copyId');
     _external.removeWhere((key) => key.startsWith('$editionId:'));
     _covers.remove(editionId);
     final revision = _revisions.remove(editionId);

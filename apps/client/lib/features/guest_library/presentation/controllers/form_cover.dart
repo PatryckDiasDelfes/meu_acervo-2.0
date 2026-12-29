@@ -24,6 +24,12 @@ class FormCover {
     return true;
   }
 
+  void clear() {
+    _preview = null;
+    _selected = false;
+    _photo = false;
+  }
+
   void choose(Uint8List bytes, {required bool photo}) {
     _preview = bytes;
     _selected = true;

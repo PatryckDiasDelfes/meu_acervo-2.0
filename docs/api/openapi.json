@@ -353,6 +353,26 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "shelf",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "name": "descending",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
           }
         ],
         "responses": {
@@ -365,6 +385,42 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
+    "/collection/acervos/{acervoId}/shelves/{shelfId}/remove": {
+      "put": {
+        "operationId": "CollectionController_removeShelf",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "shelfId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
           }
         },
         "security": [
@@ -496,6 +552,82 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/BatchInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
+    "/collection/acervos/{acervoId}/batch-series-metadata": {
+      "put": {
+        "operationId": "CollectionController_batchSeriesMetadata",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchSeriesMetadataInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Acervo"
+        ]
+      }
+    },
+    "/collection/acervos/{acervoId}/batch-condition": {
+      "put": {
+        "operationId": "CollectionController_batchCondition",
+        "parameters": [
+          {
+            "name": "acervoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchConditionInput"
               }
             }
           }
@@ -909,6 +1041,26 @@
             "name": "day",
             "required": true,
             "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Início inclusivo do intervalo do calendário.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Fim inclusivo do intervalo do calendário.",
             "schema": {
               "format": "date",
               "type": "string"
@@ -3102,6 +3254,144 @@
         ]
       }
     },
+    "/collection/copies/{copy}/cover": {
+      "get": {
+        "operationId": "CopyCoversController_get",
+        "parameters": [
+          {
+            "name": "copy",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas privadas"
+        ]
+      },
+      "put": {
+        "operationId": "CopyCoversController_save",
+        "parameters": [
+          {
+            "name": "copy",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyCoverInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas privadas"
+        ]
+      }
+    },
+    "/collection/copies/{copy}/cover/version": {
+      "get": {
+        "operationId": "CopyCoversController_version",
+        "parameters": [
+          {
+            "name": "copy",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas privadas"
+        ]
+      }
+    },
+    "/collection/copies/{copy}/cover/remove": {
+      "put": {
+        "operationId": "CopyCoversController_remove",
+        "parameters": [
+          {
+            "name": "copy",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveCopyCoverInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Capas privadas"
+        ]
+      }
+    },
     "/account/deletion": {
       "put": {
         "operationId": "AccountController_erase",
@@ -3786,6 +4076,15 @@
           "loaned": {
             "type": "boolean"
           },
+          "series": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
           "edition": {
             "$ref": "#/components/schemas/Edition"
           }
@@ -3802,6 +4101,9 @@
           "shelf",
           "shelfId",
           "loaned",
+          "series",
+          "volume",
+          "total",
           "edition"
         ]
       },
@@ -3883,6 +4185,88 @@
           "shelf"
         ]
       },
+      "SeriesMetadataItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "series": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "expectedVersion": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "series",
+          "volume",
+          "total",
+          "expectedVersion"
+        ]
+      },
+      "BatchSeriesMetadataInput": {
+        "type": "object",
+        "properties": {
+          "operationId": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeriesMetadataItem"
+            }
+          }
+        },
+        "required": [
+          "operationId",
+          "items"
+        ]
+      },
+      "BatchConditionItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "expectedCondition": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "condition",
+          "expectedCondition"
+        ]
+      },
+      "BatchConditionInput": {
+        "type": "object",
+        "properties": {
+          "operationId": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchConditionItem"
+            }
+          }
+        },
+        "required": [
+          "operationId",
+          "items"
+        ]
+      },
       "InventoryInput": {
         "type": "object",
         "properties": {
@@ -3893,6 +4277,9 @@
             "type": "number"
           },
           "total": {
+            "type": "number"
+          },
+          "expectedMetadataVersion": {
             "type": "number"
           },
           "paid": {
@@ -4066,6 +4453,16 @@
             "type": "string",
             "format": "date"
           },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "Início inclusivo do intervalo do calendário."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Fim inclusivo do intervalo do calendário."
+          },
           "read": {
             "type": "boolean"
           },
@@ -4088,6 +4485,16 @@
           "day": {
             "type": "string",
             "format": "date"
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "Início inclusivo do intervalo do calendário."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Fim inclusivo do intervalo do calendário."
           },
           "read": {
             "type": "boolean"
@@ -4114,6 +4521,16 @@
           "day": {
             "type": "string",
             "format": "date"
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "Início inclusivo do intervalo do calendário."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Fim inclusivo do intervalo do calendário."
           },
           "read": {
             "type": "boolean"
@@ -4181,6 +4598,16 @@
           "day": {
             "type": "string",
             "format": "date"
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "Início inclusivo do intervalo do calendário."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Fim inclusivo do intervalo do calendário."
           }
         },
         "required": [
@@ -4193,6 +4620,16 @@
           "day": {
             "type": "string",
             "format": "date"
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "Início inclusivo do intervalo do calendário."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Fim inclusivo do intervalo do calendário."
           },
           "pages": {
             "type": "number",
@@ -4612,6 +5049,9 @@
           "edition": {
             "type": "string"
           },
+          "publisher": {
+            "type": "string"
+          },
           "category": {
             "type": "string"
           },
@@ -4708,6 +5148,13 @@
       "TransferResult": {
         "type": "object",
         "properties": {
+          "copyIds": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "newItems": {
             "type": "number"
           },
@@ -5366,6 +5813,36 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "RemoveCopyCoverInput": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "CopyCoverInput": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "format": "byte"
+          },
+          "ifMissing": {
+            "type": "boolean",
+            "description": "Preserva a capa individual que já existe."
+          },
+          "expectedVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "DeletionConfirmation": {

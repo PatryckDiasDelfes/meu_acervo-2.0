@@ -5,8 +5,14 @@ name: CI
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      build_debug_apk:
+        description: "Gerar APK debug (somente na homologação final)"
+        required: false
+        type: boolean
+        default: false
   push:
-    branches: [main, dev, dev-off, v3, V3.2]
+    branches: [main, dev, dev-off, v3, V3.2, feature/library-parity-contract]
 
 permissions:
   contents: read
@@ -73,6 +79,12 @@ jobs:
             lib/shared/widgets/library_book_card.dart \
             lib/shared/widgets/page_meter.dart \
             test/features/home/home_welcome_panel_test.dart \
+            lib/features/collection/data/offline_commands.dart \
+            lib/features/collection/presentation/controllers/account_inventory.dart \
+            lib/features/guest_library/data/guest_library.dart \
+            lib/features/guest_library/presentation/widgets/organization_feedback.dart \
+            test/features/guest_library/guest_library_test.dart \
+            test/features/guest_library/organize_test.dart \
             test/shared/library_components_test.dart \
             test/core/performance/frames_test.dart \
             lib/features/epub/controllers/reader/epub_reader_controls_controller.dart \
@@ -99,6 +111,9 @@ jobs:
             lib/features/collection/presentation/pages/sync_page.dart \
             test/features/collection/sync_diagnostic_test.dart \
             test/features/collection/connected_book_edit_test.dart \
+            test/features/collection/offline_test.dart \
+            test/presentation/controllers/library_controller_test.dart \
+            lib/features/collection/presentation/pages/guest_transfer_page.dart \
             test/features/settings/book_currency_settings_test.dart \
             lib/features/collection/presentation/widgets/catalog_panel.dart \
             lib/features/contributions/data/datasources/contributions_remote_datasource.dart \
@@ -117,7 +132,12 @@ jobs:
             lib/features/collection/presentation/widgets/catalog_panel.dart \
             lib/features/collection/presentation/pages/edition_details_page.dart \
             lib/features/contributions/presentation/widgets/manual_edition_dialog.dart \
-            test/features/admin/admin_controller_test.dart; do
+            test/features/admin/admin_controller_test.dart \
+            lib/features/collection/presentation/controllers/library_controller.dart \
+            test/features/collection/series_collection_test.dart \
+            test/shared/library_grouping_test.dart \
+            test/shared/library_search_test.dart \
+            lib/features/guest_library/presentation/controllers/book_list_controller.dart; do
             dart format --output=show "$file" > /tmp/formatted.dart
             diff -u "$file" /tmp/formatted.dart || true
           done
@@ -125,6 +145,9 @@ jobs:
           dart format --output=write lib test
           git diff --name-only
           git diff --stat
+          git diff -- lib/features/guest_library/presentation/controllers/book_list_controller.dart
+          echo "Arquivo corrigido pelo formatador:"
+          cat lib/features/guest_library/presentation/controllers/book_list_controller.dart
           echo "Teste do paginômetro após o formatador:"
           cat test/features/reading/epub_meter_test.dart
       - run: flutter analyze
@@ -133,8 +156,10 @@ jobs:
       - name: Regressão de navegação e consultas
         run: flutter test --no-pub --reporter expanded benchmark/navigation_test.dart benchmark/filtered_pages_test.dart
       - name: Build Android debug
+        if: github.event_name == 'workflow_dispatch' && inputs.build_debug_apk == true
         run: flutter build apk --debug
       - name: Publicar APK de homologação
+        if: github.event_name == 'workflow_dispatch' && inputs.build_debug_apk == true
         uses: actions/upload-artifact@v6
         with:
           name: meu-acervo-1.0.2-debug-apk
@@ -177,6 +202,14 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: apps/api/package-lock.json
+      - id: flutter-version
+        run: echo "flutter=$(cat .flutter-version)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.flutter-version.outputs.flutter }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+        working-directory: apps/client
       - run: npm ci --prefix apps/api
       - run: node tooling/dev/create-env.mjs
       - run: docker compose -f tooling/dev/compose.yaml up -d
@@ -192,6 +225,12 @@ jobs:
           . tooling/dev/.env
           set +a
           TEST_LIVE_AUTH=1 npm --prefix apps/api test
+      - name: Rodar matriz de paridade contra a API autenticada
+        run: |
+          set -a
+          . tooling/dev/.env
+          set +a
+          node tooling/dev/run-library-contract.mjs
       - if: always()
         run: docker compose -f tooling/dev/compose.yaml down -v
 

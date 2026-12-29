@@ -12,7 +12,7 @@ import 'package:meu_acervo/features/collection/presentation/controllers/library_
 import 'package:meu_acervo/features/collection/presentation/controllers/registration_controller.dart';
 import 'package:meu_acervo/features/guest_library/presentation/pages/organize_page.dart';
 import 'package:meu_acervo/features/loans/domain/repositories/organization_repository.dart';
-import 'package:meu_acervo/features/guest_library/presentation/controllers/organizer.dart';
+import 'package:meu_acervo/features/guest_library/domain/library_organization.dart';
 import 'package:meu_acervo/features/guest_library/presentation/widgets/organization_feedback.dart';
 
 /// Presentation-level navigation flows for inventory and batch ISBN capture.

@@ -27,6 +27,7 @@ class BookFormCoverSection extends StatelessWidget {
     required this.choose,
     required this.photograph,
     this.currentCover,
+    this.removePersonalCover,
     this.editor = false,
   });
 
@@ -39,7 +40,42 @@ class BookFormCoverSection extends StatelessWidget {
   final void Function(Uint8List bytes, {bool photo}) choose;
   final VoidCallback photograph;
   final Widget? currentCover;
+  final Future<void> Function()? removePersonalCover;
   final bool editor;
+
+  Future<void> _confirmRemoval(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Remover capa pessoal?'),
+        content: const Text(
+          'O exemplar voltará a usar a capa disponível da edição.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Remover'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await removePersonalCover!();
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível remover a capa pessoal.'),
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +103,11 @@ class BookFormCoverSection extends StatelessWidget {
         icon: const Icon(Icons.photo_library_outlined),
         label: const Text('Alterar capa'),
       ),
+      if (removePersonalCover != null)
+        TextButton(
+          onPressed: loading ? null : () => _confirmRemoval(context),
+          child: const Text('Remover capa pessoal'),
+        ),
       ManualCoverActions(
         maxBytes: 2000000,
         enabled: !loading,

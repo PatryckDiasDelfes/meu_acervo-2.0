@@ -40,6 +40,7 @@ extension _OfflineQueries on OfflineLibrary {
         'location': c['shelf'],
         'shelfId': c['shelfId'],
         'condition': c['inventory']?['condition'] ?? '',
+        'metadataVersion': c['inventory']?['metadataVersion'] ?? 0,
         'events': c['events'] ?? [],
       };
       if (parts.length == 4) {
@@ -93,7 +94,7 @@ extension _OfflineQueries on OfflineLibrary {
         _signal();
       }
     }
-    final q = query?['q']?.toLowerCase() ?? '';
+    final q = LibrarySearch.normalize(query?['q'] ?? '');
 
     final edition = query?['editionId'], category = query?['category'];
     final rows = catalog

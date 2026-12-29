@@ -7,6 +7,9 @@ class Copy {
     required this.quantity,
     required this.edition,
     this.shelf,
+    this.series = '',
+    this.volume = 0,
+    this.total = 0,
   });
 
   final String id;
@@ -14,4 +17,7 @@ class Copy {
   final int quantity;
   final Edition edition;
   final String? shelf;
+  final String series;
+  final int volume;
+  final int total;
 }

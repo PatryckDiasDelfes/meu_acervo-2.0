@@ -21,7 +21,7 @@ import 'controllers/book_list_controller.dart';
 import 'pages/book_details_page.dart';
 import 'pages/book_form_page.dart';
 import 'widgets/book_cover.dart';
-import 'controllers/organizer.dart';
+import '../domain/library_organization.dart';
 import 'widgets/organization_feedback.dart';
 
 class GuestLibraryPage extends StatefulWidget {
@@ -133,6 +133,13 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
       MaterialPageRoute(
         builder: (_) => BookFormPage(
           copy: copy,
+          removePersonalCover: copy == null
+              ? null
+              : () async {
+                  await widget.library.removePersonalCover(copy.id);
+                  await c.load();
+                  if (mounted) setState(() {});
+                },
           seed: seed ?? local,
           scan: local == null ? isbn : null,
           position: position,
@@ -273,7 +280,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
     if (_exporting) return;
     _exporting = true;
     try {
-      final message = await saveBackupFiles('meu-acervo-visitante', c.copies!);
+      final message = await saveGuestBackup(widget.library, c.copies!);
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(message)));
@@ -371,6 +378,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
     header: [
       LibraryHeader(
         status: 'Salvo neste dispositivo',
+        debounceSearch: false,
         editAppearance: editAppearance,
         collections: {for (final item in c.collections) item.id: item.name},
         selected: c.selected.id,
@@ -411,7 +419,7 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
                       c.copies!,
                       collections: c.collections,
                       selected: c.selected.id,
-                      load: (id) => widget.library.load(collectionId: id),
+                      load: c.copiesFor,
                     ),
                   ),
                 ),
@@ -431,6 +439,31 @@ class _GuestLibraryPageState extends State<GuestLibraryPage> {
         columns: columns,
         resize: (n) => setState(() => c.display.changeColumns(n)),
         messages: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: canEdit
+                  ? () => setState(() => c.setGroupBySeries(!c.groupBySeries))
+                  : null,
+              icon: Icon(
+                c.groupBySeries
+                    ? Icons.menu_book_outlined
+                    : Icons.collections_bookmark_outlined,
+              ),
+              label: Text(
+                c.groupBySeries ? 'Agrupar por edição' : 'Agrupar por série',
+              ),
+            ),
+          ),
+          if (c.groupBySeries)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                '${c.copies!.where((copy) => copy.inventory.series.trim().isNotEmpty).map((copy) => copy.inventory.series.trim().toLowerCase()).toSet().length} séries identificadas · '
+                '${c.copies!.where((copy) => copy.inventory.series.trim().isNotEmpty).length} exemplares classificados',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
           if (c.copies?.isNotEmpty == true)
             BookReadingFilters(
               key: ValueKey(c.selected.id),

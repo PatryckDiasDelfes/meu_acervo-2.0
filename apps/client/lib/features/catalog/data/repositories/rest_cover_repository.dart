@@ -8,8 +8,19 @@ import 'package:meu_acervo/features/catalog/domain/repositories/cover_repository
 import 'package:meu_acervo/core/errors/library_failure.dart';
 
 class RestCoverRepository
-    implements SharedEditionCoverRepository, CatalogCoverRepository {
-  RestCoverRepository(this._api, {this.readCover, this.storeCover});
+    implements
+        SharedEditionCoverRepository,
+        CatalogCoverRepository,
+        CopyCoverRepository {
+  RestCoverRepository(
+    this._api, {
+    this.readCover,
+    this.storeCover,
+    this.pendingCopyCover,
+    this.pendingCopyCoverRemoval,
+  });
+  final Future<Uint8List?> Function(String)? pendingCopyCover;
+  final Future<bool> Function(String)? pendingCopyCoverRemoval;
   final Future<Uint8List?> Function(String)? readCover;
   final Future<void> Function(String, Uint8List?)? storeCover;
 
@@ -20,11 +31,22 @@ class RestCoverRepository
       await loadPrivate(editionId) ?? await loadShared(editionId);
 
   @override
-  Future<Uint8List?> loadPrivate(String editionId) async {
+  Future<Uint8List?> loadPrivate(String editionId) =>
+      _loadPrivate('catalog/editions/$editionId/cover', editionId);
+
+  @override
+  Future<Uint8List?> loadCopy(String copyId) async {
+    if (await pendingCopyCoverRemoval?.call(copyId) == true) return null;
+    final pending = await pendingCopyCover?.call(copyId);
+    if (pending != null || copyId.startsWith('local-')) return pending;
+    return _loadPrivate('collection/copies/$copyId/cover', 'copy:$copyId');
+  }
+
+  Future<Uint8List?> _loadPrivate(String path, String cacheKey) async {
     Uint8List? result;
     try {
       result = await _api.request(
-        'catalog/editions/$editionId/cover',
+        path,
         bytes: true,
         acceptMissing: true,
       ) as Uint8List?;
@@ -34,7 +56,7 @@ class RestCoverRepository
       }
       Uint8List? saved;
       try {
-        saved = await readCover?.call(editionId);
+        saved = await readCover?.call(cacheKey);
       } catch (_) {
         // Preserve the network error if the optional cache is corrupt.
       }
@@ -42,7 +64,7 @@ class RestCoverRepository
       return saved;
     }
     try {
-      await storeCover?.call(editionId, result);
+      await storeCover?.call(cacheKey, result);
     } catch (_) {
       // A full disk must not prevent displaying a successful response.
     }

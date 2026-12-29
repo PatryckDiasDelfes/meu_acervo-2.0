@@ -32,7 +32,7 @@ ImportPreview previewSheet((String, Uint8List) input) {
     final data = jsonDecode(utf8.decode(bytes));
     if (data is Map<String, dynamic> &&
         data['format'] == 'meu-acervo-visitante' &&
-        data['version'] == 2) {
+        const {2, 3}.contains(data['version'])) {
       return decodeBlocks(data);
     }
     if (data['format'] != 'meu-acervo-visitante' || data['version'] != 1) {
@@ -47,9 +47,9 @@ ImportPreview previewSheet((String, Uint8List) input) {
     if (items.any((e) => e.title.trim().isEmpty || e.id.isEmpty)) {
       throw invalidSheet;
     }
-    return (books: items, rejected: 0);
+    return (books: items, rejected: 0, covers: const {});
   }
-  return (books: _spreadsheet(name, bytes), rejected: 0);
+  return (books: _spreadsheet(name, bytes), rejected: 0, covers: const {});
 }
 
 List<GuestCopy> _spreadsheet(String name, Uint8List bytes) {

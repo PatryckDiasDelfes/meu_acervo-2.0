@@ -232,6 +232,7 @@ class _CollectorPageState extends State<CollectorPage> {
       library: widget.guest!,
       collectionId: widget.collection,
       books: rows,
+      covers: preview.covers,
     );
     notify('$n exemplares adicionados.');
     if (mounted) Navigator.pop(context);

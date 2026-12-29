@@ -3,7 +3,7 @@ import 'package:meu_acervo/features/reading/domain/entities/reading.dart';
 abstract interface class ReadingRepository {
   Future<Map<String, String>> searchWorks(String query);
   Future<ReadingProgress> loadProgress(String workId);
-  Future<ReadingPages> loadPages(String day);
+  Future<ReadingPages> loadPages(String day, {String? from, String? to});
   Future<void> markChapters(
     String workId,
     List<String> chapterIds,

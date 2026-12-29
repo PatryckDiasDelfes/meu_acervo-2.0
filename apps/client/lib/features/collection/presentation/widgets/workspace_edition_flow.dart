@@ -148,6 +148,7 @@ class WorkspaceEditionFlow {
       copy: copy,
     );
     final initial = await controller.load();
+    await controller.loadCoverVersion();
     if (!context.mounted || library.selected?.id != collection.id) return;
     final edition = copy.edition;
     final result = await Navigator.push<BookEdit>(
@@ -168,11 +169,16 @@ class WorkspaceEditionFlow {
             locationLocked: controller.locationLocked,
             editMetadata: editMetadata,
             saveConnected: controller.save,
+            removePersonalCover: () async {
+              await controller.removeCover();
+              previews.invalidate(edition.id, copyId: copy.id);
+            },
             currentCover: SizedBox(
               width: 88,
               height: 88 * bookCoverHeightFactor,
               child: CoverThumbnail(
                 editionId: edition.id,
+                copyId: copy.id,
                 allowExternal: edition.allowsExternalCover,
                 coverIsbn: edition.isbn,
                 coverAuthor: edition.author,
@@ -185,7 +191,7 @@ class WorkspaceEditionFlow {
       ),
     );
     if (!context.mounted || result == null) return;
-    previews.invalidate(edition.id);
+    previews.invalidate(edition.id, copyId: copy.id);
     await library.loadCopies();
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)

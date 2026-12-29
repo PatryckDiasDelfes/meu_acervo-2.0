@@ -11,22 +11,32 @@ import 'package:meu_acervo/features/catalog/domain/entities/category.dart';
 import 'package:meu_acervo/features/catalog/domain/entities/edition.dart';
 import 'package:meu_acervo/features/collection/domain/entities/acervo.dart';
 import 'package:meu_acervo/features/collection/domain/entities/copy.dart';
+import 'package:meu_acervo/features/collection/domain/entities/series_collection.dart';
 import 'package:meu_acervo/features/collection/domain/repositories/library_repository.dart';
 import 'package:meu_acervo/shared/domain/library_page.dart';
+import 'package:meu_acervo/shared/domain/library_search.dart';
 
 class LibraryController extends ChangeNotifier {
   LibraryController(this.repository, {required this.accountId, this.display});
   final LibraryDisplayController? display;
   final String accountId;
   String filter = '';
+  String? shelfFilter;
+  bool descending = false;
 
   final LibraryRepository repository;
+
+  void setBrowseOptions({required String? shelf, required bool descending}) {
+    shelfFilter = shelf?.trim().isEmpty == true ? null : shelf;
+    this.descending = descending;
+  }
 
   List<Acervo> acervos = const [];
   Acervo? selected;
   Category? collectionCategory;
   Category? searchCategory;
   String query = '';
+  bool groupBySeries = false;
 
   LibraryPage<Edition>? catalog;
   LibraryPage<Copy>? collection;
@@ -88,6 +98,8 @@ class LibraryController extends ChangeNotifier {
     if (remember) unawaited(display?.rememberCollection(acervo.id));
     collectionCategory = null;
     filter = '';
+    shelfFilter = null;
+    descending = display?.descending ?? descending;
     selected = acervo;
     collection = null;
     await loadCopies();
@@ -105,7 +117,7 @@ class LibraryController extends ChangeNotifier {
     _notify();
     try {
       final page = await repository.search(
-        query.trim(),
+        LibrarySearch.normalize(query),
         searchCategory,
         offset,
       );
@@ -143,7 +155,9 @@ class LibraryController extends ChangeNotifier {
         acervo.id,
         collectionCategory,
         offset,
-        query: filter,
+        query: LibrarySearch.normalize(filter),
+        shelf: shelfFilter,
+        descending: descending,
       );
       if (version != _collectionVersion) return;
       final canReuseGroups = append && identical(collection, _groupSource);
@@ -170,6 +184,20 @@ class LibraryController extends ChangeNotifier {
     return _visible;
   }
 
+  /// Logical series projection; edition and physical-copy identities remain intact.
+  List<SeriesCollection> get seriesCollections =>
+      SeriesCollection.fromCopies(collection?.items ?? const <Copy>[]);
+
+  List<List<Copy>> get displayGroups => groupBySeries
+      ? seriesCollections.map((series) => series.copies).toList()
+      : visibleGroups;
+
+  void setGroupBySeries(bool value) {
+    if (groupBySeries == value) return;
+    groupBySeries = value;
+    _notify();
+  }
+
   Map<String, List<Copy>> get groups {
     _refreshGroups();
     return _groups;
@@ -192,12 +220,11 @@ class LibraryController extends ChangeNotifier {
   void _refreshGroups() {
     if (identical(collection, _groupSource)) return;
     _groupSource = collection;
-    final grouped = <String, List<Copy>>{};
-    for (final copy in collection?.items ?? const <Copy>[]) {
-      (grouped[copy.edition.id] ??= []).add(copy);
-    }
-    _groups = grouped;
-    _visible = grouped.values.toList(growable: false);
+    _groups = LibrarySearch.groupBy(
+      collection?.items ?? const <Copy>[],
+      (copy) => copy.edition.id,
+    );
+    _visible = _groups.values.toList(growable: false);
   }
 
   Future<List<Copy>> editionCopies(

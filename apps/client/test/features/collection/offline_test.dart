@@ -25,6 +25,8 @@ void main() {
   late String revision;
   bool disconnectOnAck = false;
   Map<String, dynamic>? remoteChange;
+  Completer<void>? manifestStarted;
+  Completer<void>? failManifest;
 
   const edition = {
     'title': 'Teste',
@@ -38,6 +40,8 @@ void main() {
     Hive.init(dir.path);
     disconnectOnAck = false;
     remoteChange = null;
+    manifestStarted = null;
+    failManifest = null;
     sent = [];
     pages = 0;
     revision = 'v1';
@@ -79,6 +83,11 @@ void main() {
           return reply({});
         }
         if (path.endsWith('/acervos')) {
+          if (failManifest case final gate?) {
+            manifestStarted!.complete();
+            await gate.future;
+            return reply({'message': 'Falha ao baixar acervo'}, 409);
+          }
           return reply([
             {'id': collection, 'name': 'Meu Acervo', 'revision': revision},
           ]);
@@ -112,6 +121,158 @@ void main() {
     await db.request('catalog/contributions/work', body: edition);
     await repo.registerCopies(collection, 'reg', 'ed', 1);
   }
+
+  test(
+    'falha na consulta remota não oferece descartar comando local novo',
+    () async {
+      final db = OfflineLibrary(api, 'a');
+      addTearDown(db.dispose);
+      await fill(db);
+      online = true;
+      await db.sync();
+      manifestStarted = Completer<void>();
+      failManifest = Completer<void>();
+
+      final synchronizing = db.sync();
+      await manifestStarted!.future;
+      await db.request(
+        'collection/acervos/$collection/batch',
+        body: {
+          'destination': collection,
+          'ids': ['real'],
+          'shelf': null,
+        },
+      );
+      failManifest!.complete();
+      await synchronizing;
+      expect(db.pending, 1);
+      expect(db.canCancelMove, isFalse);
+      failManifest = null;
+      await db.sync();
+      expect(db.pending, 0);
+    },
+  );
+
+  test('edição de série funciona offline, incrementa versão e rejeita estado obsoleto', () async {
+    final db = OfflineLibrary(api, 'series-offline')..pause();
+    addTearDown(db.dispose);
+    await fill(db);
+    final base = 'collection/acervos/$collection';
+    final before = db.pending;
+    final result = await db.request(
+      '$base/batch-series-metadata',
+      body: {
+        'operationId': '11111111-1111-4111-8111-111111111111',
+        'items': [
+          {
+            'id': 'local-reg-1',
+            'series': 'Coleção offline',
+            'volume': 1,
+            'total': 3,
+            'expectedVersion': 0,
+          },
+        ],
+      },
+    ) as Map<String, dynamic>;
+    expect(result['updated'], 1);
+    expect(db.pending, before + 1);
+    final inventory = await db.request(
+      '$base/copies/local-reg-1/inventory',
+    ) as Map<String, dynamic>;
+    expect(inventory['series'], 'Coleção offline');
+    expect(inventory['volume'], 1);
+    expect(inventory['metadataVersion'], 1);
+    await expectLater(
+      db.request(
+        '$base/batch-series-metadata',
+        body: {
+          'operationId': '22222222-2222-4222-8222-222222222222',
+          'items': [
+            {
+              'id': 'local-reg-1',
+              'series': 'Outra coleção',
+              'volume': 2,
+              'total': 3,
+              'expectedVersion': 0,
+            },
+          ],
+        },
+      ),
+      throwsA(isA<LibraryFailure>()),
+    );
+    expect(db.pending, before + 1);
+    final inventoryPath = '$base/copies/local-reg-1/inventory';
+    final saved = await db.request(
+      '$inventoryPath/33333333-3333-4333-8333-333333333333',
+      body: {
+        'series': 'Coleção revisada',
+        'volume': 2,
+        'total': 3,
+        'paid': 0,
+        'value': 0,
+        'paidCurrency': 'USD',
+        'valueCurrency': 'BRL',
+        'source': '',
+        'date': '',
+        'condition': '',
+        'expectedMetadataVersion': 1,
+      },
+    ) as Map<String, dynamic>;
+    expect(saved['metadataVersion'], 2);
+    final revised = await db.request(
+      '$base/copies/local-reg-1/inventory',
+    ) as Map<String, dynamic>;
+    expect(revised['series'], 'Coleção revisada');
+    expect(revised['metadataVersion'], 2);
+    final legacy = {
+      'series': 'Coleção revisada',
+      'volume': 2,
+      'total': 3,
+      'paid': 1500,
+      'value': 0,
+      'source': '',
+      'date': '',
+      'condition': '',
+    };
+    final savedLegacy = await db.request(
+      '$inventoryPath/55555555-5555-4555-8555-555555555555',
+      body: legacy,
+    ) as Map;
+    expect(savedLegacy['metadataVersion'], 2);
+    final withLegacy = await db.request(inventoryPath) as Map;
+    expect(withLegacy['paid'], 1500);
+    expect(withLegacy['paidCurrency'], 'USD');
+    await expectLater(
+      db.request(
+        '$inventoryPath/66666666-6666-4666-8666-666666666666',
+        body: {...legacy, 'series': 'Série obsoleta'},
+      ),
+      throwsA(
+        isA<LibraryFailure>().having((e) => e.statusCode, 'statusCode', 409),
+      ),
+    );
+
+    await expectLater(
+      db.request(
+        '$inventoryPath/44444444-4444-4444-8444-444444444444',
+        body: {
+          'series': 'Sobrescrita antiga',
+          'volume': 1,
+          'total': 2,
+          'paid': 0,
+          'value': 0,
+          'paidCurrency': 'BRL',
+          'valueCurrency': 'BRL',
+          'source': '',
+          'date': '',
+          'condition': '',
+          'expectedMetadataVersion': 1,
+        },
+      ),
+      throwsA(isA<LibraryFailure>()),
+    );
+    expect(db.pending, before + 3);
+  });
 
   test('pausa mantém a fila gravada e retoma pelo mesmo worker', () async {
     final db = OfflineLibrary(api, 'paused')..pause();

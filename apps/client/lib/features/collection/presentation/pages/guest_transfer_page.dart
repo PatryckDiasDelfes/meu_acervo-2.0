@@ -115,6 +115,18 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
     final source = _source!;
     final destination = _destination!;
     final mapping = _editions.map((id, edition) => MapEntry(id, edition.id));
+    for (final copy in _copies) {
+      final edition = _editions[copy.id];
+      final knownWork = copy.workId?.trim();
+      if (edition != null &&
+          knownWork != null &&
+          knownWork.isNotEmpty &&
+          knownWork.toLowerCase() != edition.workId.toLowerCase()) {
+        throw const LibraryFailure(
+          'A edição selecionada não corresponde à identidade de obra já vinculada ao exemplar.',
+        );
+      }
+    }
     final counts = await _transfer.send(
       destination.id,
       _copies,
@@ -153,7 +165,9 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
           'Possíveis correspondências não serão descartadas: cada exemplar físico '
           'será preservado separadamente. A origem local continua intacta; '
           'localização, conservação e inventário selecionados serão copiados '
-          'para o acervo da conta.'
+          'para o acervo da conta. As capas pessoais serão copiadas para a conta '
+          'quando o exemplar ainda não tiver uma capa individual. '
+          'As capas compartilhadas do catálogo serão preservadas.'
           '${matchReview.isEmpty ? '' : '\n\nCandidatos encontrados para revisão:\n$matchReview'}',
         ),
         actions: [
@@ -169,17 +183,35 @@ class _GuestTransferPageState extends State<GuestTransferPage> {
       ),
     );
     if (!mounted || confirmed != true) return;
+    final canonicalWorks = {
+      for (final entry in _editions.entries)
+        if (entry.value.workId.trim().isNotEmpty) entry.key: entry.value.workId,
+    };
     final result = await _transfer.send(
       destination.id,
       _copies,
       mapping,
       preview: false,
+      readPersonalCover: widget.library.personalCoverFor,
     );
+    final coverWarning = result.pendingCovers == 0
+        ? ''
+        : ' ${result.pendingCovers} capas continuam só neste dispositivo. '
+              'Repita a incorporação neste acervo para tentar novamente.';
+    var localWarning = '';
+    try {
+      if (canonicalWorks.isNotEmpty) {
+        await widget.library.assignCanonicalWorkIds(source.id, canonicalWorks);
+        _copies = await widget.library.load(collectionId: source.id);
+      }
+    } catch (_) {
+      localWarning = ' A incorporação foi concluída, mas os vínculos locais não puderam ser atualizados.';
+    }
     if (mounted) {
       setState(
         () => _message =
             '${result.newItems} incorporados, ${result.existingItems} já existentes. '
-            '${result.possibleMatches} possíveis correspondências foram mantidas separadas.',
+            '${result.possibleMatches} possíveis correspondências foram mantidas separadas.$coverWarning$localWarning',
       );
     }
   });

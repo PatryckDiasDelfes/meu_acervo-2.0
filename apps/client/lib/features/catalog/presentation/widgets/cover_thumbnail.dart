@@ -14,6 +14,7 @@ class CoverThumbnail extends StatelessWidget {
     required this.editionId,
     required this.title,
     this.coverIsbn,
+    this.copyId,
     this.allowExternal = false,
     this.coverAuthor,
     this.coverPublisher,
@@ -22,7 +23,7 @@ class CoverThumbnail extends StatelessWidget {
   final bool allowExternal;
   final String editionId;
   final String title;
-  final String? coverIsbn;
+  final String? coverIsbn, copyId;
   final String? coverAuthor, coverPublisher;
 
   @override
@@ -36,6 +37,7 @@ class CoverThumbnail extends StatelessWidget {
           revision,
           editionId,
           coverIsbn,
+          copyId,
           allowExternal,
           title,
           coverAuthor,
@@ -45,6 +47,7 @@ class CoverThumbnail extends StatelessWidget {
         read: () => controller.thumbnail(
           editionId,
           coverIsbn,
+          copyId: copyId,
           allowExternal: allowExternal,
           title: title,
           author: coverAuthor ?? '',

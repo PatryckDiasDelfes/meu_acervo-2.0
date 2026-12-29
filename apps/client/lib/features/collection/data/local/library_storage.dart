@@ -48,7 +48,12 @@ List<String>? _rowSignatures(Object? value) {
 }
 
 String _encode(_Row data) => jsonEncode(data);
-_Row _decode(String data) => jsonDecode(data) as _Row;
+_Row _decode(String data) {
+  final state = jsonDecode(data) as _Row;
+  // The first Hive snapshot format predates stored shelves.
+  if (state.isNotEmpty) state.putIfAbsent('shelves', () => <_Row>[]);
+  return state;
+}
 
 class LibraryStorage {
   LibraryStorage(this.owner);

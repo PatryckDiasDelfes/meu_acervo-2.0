@@ -65,6 +65,8 @@ export class TransferItem {
   author?: string;
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(160)
   edition?: string;
+  @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(120)
+  publisher?: string;
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(80)
   category?: string;
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(120)

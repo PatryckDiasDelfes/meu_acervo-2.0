@@ -67,10 +67,17 @@ class MockReadingRepository extends _i1.Mock implements _i3.ReadingRepository {
       ) as _i4.Future<_i2.ReadingProgress>);
 
   @override
-  _i4.Future<_i2.ReadingPages> loadPages(String? day) => (super.noSuchMethod(
-    Invocation.method(#loadPages, [day]),
+  _i4.Future<_i2.ReadingPages> loadPages(
+    String? day, {
+    String? from,
+    String? to,
+  }) => (super.noSuchMethod(
+    Invocation.method(#loadPages, [day], {#from: from, #to: to}),
     returnValue: _i4.Future<_i2.ReadingPages>.value(
-      _FakeReadingPages_1(this, Invocation.method(#loadPages, [day])),
+      _FakeReadingPages_1(
+        this,
+        Invocation.method(#loadPages, [day], {#from: from, #to: to}),
+      ),
     ),
   ) as _i4.Future<_i2.ReadingPages>);
 

@@ -7,6 +7,9 @@ import 'package:flutter/foundation.dart' show compute;
 
 import 'inventory.dart';
 
+import '../domain/entities/guest_copy.dart';
+import '../domain/library_organization.dart' show destinationShelf;
+
 import 'package:crypto/crypto.dart';
 
 import 'dart:typed_data';
@@ -15,70 +18,44 @@ import 'dart:convert';
 import 'package:hive_ce/hive.dart';
 import 'package:uuid/uuid.dart';
 
-class GuestCopy {
-  const GuestCopy({
-    required this.id,
-    required this.title,
-    required this.author,
-    required this.location,
-    this.inventory = const Inventory(),
-    this.isbn = '',
-    this.publisher = '',
-    this.editionLabel = '',
-    this.condition = '',
-  });
-
-  final Inventory inventory;
-  final String id;
-  final String title;
-  final String author;
-  final String location;
-  final String isbn, publisher, editionLabel;
-  final String condition;
-
-  String get editionKey => isbn.isNotEmpty
-      ? 'isbn:${isbn.replaceAll(RegExp(r'[\s-]'), '').toUpperCase()}'
-      : jsonEncode([title.toLowerCase(), author.toLowerCase()]);
-
-  factory GuestCopy.fromJson(Map<String, dynamic> row) => GuestCopy(
-    inventory: Inventory.fromJson(row['inventory'] ?? {}),
-    id: row['id'] as String,
-    title: row['title'] as String,
-    author: row['author'] as String,
-    isbn: row['isbn'] as String? ?? '',
-    publisher: row['publisher'] as String? ?? '',
-    editionLabel: row['editionLabel'] as String? ?? '',
-    condition: row['condition'] as String? ?? '',
-    location: row['location'] as String,
-  );
-
-  Map<String, dynamic> toJson() => {
-    'inventory': inventory.toJson(),
-    'id': id,
-    'title': title,
-    'author': author,
-    'location': location,
-    'isbn': isbn,
-    if (publisher.isNotEmpty) 'publisher': publisher,
-    if (editionLabel.isNotEmpty) 'editionLabel': editionLabel,
-    'condition': condition,
-  };
-}
-
-const defaultGuestCollection = (id: 'snapshot', name: 'Meu Acervo');
-typedef GuestCollection = ({String id, String name});
+export '../domain/entities/guest_copy.dart';
 
 class GuestLibrary {
   GuestLibrary(this._open);
   final _cache = CoverCache();
   int coverRevision = 0;
   String _coverId(String key) => 'cover-${sha256.convert(utf8.encode(key))}';
+  String _coverReference(String id) => 'personal-cover:$id';
+
+  Future<void> removePersonalCover(String id) => _write((box) async {
+    await box.delete(_coverReference(id));
+    coverRevision++;
+  });
+
+  Future<Uint8List?> personalCoverFor(GuestCopy copy) async {
+    final key = (await _open()).get(_coverReference(copy.id));
+    return key == null ? null : cover(key);
+  }
+
+  Future<Uint8List?> coverFor(GuestCopy copy) async {
+    final personal = (await _open()).get(_coverReference(copy.id));
+    return cover(personal ?? copy.editionKey);
+  }
+
   Future<Uint8List?> cover(String key) async {
     final exact = await _readCover(key);
-    if (exact != null || !key.startsWith('isbn:')) return exact;
-    final isbn = key.substring(5);
-    final alternate = isbn.length == 10 ? isbn13(isbn) : isbn10(isbn);
-    return alternate == null ? null : _readCover('isbn:$alternate');
+    if (exact != null) return exact;
+    if (key.startsWith('isbn:')) {
+      final isbn = key.substring(5);
+      final alternate = isbn.length == 10 ? isbn13(isbn) : isbn10(isbn);
+      return alternate == null ? null : _readCover('isbn:$alternate');
+    }
+    // Older snapshots used the raw JSON tuple as the cover-cache key.
+    // The shared edition identity adds a namespace, so keep old covers readable.
+    if (key.startsWith('work-edition:')) {
+      return _readCover(key.substring('work-edition:'.length));
+    }
+    return null;
   }
 
   Future<Uint8List?> _readCover(String key) {
@@ -181,6 +158,7 @@ class GuestLibrary {
     String? id,
     String? destination,
     Inventory? inventory,
+    String? workId,
     int quantity = 1,
     Uint8List? coverBytes,
     String isbn = '',
@@ -207,6 +185,11 @@ class GuestLibrary {
     final previous = id == null
         ? null
         : source.where((c) => c.id == id).firstOrNull;
+    if (id != null &&
+        target != collectionId &&
+        copies.any((copy) => copy.id == id)) {
+      throw StateError('Exemplar já existe no acervo de destino.');
+    }
     final meta = inventory ?? previous?.inventory ?? const Inventory();
     final changes = [
       if (previous == null ||
@@ -226,8 +209,17 @@ class GuestLibrary {
         'Local: ${_collections(box).firstWhere((c) => c.id == target).name} · ${location.trim().isEmpty ? "Sem estante" : location.trim()}',
     ];
     final updated = changes.isEmpty ? meta : meta.record(changes.join(' • '));
+    final sameLocalIdentity =
+        previous != null &&
+        previous.title.trim().toLowerCase() == title.trim().toLowerCase() &&
+        previous.author.trim().toLowerCase() == author.trim().toLowerCase();
+    final localEditionId = sameLocalIdentity
+        ? previous.localEditionId
+        : (id == null ? const Uuid().v4() : null);
     GuestCopy build() => GuestCopy(
       inventory: updated,
+      workId: workId ?? previous?.workId,
+      localEditionId: localEditionId,
       id: id ?? const Uuid().v4(),
       title: title.trim(),
       author: author.trim(),
@@ -236,30 +228,170 @@ class GuestLibrary {
       publisher: publisher?.trim() ?? previous?.publisher ?? '',
       editionLabel: editionLabel?.trim() ?? previous?.editionLabel ?? '',
       condition: condition.trim(),
+      metadataVersion: previous?.metadataVersion ?? 0,
     );
+    final saved = id == null
+        ? List.generate(quantity, (_) => build())
+        : [build()];
     if (id == null) {
-      copies.addAll(List.generate(quantity, (_) => build()));
+      copies.addAll(saved);
     } else {
       final index = source.indexWhere((item) => item.id == id);
       if (index < 0) throw StateError('Exemplar removido.');
       if (target == collectionId) {
-        source[index] = build();
+        source[index] = saved.single;
       } else {
         source.removeAt(index);
-        copies.add(build());
+        copies.add(saved.single);
       }
     }
+    final coverWrites = <String, String>{};
+    if (coverBytes != null) {
+      final key = 'personal:${sha256.convert(coverBytes)}';
+      final storageKey = _coverId(key);
+      if (!box.containsKey(storageKey)) {
+        coverWrites[storageKey] = base64Encode(coverBytes);
+      }
+      for (final copy in saved) {
+        coverWrites[_coverReference(copy.id)] = key;
+      }
+      _cache.remove(storageKey);
+    } else if (previous != null &&
+        previous.editionKey != saved.single.editionKey &&
+        !box.containsKey(_coverReference(previous.id)) &&
+        await cover(previous.editionKey) != null) {
+      coverWrites[_coverReference(previous.id)] = previous.editionKey;
+    }
     await box.putAll({
-      if (coverBytes != null)
-        _coverId(build().editionKey): base64Encode(coverBytes),
+      ...coverWrites,
       collectionId: await _encodeAsync(source),
       if (target != collectionId) target: await _encodeAsync(copies),
     });
-    if (coverBytes != null) {
-      coverRevision++;
-      _cache.remove(_coverId(build().editionKey));
-    }
+    if (coverWrites.isNotEmpty) coverRevision++;
     return source;
+  });
+
+  /// Applies canonical work IDs only when they came from a selected internal
+  /// catalog edition. Existing conflicting identities are never overwritten.
+  Future<void> assignCanonicalWorkIds(
+    String collection,
+    Map<String, String> assignments,
+  ) => _write((box) async {
+    if (assignments.isEmpty) return;
+    if (assignments.length > 1000 ||
+        assignments.values.any((id) => id.trim().isEmpty)) {
+      throw ArgumentError('Identidade de obra inválida.');
+    }
+    final copies = _read(box, collection);
+    final byId = {for (final copy in copies) copy.id: copy};
+    for (final entry in assignments.entries) {
+      final copy = byId[entry.key];
+      if (copy == null) throw StateError('O exemplar local não existe mais.');
+      final current = copy.workId?.trim();
+      if (current != null &&
+          current.isNotEmpty &&
+          current.toLowerCase() != entry.value.trim().toLowerCase()) {
+        throw StateError('O exemplar já possui outra identidade de obra.');
+      }
+    }
+    var changed = false;
+    final updated = [
+      for (final copy in copies)
+        if (!assignments.containsKey(copy.id) ||
+            copy.workId?.trim().toLowerCase() ==
+                assignments[copy.id]!.trim().toLowerCase())
+          copy
+        else
+          GuestCopy(
+            id: copy.id,
+            workId: assignments[copy.id]!.trim(),
+            localEditionId: copy.localEditionId,
+            title: copy.title,
+            author: copy.author,
+            location: copy.location,
+            inventory: copy.inventory,
+            isbn: copy.isbn,
+            publisher: copy.publisher,
+            editionLabel: copy.editionLabel,
+            condition: copy.condition,
+            metadataVersion: copy.metadataVersion,
+          ),
+    ];
+    changed = updated.any((copy) => !identical(copy, byId[copy.id]));
+    if (changed) await box.put(collection, await _encodeAsync(updated));
+  });
+
+  Future<Map<String, Map<String, dynamic>>> setCopySeriesMetadata(
+    String collection,
+    Map<String, Map<String, dynamic>> metadata, {
+    Map<String, int>? expectedVersions,
+  }) => _write((box) async {
+    if (metadata.isEmpty || metadata.length > 100) {
+      throw ArgumentError('Seleção inválida');
+    }
+    final copies = _read(box, collection);
+    final selected = <String, GuestCopy>{};
+    for (final entry in metadata.entries) {
+      final copy = copies.where((item) => item.id == entry.key).firstOrNull;
+      final values = entry.value;
+      final series = (values['series'] as String? ?? '').trim();
+      final volume = values['volume'] as int? ?? 0;
+      final total = values['total'] as int? ?? 0;
+      if (copy == null ||
+          (expectedVersions != null &&
+              copy.metadataVersion != expectedVersions[entry.key]) ||
+          (series.isEmpty
+              ? volume != 0 || total != 0
+              : volume < 1 ||
+                    volume > 10000 ||
+                    total < 0 ||
+                    total > 10000 ||
+                    (total > 0 && total < volume))) {
+        throw StateError('Os metadados mudaram. Atualize a seleção.');
+      }
+      selected[entry.key] = copy;
+    }
+    final previous = <String, Map<String, dynamic>>{};
+    for (final entry in metadata.entries) {
+      final copy = selected[entry.key]!;
+      final version = copy.metadataVersion + 1;
+      previous[entry.key] = {
+        'series': copy.inventory.series,
+        'volume': copy.inventory.volume,
+        'total': copy.inventory.total,
+        'expectedVersion': version,
+      };
+      final values = entry.value;
+      final inventory = Inventory(
+        series: (values['series'] as String? ?? '').trim(),
+        volume: values['volume'] as int? ?? 0,
+        total: values['total'] as int? ?? 0,
+        paid: copy.inventory.paid,
+        value: copy.inventory.value,
+        paidCurrency: copy.inventory.paidCurrency,
+        valueCurrency: copy.inventory.valueCurrency,
+        date: copy.inventory.date,
+        source: copy.inventory.source,
+        history: copy.inventory.history,
+      );
+      final index = copies.indexWhere((item) => item.id == entry.key);
+      copies[index] = GuestCopy(
+        workId: copy.workId,
+        localEditionId: copy.localEditionId,
+        id: copy.id,
+        title: copy.title,
+        author: copy.author,
+        location: copy.location,
+        inventory: inventory,
+        isbn: copy.isbn,
+        publisher: copy.publisher,
+        editionLabel: copy.editionLabel,
+        condition: copy.condition,
+        metadataVersion: version,
+      );
+    }
+    await box.put(collection, await _encodeAsync(copies));
+    return previous;
   });
 
   Future<List<GuestCopy>> moveMany(
@@ -289,8 +421,12 @@ class GuestLibrary {
     if (to.any((c) => ids.contains(c.id))) {
       throw StateError('Exemplar repetido');
     }
+    final availableShelves = (await shelves(target)).toSet();
     for (final copy in selected) {
-      final location = restoreShelves?[copy.id] ?? shelf;
+      final location = destinationShelf(
+        restoreShelves?[copy.id] ?? shelf,
+        availableShelves,
+      );
       to.add(
         GuestCopy.fromJson({
           ...copy.toJson(),
@@ -323,6 +459,25 @@ class GuestLibrary {
           .where((s) => s.isNotEmpty),
     }.toList()..sort();
   }
+
+  Future<void> removeShelf(String collection, String name) =>
+      _write((box) async {
+        final names = await shelves(collection);
+        if (!names.remove(name)) return;
+        Future<String> clearLocation(String key) => _encodeAsync([
+          for (final copy in _read(box, key))
+            if (copy.location == name)
+              GuestCopy.fromJson({...copy.toJson(), 'location': ''})
+            else
+              copy,
+        ]);
+        final trash = 'trash:$collection';
+        await box.putAll({
+          'shelves:$collection': jsonEncode(names),
+          collection: await clearLocation(collection),
+          if (box.containsKey(trash)) trash: await clearLocation(trash),
+        });
+      });
 
   Future<void> customizeShelf(String collection, String? old, String name) =>
       _write((box) async {
@@ -381,26 +536,44 @@ class GuestLibrary {
     });
   });
 
-  Future<int> importBooks(String collection, List<GuestCopy> data) =>
-      _write((box) async {
-        final books = _read(box, collection);
-        final ids = {
-          for (final item in _collections(box))
-            for (final c in [
-              ..._read(box, item.id),
-              ..._read(box, 'trash:${item.id}'),
-            ])
-              c.id,
-        };
-        final added = data.where((c) => ids.add(c.id)).toList();
-        if (added.isNotEmpty) {
-          await box.putAll({
-            'backup:$collection': export(books),
-            collection: export([...books, ...added]),
-          });
+  Future<int> importBooks(
+    String collection,
+    List<GuestCopy> data, {
+    Map<String, Uint8List> covers = const {},
+  }) => _write((box) async {
+    final books = _read(box, collection);
+    final ids = {
+      for (final item in _collections(box))
+        for (final c in [
+          ..._read(box, item.id),
+          ..._read(box, 'trash:${item.id}'),
+        ])
+          c.id,
+    };
+    final added = data.where((c) => ids.add(c.id)).toList();
+    if (added.isNotEmpty) {
+      final coverWrites = <String, String>{};
+      for (final book in added) {
+        final image = covers[book.id];
+        if (image == null) continue;
+        final key = 'personal:${sha256.convert(image)}';
+        final storageKey = _coverId(key);
+        if (!box.containsKey(storageKey) &&
+            !coverWrites.containsKey(storageKey)) {
+          coverWrites[storageKey] = base64Encode(image);
         }
-        return added.length;
+        coverWrites[_coverReference(book.id)] = key;
+        _cache.remove(storageKey);
+      }
+      await box.putAll({
+        ...coverWrites,
+        'backup:$collection': export(books),
+        collection: export([...books, ...added]),
       });
+      if (coverWrites.isNotEmpty) coverRevision++;
+    }
+    return added.length;
+  });
   Future<Map<String, String>> setCopyTags(
     String collection,
     Map<String, String> tags, {
@@ -423,6 +596,63 @@ class GuestLibrary {
     }
     await box.put(key, jsonEncode(annotations));
     return before;
+  });
+
+  Future<Map<String, String>> setCopyConditions(
+    String collection,
+    Map<String, String> conditions, {
+    String? expected,
+  }) => _write((box) async {
+    if (conditions.isEmpty ||
+        conditions.length > 100 ||
+        conditions.values.any((value) => value.length > 80)) {
+      throw ArgumentError('Seleção ou conservação inválida.');
+    }
+    final copies = _read(box, collection);
+    final available = copies.map((copy) => copy.id).toSet();
+    final selected = copies.where((copy) => conditions.containsKey(copy.id));
+    if (selected.length != conditions.length ||
+        (expected != null &&
+            selected.any((copy) => copy.condition != expected))) {
+      throw StateError('A seleção mudou. Atualize os exemplares.');
+    }
+    final previous = <String, String>{};
+    for (final copy in selected) {
+      previous[copy.id] = copy.condition;
+    }
+    final changed = selected.any(
+      (copy) => copy.condition != conditions[copy.id],
+    );
+    final updated = [
+      for (final copy in copies)
+        if (!conditions.containsKey(copy.id) ||
+            copy.condition == conditions[copy.id])
+          copy
+        else
+          GuestCopy(
+            workId: copy.workId,
+            localEditionId: copy.localEditionId,
+            id: copy.id,
+            title: copy.title,
+            author: copy.author,
+            location: copy.location,
+            inventory: copy.inventory.record(
+              'Conservação: ${conditions[copy.id]!.isEmpty ? "não informada" : conditions[copy.id]}',
+            ),
+            isbn: copy.isbn,
+            publisher: copy.publisher,
+            editionLabel: copy.editionLabel,
+            condition: conditions[copy.id]!,
+            metadataVersion: copy.metadataVersion,
+          ),
+    ];
+    if (!available.containsAll(conditions.keys)) {
+      throw StateError('A seleção mudou. Atualize os exemplares.');
+    }
+    if (changed) {
+      await box.put(collection, await _encodeAsync(updated));
+    }
+    return previous;
   });
 
   Future<String?> preference(String id) async =>

@@ -11,20 +11,29 @@ class InventoryRecord {
   final AcervoApi api;
   final String path;
   String? _id;
+  int _metadataVersion = 0;
   Map<String, dynamic>? _previous;
 
-  Future<Map<String, dynamic>> load() async =>
-      await api.request(path) as Map<String, dynamic>;
+  Future<Map<String, dynamic>> load() async {
+    final data = await api.request(path) as Map<String, dynamic>;
+    _metadataVersion = data['metadataVersion'] as int? ?? 0;
+    return data;
+  }
 
   Future<void> save(Inventory inventory, String condition) async {
     final body = inventory.toJson()
       ..remove('history')
-      ..['condition'] = condition;
+      ..['condition'] = condition
+      ..['expectedMetadataVersion'] = _metadataVersion;
     if (_previous == null ||
         body.entries.any((item) => _previous![item.key] != item.value)) {
       _id = const Uuid().v4();
     }
-    _previous = body;
-    await api.request('$path/$_id', body: body);
+    _previous = Map<String, dynamic>.from(body);
+    final response = await api.request('$path/$_id', body: body);
+    if (response is Map && response['metadataVersion'] is int) {
+      _metadataVersion = response['metadataVersion'] as int;
+      _previous!['expectedMetadataVersion'] = _metadataVersion;
+    }
   }
 }

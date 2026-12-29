@@ -18,6 +18,8 @@ abstract interface class LibraryRepository {
     int offset, {
     String query = "",
     String? editionId,
+    String? shelf,
+    bool descending = false,
   });
   Future<void> move(String source, String copy, String destination);
   Future<void> registerCopies(

@@ -34,6 +34,33 @@ class ConnectedBookEditController {
   late Inventory _savedInventory;
   late String _savedCondition;
   Uint8List? _savedCover;
+  String? coverVersion;
+
+  Future<void> loadCoverVersion() async {
+    try {
+      final result = await api.request(
+        'collection/copies/${copy.id}/cover/version',
+      );
+      coverVersion = result is Map ? result['version'] as String? : null;
+    } on LibraryFailure {
+      coverVersion = null;
+    }
+  }
+
+  Future<void> removeCover() async {
+    final response = await api.request(
+      'collection/copies/${copy.id}/cover/remove',
+      body: {'expectedVersion': coverVersion ?? 'unknown'},
+    );
+    _rememberCoverVersion(response);
+  }
+
+  void _rememberCoverVersion(Object? response) {
+    if (response is Map && response['version'] is String) {
+      coverVersion = response['version'] as String;
+    }
+  }
+
   (String, String?)? _moveTarget;
   String? _moveOperation;
 
@@ -79,6 +106,7 @@ class ConnectedBookEditController {
       shelves: names,
       book: GuestCopy(
         id: copy.id,
+        workId: edition.workId,
         title: edition.title,
         author: edition.author ?? '',
         isbn: edition.isbn ?? '',
@@ -114,10 +142,14 @@ class ConnectedBookEditController {
     }
     if (edit.cover case final bytes?) {
       if (!identical(_savedCover, bytes)) {
-        await api.request(
-          'catalog/editions/${copy.edition.id}/cover',
-          body: {'data': base64Encode(bytes)},
+        final response = await api.request(
+          'collection/copies/${copy.id}/cover',
+          body: {
+            'data': base64Encode(bytes),
+            'expectedVersion': coverVersion ?? 'unknown',
+          },
         );
+        _rememberCoverVersion(response);
         _savedCover = bytes;
       }
     }

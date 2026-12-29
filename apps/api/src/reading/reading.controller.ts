@@ -50,7 +50,7 @@ export class ReadingController {
   @Get('pages')
   @ApiOkResponse({ type: PageTotals })
   totals(@Req() req: AccountRequest, @Query() query: ReadingDay) {
-    return this.reading.totals(req.accountId, query.day);
+    return this.reading.totals(req.accountId, query.day, query.from, query.to);
   }
 
   @Put('pages/rereads/:chapter')

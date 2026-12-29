@@ -25,6 +25,8 @@ class ReadingController extends ChangeNotifier {
   bool busy = false;
   String? error;
   DateTime? selectedDate;
+  DateTime? historyStart;
+  DateTime? historyEnd;
   bool disposed = false;
 
   String get day =>
@@ -38,6 +40,7 @@ class ReadingController extends ChangeNotifier {
     workId = initialWork;
     workTitle = initialTitle;
     await _run(() async {
+      if (meterOnly) _setHistoryMonth(DateTime.now());
       await _loadPages();
       if (meterOnly) return;
       isPremium = await _repository.checkPremium();
@@ -76,11 +79,37 @@ class ReadingController extends ChangeNotifier {
 
   Future<void> changeDay(DateTime date) async {
     await _run(() async {
-      selectedDate = date;
+      selectedDate = DateTime(date.year, date.month, date.day);
       pages = null;
       await _loadPages();
     });
   }
+
+  Future<void> changeMonth(DateTime month) async {
+    await _run(() async {
+      final first = DateTime(month.year, month.month);
+      _setHistoryMonth(first);
+      final current = selectedDate;
+      selectedDate =
+          current != null &&
+              current.year == first.year &&
+              current.month == first.month
+          ? current
+          : first;
+      pages = null;
+      await _loadPages();
+    });
+  }
+
+  void _setHistoryMonth(DateTime month) {
+    historyStart = DateTime(month.year, month.month, 1);
+    historyEnd = DateTime(month.year, month.month + 1, 0);
+  }
+
+  String _dateKey(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 
   Future<void> markChapters(List<String> ids, bool read) async {
     if (workId == null) return;
@@ -131,7 +160,8 @@ class ReadingController extends ChangeNotifier {
 
   Future<void> registerManualPages(int pageCount, bool dailyTotal) async {
     await _run(() async {
-      pages = await _registerManualPages(day, pageCount, dailyTotal);
+      await _registerManualPages(day, pageCount, dailyTotal);
+      await _loadPages();
     });
   }
 
@@ -158,7 +188,11 @@ class ReadingController extends ChangeNotifier {
   }
 
   Future<void> _loadPages() async {
-    pages = await _repository.loadPages(day);
+    pages = await _repository.loadPages(
+      day,
+      from: historyStart == null ? null : _dateKey(historyStart!),
+      to: historyEnd == null ? null : _dateKey(historyEnd!),
+    );
   }
 
   Future<void> _run(Future<void> Function() operation) async {

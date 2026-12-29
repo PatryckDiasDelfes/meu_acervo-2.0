@@ -26,11 +26,19 @@ Future<String?> _write(String name, Uint8List bytes) {
   );
 }
 
+Future<String> saveGuestBackup(GuestLibrary library, List<GuestCopy> books) =>
+    saveBackupFiles(
+      'meu-acervo-visitante',
+      books,
+      readPersonalCover: library.personalCoverFor,
+    );
+
 /// Keep one volume in memory and never announce success after a partial write.
 Future<String> saveBackupFiles(
   String prefix,
   List<GuestCopy> books, {
   BackupWriter writer = _write,
+  Future<Uint8List?> Function(GuestCopy)? readPersonalCover,
 }) async {
   final batch = DateTime.now().microsecondsSinceEpoch;
   var saved = 0;
@@ -38,7 +46,10 @@ Future<String> saveBackupFiles(
       ? reason
       : 'Backup incompleto. ${saved == 1 ? "Uma parte salva" : "$saved partes salvas"}. $reason';
   try {
-    await for (final bytes in backupVolumes(books)) {
+    await for (final bytes in backupVolumes(
+      books,
+      readPersonalCover: readPersonalCover,
+    )) {
       final name =
           '$prefix-$batch-parte-${(saved + 1).toString().padLeft(3, "0")}';
       final path = await writer(name, bytes);

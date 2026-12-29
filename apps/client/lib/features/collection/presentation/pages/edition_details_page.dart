@@ -69,6 +69,7 @@ class EditionDetailsPage extends StatelessWidget {
         height: 104 * bookCoverHeightFactor,
         child: CoverThumbnail(
           editionId: edition.id,
+          copyId: copies.first.id,
           allowExternal: edition.allowsExternalCover,
           coverIsbn: edition.isbn,
           coverAuthor: edition.author,
@@ -93,7 +94,7 @@ class EditionDetailsPage extends StatelessWidget {
               run: () => choose(EditionAction.add, copy),
             ),
             (
-              label: 'Alterar capa',
+              label: 'Alterar capa da edição',
               run: () => choose(EditionAction.cover, copy),
             ),
             (

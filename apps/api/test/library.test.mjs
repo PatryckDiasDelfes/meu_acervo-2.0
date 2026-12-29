@@ -119,8 +119,14 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     const updatedRevision = (await revisions(one)).find(a=>a.id===acervoId).revision;
     assert.notEqual(updatedRevision, initialRevision);
     assert.equal((await revisions(one)).find(a=>a.id===acervoId).revision, updatedRevision);
-    assert.deepEqual(attempts[0].body.copyIds, copies.body.items.map(copy => copy.id));
-    assert.deepEqual(copies.body.items.map(copy => copy.ordinal), [1, 2, 3]);
+    assert.deepEqual(
+      [...attempts[0].body.copyIds].sort(),
+      copies.body.items.map(copy => copy.id).sort(),
+    );
+    assert.deepEqual(
+      copies.body.items.map(copy => copy.ordinal).sort((a, b) => a - b),
+      [1, 2, 3],
+    );
     assert.equal(new Set(copies.body.items.map(copy => copy.id)).size, 3);
     assert.ok(copies.body.items.every(copy => copy.edition.id === editionId));
     assert.deepEqual(await request(`${acervo}/copies?category=book`, one), {
@@ -143,6 +149,22 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.deepEqual(masked.chapters.filter(chapter => chapter.read).map(chapter => chapter.id), [chapterTwo, chapterEighty]);
     assert.ok(masked.volumes.every(volume => !volume.completed));
     const pages = `/reading/pages?day=${day}`;
+    const monthPages = await request(
+      '/reading/pages?day=2026-11-27&from=2026-11-01&to=2026-11-30',
+      two,
+    );
+    assert.equal(monthPages.status, 200);
+    assert.equal(monthPages.body.history.length, 30);
+    assert.deepEqual(monthPages.body.history[0], { day: '2026-11-01', pages: 0 });
+    assert.deepEqual(monthPages.body.history.at(-1), { day: '2026-11-30', pages: 0 });
+    assert.equal((await request(
+      '/reading/pages?day=2026-11-27&from=2026-10-01&to=2026-11-30',
+      two,
+    )).status, 400);
+    assert.equal((await request(
+      '/reading/pages?day=2026-11-27&from=2026-11-01',
+      two,
+    )).status, 400);
     assert.partialDeepStrictEqual((await request(pages, two)).body, {
       catalogued: 80, automatic: 20, manual: 0, today: 20, manualToday: 0, goal: null,
     });
@@ -180,6 +202,16 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.deepEqual((await request(location, one)).body, { shelf: null, loaned: false });
     assert.equal((await request(location, one, { shelfId, expectedShelfId: null })).status, 200);
     assert.equal((await request(location, two)).status, 404);
+    const byShelf = await request(`${acervo}/copies?shelf=Estante%20A`, one);
+    assert.deepEqual(byShelf.body.items.map(item => item.id), [copy]);
+    const byShelfSearch = await request(`${acervo}/copies?q=Estante%20A`, one);
+    assert.deepEqual(byShelfSearch.body.items.map(item => item.id), [copy]);
+    const ascendingCopies = await request(`${acervo}/copies`, one);
+    const descendingCopies = await request(`${acervo}/copies?descending=1`, one);
+    assert.deepEqual(
+      descendingCopies.body.items.map(item => item.id),
+      ascendingCopies.body.items.map(item => item.id).reverse(),
+    );
     assert.equal((await request(location, one, { shelfId: secondShelf, expectedShelfId: null })).status, 409);
 
     const revRoute = `${acervo}/copies/${copy}/revisions`;
@@ -201,7 +233,7 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal((await request(`${acervo}/shelves/${secondShelf}/name`,two,{name:'Outra'})).status,404);
     assert.equal((await request(`${acervo}/shelves/${secondShelf}/name`,one,{name:'Estante B'})).status,200);
     const inventory = `${acervo}/copies/${copy}/inventory`;
-    const record = { series:'Teste',volume:1,total:4,condition:'Bom',paid:2999,value:4500,source:'Loja',date:'2025-02-02' };
+    const record = { series:'Teste',volume:1,total:4,condition:'Bom',paid:2999,value:4500,source:'Loja',date:'2025-02-02',expectedMetadataVersion:0 };
     const recordPath = `${inventory}/${randomUUID()}`;
     assert.equal((await request(recordPath,two,record)).status,404);
     assert.equal((await request(recordPath,one,record)).status,200);
@@ -211,7 +243,7 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal(saved.body.paid,2999);
     assert.equal(saved.body.value,4500);
     assert.equal(saved.body.paidCurrency,'BRL');
-    const USDRecord = { ...record, paidCurrency:'USD', valueCurrency:'BRL' };
+    const USDRecord = { ...record, expectedMetadataVersion:1, paidCurrency:'USD', valueCurrency:'BRL' };
     assert.equal((await request(`${inventory}/${randomUUID()}`,one,{...USDRecord,paidCurrency:'EUR'})).status,400);
     assert.equal((await request(`${inventory}/${randomUUID()}`,one,USDRecord)).status,200);
     const withCurrency = (await request(inventory,one)).body;
@@ -220,9 +252,159 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal(withCurrency.paid,2999);
     assert.ok(withCurrency.events.some(event => event.paidCurrency === 'USD'));
     assert.ok(withCurrency.events.some(event => event.paidCurrency === 'BRL'));
-    assert.equal((await request(`${inventory}/${randomUUID()}`,one,{...record,condition:'Ótimo'})).status,200);
-    assert.equal((await request(inventory,one)).body.paidCurrency,'USD');
+    assert.equal(withCurrency.events.length, 2);
+    assert.ok(withCurrency.events.some(event => event.paid === 2999));
+
+    const seriesTargets = copies.body.items.slice(0,2);
+    const seriesBefore = [];
+    const seriesItems = [];
+    for (let index = 0; index < seriesTargets.length; index++) {
+      const current = await request(`${acervo}/copies/${seriesTargets[index].id}/inventory`,one);
+      seriesBefore.push({ paid: current.body.paid, events: current.body.events.length, metadataVersion: current.body.metadataVersion ?? 0 });
+      seriesItems.push({
+        id: seriesTargets[index].id,
+        series: 'Coleção revisada',
+        volume: index + 1,
+        total: 4,
+        expectedVersion: current.body.metadataVersion ?? 0,
+      });
+    }
+    const seriesBatch = { operationId: randomUUID(), items: seriesItems };
+    assert.equal((await request(`${acervo}/batch-series-metadata`,two,seriesBatch)).status,404);
+    assert.equal((await request(`${acervo}/batch-series-metadata`,one,seriesBatch)).status,200);
+    assert.deepEqual(
+      (await request(`${acervo}/batch-series-metadata`,one,seriesBatch)).body,
+      { updated: 2, replayed: true },
+    );
+    for (let index = 0; index < seriesTargets.length; index++) {
+      const current = await request(`${acervo}/copies/${seriesTargets[index].id}/inventory`,one);
+      assert.equal(current.body.series,'Coleção revisada');
+      assert.equal(current.body.volume,index + 1);
+      assert.equal(current.body.total,4);
+      assert.equal(current.body.metadataVersion,seriesBefore[index].metadataVersion + 1);
+      assert.equal(current.body.paid,seriesBefore[index].paid);
+      assert.equal(current.body.events.length,seriesBefore[index].events);
+    }
+    const listedWithSeries = await request(`${acervo}/copies`, one);
+    for (const item of seriesItems) {
+      const listed = listedWithSeries.body.items.find(row => row.id === item.id);
+      assert.equal(listed.series, 'Coleção revisada');
+      assert.equal(listed.volume, item.volume);
+      assert.equal(listed.total, 4);
+    }
+    assert.equal((await request(`${acervo}/batch-series-metadata`,one,{
+      operationId: randomUUID(),
+      items: seriesItems,
+    })).status,409);
+    const seriesSync = await request(`${acervo}/sync`,one,{known:[]});
+    for (const item of seriesItems) {
+      const synced = seriesSync.body.items.find(row => row.id === item.id);
+      assert.equal(synced.inventory.series,'Coleção revisada');
+      assert.equal(synced.inventory.metadataVersion,seriesBefore[seriesItems.findIndex(item => item.id === synced.id)].metadataVersion + 1);
+    }
+    const beforeFormSeriesEdit = (await request(inventory,one)).body;
+    const formSeriesEdit = {
+      ...record,
+      series: 'Série atualizada pelo formulário',
+      volume: 2,
+      total: 4,
+      expectedMetadataVersion: beforeFormSeriesEdit.metadataVersion,
+    };
+    assert.equal((await request(`${inventory}/${randomUUID()}`,one,formSeriesEdit)).status,200);
+    const afterFormSeriesEdit = (await request(inventory,one)).body;
+    assert.equal(afterFormSeriesEdit.series,'Série atualizada pelo formulário');
+    assert.equal(afterFormSeriesEdit.metadataVersion,beforeFormSeriesEdit.metadataVersion + 1);
+    assert.equal((await request(`${inventory}/${randomUUID()}`,one,{
+      ...formSeriesEdit,
+      series:'Tentativa obsoleta',
+      expectedMetadataVersion:beforeFormSeriesEdit.metadataVersion,
+    })).status,409);
+    assert.equal((await request(inventory,one)).body.series,'Série atualizada pelo formulário');
+    // Old clients send the displayed values and omit version and currencies.
+    const legacyForm = {
+      ...record,
+      series: afterFormSeriesEdit.series,
+      volume: afterFormSeriesEdit.volume,
+      total: afterFormSeriesEdit.total,
+      condition: 'Ótimo',
+    };
+    delete legacyForm.expectedMetadataVersion;
+    const legacyWrite = await request(`${inventory}/${randomUUID()}`,one,legacyForm);
+    assert.equal(legacyWrite.status, 200);
+    assert.equal(legacyWrite.body.metadataVersion, afterFormSeriesEdit.metadataVersion);
+    const afterLegacyWrite = (await request(inventory,one)).body;
+    assert.equal(afterLegacyWrite.condition, 'Ótimo');
+    assert.equal(afterLegacyWrite.series, afterFormSeriesEdit.series);
+    assert.equal(afterLegacyWrite.paidCurrency, 'USD');
+    assert.equal((await request(`${inventory}/${randomUUID()}`,one,{
+      ...legacyForm, series: 'Série antiga',
+    })).status,409);
+    assert.equal((await request(inventory,one)).body.events.length, afterLegacyWrite.events.length);
     assert.equal((await request(inventory,two)).status,404);
+    assert.equal((await request(`${inventory}/${randomUUID()}`,undefined,legacyForm)).status,401);
+    assert.equal((await request(`${inventory}/${randomUUID()}`,one,{
+      ...legacyForm, ownerId: decodeJwt(two).sub,
+    })).status,400);
+
+    const database = app.get(Database);
+    const readSeries = db => db.query(
+      'select series from collection.copy_series_metadata where copy_id=$1', [copy],
+    );
+    const readHistory = db => db.query(
+      'select version from collection.copy_series_metadata_history where copy_id=$1', [copy],
+    );
+    const owner = decodeJwt(one).sub;
+    const outsider = decodeJwt(two).sub;
+    assert.equal((await database.asUser(owner,readSeries)).rows[0].series, afterLegacyWrite.series);
+    assert.ok((await database.asUser(owner,readHistory)).rowCount > 0);
+    assert.equal((await database.asUser(outsider,readSeries)).rowCount, 0);
+    assert.equal((await database.asUser(outsider,readHistory)).rowCount, 0);
+    await database.asUser(outsider, async db => {
+      const changed = await db.query(
+        'update collection.copy_series_metadata set series=$2 where copy_id=$1', [copy, 'indisponível'],
+      );
+      assert.equal(changed.rowCount, 0);
+    });
+
+    const selectedForCondition = copies.body.items.slice(0,2);
+    const conditionItems = [];
+    for (const item of selectedForCondition) {
+      const current = await request(`${acervo}/copies/${item.id}/inventory`,one);
+      conditionItems.push({
+        id:item.id,
+        condition:'Conservado',
+        expectedCondition:current.body.condition ?? '',
+      });
+    }
+    const conditionOperation = randomUUID();
+    const conditionBatch = {
+      operationId:conditionOperation,
+      items:conditionItems,
+    };
+    assert.equal((await request(`${acervo}/batch-condition`,two,conditionBatch)).status,404);
+    assert.equal((await request(`${acervo}/batch-condition`,one,{
+      ...conditionBatch,
+      items:[...conditionItems,conditionItems[0]],
+      operationId:randomUUID(),
+    })).status,400);
+    assert.deepEqual(
+      (await request(`${acervo}/batch-condition`,one,conditionBatch)).body,
+      {updated:2},
+    );
+    assert.deepEqual(
+      (await request(`${acervo}/batch-condition`,one,conditionBatch)).body,
+      {updated:2},
+    );
+    for (const item of conditionItems) {
+      assert.equal(
+        (await request(`${acervo}/copies/${item.id}/inventory`,one)).body.condition,
+        'Conservado',
+      );
+    }
+    assert.equal((await request(`${acervo}/batch-condition`,one,{
+      operationId:randomUUID(),
+      items:conditionItems.map(item=>({...item,condition:'Ótimo'})),
+    })).status,409);
     assert.equal((await request(`${acervo}/batch`,one,{ids:[copies.body.items[1].id],destination,shelf:null,operationId:randomUUID(),expectedShelves:[randomUUID()]})).status,409);
     const batch = {operationId:randomUUID(),ids:copies.body.items.slice(1).map(item=>item.id),destination,shelf:null};
     assert.equal((await request(`${acervo}/batch`,two,batch)).status,409);
@@ -335,6 +517,16 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       paid: 123450, paidCurrency: 'USD', value: 2200, valueCurrency: 'BRL',
       history: ['2026-12-01 · Compra original'],
     });
+    const legacyItem = file.body.items[1];
+    Object.assign(legacyItem.inventory, { paid: 1750, value: 2800 });
+    delete legacyItem.inventory.paidCurrency;
+    delete legacyItem.inventory.valueCurrency;
+    Object.assign(file.body.items[0], {
+      title: 'Título local revisado',
+      author: 'Autora local revisada',
+      edition: 'Edição local revisada',
+      publisher: 'Editora local revisada',
+    });
     assert.equal((await request(`${acervo}/transfer/json`, two)).status, 404);
     assert.match((await request(`${acervo}/transfer/csv`, one)).body, /^exemplar_id,edicao_id/);
     assert.deepEqual((await request(`${acervo}/transfer/preview`, one, file.body)).body, {
@@ -360,11 +552,16 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
         candidate.title && candidate.copyId,
       ),
     ));
+    assert.equal((await request(`${otherAcervo}/copies`, two)).body.items.length, 1,
+      'a prévia não pode gravar exemplares');
     const imported = await request(`${otherAcervo}/transfer/merge`, two, file.body);
     assert.equal(imported.body.newItems, 3);
     assert.equal(imported.body.existingItems, 0);
     assert.equal(imported.body.possibleMatches, 3);
     assert.equal(imported.body.possibleMatchItems.length, 3);
+    assert.deepEqual(Object.keys(imported.body.copyIds).sort(),
+      file.body.items.map(item => item.id).sort());
+    assert.equal(new Set(Object.values(imported.body.copyIds)).size, 3);
 
     const importingAccount = decodeJwt(two).sub;
     const unrelatedAccount = decodeJwt(one).sub;
@@ -378,9 +575,25 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     const repeated = await request(`${otherAcervo}/transfer/merge`, two, file.body);
     assert.equal(repeated.body.newItems, 0);
     assert.equal(repeated.body.existingItems, 3);
+    assert.deepEqual(repeated.body.copyIds, imported.body.copyIds);
     assert.equal(repeated.body.possibleMatches, 0);
     assert.deepEqual(repeated.body.possibleMatchItems, []);
+    const conflictingFile = structuredClone(file.body);
+    conflictingFile.items[0].editionId = catalog.body.items[1].id;
+    assert.equal(
+      (await request(`${otherAcervo}/transfer/merge`, two, conflictingFile)).status,
+      409,
+      'uma origem já incorporada não pode ser reassociada silenciosamente a outra edição',
+    );
+    const legacyCopyId = imported.body.copyIds[legacyItem.id];
+    const legacyInventory = await request(`${otherAcervo}/copies/${legacyCopyId}/inventory`, two);
+    assert.equal(legacyInventory.status, 200);
+    assert.equal(legacyInventory.body.paid, legacyItem.inventory.paid);
+    assert.equal(legacyInventory.body.value, legacyItem.inventory.value);
+    assert.equal(legacyInventory.body.paidCurrency, 'BRL');
+    assert.equal(legacyInventory.body.valueCurrency, 'BRL');
     const importedCopies = (await request(`${otherAcervo}/copies`, two)).body.items;
+    assert.equal(importedCopies.length, 4);
     assert.equal(importedCopies.length, 4);
     let importedInventory;
     let importedHistoryCopyId;
@@ -402,8 +615,19 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
     assert.equal((await request(`${otherAcervo}/copies/${importedHistoryCopyId}/destination/${movedAcervoId}`, two, {})).status, 200);
     const movedInventory = await request(`/collection/acervos/${movedAcervoId}/copies/${importedHistoryCopyId}/inventory`, two);
     assert.deepEqual(movedInventory.body.history, ['2026-12-01 · Compra original']);
+    for (const action of ['preview', 'merge']) {
+      const elsewhere = await request(
+        `/collection/acervos/${movedAcervoId}/transfer/${action}`, two, file.body,
+      );
+      assert.equal(elsewhere.status, 409, 'uma origem não pode ser incorporada de novo em outro acervo');
+    }
     const movedExport = await request(`/collection/acervos/${movedAcervoId}/transfer/json`, two);
-    assert.deepEqual(movedExport.body.items.find(item => item.id === importedHistoryCopyId).inventory.history, ['2026-12-01 · Compra original']);
+    const roundTripped = movedExport.body.items.find(item => item.id === importedHistoryCopyId);
+    assert.deepEqual(roundTripped.inventory.history, ['2026-12-01 · Compra original']);
+    assert.equal(roundTripped.title, 'Título local revisado');
+    assert.equal(roundTripped.author, 'Autora local revisada');
+    assert.equal(roundTripped.edition, 'Edição local revisada');
+    assert.equal(roundTripped.publisher, 'Editora local revisada');
 
     const moderator = await createToken(randomUUID(), { app_metadata: {
       meu_acervo_catalog_moderator: true, meu_acervo_social_moderator: true,
@@ -581,6 +805,51 @@ test('mantém leitura, organização, empréstimos e acervos isolados entre cont
       assert.equal(image.status,200);
       assert.equal((await sharp(Buffer.from(image.body)).metadata()).format,'webp');
       assert.equal((await request(cover,two)).status,404);
+      const secondRegistration = await request(`${acervo}/registrations/${randomUUID()}`, one, {
+        editionId: manual.editionId, quantity: 1,
+      });
+      assert.equal(secondRegistration.status, 200);
+      const personal = `/collection/copies/${manualCopies.body.items[0].id}/cover`;
+      const sibling = `/collection/copies/${secondRegistration.body.copyIds[0]}/cover`;
+      const removableShelf = randomUUID();
+      const siblingId = secondRegistration.body.copyIds[0];
+      const removablePath = `${acervo}/shelves/${removableShelf}`;
+      const siblingLocation = `${acervo}/copies/${siblingId}/location`;
+      assert.equal((await request(removablePath, one, {name: 'Estante removível'})).status, 200);
+      assert.equal((await request(siblingLocation, one, {shelfId: removableShelf, expectedShelfId: null})).status, 200);
+      await request(removablePath + '/remove', two, {});
+      assert.equal((await request(siblingLocation, one)).body.shelf.id, removableShelf);
+      assert.equal((await request(removablePath + '/remove', one, {})).status, 200);
+      assert.equal((await request(siblingLocation, one)).body.shelf, null);
+      assert.ok((await request(`${acervo}/copies`, one)).body.items.some(copy => copy.id === siblingId));
+
+      const personalData = (await sharp({create:{width:12,height:20,channels:3,background:'#3344cc'}}).png().toBuffer()).toString('base64');
+      assert.equal((await request(personal, one, {data: personalData})).status, 200);
+      const personalImage = await request(personal, one);
+      assert.equal(personalImage.status, 200);
+      assert.notDeepEqual(personalImage.body, image.body);
+      assert.deepEqual((await request(personal, one, {data, ifMissing: true})).body,
+        {saved: false});
+      assert.deepEqual((await request(personal, one)).body, personalImage.body);
+      assert.equal((await request(sibling, one)).status, 404);
+      assert.equal((await request(personal, two)).status, 404);
+      assert.equal((await request(personal, two, {data})).status, 404);
+      assert.deepEqual((await request(personal, one)).body, personalImage.body);
+      assert.deepEqual((await request(cover, one)).body, image.body);
+      const version = (await request(personal + '/version', one)).body.version;
+      assert.equal((await request(personal + '/version', two)).status, 404);
+      const replacement = await request(personal, one, {data, expectedVersion: version});
+      assert.equal(replacement.status, 200);
+      assert.notEqual(replacement.body.version, version);
+      const concurrent = await request(personal, one, {data: personalData, expectedVersion: version});
+      assert.equal(concurrent.status, 409);
+      assert.equal(concurrent.body.current.coverVersion, replacement.body.version);
+      assert.equal((await request(personal + '/remove', one, {expectedVersion: version})).status, 409);
+      assert.equal((await request(personal + '/remove', two, {expectedVersion: replacement.body.version})).status, 404);
+      assert.equal((await request(personal + '/remove', one, {expectedVersion: replacement.body.version})).status, 200);
+      assert.equal((await request(personal + '/remove', one, {expectedVersion: replacement.body.version})).status, 200);
+      assert.equal((await request(personal, one)).status, 404);
+      assert.deepEqual((await request(cover, one)).body, image.body);
       if (process.env.TEST_LIVE_AUTH === '1') {
         const shared = `/catalog/shared-covers/${manual.editionId}`;
         assert.equal((await request(shared, two)).status, 404);

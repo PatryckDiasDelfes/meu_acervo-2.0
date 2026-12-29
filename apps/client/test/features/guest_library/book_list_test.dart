@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meu_acervo/features/guest_library/data/guest_library.dart';
+import 'package:meu_acervo/features/guest_library/data/inventory.dart';
 import 'package:meu_acervo/features/guest_library/presentation/guest_library_page.dart';
 import 'package:meu_acervo/features/guest_library/presentation/widgets/book_cover.dart';
 
@@ -49,6 +50,52 @@ void main() {
     expect(controller.visibleWithReadingFilter(favorite), isEmpty);
     expect(calls, 3);
   });
+
+  test(
+    'agrupa exemplares visitantes pela série sem misturar edições sem série',
+    () {
+      final controller =
+          BookListController(
+              GuestLibrary(() async => throw UnimplementedError()),
+            )
+            ..copies = [
+              const GuestCopy(
+                id: 'copy-1',
+                title: 'Saga volume 1',
+                author: 'Autora',
+                location: '',
+                inventory: Inventory(series: 'Saga', volume: 1, total: 4),
+              ),
+              const GuestCopy(
+                id: 'copy-2',
+                title: 'Saga volume 2',
+                author: 'Autora',
+                location: '',
+                inventory: Inventory(series: ' saga ', volume: 2, total: 4),
+              ),
+              const GuestCopy(
+                id: 'copy-3',
+                title: 'Livro independente',
+                author: 'Outra',
+                location: '',
+              ),
+            ];
+
+      expect(controller.visible, hasLength(3));
+      controller.setGroupBySeries(true);
+      expect(controller.visible, hasLength(2));
+      expect(
+        controller.visible.where((group) => group.length == 2),
+        hasLength(1),
+      );
+      expect(
+        controller.visible
+            .firstWhere((group) => group.length == 2)
+            .map((copy) => copy.id),
+        ['copy-1', 'copy-2'],
+      );
+    },
+  );
 
   testWidgets(
     'salva a capa manual quando a consulta de capas não encontra a edição',
@@ -132,7 +179,7 @@ void main() {
       final reopened = GuestLibrary(() async => box);
       final copy = (await reopened.load()).single;
       expect(copy.title, 'Edição fictícia sem capa');
-      expect(await reopened.cover(copy.editionKey), bytes);
+      expect(await reopened.coverFor(copy), bytes);
     },
   );
 
@@ -203,4 +250,64 @@ void main() {
       expect(find.text('Sem estante'), findsNWidgets(2));
     },
   );
+  test('não presume mesma edição por título e autor sem ISBN', () {
+    final controller =
+        BookListController(GuestLibrary(() async => throw UnimplementedError()))
+          ..copies = const [
+            GuestCopy(
+              id: 'copy-a',
+              title: 'O mesmo título',
+              author: 'A mesma autora',
+              location: '',
+            ),
+            GuestCopy(
+              id: 'copy-b',
+              title: 'O mesmo título',
+              author: 'A mesma autora',
+              location: '',
+            ),
+          ];
+
+    expect(controller.visible, hasLength(2));
+    controller.setGroupBySeries(true);
+    expect(controller.visible, hasLength(2));
+  });
+
+  test('prioriza workId canônico ao agrupar visitante, igual à conta', () {
+    final controller =
+        BookListController(GuestLibrary(() async => throw UnimplementedError()))
+          ..copies = const [
+            GuestCopy(
+              id: 'one',
+              title: 'One Piece 3 em 1',
+              author: 'Eiichiro Oda',
+              location: '',
+              workId: 'work-one-piece',
+            ),
+            GuestCopy(
+              id: 'two',
+              title: 'One Piece 3 em 1 - outra edição',
+              author: 'Eiichiro Oda',
+              location: '',
+              workId: ' WORK-ONE-PIECE ',
+            ),
+            GuestCopy(
+              id: 'three',
+              title: 'Obra sem identidade',
+              author: 'Autora',
+              location: '',
+            ),
+          ];
+
+    controller.setGroupBySeries(true);
+
+    expect(controller.visible, hasLength(2));
+    expect(
+      controller.visible
+          .firstWhere((group) => group.length == 2)
+          .map((copy) => copy.id)
+          .toSet(),
+      {'one', 'two'},
+    );
+  });
 }

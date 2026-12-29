@@ -1,3 +1,5 @@
+import 'package:meu_acervo/shared/domain/library_search.dart';
+
 import 'dart:developer' as developer;
 
 import 'local/library_storage.dart';
@@ -68,7 +70,104 @@ class OfflineLibrary extends ChangeNotifier
   final Future<void> Function(String owner)? schedule;
   LibraryVault? _vault;
 
-  Future<Uint8List?> readCover(String id) async => _vault?.readCover(id);
+  Future<Uint8List?> readCover(String id) async {
+    await open();
+    return _vault?.readCover(id);
+  }
+
+  _Row? _pendingCover(String id) {
+    final path = 'collection/copies/$id/cover';
+    return _queue.reversed
+        .where((item) => item['path'] == path || item['path'] == '$path/remove')
+        .firstOrNull;
+  }
+
+  Future<Uint8List?> pendingCopyCover(String id) async {
+    await open();
+    final data = (_pendingCover(id)?['body'] as Map?)?['data'];
+    return data is String ? compute(base64Decode, data) : null;
+  }
+
+  Future<bool> pendingCopyCoverRemoval(String id) async {
+    await open();
+    return (_pendingCover(id)?['path'] as String?)?.endsWith('/remove') == true;
+  }
+
+  Future<Object?> _copyCoverVersion(String id) async {
+    final pending = _pendingCover(id);
+    if (pending != null) {
+      return {
+        'version': (pending['body'] as Map)['expectedVersion'] ?? 'unknown',
+      };
+    }
+    if (id.startsWith('local-') && _copies[id]?['serverId'] == null) {
+      return {'version': 'none'};
+    }
+    final resolved = _resolve(id);
+    final key = 'copy-version:$resolved';
+    Object? response;
+    try {
+      response = await remote.request(
+        'collection/copies/$resolved/cover/version',
+      );
+    } on LibraryFailure catch (error) {
+      if (error.kind != LibraryFailureKind.network && error.statusCode != 503) {
+        rethrow;
+      }
+      final cached = await readCover(key);
+      return {'version': cached == null ? 'unknown' : utf8.decode(cached)};
+    }
+    if (response is Map && response['version'] is String) {
+      await storeCover(
+        key,
+        Uint8List.fromList(utf8.encode(response['version'] as String)),
+      );
+    }
+    return response;
+  }
+
+  ({_Row operation, String version})? _coverConflict;
+  bool get hasCoverConflict => !syncing && _coverConflict != null;
+
+  ({String copyId, String editionId})? get coverConflictTarget {
+    final review = _coverConflict;
+    if (review == null) return null;
+    final id = (review.operation['path'] as String).split('/')[2];
+    final editionId = _copies[id]?['edition']?['id'];
+    return editionId is String ? (copyId: id, editionId: editionId) : null;
+  }
+
+  Future<void> resolveCoverConflict({required bool keepLocal}) async {
+    final review = _coverConflict;
+    if (!hasCoverConflict || review == null) return;
+    await _locked(() async {
+      if (_closed ||
+          !hasCoverConflict ||
+          !identical(_queue.firstOrNull, review.operation)) {
+        return;
+      }
+      final old = _queue.removeAt(0);
+      if (keepLocal) {
+        _queue.insert(0, {
+          ...old,
+          'body': <String, dynamic>{
+            ...old['body'] as _Row,
+            'expectedVersion': review.version,
+          },
+        });
+      }
+      try {
+        await _save({});
+      } catch (_) {
+        if (keepLocal) _queue.removeAt(0);
+        _queue.insert(0, old);
+        rethrow;
+      }
+      _coverConflict = null;
+    });
+    await sync();
+  }
+
   Future<void> storeCover(String id, Uint8List? bytes) async {
     await _vault?.storeCover(id, bytes);
   }
@@ -545,6 +644,20 @@ class OfflineLibrary extends ChangeNotifier
       return remote.request(path, body: body);
     }
 
+    if (parts.length >= 4 &&
+        parts[0] == 'collection' &&
+        parts[1] == 'copies' &&
+        parts[3] == 'cover') {
+      if (parts.length == 5 && parts.last == 'version' && body == null) {
+        return _copyCoverVersion(parts[2]);
+      }
+      if (body != null &&
+          (parts.length == 4 ||
+              (parts.length == 5 && parts.last == 'remove'))) {
+        return _queueCover(path, parts[2], body);
+      }
+    }
+
     final collection =
         path.startsWith('$root/') && parts.length >= 3 && !parts.contains('');
     final copy = collection && parts.length == 6 && parts[3] == 'copies';
@@ -553,11 +666,16 @@ class OfflineLibrary extends ChangeNotifier
           collection &&
           switch (parts.length) {
             3 => true,
-            4 => parts.last == 'batch',
+            4 => const {
+              'batch',
+              'batch-condition',
+              'batch-series-metadata',
+            }.contains(parts.last),
             5 => parts[3] == 'registrations' || parts[3] == 'shelves',
             6 =>
               (parts[3] == 'copies' && parts.last == 'location') ||
-                  (parts[3] == 'shelves' && parts.last == 'name'),
+                  (parts[3] == 'shelves' &&
+                      const {'name', 'remove'}.contains(parts.last)),
             7 =>
               parts[3] == 'copies' &&
                   const {

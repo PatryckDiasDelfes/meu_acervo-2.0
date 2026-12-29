@@ -12,6 +12,7 @@ import { TransferItem } from './dto/transfer-item.dto.js';
 import { TransferResult } from './dto/transfer-result.dto.js';
 
 type MergeRow = {
+  alreadyElsewhere: boolean;
   source: string;
   edition: string;
   known: boolean;
@@ -43,8 +44,12 @@ export class Portability {
     return this.database.asUser(owner, async (db) => {
       const acervo = await this.name(db, acervoId);
       const { rows } = await db.query<TransferItem>(
-        `select c.id,r.edition_id "editionId",w.title,e.label edition,w.category,
-                coalesce(e.author,nullif(p.payload->>'author',''),'') author,
+        `select c.id,r.edition_id "editionId",
+                coalesce(nullif(p.payload->>'title',''),w.title) title,
+                coalesce(nullif(p.payload->>'edition',''),e.label) edition,
+                coalesce(nullif(p.payload->>'publisher',''),e.publisher,'') publisher,
+                w.category,
+                coalesce(nullif(p.payload->>'author',''),e.author,'') author,
                 coalesce(s.name,nullif(p.payload->>'location',''),'') location,
                 coalesce(h.condition,nullif(p.payload->>'condition',''),'') condition,
                 json_build_object(
@@ -103,7 +108,7 @@ export class Portability {
       await this.name(db, acervoId);
       await db.query(
         'select pg_advisory_xact_lock(hashtextextended($1, 9811))',
-        [`${owner}:${acervoId.toLowerCase()}`],
+        [owner.toLowerCase()],
       );
 
       const { rows } = await db.query<MergeRow>(
@@ -128,6 +133,12 @@ export class Portability {
          select i.source,i.edition,i.known,
            coalesce(direct.edition_id,imported_registration.edition_id) existing,
            imported_copy.id "originCopyId",
+           (
+             exists(select 1 from collection.imported_copy_origins prior
+               where prior.original_id=i.source and prior.acervo_id<>$1)
+             or exists(select 1 from account_copies prior_copy
+               where prior_copy.id=i.source and prior_copy.acervo_id<>$1)
+           ) "alreadyElsewhere",
            coalesce((
              select json_agg(json_build_object(
                'copyId',candidate.id,
@@ -176,6 +187,12 @@ export class Portability {
         );
       }
 
+      if (rows.some((row) => row.existing === null && row.alreadyElsewhere)) {
+        throw new ConflictException(
+          'Um exemplar já foi incorporado em outro acervo da conta. Localize-o antes de continuar.',
+        );
+      }
+
       const additions = rows.filter((row) => row.existing === null);
       const itemsById = new Map(
         file.items.map((item) => [item.id.toLowerCase(), item]),
@@ -189,7 +206,12 @@ export class Portability {
         }));
       const possibleMatches = possibleMatchItems.length;
 
+      const copyIds: Record<string, string> = {};
       if (!preview) {
+        for (const row of rows) {
+          const copyId = row.originCopyId;
+          if (copyId) copyIds[row.source] = copyId;
+        }
         for (const row of additions) {
           const item = itemsById.get(row.source.toLowerCase());
           if (!item) {
@@ -200,6 +222,7 @@ export class Portability {
 
           const registrationId = randomUUID();
           const copyId = randomUUID();
+          copyIds[row.source] = copyId;
           await db.query(
             `insert into collection.registrations
               (id,acervo_id,edition_id,quantity)
@@ -249,6 +272,7 @@ export class Portability {
         existingItems: rows.length - additions.length,
         possibleMatches,
         possibleMatchItems,
+        ...(!preview ? { copyIds } : {}),
       };
     });
   }

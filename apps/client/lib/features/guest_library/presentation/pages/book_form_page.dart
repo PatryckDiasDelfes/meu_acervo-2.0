@@ -1,27 +1,21 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:meu_acervo/core/errors/library_failure.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../controllers/book_list_controller.dart' show BookEdit;
 import '../widgets/book_editor_section.dart';
 import '../widgets/book_form_cover_section.dart';
 import '../controllers/form_cover.dart';
-
 import '../controllers/book_form_controller.dart';
 import '../widgets/book_identity_fields.dart';
-
 import '../../data/cover_text.dart';
-
-import 'dart:async';
-import 'dart:typed_data';
-
-import 'package:material_ui/material_ui.dart';
-
 import '../widgets/book_photo_review.dart';
-
 import '../../../catalog/data/book_lookup.dart';
 import '../../data/inventory.dart';
 import '../controllers/inventory_controller.dart';
 import '../widgets/inventory_fields.dart';
-
 import '../../data/guest_library.dart';
 
 class BookFormPage extends StatefulWidget {
@@ -39,6 +33,7 @@ class BookFormPage extends StatefulWidget {
     this.saveConnected,
     this.editMetadata,
     this.currentCover,
+    this.removePersonalCover,
     this.locationLocked = false,
   });
   final GuestCollection selected;
@@ -48,11 +43,10 @@ class BookFormPage extends StatefulWidget {
   final Future<void> Function(BookEdit)? saveConnected;
   final VoidCallback? editMetadata;
   final Widget? currentCover;
+  final Future<void> Function()? removePersonalCover;
   final bool locationLocked;
-
   final String? scan, position;
-  final GuestCopy? copy;
-  final GuestCopy? seed;
+  final GuestCopy? copy, seed;
   final GuestLibrary library;
   GuestCopy? get original => copy ?? seed;
 
@@ -367,6 +361,7 @@ class _BookFormPageState extends State<BookFormPage> {
       quantity: _quantity,
       book: GuestCopy(
         id: widget.copy?.id ?? '',
+        workId: widget.original?.workId,
         isbn: validIsbn(code.text) ?? code.text.trim(),
         inventory: meta.result,
         condition: _condition.trim(),
@@ -440,6 +435,12 @@ class _BookFormPageState extends State<BookFormPage> {
     photograph: photograph,
     editor: _editing,
     currentCover: widget.currentCover,
+    removePersonalCover: widget.removePersonalCover == null
+        ? null
+        : () async {
+            await widget.removePersonalCover!();
+            if (mounted) setState(_cover.clear);
+          },
   );
 
   Widget _editorial() => BookEditorialFields(

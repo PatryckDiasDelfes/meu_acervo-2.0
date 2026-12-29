@@ -1,21 +1,13 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/acervo_api.dart';
 import '../../../../core/errors/library_failure.dart';
-import '../../../catalog/domain/entities/category.dart';
-import '../../../catalog/domain/entities/edition.dart';
-import '../../../catalog/domain/isbn.dart';
-import '../../../contributions/data/datasources/contributions_remote_datasource.dart';
-import '../../../contributions/data/repositories/rest_contributions_repository.dart';
 import '../../../guest_library/data/guest_library.dart';
-import '../../../guest_library/data/guest_transfer.dart';
 import '../../../guest_library/presentation/controllers/book_list_controller.dart';
 import '../../../guest_library/presentation/pages/book_form_page.dart';
-import '../../data/repositories/rest_library_repository.dart';
 import '../controllers/library_controller.dart';
+import '../controllers/connected_book_registration.dart';
+import '../controllers/connected_registration_draft.dart';
 
 Future<void> openConnectedBookForm({
   required BuildContext context,
@@ -27,45 +19,27 @@ Future<void> openConnectedBookForm({
   final target = library.selected;
   if (target == null) return;
   final drafts = GuestLibrary.accountDrafts(library.accountId);
-  final selected = (id: target.id, name: target.name);
-  final details = await Navigator.push<BookEdit>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => BookFormPage(
-        library: drafts,
-        selected: selected,
-        locations: locations.toList(),
-        shelvesFor: (id) async {
-          final rows =
-              await api.request('collection/acervos/$id/shelves') as List;
-          return [for (final row in rows) row['name'] as String];
-        },
-        collections: [
-          for (final item in library.acervos) (id: item.id, name: item.name),
-        ],
-      ),
-    ),
-  );
-  if (!context.mounted || details == null) return;
-  final pendingKey = 'connected-pending:${target.id}';
-  final payload = jsonEncode([
-    details.destination,
-    details.quantity,
-    details.book.toJson(),
-  ]);
-  var operation = const Uuid().v4();
+  ConnectedRegistrationDraft? draft;
   try {
-    final previous = await drafts.preference(pendingKey);
-    if (previous != null && previous.isNotEmpty) {
-      final saved = jsonDecode(previous) as Map<String, dynamic>;
-      if (saved['payload'] == payload && saved['id'] is String) {
-        operation = saved['id'] as String;
-      }
+    draft = await ConnectedRegistrationDraft.load(drafts);
+    if (!context.mounted) return;
+    if (draft == null) {
+      final details = await _openForm(
+        context,
+        api,
+        library,
+        drafts,
+        target.id,
+        target.name,
+        locations,
+      );
+      if (!context.mounted || details == null) return;
+      draft = await ConnectedRegistrationDraft.prepare(
+        drafts,
+        target.id,
+        details,
+      );
     }
-    await drafts.setPreference(
-      pendingKey,
-      jsonEncode({'id': operation, 'payload': payload}),
-    );
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -79,40 +53,71 @@ Future<void> openConnectedBookForm({
     return;
   }
   if (!context.mounted) return;
-  final result = await showDialog<bool>(
+
+  final registration = draft.registration(api, drafts);
+  final completed = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (_) =>
-        _ConfirmConnectedBook(api: api, details: details, operation: operation),
+    builder: (_) => _ConfirmConnectedBook(registration: registration),
   );
-  if (result != true) return;
-  try {
-    await drafts.setPreference('draft:${target.id}', '');
-    await drafts.setPreference(pendingKey, '');
-  } catch (_) {
-    // Keep the successful registration even if draft cleanup fails.
+  if (completed == true) {
+    try {
+      await draft.clear(drafts);
+    } catch (_) {
+      // A retry uses the same saved operation if cleanup fails.
+    }
   }
-  if (context.mounted) await refresh();
+  if (context.mounted && registration.registered) {
+    await refresh();
+    if (context.mounted && completed != true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Cadastro pendente. Abra Adicionar livro para retomar.',
+          ),
+        ),
+      );
+    }
+  }
 }
 
+Future<BookEdit?> _openForm(
+  BuildContext context,
+  AcervoApi api,
+  LibraryController library,
+  GuestLibrary drafts,
+  String id,
+  String name,
+  Iterable<String> locations,
+) => Navigator.push<BookEdit>(
+  context,
+  MaterialPageRoute(
+    builder: (_) => BookFormPage(
+      library: drafts,
+      selected: (id: id, name: name),
+      locations: locations.toList(),
+      shelvesFor: (id) async {
+        final rows =
+            await api.request('collection/acervos/$id/shelves') as List;
+        return [for (final row in rows) row['name'] as String];
+      },
+      collections: [
+        for (final item in library.acervos) (id: item.id, name: item.name),
+      ],
+    ),
+  ),
+);
+
 class _ConfirmConnectedBook extends StatefulWidget {
-  const _ConfirmConnectedBook({
-    required this.api,
-    required this.details,
-    required this.operation,
-  });
-  final String operation;
-  final AcervoApi api;
-  final BookEdit details;
+  const _ConfirmConnectedBook({required this.registration});
+  final ConnectedBookRegistration registration;
 
   @override
   State<_ConfirmConnectedBook> createState() => _ConfirmConnectedBookState();
 }
 
 class _ConfirmConnectedBookState extends State<_ConfirmConnectedBook> {
-  String get _operation => widget.operation;
-  Edition? _edition;
-  bool _registered = false;
+  ConnectedBookRegistration get _registration => widget.registration;
   bool _busy = true;
   String? _error;
 
@@ -122,74 +127,62 @@ class _ConfirmConnectedBookState extends State<_ConfirmConnectedBook> {
     _submit();
   }
 
-  Future<Edition> _findOrCreate(GuestCopy book) async {
-    final isbn = isbn13(book.isbn);
-    if (isbn != null) {
-      final found = await RestLibraryRepository(widget.api)
-          .search(isbn, null, 0);
-      final exact = found.items.where((edition) {
-        return isbn13(edition.isbn ?? '') == isbn &&
-            (book.editionLabel.isEmpty || book.editionLabel == edition.label) &&
-            (book.publisher.isEmpty || book.publisher == edition.publisher);
-      }).firstOrNull;
-      if (exact != null) return exact;
-    }
-    return RestContributionsRepository(
-      ContributionsRemoteDataSource(widget.api),
-    ).submitEdition(
-      workId: _operation,
-      editionId: _operation,
-      title: book.title,
-      author: book.author,
-      category: Category.book,
-      isbn: book.isbn,
-      label: book.editionLabel.isEmpty ? 'Edição' : book.editionLabel,
-      publisher: book.publisher,
-    );
-  }
-
   Future<void> _submit() async {
     setState(() {
       _busy = true;
       _error = null;
     });
-    final details = widget.details;
-    final book = details.book;
     try {
-      final edition = _edition ??= await _findOrCreate(book);
-      if (!_registered) {
-        final copies = [
-          for (int i = 0; i < details.quantity; i++)
-            GuestCopy.fromJson({
-              ...book.toJson(),
-              'id': const Uuid().v5(Namespace.url.value, '$_operation/$i'),
-            }),
-        ];
-        await GuestTransfer(widget.api).send(details.destination, copies, {
-          for (final copy in copies) copy.id: edition.id,
-        }, preview: false);
-        _registered = true;
+      final pendingCovers = await _registration.submit();
+      if (!mounted) return;
+      if (pendingCovers > 0) {
+        setState(() {
+          _busy = false;
+          _error =
+              'Cadastro confirmado. Faltou salvar a capa de '
+              '$pendingCovers exemplar(es). Tente novamente para concluir.';
+        });
+        return;
       }
-      if (details.cover case final bytes?) {
-        await widget.api.request(
-          'catalog/editions/${edition.id}/cover',
-          body: {'data': base64Encode(bytes)},
-        );
-      }
-      if (mounted) {
-        setState(() => _busy = false);
-        Navigator.pop(context, true);
-      }
+      setState(() => _busy = false);
+      Navigator.pop(context, true);
     } catch (error) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = _registered
-              ? 'Livro cadastrado. Não foi possível salvar a capa. ${error is LibraryFailure ? error.message : 'Tente novamente.'}'
-              : 'Não foi possível concluir o cadastro. Tente novamente.';
+          final detail =
+              error is LibraryFailure && error.message.trim().isNotEmpty
+              ? error.message.trim()
+              : 'Tente novamente.';
+          _error = _registration.registered
+              ? 'Livro cadastrado. Não foi possível salvar a capa. $detail'
+              : 'Não foi possível concluir o cadastro. $detail';
         });
       }
     }
+  }
+
+  Future<void> _discard() async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Descartar cadastro pendente?'),
+        content: const Text(
+          'Os exemplares já confirmados ficarão no acervo. As capas pendentes serão descartadas.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Descartar'),
+          ),
+        ],
+      ),
+    );
+    if (discard == true && mounted) Navigator.pop(context, true);
   }
 
   @override
@@ -201,8 +194,12 @@ class _ConfirmConnectedBookState extends State<_ConfirmConnectedBook> {
       actions: [
         if (!_busy) ...[
           TextButton(
-            onPressed: () => Navigator.pop(context, _registered),
-            child: Text(_registered ? 'Concluir sem capa' : 'Fechar'),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Continuar depois'),
+          ),
+          TextButton(
+            onPressed: _discard,
+            child: const Text('Descartar pendência'),
           ),
           FilledButton(
             onPressed: _submit,

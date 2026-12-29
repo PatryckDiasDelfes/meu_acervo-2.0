@@ -33,7 +33,7 @@ class _BookCoverState extends State<BookCover> {
     _cover = widget.preview == null
         ? BookCoverResolver.shared.resolve(
             book.isbn,
-            custom: () => library.cover(book.editionKey),
+            custom: () => library.coverFor(book),
           )
         : Future.value(widget.preview);
   }
@@ -48,6 +48,7 @@ class _BookCoverState extends State<BookCover> {
   void didUpdateWidget(BookCover old) {
     super.didUpdateWidget(old);
     if (old.library != widget.library ||
+        old.book.id != widget.book.id ||
         old.book.editionKey != widget.book.editionKey ||
         old.preview != widget.preview ||
         _generation != widget.library.coverRevision) {

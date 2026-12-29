@@ -3,24 +3,38 @@ import 'dart:async';
 import '../../../collection/data/local/display_preferences.dart';
 import '../../../collection/presentation/controllers/library_display_controller.dart';
 
-import 'dart:typed_data';
 import 'dart:developer' as developer;
 
 import 'package:meu_acervo/core/performance/worker.dart';
+import 'package:meu_acervo/shared/domain/library_search.dart';
+import 'package:meu_acervo/shared/domain/library_grouping.dart';
 
-import 'organizer.dart';
+import '../../domain/library_organization.dart';
 import '../../data/guest_library.dart';
+
+import '../../domain/book_edit.dart';
+export '../../domain/book_edit.dart';
 
 class BookListController implements Organizer {
   @override
   bool get canRename => true;
   @override
-  int? get limit => null;
+  int? get limit => 100;
+  @override
+  Future<List<GuestCopy>> copiesFor(String collection) =>
+      library.load(collectionId: collection);
   @override
   Future<List<String>> shelves(String target) => library.shelves(target);
   @override
   Future<void> customize(String target, String? old, String name) async {
     await library.customizeShelf(target, old, name);
+    await load();
+  }
+
+  @override
+  Future<void> removeShelf(String target, String name) async {
+    await library.removeShelf(target, name);
+    if (shelf == name) shelf = null;
     await load();
   }
 
@@ -31,11 +45,12 @@ class BookListController implements Organizer {
     String destination,
   ) async {
     final source = selected.id;
+    final resolved = destinationShelf(destination, await shelves(target));
     final locations = {
       for (final copy in copies!)
         if (ids.contains(copy.id)) copy.id: copy.location,
     };
-    await _replace(await library.moveMany(source, target, ids, destination));
+    await _replace(await library.moveMany(source, target, ids, resolved));
     shelf = null;
     return () async {
       await library.moveMany(
@@ -44,7 +59,7 @@ class BookListController implements Organizer {
         ids,
         '',
         restoreShelves: locations,
-        expectedShelf: destination,
+        expectedShelf: resolved,
       );
       if (selected.id == source) await load();
     };
@@ -61,6 +76,57 @@ class BookListController implements Organizer {
     });
     return () async {
       await library.setCopyTags(collection, previous, expected: tag);
+    };
+  }
+
+  @override
+  Future<UndoOrganization> updateConditionSelected(
+    Set<String> ids,
+    String condition,
+  ) async {
+    final collection = selected.id;
+    final previous = await library.setCopyConditions(collection, {
+      for (final id in ids) id: condition,
+    });
+    return () async {
+      await library.setCopyConditions(
+        collection,
+        previous,
+        expected: condition,
+      );
+      if (selected.id == collection) await load();
+    };
+  }
+
+  @override
+  Future<UndoOrganization> updateSeriesSelected(
+    Set<String> ids,
+    String series,
+    int volume,
+    int total,
+  ) async {
+    final collection = selected.id;
+    final previous = await library.setCopySeriesMetadata(collection, {
+      for (final id in ids)
+        id: {'series': series, 'volume': volume, 'total': total},
+    });
+    await load();
+    return () async {
+      await library.setCopySeriesMetadata(
+        collection,
+        previous.map(
+          (id, values) => MapEntry(id, {
+            'series': values['series'],
+            'volume': values['volume'],
+            'total': values['total'],
+          }),
+        ),
+        expectedVersions: {
+          for (final entry in previous.entries)
+            entry.key: entry.value['expectedVersion'] as int,
+        },
+      );
+      if (selected.id == collection) await load();
     };
   }
 
@@ -87,7 +153,17 @@ class BookListController implements Organizer {
   List<GuestCollection> collections = [];
   @override
   GuestCollection selected = defaultGuestCollection;
-  String filter = '';
+  String _filter = '';
+  String get filter => _filter;
+  set filter(String value) {
+    final normalized = LibrarySearch.normalize(value);
+    if (_filter == normalized) return;
+    _filter = normalized;
+    _selection = null;
+    _matches = null;
+    _readingGroupsSource = null;
+  }
+
   String? shelf;
   bool descending = false;
   bool grid = false;
@@ -100,10 +176,10 @@ class BookListController implements Organizer {
       _readingSource = copies;
       _readingIds = {};
       for (final candidate in copies ?? const <GuestCopy>[]) {
-        _readingIds.putIfAbsent(candidate.editionKey, () => candidate.id);
+        _readingIds.putIfAbsent(candidate.groupingKey, () => candidate.id);
       }
     }
-    return _readingIds[copy.editionKey] ?? copy.id;
+    return _readingIds[copy.groupingKey] ?? copy.id;
   }
 
   bool get canEdit => !busy && copies != null;
@@ -113,7 +189,16 @@ class BookListController implements Organizer {
   List<GuestCopy>? _source;
   List<(GuestCopy, String, String)> _sorted = [];
   List<(GuestCopy, String, String)>? _matches;
-  (String, String?, bool)? _selection;
+  (String, String?, bool, bool)? _selection;
+  bool groupBySeries = false;
+
+  void setGroupBySeries(bool value) {
+    if (groupBySeries == value) return;
+    groupBySeries = value;
+    _selection = null;
+    _refreshGroups();
+  }
+
   Map<String, List<GuestCopy>> _groups = {};
   List<List<GuestCopy>> _visible = [];
   List<List<GuestCopy>> get visible {
@@ -159,8 +244,8 @@ class BookListController implements Organizer {
       _sorted = _index(copies ?? []);
       _matches = null;
     }
-    final term = filter.trim().toLowerCase();
-    final selection = (term, shelf, descending);
+    final term = LibrarySearch.normalize(filter);
+    final selection = (term, shelf, descending, groupBySeries);
     final last = _selection;
     if (last == selection) return;
     final refine = last != null && last.$2 == shelf && term.startsWith(last.$1);
@@ -170,17 +255,26 @@ class BookListController implements Organizer {
         : [
             for (final entry in source)
               if ((shelf == null || entry.$1.location == shelf) &&
-                  entry.$3.contains(term))
+                  LibrarySearch.contains(entry.$3, term))
                 entry,
           ];
     _matches = identical(matches, _sorted) ? null : matches;
     _selection = selection;
-    final result = <String, List<GuestCopy>>{};
-    for (final (copy, key, _) in descending ? matches.reversed : matches) {
-      (result[key] ??= []).add(copy);
-    }
-    _groups = result;
-    _visible = result.values.toList(growable: false);
+    final ordered = descending ? matches.reversed : matches;
+    final grouped = LibrarySearch.groupBy(ordered, (entry) {
+      final (copy, editionKey, _) = entry;
+      if (!groupBySeries) return editionKey;
+      return LibraryGrouping.key(
+        workId: copy.workId,
+        series: copy.inventory.series,
+        editionId: copy.groupingKey,
+      );
+    });
+    _groups = {
+      for (final entry in grouped.entries)
+        entry.key: entry.value.map((item) => item.$1).toList(growable: false),
+    };
+    _visible = _groups.values.toList(growable: false);
   }
 
   Future<void> run(
@@ -205,22 +299,34 @@ class BookListController implements Organizer {
   }
 
   static List<(GuestCopy, String, String)> _index(List<GuestCopy> books) {
-    final titles = [for (final b in books) (b, b.title.toLowerCase())]
-      ..sort((a, b) => a.$2.compareTo(b.$2));
+    final titles =
+        [for (final b in books) (b, LibrarySearch.normalize(b.title))]..sort(
+          (a, b) => LibrarySearch.compareLibraryEntries(
+            titleA: a.$1.title,
+            labelA: a.$1.editionLabel,
+            isbnA: a.$1.isbn,
+            idA: a.$1.id,
+            titleB: b.$1.title,
+            labelB: b.$1.editionLabel,
+            isbnB: b.$1.isbn,
+            idB: b.$1.id,
+          ),
+        );
     return titles
         .map((item) {
           final (book, title) = item;
-          final key = book.editionKey;
+          final key = book.groupingKey;
           return (
             book,
             key,
-            [
+            LibrarySearch.document([
               title,
               book.author,
-              book.location,
+              book.editionLabel,
+              book.publisher,
               book.isbn,
-              key,
-            ].join(' ').toLowerCase(),
+              book.location,
+            ]),
           );
         })
         .toList(growable: false);
@@ -250,9 +356,15 @@ class BookListController implements Organizer {
       _matches = null;
       _groups = grouped;
       _visible = grouped.values.toList(growable: false);
-      _selection = ('', null, false);
+      _selection = null;
       return;
     }
+    // Explicitly invalidate every derived view when a repository snapshot is
+    // replaced. Do not rely only on list identity: adapters may reuse lists.
+    _source = null;
+    _selection = null;
+    _matches = null;
+    _readingGroupsSource = null;
     copies = rows;
   }
 
@@ -336,6 +448,7 @@ class BookListController implements Organizer {
         location: book.location,
         condition: book.condition,
         inventory: book.inventory,
+        workId: book.workId,
       ),
     );
     if (clearDraft && id == null) {
@@ -357,10 +470,3 @@ class BookListController implements Organizer {
     }
   }
 }
-
-typedef BookEdit = ({
-  GuestCopy book,
-  Uint8List? cover,
-  int quantity,
-  String destination,
-});

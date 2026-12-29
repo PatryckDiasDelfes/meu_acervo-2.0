@@ -1,3 +1,5 @@
+import 'package:meu_acervo/features/catalog/presentation/controllers/cover_previews_controller.dart';
+
 import 'dart:convert';
 
 import '../widgets/rejected_move_dialog.dart';
@@ -232,8 +234,16 @@ class _WorkspacePageState extends State<WorkspacePage>
   void _openSync() {
     final store = _controller.store;
     if (store == null) return;
-    Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: (_) => SyncPage(store)));
+    final previews = context.read<CoverPreviewsController?>();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => SyncPage(
+          store,
+          onCoverResolved: (edition, copy) =>
+              previews?.invalidate(edition, copyId: copy),
+        ),
+      ),
+    );
   }
 
   Future<void> _sync() async {

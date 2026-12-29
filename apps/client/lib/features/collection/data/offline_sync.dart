@@ -54,6 +54,7 @@ extension _OfflineSync on OfflineLibrary {
     _activeSyncOperation = null;
     _syncStage = _SyncStage.localStorage;
     _review = null;
+    _coverConflict = null;
     downloaded = 0;
     retrySeconds = null;
     syncError = null;
@@ -84,6 +85,10 @@ extension _OfflineSync on OfflineLibrary {
         final parts = path.split('/');
         _activeSyncOperation = SyncOperation.fromPath(path);
         _syncStage = _SyncStage.queue;
+        final isCover = _activeSyncOperation == SyncOperation.updateCover;
+        if (isCover) {
+          parts[2] = _resolve(parts[2]);
+        }
         if (parts.length >= 6 && parts[3] == 'copies') {
           parts[4] = _resolve(parts[4]);
         }
@@ -94,12 +99,25 @@ extension _OfflineSync on OfflineLibrary {
             timeout: Duration(seconds: background ? 4 : 15),
             body: {
               ...body,
+              if (isCover && body['expectedVersion'] == null)
+                'expectedVersion': 'unknown',
               if (body['ids'] != null)
                 'ids': [for (final id in body['ids']) _resolve(id)],
+              if (body['items'] != null)
+                'items': [
+                  for (final item in body['items'])
+                    {...item, 'id': _resolve(item['id'] as String)},
+                ],
             },
           );
         } on LibraryFailure catch (failure) {
           final current = failure.current;
+          if (isCover && current?['coverVersion'] is String) {
+            _coverConflict = (
+              operation: op,
+              version: current!['coverVersion'] as String,
+            );
+          }
           if (_closed ||
               current == null ||
               op['base'] == null ||
@@ -123,6 +141,11 @@ extension _OfflineSync on OfflineLibrary {
           await _replaceRevision(op, merged, current);
           _syncStage = _SyncStage.queue;
           continue;
+        }
+        if (isCover && (response is! Map || response['saved'] != true)) {
+          throw const LibraryFailure(
+            'O servidor não confirmou a gravação da capa.',
+          );
         }
         if (_closed) return;
         await _locked(() async {
@@ -166,6 +189,20 @@ extension _OfflineSync on OfflineLibrary {
           _queue.removeAt(0);
           try {
             _syncStage = _SyncStage.localStorage;
+            if (isCover) {
+              final data = body['data'];
+              final image = data is String
+                  ? await compute(base64Decode, data)
+                  : null;
+              await storeCover('copy:${parts[2]}', image);
+              final version = (response as Map)['version'];
+              if (version is String) {
+                await storeCover(
+                  'copy-version:${parts[2]}',
+                  Uint8List.fromList(utf8.encode(version)),
+                );
+              }
+            }
             await _save(patch);
             if (previous.isNotEmpty) revision++;
           } catch (_) {
@@ -250,12 +287,16 @@ extension _OfflineSync on OfflineLibrary {
       if ([400, 401, 403, 404, 409].contains(e.statusCode) ||
           e.kind == LibraryFailureKind.auth) {
         conflict = e.message;
-        if (pending > 0 && [404, 409].contains(e.statusCode)) {
+        if (_syncStage == _SyncStage.queue &&
+            pending > 0 &&
+            [404, 409].contains(e.statusCode)) {
           final path = _queue.first['path'] as String;
           _rejectedMove =
               path.contains('/revisions/') ||
               path.endsWith('/location') ||
               path.endsWith('/batch') ||
+              path.endsWith('/batch-condition') ||
+              path.endsWith('/batch-series-metadata') ||
               path.contains('/destination/');
         }
       }

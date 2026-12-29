@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:meu_acervo/core/money/book_currency.dart';
 
 import 'dart:typed_data';
@@ -12,18 +15,12 @@ import 'package:meu_acervo/features/guest_library/data/inventory.dart';
 import 'package:meu_acervo/features/guest_library/presentation/controllers/inventory_controller.dart';
 
 void main() {
-  test('capa pessoal também aparece para o ISBN equivalente', () async {
+  test('capa legada também aparece para o ISBN equivalente', () async {
     final box = await Hive.openBox<String>('personal', bytes: Uint8List(0));
     addTearDown(box.close);
+    final legacyKey = sha256.convert(utf8.encode('isbn:080442957X'));
+    await box.put('cover-$legacyKey', base64Encode([1, 2, 3]));
     final library = GuestLibrary(() async => box);
-    expect(await library.cover('isbn:9780804429573'), isNull);
-    await library.save(
-      title: 'Livro',
-      author: '',
-      location: '',
-      isbn: '080442957X',
-      coverBytes: Uint8List.fromList([1, 2, 3]),
-    );
     expect(await library.cover('isbn:9780804429573'), [1, 2, 3]);
   });
 
@@ -114,4 +111,30 @@ void main() {
       expect(moved.first.inventory.history.last, contains('Outro'));
     },
   );
+
+  test('alterações registradas preservam aquisição, avaliação e histórico anteriores', () {
+    const original = Inventory(
+      series: 'Série original',
+      volume: 1,
+      total: 3,
+      paid: 2590,
+      value: 4000,
+      source: 'Livraria',
+      date: '2026-12-01',
+      history: ['2026-12-01 · Compra original'],
+    );
+
+    final recorded = original.record('Metadados conferidos');
+
+    expect(recorded.series, original.series);
+    expect(recorded.volume, original.volume);
+    expect(recorded.total, original.total);
+    expect(recorded.paid, original.paid);
+    expect(recorded.value, original.value);
+    expect(recorded.source, original.source);
+    expect(recorded.date, original.date);
+    expect(recorded.history, hasLength(2));
+    expect(recorded.history.first, '2026-12-01 · Compra original');
+    expect(recorded.history.last, contains('Metadados conferidos'));
+  });
 }

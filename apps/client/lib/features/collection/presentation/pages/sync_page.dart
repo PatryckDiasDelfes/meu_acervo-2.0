@@ -11,8 +11,48 @@ import 'package:flutter/services.dart';
 import '../../data/offline_library.dart';
 
 class SyncPage extends StatelessWidget {
-  const SyncPage(this.store, {super.key});
+  const SyncPage(this.store, {super.key, this.onCoverResolved});
+  final void Function(String editionId, String copyId)? onCoverResolved;
   final OfflineLibrary store;
+  Future<void> _reviewCover(BuildContext context, OfflineLibrary store) async {
+    final choice = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Conflito de capa pessoal'),
+        content: const Text(
+          'A capa mudou em outro aparelho. Escolha qual alteração manter.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Revisar depois'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Manter a da conta'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Aplicar minha alteração'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !context.mounted) return;
+    try {
+      final target = store.coverConflictTarget;
+      await store.resolveCoverConflict(keepLocal: choice);
+      if (target != null && context.mounted) {
+        onCoverResolved?.call(target.editionId, target.copyId);
+      }
+    } on LibraryFailure catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
+  }
+
   Future<void> _reviewFields(
     BuildContext context,
     RevisionConflict review,
@@ -200,6 +240,11 @@ class SyncPage extends StatelessWidget {
                         textAlign: TextAlign.center,
                       ),
                     ),
+                  ),
+                if (store.hasCoverConflict)
+                  OutlinedButton(
+                    onPressed: () => _reviewCover(context, store),
+                    child: const Text('Revisar conflito de capa'),
                   ),
                 if (store.review case final review?)
                   OutlinedButton(

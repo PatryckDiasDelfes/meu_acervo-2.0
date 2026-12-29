@@ -67,6 +67,7 @@ class LibraryHeader extends StatefulWidget {
     required this.resize,
     this.messages = const [],
     this.editAppearance,
+    this.debounceSearch = true,
   });
   final String status, query;
   final Map<String, String> collections;
@@ -81,6 +82,7 @@ class LibraryHeader extends StatefulWidget {
   final ValueChanged<String?> filter;
   final Iterable<String> shelves;
   final List<Widget> messages;
+  final bool debounceSearch;
   @override
   State<LibraryHeader> createState() => _LibraryHeaderState();
 }
@@ -189,6 +191,7 @@ class _LibraryHeaderState extends State<LibraryHeader> {
         ),
         if (w.searchable) ...[
           TextFormField(
+            key: const ValueKey('library-search-field'),
             controller: field,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
@@ -217,7 +220,11 @@ class _LibraryHeaderState extends State<LibraryHeader> {
             onFieldSubmitted: submit,
             onChanged: (text) {
               timer?.cancel();
-              timer = Timer(_searchDebounce, () => submit(text));
+              if (w.debounceSearch) {
+                timer = Timer(_searchDebounce, () => submit(text));
+              } else {
+                submit(text);
+              }
             },
           ),
           const SizedBox(height: 8),

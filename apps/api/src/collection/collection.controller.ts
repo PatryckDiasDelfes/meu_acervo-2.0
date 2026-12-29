@@ -1,7 +1,7 @@
 import { SyncInput } from './dto/sync.dto.js';
 import { RevisionInput } from './dto/revision.dto.js';
 import { PageQuery } from '../catalog/dto/page-query.dto.js';
-import { InventoryInput, BatchInput } from './dto/inventory.dto.js';
+import { InventoryInput, BatchInput, BatchConditionInput, BatchSeriesMetadataInput } from './dto/inventory.dto.js';
 import { Acervo } from './dto/acervo.dto.js';
 import { AcervoInput } from './dto/acervo-input.dto.js';
 import { ApiBearerAuth, ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
@@ -57,6 +57,15 @@ export class CollectionController {
     return this.collection.copies(request.accountId, id, query);
   }
 
+  @Put(':acervoId/shelves/:shelfId/remove')
+  removeShelf(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) acervoId: string,
+    @Param('shelfId', ParseUUIDPipe) shelfId: string,
+  ) {
+    return this.collection.removeShelf(request.accountId, acervoId, shelfId);
+  }
+
   @Put(':acervoId/shelves/:shelfId/name')
   renameShelf(
     @Req() request: AccountRequest,
@@ -85,6 +94,24 @@ export class CollectionController {
     @Body() input: BatchInput,
   ) {
     return this.collection.batch(request.accountId, acervoId, input);
+  }
+
+  @Put(':acervoId/batch-series-metadata')
+  batchSeriesMetadata(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) acervoId: string,
+    @Body() input: BatchSeriesMetadataInput,
+  ) {
+    return this.collection.batchSeriesMetadata(request.accountId, acervoId, input);
+  }
+
+  @Put(':acervoId/batch-condition')
+  batchCondition(
+    @Req() request: AccountRequest,
+    @Param('acervoId', ParseUUIDPipe) acervoId: string,
+    @Body() input: BatchConditionInput,
+  ) {
+    return this.collection.batchCondition(request.accountId, acervoId, input);
   }
 
   @Put(':acervoId/copies/:copy/inventory/:id')

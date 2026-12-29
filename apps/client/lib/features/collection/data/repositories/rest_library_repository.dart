@@ -49,6 +49,8 @@ class RestLibraryRepository implements LibraryRepository {
     int offset, {
     String query = "",
     String? editionId,
+    String? shelf,
+    bool descending = false,
   }) async {
     final response = await api.request(
       'collection/acervos/$acervoId/copies',
@@ -56,6 +58,8 @@ class RestLibraryRepository implements LibraryRepository {
         if (query.isNotEmpty) 'q': query,
         'editionId': ?editionId,
         'offset': '$offset',
+        'shelf': ?shelf,
+        if (descending) 'descending': '1',
         if (category != null) 'category': category.name,
       },
     );
@@ -64,6 +68,9 @@ class RestLibraryRepository implements LibraryRepository {
       (data) => Copy(
         id: data['id'] as String,
         shelf: data['shelf'] as String?,
+        series: data['series'] as String? ?? '',
+        volume: data['volume'] as int? ?? 0,
+        total: data['total'] as int? ?? 0,
         ordinal: data['ordinal'] as int,
         quantity: data['quantity'] as int,
         edition: EditionMapper.decode(data['edition'] as Map<String, dynamic>),

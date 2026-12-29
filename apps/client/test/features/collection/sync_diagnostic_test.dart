@@ -106,5 +106,9 @@ void main() {
       SyncOperation.fromPath('collection/acervos/id/batch'),
       SyncOperation.moveCopies,
     );
+    expect(
+      SyncOperation.fromPath('collection/acervos/id/batch-condition'),
+      SyncOperation.editCopiesBatch,
+    );
   });
 }
