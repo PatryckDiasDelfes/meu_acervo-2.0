@@ -156,7 +156,7 @@ def main():
     try:
         tap(COVER_NAME, timeout=7)
     except AssertionError:
-        tap("Show roots", "Abrir gaveta", "Mostrar raízes")
+        tap("Show roots", "Open navigation drawer", "Abrir gaveta", "Mostrar raízes")
         tap("Downloads")
         tap(COVER_NAME)
     if not any("Editora" in (node.get("text", "") + node.get("content-desc", "")).splitlines()
@@ -188,7 +188,12 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
+    except Exception as error:
+        if isinstance(error, AssertionError):
+            message = str(error).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            print(f"::error title=Aceite Android::{message}", flush=True)
+        else:
+            print(f"::error title=Aceite Android::{type(error).__name__}", flush=True)
         try:
             screenshot("falha")
         except subprocess.SubprocessError:
