@@ -47,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if yes | sdkmanager --install 'ndk;28.2.13676358'; then
+            if sdkmanager --install 'ndk;28.2.13676358'; then
               exit 0
             fi
             rm -rf "$ANDROID_HOME/ndk/28.2.13676358"
