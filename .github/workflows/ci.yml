@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main, dev, dev-off, v3, V3.2, feature/library-parity-contract]
+    branches: [main, dev, dev-off, v3, V3.2, feature/library-parity-contract, homologacao-integracao-geral]
 
 permissions:
   contents: read
