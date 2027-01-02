@@ -4,7 +4,7 @@ const palettes = [
     ['#e1ebdf','#243a31'], ['#19191b','#eeeae3'],
 ]
 const fonts = ['', 'Georgia,serif', 'Arial,sans-serif']
-const defaults = {size:100, paper:0, font:0, spacing:1, margins:1, align:0}
+const defaults = {size:100, paper:0, font:0, spacing:1, margins:1, align:0, flow:0, turn:0}
 export function appearanceControls(view, send, initial) {
     const $ = id => document.getElementById(id)
     const sheet = $('appearance')
@@ -76,7 +76,14 @@ export function appearanceControls(view, send, initial) {
         const {size,paper,font,spacing,margins,align}=prefs
         const [background,ink]=palettes[paper]
         document.body.style.background=background
+        document.documentElement.style.background=background
+        document.body.style.setProperty('--surface',background)
         document.body.style.color=ink
+        const flow=prefs.flow?'scrolled':'paginated'
+        if(view.renderer.getAttribute('flow')!==flow)view.renderer.setAttribute('flow',flow)
+        document.body.dataset.turn=prefs.turn
+        $('turnOptions').hidden=!!prefs.flow
+        document.dispatchEvent(new Event('reader-motion'))
         document.body.classList.toggle('night',paper===3)
         for(const group of groups) [...group.children].forEach((item,i)=>
             item.setAttribute('aria-pressed',i===prefs[group.dataset.pref]))

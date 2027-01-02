@@ -41,7 +41,7 @@ class _Source implements RangeSource {
     if (closed ||
         offset < 0 ||
         length <= 0 ||
-        length > 131072 ||
+        length > 512 * 1024 ||
         offset + length > size) {
       throw RangeError('Intervalo inválido');
     }

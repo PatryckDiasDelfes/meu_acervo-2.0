@@ -39,8 +39,8 @@ function rangeFile(size) {
             if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length)
                 || offset<0 || length<0 || offset+length>size) throw Error('Invalid ZIP range')
             const bytes=new Uint8Array(length)
-            for(let i=0;i<length;i+=131072) {
-                const n=Math.min(131072,length-i)
+            for(let i=0;i<length;i+=524288) {
+                const n=Math.min(524288,length-i)
                 const encoded=await window.flutter_inappwebview.callHandler('range',offset+i,n)
                 if(typeof encoded!=='string') throw Error('Missing ZIP data')
                 if(Uint8Array.fromBase64) {
@@ -76,20 +76,22 @@ window.start = async (cfi, bytes) => {
         const renderer = view.renderer
         let fade
         function updateMotion() {
-            renderer.toggleAttribute('animated', !motion.matches)
+            renderer.toggleAttribute('animated', !motion.matches && !renderer.scrolled && document.body.dataset.turn==='0')
             if (motion.matches) fade?.cancel()
         }
+        document.addEventListener('reader-motion', updateMotion)
         updateMotion()
         motion.addEventListener('change', updateMotion)
         // Fixed spreads and chapter boundaries replace the document directly.
-        let previous = renderer.index ?? renderer.getContents()[0]?.index
-        renderer.addEventListener('relocate', ({detail:{index}}) => {
-            if (previous !== undefined && previous !== index && !motion.matches) {
+        let previous = lastCfi
+        view.addEventListener('relocate', ({detail:{cfi}}) => {
+            const turn=document.body.dataset.turn
+            if(previous && cfi && previous!==cfi && turn!=='0' && !renderer.scrolled && !motion.matches){
                 fade?.cancel()
-                fade = renderer.animate([{opacity: .72}, {opacity: 1}],
-                    {duration: 150, easing: 'ease-out'})
+                fade=renderer.animate(turn==='1'?[{opacity:.65},{opacity:1}]:
+                    [{transform:'scale(.985)'},{transform:'scale(1)'}],{duration:150,easing:'ease-out'})
             }
-            previous = index
+            previous=cfi
         })
         notify({ready:true})
         readable=true

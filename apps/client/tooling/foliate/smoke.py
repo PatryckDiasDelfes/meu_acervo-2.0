@@ -32,6 +32,7 @@ with sync_playwright() as pw:
         bounds=p.locator('iframe').bounding_box()
         p.mouse.click(bounds['x']+bounds['width']/2,bounds['y']+bounds['height']/2)
         p.wait_for_timeout(100)
+    original_cfi=p.evaluate("events.map(x=>JSON.parse(x).cfi).filter(Boolean).at(-1)")
     assert not host.locator('nav').is_visible()
     tap_center()
     assert host.locator('nav').is_visible()
@@ -39,6 +40,7 @@ with sync_playwright() as pw:
     assert not host.locator('footer').is_visible()
     tap_center()
     first=p.evaluate("events.map(x=>JSON.parse(x).cfi).filter(Boolean).at(-1)")
+    assert first==original_cfi
     assert 'de' in host.locator('output').inner_text()
     assert 'Tela' in host.locator('#chapter').inner_text()
     assert p.evaluate("events.some(e=>JSON.parse(e).chapter?.includes('Seção'))")
@@ -153,10 +155,17 @@ with sync_playwright() as pw:
     host.locator('[data-pref=margins] button').nth(2).click()
     host.locator('[data-pref=spacing] button').nth(2).click()
     host.locator('[data-pref=align] button').nth(2).click()
+    host.locator('[data-pref=flow] button').nth(1).click()
+    assert host.evaluate("document.querySelector('foliate-view').renderer.scrolled")
+    assert not host.locator('#turnOptions').is_visible()
+    host.locator('[data-pref=flow] button').first.click()
+    for index in [1,2]:
+        host.locator('[data-pref=turn] button').nth(index).click()
+        assert not host.evaluate(animated)
     host.locator('#paperTab').click()
     host.locator('[data-pref=paper] button').nth(3).click()
     p.wait_for_function("events.map(x=>JSON.parse(x).prefs).filter(Boolean).at(-1)?.paper===3",timeout=3000)
-    assert p.evaluate("events.map(x=>JSON.parse(x).prefs).filter(Boolean).at(-1)")==dict(size=110,paper=3,font=1,spacing=2,margins=2,align=2,dark=True)
+    assert p.evaluate("events.map(x=>JSON.parse(x).prefs).filter(Boolean).at(-1)")==dict(size=110,paper=3,font=1,spacing=2,margins=2,align=2,flow=0,turn=2,dark=True)
     host.locator('#done').click()
     p.wait_for_function("events.some(x=>JSON.parse(x).prefs?.size===110)",timeout=3000)
     p.wait_for_timeout(400)
@@ -190,7 +199,7 @@ with sync_playwright() as pw:
                 const w=f.contentWindow
                 const raw=atob(b64)
                 w.flutter_inappwebview={callHandler:async (name,offset,length)=>{
-                    if(name!=='range'||length>131072||offset<0||offset+length>raw.length) throw Error()
+                    if(name!=='range'||length>524288||offset<0||offset+length>raw.length) throw Error()
                     window.transferred+=length
                     return btoa(raw.slice(offset,offset+length))
                 }}

@@ -4,15 +4,20 @@ import '../../domain/workspace_lifecycle_store.dart';
 
 /// Maps app lifecycle transitions to the offline store's background policy.
 class WorkspaceLifecycleController {
-  const WorkspaceLifecycleController(this._store);
+  WorkspaceLifecycleController(this._store);
 
   final WorkspaceLifecycleStore? _store;
 
+  bool _paused = false;
+
   void handle(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.resumed && _paused) {
+      _paused = false;
       _store?.resume();
-    } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
+    } else if (!_paused &&
+        (state == AppLifecycleState.paused ||
+            state == AppLifecycleState.hidden)) {
+      _paused = true;
       _store?.pause();
     }
   }

@@ -23,12 +23,13 @@ void main() {
     controller.handle(AppLifecycleState.hidden);
     controller.handle(AppLifecycleState.resumed);
 
-    expect(store.pauses, 2);
+    controller.handle(AppLifecycleState.resumed);
+    expect(store.pauses, 1);
     expect(store.resumes, 1);
   });
 
   test('does nothing when no offline store is attached', () {
-    const controller = WorkspaceLifecycleController(null);
+    final controller = WorkspaceLifecycleController(null);
     expect(() => controller.handle(AppLifecycleState.resumed), returnsNormally);
   });
 }

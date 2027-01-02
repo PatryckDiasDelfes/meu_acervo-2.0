@@ -7,7 +7,15 @@ import 'package:meu_acervo/core/config/app_config.dart';
 
 class SessionController extends ChangeNotifier {
   SessionController(this._auth) {
+    User? previousUser;
     _subscription = _auth.onAuthStateChange.listen((state) {
+      final user = state.session?.user;
+      final unchangedUser = user == previousUser;
+      previousUser = user;
+      // API requests read the live token. Its rotation alone does not change UI.
+      if (state.event == AuthChangeEvent.tokenRefreshed && unchangedUser) {
+        return;
+      }
       if (state.event == AuthChangeEvent.passwordRecovery) recovering = true;
       if (state.event == AuthChangeEvent.signedOut) recovering = false;
       notifyListeners();

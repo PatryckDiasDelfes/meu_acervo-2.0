@@ -1,5 +1,6 @@
 import '../widgets/dialogs/resume_position_dialog.dart';
 import 'foliate_event.dart';
+import '../services/platform/epub_reader_platform_adapter.dart';
 import '../services/export/epub_reader_annotation_export_service.dart';
 import '../services/platform/epub_reader_text_selection_service.dart';
 import '../data/range_source.dart';
@@ -81,12 +82,16 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!kIsWeb && state == AppLifecycleState.resumed) {
+      unawaited(platform.immersive(true));
+    }
     meterSession.active(state == AppLifecycleState.resumed);
     if (state != AppLifecycleState.resumed) {
       unawaited(position.flush());
     }
   }
 
+  final platform = EpubReaderPlatformAdapter();
   Widget? host;
   bool failed = false;
   bool ready = false;
@@ -116,9 +121,7 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (!kIsWeb) {
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
-      );
+      unawaited(platform.immersive(true));
     }
     meterSession.active(
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
@@ -157,7 +160,11 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
           return confirmed;
         },
       );
-      final (shell, position) = await (template(), resume).wait;
+      final (shell, position, brightness) = await (
+        template(),
+        resume,
+        platform.currentBrightness(),
+      ).wait;
       if (!mounted || failed) return;
       final accent = Theme.of(context).colorScheme.primary
           .toARGB32()
@@ -168,7 +175,7 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
           .replaceFirst('ACCENT', '#$accent')
           .replaceFirst(
             'id="state"></script>',
-            'id="state">${jsonEncode(widget.store.readerState).replaceAll("<", r"\u003c")}</script>',
+            'id="state">${jsonEncode({...widget.store.readerState, 'nativeBrightness': platform.supportsReaderControls, 'brightness': brightness}).replaceAll("<", r"\u003c")}</script>',
           );
       setState(
         () => host = widget.engine.render(html, widget.bytes, position, event),
@@ -272,6 +279,8 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
         }
       case VisibilityEvent(:final span):
         if (ready) meterSession.dwell.show(span);
+      case BrightnessEvent(:final value):
+        unawaited(platform.setBrightness(value));
       case SpeechEvent(:final text):
         unawaited(voice.speak(text));
       case LookupEvent(:final text, :final translate):
@@ -289,68 +298,67 @@ class _State extends State<FoliatePage> with WidgetsBindingObserver {
     voice.dispose();
     WidgetsBinding.instance.removeObserver(this);
     if (!kIsWeb) {
-      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+      unawaited(platform.immersive(false));
     }
+    unawaited(platform.resetBrightness());
     meterSession.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: failed
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Não foi possível abrir o livro.'),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Tentar abertura alternativa'),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Voltar à biblioteca'),
-                  ),
-                ],
-              ),
-            )
-          : Stack(
-              fit: StackFit.expand,
+    body: failed
+        ? Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                ?host,
-                if (!ready)
-                  ColoredBox(
-                    color: Theme.of(context).colorScheme.surface,
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const CircularProgressIndicator(),
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('Cancelar'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                if (saveFailed)
-                  const Align(
-                    alignment: Alignment.topCenter,
-                    child: Material(child: Text('Falha ao salvar a leitura.')),
-                  ),
-                if (syncPending)
-                  const Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Material(
-                      child: Text(
-                        'Sincronização pendente. A leitura continua salva neste dispositivo.',
-                      ),
-                    ),
-                  ),
+                const Text('Não foi possível abrir o livro.'),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Tentar abertura alternativa'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Voltar à biblioteca'),
+                ),
               ],
             ),
-    ),
+          )
+        : Stack(
+            fit: StackFit.expand,
+            children: [
+              ?host,
+              if (!ready)
+                ColoredBox(
+                  color: Theme.of(context).colorScheme.surface,
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const CircularProgressIndicator(),
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Cancelar'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (saveFailed)
+                const Align(
+                  alignment: Alignment.topCenter,
+                  child: Material(child: Text('Falha ao salvar a leitura.')),
+                ),
+              if (syncPending)
+                const Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Material(
+                    child: Text(
+                      'Sincronização pendente. A leitura continua salva neste dispositivo.',
+                    ),
+                  ),
+                ),
+            ],
+          ),
   );
 }
