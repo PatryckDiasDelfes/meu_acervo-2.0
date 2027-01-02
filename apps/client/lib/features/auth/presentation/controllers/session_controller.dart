@@ -13,8 +13,9 @@ class SessionController extends ChangeNotifier {
       final unchangedUser = user == previousUser;
       previousUser = user;
       // API requests read the live token. Its rotation alone does not change UI.
-      if (state.event == AuthChangeEvent.tokenRefreshed && unchangedUser)
+      if (state.event == AuthChangeEvent.tokenRefreshed && unchangedUser) {
         return;
+      }
       if (state.event == AuthChangeEvent.passwordRecovery) recovering = true;
       if (state.event == AuthChangeEvent.signedOut) recovering = false;
       notifyListeners();
