@@ -7,7 +7,7 @@ import 'package:meu_acervo/core/config/app_config.dart';
 
 class SessionController extends ChangeNotifier {
   SessionController(this._auth) {
-    var previousUser = _auth.currentSession?.user;
+    User? previousUser;
     _subscription = _auth.onAuthStateChange.listen((state) {
       final user = state.session?.user;
       final unchangedUser = user == previousUser;
