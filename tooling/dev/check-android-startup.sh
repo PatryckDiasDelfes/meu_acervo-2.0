@@ -44,3 +44,35 @@ if grep -Fq "$package" <<< "$crashes"; then
   exit 1
 fi
 echo 'APK instalado: Home aberta e processo estável.'
+
+# Measure warm activity return independently from cold startup.
+for attempt in {1..5}; do
+  adb shell input keyevent KEYCODE_HOME
+  sleep 1
+  resumed=$(adb shell am start -W -n "$package/.MainActivity" 2>&1)
+  printf 'Retomada %s\n%s\n' "$attempt" "$resumed"
+  grep -q 'Status: ok' <<< "$resumed"
+  test "$(adb shell pidof "$package")" = "$pid"
+done
+
+# Disable the emulator's charging override so only the app can keep it awake.
+adb shell svc power stayon false
+adb shell settings put system screen_off_timeout 15000
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell input keyevent KEYCODE_MENU
+
+display_state() {
+  adb shell dumpsys power | grep -m1 'Display Power: state='
+}
+
+sleep 590
+display_state | grep -F 'state=ON'
+for attempt in {1..15}; do
+  if display_state | grep -F 'state=OFF'; then
+    echo 'Tela liberada após a janela de 10 minutos de inatividade.'
+    exit 0
+  fi
+  sleep 2
+done
+echo 'A tela continuou ligada após a janela de inatividade.' >&2
+exit 1
