@@ -62,7 +62,7 @@ adb shell wm dismiss-keyguard
 adb shell input tap 8 120
 
 wakefulness() {
-  adb shell dumpsys power | tr -d '\r' | awk '/^[[:space:]]*mWakefulness=/{print; exit}'
+  adb shell dumpsys power | tr -d '\r' | awk '/^[[:space:]]*mWakefulness=/{if (!found++) print}'
 }
 
 assert_awake() {
