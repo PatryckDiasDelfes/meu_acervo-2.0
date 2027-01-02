@@ -25,6 +25,7 @@ void main() {
         source.read(300000, 100000),
         source.read(5, 50),
       ]);
+      expect(await source.read(0, 300000), bytes.sublist(0, 300000));
       expect(chunks.first, bytes.sublist(300000));
       expect(chunks.last, bytes.sublist(5, 55));
       chunks.last.fillRange(0, 50, 0);
@@ -32,7 +33,7 @@ void main() {
       expect(await source.read(399990, 10), bytes.sublist(399990));
       expect(await source.read(399999, 1), [bytes.last]);
       expect(() => source.read(-1, 5), throwsRangeError);
-      expect(() => source.read(0, 131073), throwsRangeError);
+      expect(() => source.read(0, 524289), throwsRangeError);
       expect(() => source.read(399999, 2), throwsRangeError);
       await source.close();
       expect(() => source.read(0, 5), throwsRangeError);

@@ -105,6 +105,8 @@ class FoliateStore {
         'spacing': 2,
         'margins': 2,
         'align': 2,
+        'flow': 1,
+        'turn': 2,
       };
       for (final entry in limits.entries) {
         final value = prefs[entry.key];

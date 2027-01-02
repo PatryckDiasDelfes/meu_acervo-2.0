@@ -16,6 +16,39 @@ class MainActivity : FlutterActivity() {
     private var volumePageTurningEnabled = false
     private var previousWindowBrightness: Float? = null
 
+    private val idleHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val releaseScreen = Runnable {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+    private var foreground = false
+
+    private fun renewScreenTimeout() {
+        if (!foreground) return
+        if (window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON == 0) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        idleHandler.removeCallbacks(releaseScreen)
+        idleHandler.postDelayed(releaseScreen, 10 * 60_000L)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        foreground = true
+        renewScreenTimeout()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        renewScreenTimeout()
+    }
+
+    override fun onPause() {
+        foreground = false
+        idleHandler.removeCallbacks(releaseScreen)
+        releaseScreen.run()
+        super.onPause()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         readerChannel = MethodChannel(
@@ -24,6 +57,27 @@ class MainActivity : FlutterActivity() {
         )
         readerChannel?.setMethodCallHandler { call, result ->
             when (call.method) {
+                "getApplicationBrightness" -> {
+                    val override = window.attributes.screenBrightness
+                    val system = android.provider.Settings.System.getInt(
+                        contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS, 128
+                    ) / 255.0
+                    result.success(if (override >= 0) override.toDouble() else system)
+                }
+                "setReaderImmersive" -> {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                        val bars = android.view.WindowInsets.Type.systemBars()
+                        window.insetsController?.apply {
+                            if (call.argument<Boolean>("enabled") == true) {
+                                systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                                hide(bars)
+                            } else {
+                                show(bars)
+                            }
+                        }
+                    }
+                    result.success(null)
+                }
                 "setVolumePageTurningEnabled" -> {
                     volumePageTurningEnabled = call.argument<Boolean>("enabled") ?: false
                     result.success(null)

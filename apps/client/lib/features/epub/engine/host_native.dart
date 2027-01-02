@@ -39,7 +39,7 @@ class FoliateHost extends StatelessWidget {
           if (data.args case [int offset, int length]) {
             if (offset >= 0 &&
                 length > 0 &&
-                length <= 128 * 1024 &&
+                length <= 512 * 1024 &&
                 offset + length <= (source?.size ?? bytes.length)) {
               return base64Encode(
                 source != null

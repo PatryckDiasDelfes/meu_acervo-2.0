@@ -35,6 +35,10 @@ sealed class FoliateEvent {
         }
       }
       switch (key) {
+        case 'brightness':
+          if (value is num && value >= .05 && value <= 1) {
+            return BrightnessEvent(value.toDouble());
+          }
         case 'visible':
           if (value
               case {'section': int section, 'start': int start, 'end': int end}
@@ -95,6 +99,11 @@ final class PositionEvent extends FoliateEvent {
 final class VisibilityEvent extends FoliateEvent {
   const VisibilityEvent(this.span);
   final ({int section, int start, int end})? span;
+}
+
+final class BrightnessEvent extends FoliateEvent {
+  const BrightnessEvent(this.value);
+  final double value;
 }
 
 final class SpeechEvent extends FoliateEvent {

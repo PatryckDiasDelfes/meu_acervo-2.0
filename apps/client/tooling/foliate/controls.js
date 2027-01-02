@@ -8,6 +8,14 @@ export function controls(view, send) {
     const initial = JSON.parse($('state').textContent || '{}')
     const marks = new Map((initial.marks ?? []).map(m => [m.value, m]))
     const appearance=appearanceControls(view,send,initial)
+    $('light').hidden = !initial.nativeBrightness
+    if(Number.isFinite(initial.brightness)) $('lightLevel').value=Math.round(initial.brightness*100)
+    let lightFrame
+    $('lightLevel').oninput = e => {
+        const brightness = e.target.valueAsNumber / 100
+        cancelAnimationFrame(lightFrame)
+        lightFrame = requestAnimationFrame(() => send({brightness}))
+    }
     let selected, current, revision = 0
     const bookmarks=new Set(initial.bookmarks??[])
     function bookmarkLabel(){
